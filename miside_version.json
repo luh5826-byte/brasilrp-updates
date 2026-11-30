@@ -1,9 +1,9 @@
 {
   "app": "miside_mod",
   "baseGameVersion": "1.0.2",
-  "otaVersion": 1,
+  "otaVersion": 2,
   "apkVersionCode": 3,
-  "versionName": "1.0.3-ptbr-es",
+  "versionName": "1.0.3-ptbr-es-p2",
   "translator": "DeveSerBug",
   "telegram": "https://t.me/hentaigamestranslated",
   "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/main/miside_ota_manifest.json"

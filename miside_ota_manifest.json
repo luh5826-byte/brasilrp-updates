@@ -1,10 +1,10 @@
 {
   "app": "miside_mod",
-  "patch_version": 1,
-  "version_name": "1.0.3-ptbr-es-p1",
-  "patch_url": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/main/miside_ota/patch_v1.zip",
-  "patch_sha256": "52bae67b54b705e18883934634326e4bbd636cd6a7817a69a705808545c7d1d0",
-  "changelog": "Base inicial PT-BR e Espanhol + limpeza de anuncios + OTA + Push nativo.",
+  "patch_version": 2,
+  "version_name": "1.0.3-ptbr-es-p2",
+  "patch_url": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/main/miside_ota/patch_v2.zip",
+  "patch_sha256": "f609488b311f73f39af684efde81d8640223b124c110c1abcac5a7b3d059ae87",
+  "changelog": "Teste OTA v2 cumulativo (PT-BR & Espanhol).",
   "cumulative": true,
   "apk_version_code": 3,
   "apk_version_name": "1.0.3-ptbr-es",
@@ -12,9 +12,9 @@
   "apk_sha256": "",
   "apk_changelog": "",
   "apk_mandatory": false,
-  "push_id": "",
-  "push_title": "",
-  "push_body": "",
+  "push_id": "ms_test_ota_v2",
+  "push_title": "MiSide • Teste OTA v2",
+  "push_body": "Patch OTA v2 disponível e notificação push nativa funcionando!",
   "push_url": "",
   "telegram_url": "https://t.me/hentaigamestranslated"
 }
