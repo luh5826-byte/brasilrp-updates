@@ -530,9 +530,12 @@
   const WATER_Y = -0.50;
   const waterMixers = [];
   let oceanReady = false;
+  let oceanWaveSurface = null;
+  let oceanBaseCoords = null;
+  let isCameraUnderwater = false;
 
   function getWaveHeightAt(x, z, timeSec) {
-    return WATER_Y + Math.sin(x * 0.032 + timeSec * 1.65) * 0.18 + Math.cos(z * 0.028 + timeSec * 1.35) * 0.15;
+    return WATER_Y + Math.sin(x * 0.032 + timeSec * 1.65) * 0.22 + Math.cos(z * 0.028 + timeSec * 1.35) * 0.18;
   }
 
   function isWaterAt(x, z) {
@@ -544,13 +547,13 @@
     if (!waterScene || oceanReady) return;
     oceanReady = true;
     const clips = (waterScene.userData && waterScene.userData._animations) ? waterScene.userData._animations : [];
-    // Fundo oceânico escuro abaixo da água animada para dar profundidade realista sem parecer vazio azul
+    // Fundo oceânico arenoso/azulado abaixo da água transparente para dar profundidade real
     const deepBed = new THREE.Mesh(
-      new THREE.PlaneGeometry(5200, 5200),
-      new THREE.MeshBasicMaterial({ color: 0x042842 })
+      new THREE.PlaneGeometry(5400, 5400),
+      new THREE.MeshBasicMaterial({ color: 0x06324d })
     );
     deepBed.rotation.x = -Math.PI * 0.5;
-    deepBed.position.set(-70, WATER_Y - 2.6, -613);
+    deepBed.position.set(-70, WATER_Y - 3.0, -613);
     scene.add(deepBed);
 
     waterScene.traverse((o) => {
@@ -560,35 +563,56 @@
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       mats.forEach((m) => {
         if (!m) return;
-        m.color = new THREE.Color(0x1684b8);
-        m.roughness = 0.14;
-        m.metalness = 0.38;
-        m.envMapIntensity = 1.85;
+        m.color = new THREE.Color(0x1b9cd4);
+        m.normalMap = seaNormalTex;
+        m.normalScale = new THREE.Vector2(0.75, 0.75);
+        m.roughness = 0.04;
+        m.metalness = 0.14;
+        m.envMapIntensity = 2.75;
         m.transparent = true;
-        m.opacity = 0.84;
+        m.opacity = 0.54;
+        m.depthWrite = false;
         m.side = THREE.DoubleSide;
       });
     });
 
-    // Grade 2x3 cobrindo toda a ilha, canais internos e mar ao redor (-1600..+1500)
-    const tilePositions = [
-      [-860, -1320], [720, -1320],
-      [-860, -613],  [720, -613],
-      [-860, 95],    [720, 95]
-    ];
-    for (const [tx, tz] of tilePositions) {
-      const tile = waterScene.clone(true);
-      tile.scale.set(1.02, 0.36, 1.02);
-      tile.position.set(tx, WATER_Y, tz);
-      scene.add(tile);
-      if (clips.length > 0) {
-        const mixer = new THREE.AnimationMixer(tile);
-        const act = mixer.clipAction(clips[0]);
-        act.setLoop(THREE.LoopRepeat, Infinity);
-        act.play();
-        waterMixers.push(mixer);
-      }
+    // Malha única contínua sem emendas retas/quadradas cobrindo toda a ilha, canais e mar ao redor
+    const oceanMesh = waterScene.clone(true);
+    oceanMesh.scale.set(2.5, 0.48, 5.2);
+    oceanMesh.position.set(-70, WATER_Y, -613);
+    scene.add(oceanMesh);
+    if (clips.length > 0) {
+      const mixer = new THREE.AnimationMixer(oceanMesh);
+      const act = mixer.clipAction(clips[0]);
+      act.setLoop(THREE.LoopRepeat, Infinity);
+      act.play();
+      waterMixers.push(mixer);
     }
+
+    // Camada de ondas dinâmicas com reflexo de luz e movimento orgânico nas bordas da costa
+    const waveGeo = new THREE.PlaneGeometry(3400, 3400, 72, 72);
+    waveGeo.rotateX(-Math.PI * 0.5);
+    const posAttr = waveGeo.attributes.position;
+    oceanBaseCoords = new Float32Array(posAttr.count * 2);
+    for (let i = 0; i < posAttr.count; i++) {
+      oceanBaseCoords[i * 2] = posAttr.getX(i) - 70;
+      oceanBaseCoords[i * 2 + 1] = posAttr.getZ(i) - 613;
+    }
+    const waveSurfMat = new THREE.MeshStandardMaterial({
+      map: seaTex,
+      normalMap: seaNormalTex,
+      normalScale: new THREE.Vector2(0.9, 0.9),
+      color: 0x38bdf8,
+      roughness: 0.05,
+      metalness: 0.18,
+      envMapIntensity: 2.8,
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false
+    });
+    oceanWaveSurface = new THREE.Mesh(waveGeo, waveSurfMat);
+    oceanWaveSurface.position.set(-70, WATER_Y + 0.04, -613);
+    scene.add(oceanWaveSurface);
   }
   // Textura procedural realista de mar (azul oceano + cristas de ondas + espuma sutil)
   const seaTex = (function buildSeaTexture() {
@@ -4487,13 +4511,15 @@
     _cSkyA.setHex(k0.sky); _cSkyB.setHex(k1.sky);
     _cSkyA.lerp(_cSkyB, t);
     scene.background.copy(_cSkyA);
-    scene.fog.color.copy(_cSkyA);
+    if (!isCameraUnderwater) {
+      scene.fog.color.copy(_cSkyA);
+      renderer.toneMappingExposure = k0.exp + (k1.exp - k0.exp) * t;
+    }
 
     _cSunA.setHex(k0.sun); _cSunB.setHex(k1.sun);
     sunLight.color.copy(_cSunA.lerp(_cSunB, t));
     hemiLight.intensity = k0.hemi + (k1.hemi - k0.hemi) * t;
     sunLight.intensity = k0.sunI + (k1.sunI - k0.sunI) * t;
-    renderer.toneMappingExposure = k0.exp + (k1.exp - k0.exp) * t;
 
     const nf = k0.night + (k1.night - k0.night) * t;
     streetLampState.nightFactor = nf;
@@ -7334,12 +7360,22 @@
     return true;
   }
   function updateWaterWaves(timeSec, dt = 0.016) {
-    seaTex.offset.x = (timeSec * 0.022) % 1;
-    seaTex.offset.y = (timeSec * 0.015) % 1;
-    seaNormalTex.offset.x = (timeSec * -0.031) % 1;
-    seaNormalTex.offset.y = (timeSec * 0.024) % 1;
+    seaTex.offset.x = (timeSec * 0.028) % 1;
+    seaTex.offset.y = (timeSec * 0.019) % 1;
+    seaNormalTex.offset.x = (timeSec * -0.042) % 1;
+    seaNormalTex.offset.y = (timeSec * 0.031) % 1;
     for (let i = 0; i < waterMixers.length; i++) {
       waterMixers[i].update(dt * 0.85);
+    }
+    if (oceanWaveSurface && oceanBaseCoords) {
+      const posAttr = oceanWaveSurface.geometry.attributes.position;
+      for (let i = 0; i < posAttr.count; i++) {
+        const wx = oceanBaseCoords[i * 2];
+        const wz = oceanBaseCoords[i * 2 + 1];
+        const wy = Math.sin(wx * 0.032 + timeSec * 1.65) * 0.22 + Math.cos(wz * 0.028 + timeSec * 1.35) * 0.18;
+        posAttr.setY(i, wy);
+      }
+      posAttr.needsUpdate = true;
     }
     for (const sm of seaMeshes) {
       sm.mesh.position.y = WATER_Y + Math.sin(timeSec * 1.4) * 0.10;
@@ -7394,6 +7430,33 @@
     camFollowRateY: 6,   // atraso vertical (pulos e degraus)
     sprintFovBoost: 8,   // graus de FOV extra no sprint (0 desliga)
   };
+
+  function applyPlayerWetnessVisual(wet) {
+    if (!player.mesh) return;
+    if (Math.abs((player._lastAppliedWet || 0) - wet) < 0.015 && wet > 0) return;
+    player._lastAppliedWet = wet;
+    player.mesh.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      mats.forEach((m) => {
+        if (!m || !m.isMeshStandardMaterial) return;
+        if (!m.userData._dry) {
+          m.userData._dry = {
+            roughness: m.roughness !== undefined ? m.roughness : 0.75,
+            envMapIntensity: m.envMapIntensity !== undefined ? m.envMapIntensity : 0.8,
+            color: m.color ? m.color.clone() : new THREE.Color(0xffffff)
+          };
+        }
+        const dry = m.userData._dry;
+        m.roughness = dry.roughness + (0.08 - dry.roughness) * wet;
+        m.envMapIntensity = dry.envMapIntensity + (2.25 - dry.envMapIntensity) * wet;
+        if (m.color && dry.color) {
+          const shade = 1.0 - wet * 0.30;
+          m.color.setRGB(dry.color.r * shade, dry.color.g * shade, dry.color.b * shade);
+        }
+      });
+    });
+  }
 
   function updatePlayer(dt, jx, jy) {
     const mag = Math.min(1, Math.hypot(jx, jy));
@@ -7540,12 +7603,15 @@
     const inWater = isWaterAt(player.pos.x, player.pos.z) && player.pos.y <= waveSurfY + 0.55;
 
     if (inWater) {
-      const surfY = waveSurfY - 0.52;
-      player.velY += (surfY - player.pos.y) * 14 * dt;
+      player.wetness = Math.min(1.0, (player.wetness || 0) + dt * 1.6);
+      const diveHold = Boolean(keys['KeyC'] || keys['ShiftLeft'] || keys['ControlLeft']);
+      const targetSwimY = diveHold ? (waveSurfY - 2.15) : (waveSurfY - 0.52);
+      player.velY += (targetSwimY - player.pos.y) * 10 * dt;
       player.velY *= 0.84;
       player.pos.y += player.velY * dt;
+      if (player.pos.y < WATER_Y - 2.6) player.pos.y = WATER_Y - 2.6;
       player.grounded = true;
-      player.mesh.rotation.x = mag > 0.08 ? 0.36 : 0.0;
+      player.mesh.rotation.x = mag > 0.08 ? (diveHold ? 0.65 : 0.36) : 0.0;
       if (mag > 0.08) {
         const swimSwing = Math.sin(player.walkPhase * 1.3) * 0.95;
         if (player.parts.ArmL) player.parts.ArmL.rotation.x = -1.35 + swimSwing;
@@ -7559,6 +7625,10 @@
       clampOceanBounds(player.pos);
     } else {
       player.waterTimer = 0;
+      if ((player.wetness || 0) > 0) {
+        const dryRate = isSprinting ? 0.036 : 0.022;
+        player.wetness = Math.max(0.0, player.wetness - dt * dryRate);
+      }
       player.mesh.rotation.x = 0;
       clampOceanBounds(player.pos);
       player.velY -= 22 * dt;
@@ -7589,6 +7659,7 @@
     // npc_outer_plane.glb tem o rosto voltado para +Z em Three.js, então somamos Math.PI para andar sempre de frente!
     player.mesh.rotation.y = player.yaw + Math.PI;
     player.mesh.rotation.z = inWater ? 0 : (player.turnLean || 0);
+    applyPlayerWetnessVisual(player.wetness || 0);
     const phaseRate = (Math.PI * 2 * curHorizSpeed) / (GTA.strideBase + GTA.stridePerMs * curHorizSpeed);
     const animTimeScale = curHorizSpeed > 0.35 ? Math.max(0.6, phaseRate / 6.4) : 1.0;
     animateJobNpcBones(player, dt * animTimeScale, curHorizSpeed > 0.35);
@@ -10431,6 +10502,23 @@
     }
     const lookY = player.inCar ? (0.95 - closeT * 0.30) : 1.18;
     camera.lookAt(target.x, target.y + lookY, target.z);
+
+    // Efeito subaquático real: muda brilho, exposição e neblina quando a câmera mergulha na água
+    const nowSec = performance.now() * 0.001;
+    const camWaveY = getWaveHeightAt(camera.position.x, camera.position.z, nowSec);
+    const camSubmerged = isWaterAt(camera.position.x, camera.position.z) && camera.position.y < camWaveY;
+    if (camSubmerged !== isCameraUnderwater) {
+      isCameraUnderwater = camSubmerged;
+      const uwEl = el('underwaterFx');
+      if (uwEl) uwEl.classList.toggle('hidden', !camSubmerged);
+    }
+    if (camSubmerged) {
+      if (scene.fog) {
+        scene.fog.color.setHex(0x0b5b7a);
+        scene.fog.density = 0.032;
+      }
+      renderer.toneMappingExposure = 0.74;
+    }
   }
 
   function drawMinimap() {
