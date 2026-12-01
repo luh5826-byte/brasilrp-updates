@@ -1,8 +1,8 @@
 {
-  "otaVersion": 55,
+  "otaVersion": 56,
   "minApkCodeForOta": 42,
-  "changelog": "Piloto alinhado exatamente no banco do cockpit do helicóptero + câmera interior e HUD de altitude",
-  "totalBytes": 78679944,
+  "changelog": "Controle do helicóptero restaurado, sem rádio no heli, heliporto 80m com física de escada por raycast",
+  "totalBytes": 78680287,
   "files": {
     "audio/heli_rotor.wav": {
       "sha256": "88b96c50ee34bb4c0b5acf07ebff24f77e5ca44a90c4276f9894197999b6fb15",
@@ -13,16 +13,16 @@
       "size": 930201
     },
     "index.html": {
-      "sha256": "05e11dff80b8f0ec3c13386d114978035058be9d77c3bd2e73f2f9d68ca79196",
-      "size": 54585
+      "sha256": "4e14504a6cd67d06eed0c9dc1398372a78f6c16363db8d46bc9133bf76a4756d",
+      "size": 54512
     },
     "js/audio_world.js": {
       "sha256": "70c4bb2161d6af89e82456fa6b59520704c47ad88045035df585f7437f461077",
       "size": 27922
     },
     "js/game.js": {
-      "sha256": "9ea00fcdada1b4d176fac4684f57840d55504f8f0f3f372510903ce6d5ce3dc3",
-      "size": 445117
+      "sha256": "d9b65851e018f28dbbd2719868be4aae1e51efe4ee98e7b568567c52884e556e",
+      "size": 445533
     },
     "js/missions.js": {
       "sha256": "49aea5f722570c0fa75b29e3f835d83b8e6a6924f732ec1df8a0a6d6dd25b4fd",

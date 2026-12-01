@@ -1765,11 +1765,29 @@
     return colGrid[iy * colMeta.W + ix];
   }
 
-  const HELIPORT_PAD = { x: -105.0, z: -203.75, baseY: 77.52, deckY: 79.05, radius: 10.6, ready: false };
+  const HELIPORT_PAD = { x: -105.0, z: -203.75, baseY: 77.52, deckY: 79.05, radius: 42.0, ready: false, mesh: null };
+  const _heliRay = new THREE.Raycaster();
+  const _heliRayOrigin = new THREE.Vector3();
+  const _heliRayDown = new THREE.Vector3(0, -1, 0);
+
+  function sampleHeliportMeshY(x, z, maxY, minY) {
+    if (!HELIPORT_PAD.ready || !HELIPORT_PAD.mesh) return null;
+    if (Math.hypot(x - HELIPORT_PAD.x, z - HELIPORT_PAD.z) > HELIPORT_PAD.radius) return null;
+    _heliRayOrigin.set(x, maxY, z);
+    _heliRay.set(_heliRayOrigin, _heliRayDown);
+    _heliRay.far = Math.max(1.0, maxY - minY);
+    const hits = _heliRay.intersectObject(HELIPORT_PAD.mesh, true);
+    for (let i = 0; i < hits.length; i++) {
+      const hy = hits[i].point.y;
+      if (hy >= minY && hy <= maxY) return hy;
+    }
+    return null;
+  }
 
   function getGroundHeight(x, z) {
-    if (HELIPORT_PAD.ready && Math.hypot(x - HELIPORT_PAD.x, z - HELIPORT_PAD.z) <= HELIPORT_PAD.radius) {
-      return HELIPORT_PAD.deckY;
+    if (HELIPORT_PAD.ready) {
+      const hy = sampleHeliportMeshY(x, z, HELIPORT_PAD.baseY + 25.0, HELIPORT_PAD.baseY - 1.5);
+      if (hy !== null) return hy;
     }
     if (!colMeta || !colGrid) return null;
     const by = -z;
@@ -2015,10 +2033,10 @@
   }
 
   function getWalkableGround(x, z, curY, maxStep = 1.25) {
-    if (HELIPORT_PAD.ready && Math.hypot(x - HELIPORT_PAD.x, z - HELIPORT_PAD.z) <= HELIPORT_PAD.radius) {
-      if (curY >= HELIPORT_PAD.baseY - 1.5 && HELIPORT_PAD.deckY - curY <= Math.max(maxStep, 2.2)) {
-        return HELIPORT_PAD.deckY;
-      }
+    if (HELIPORT_PAD.ready && curY >= HELIPORT_PAD.baseY - 2.0) {
+      const stepCap = Math.min(Math.max(maxStep, 0.72), 1.35);
+      const hy = sampleHeliportMeshY(x, z, curY + stepCap, HELIPORT_PAD.baseY - 1.5);
+      if (hy !== null) return hy;
     }
     if (!colMeta || !colGrid) return null;
     const fx = (x - colMeta.minX) / colMeta.step - 0.5;
@@ -3801,12 +3819,6 @@
       player.yaw += dxNorm * 1.9;
       return;
     }
-    if (gameMode === 'playing' && player.inCar && player.inCar.isHelicopter && !player.firstPersonCar) {
-      player.inCar.yaw -= dxNorm * 1.45;
-      input.camYaw -= dxNorm * 1.45;
-      input.camPitch = Math.max(-0.22, Math.min(1.15, input.camPitch + dyNorm));
-      return;
-    }
     if (setManualTimer) camManualTimer = 4.5;
     input.camYaw -= dxNorm;
     // Permite olhar de perto na altura da roda/placa (-0.22) até visão superior (1.15) sem bloqueio
@@ -3924,12 +3936,6 @@
   bindHold('btnHeliYawL', 'heliYawL');
   bindHold('btnHeliYawR', 'heliYawR');
   if (el('btnExitHeli')) el('btnExitHeli').onclick = () => exitVehicle();
-  if (el('btnHeliRadio')) {
-    el('btnHeliRadio').onclick = () => {
-      if (!player.inCar) return;
-      GtaRadio.next();
-    };
-  }
   if (el('btnHeliLights')) {
     el('btnHeliLights').onclick = () => {
       const c = player.inCar;
@@ -4219,7 +4225,9 @@
     }
     ui.btnCarCam.classList.toggle('on', player.firstPersonCar);
     input.camYaw = car.forwardSign > 0 ? (car.yaw + Math.PI) : car.yaw;
-    if (save.radioStation > 0 && soundEnabled && (!seat || seat.id === 'driver')) {
+    if (car.isHelicopter) {
+      GtaRadio.stop(true);
+    } else if (save.radioStation > 0 && soundEnabled && (!seat || seat.id === 'driver')) {
       GtaRadio.start();
       GtaRadio.showBanner();
     }
@@ -6606,7 +6614,7 @@
         const hpSz0 = new THREE.Vector3();
         hpBox0.getSize(hpSz0);
         const maxH = Math.max(hpSz0.x, hpSz0.z, 0.001);
-        const scale = 34.0 / maxH;
+        const scale = 80.0 / maxH;
         helipadScene.scale.multiplyScalar(scale);
         helipadScene.updateMatrixWorld(true);
 
@@ -6624,10 +6632,10 @@
         const hpFinalBox = new THREE.Box3().setFromObject(helipadScene);
         const hpFinalSz = new THREE.Vector3();
         hpFinalBox.getSize(hpFinalSz);
-        // Altura real do disco de pouso do heliporto
-        HELIPORT_PAD.deckY = hpFinalBox.min.y + hpFinalSz.y * 0.92;
-        HELIPORT_PAD.radius = Math.min(hpFinalSz.x, hpFinalSz.z) * 0.46;
+        HELIPORT_PAD.mesh = helipadScene;
+        HELIPORT_PAD.radius = Math.max(hpFinalSz.x, hpFinalSz.z) * 0.54;
         HELIPORT_PAD.ready = true;
+        HELIPORT_PAD.deckY = getGroundHeight(HELIPORT_PAD.x, HELIPORT_PAD.z) ?? (hpFinalBox.min.y + hpFinalSz.y * 0.90);
 
         // Marcador de Elevador na rua (calçada sul do prédio) para subir ao heliporto
         const elvStreetY = getSafeGroundForSpawn(-105.0, -175.0, 0);
