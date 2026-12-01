@@ -1,12 +1,11 @@
 {
-  "versionCode": 42,
-  "versionName": "1.0.42",
+  "versionCode": 43,
+  "versionName": "1.0.43",
   "mandatory": false,
-  "changelog": "• OTIMIZAÇÃO DEFINITIVA (53,6x menos Draw Calls: 7.660 -> 143 DC) com MSAA (antialiasing) religado\n• Linhas brilhantes / vazamento de mipmap no Texture Atlas corrigidos (inset 0.5 texel + gradiente 1.4 texel + trilinear)\n• Atualização OTA agora é automática (sem perguntar); confirmação apenas para novo APK\n• Merge por material nos veículos (Lexus, Saveiro, Mustang, Gol, PM) e -149 MB VRAM",
-  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.42/BrasilRP_GTA6.apk",
-  "otaVersion": 81,
-  "minApkCodeForOta": 42,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/a2624206c40ef1be6d2f9691892b4d07437cf135/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/a2624206c40ef1be6d2f9691892b4d07437cf135/ota_manifest.json",
-  "otaChangelog": "Impede tráfego de ser empurrado para calçadas/escadas, reduz escala de caminhões e garante variedade de carros"
+  "changelog": "Suporte oficial Android TV (Leanback + Controle Remoto + Joystick completo no Helicóptero, Carros e Menus) + todas as melhorias das OTAs #50-#81",
+  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.43/BrasilRP_GTA6.apk",
+  "otaVersion": 0,
+  "minApkCodeForOta": 43,
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/main/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/main/ota_manifest.json"
 }

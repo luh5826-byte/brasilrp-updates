@@ -1,4 +1,8 @@
 {
+  "audio/heli_rotor.wav": {
+    "sha256": "88b96c50ee34bb4c0b5acf07ebff24f77e5ca44a90c4276f9894197999b6fb15",
+    "size": 88244
+  },
   "audio/shift_pop.wav": {
     "sha256": "67cdaf76c5f9f673e1a9e6ae5413dc72055ca703c30fbb5e8e3a3f6b65912367",
     "size": 28268
@@ -31,25 +35,41 @@
     "sha256": "f9491b3baa5e1963f5f1b20e68b88f1730a2d6cb88356610495ec8610904afcf",
     "size": 732412
   },
+  "images/minimap_real.jpg": {
+    "sha256": "99ee7abbfe53ce9612921418b285d22d4a7dc0d2bd6d204c434ca3c89908804b",
+    "size": 930201
+  },
   "index.html": {
-    "sha256": "6d133921e34485624410f4d4bedfe5ce296a951657b13232a2d66959acaab676",
-    "size": 26330
+    "sha256": "fef517faa67bbf21cb1dd88752ff4d129a77b8e7418a2b7b3eebe2fc6d6e91cc",
+    "size": 65717
   },
   "js/GLTFLoader.js": {
     "sha256": "5c15967ba830918a9caea6338712c994c354bccd4edc4569bde411c3ec06a3e6",
     "size": 96550
   },
   "js/audio_world.js": {
-    "sha256": "da4b304c0d0f0075e3fe27815de967229c4dd2cf627a5d754bfa492eeb1aba3b",
-    "size": 23773
+    "sha256": "3be383ea2562e09b04b7412712dded7a83227a598cb89570d84789525746f519",
+    "size": 29000
   },
   "js/game.js": {
-    "sha256": "1bc6e7998d99c8b75b82aa2db1e5c2dfb470103fa26442aecc5236aaf45554a1",
-    "size": 275081
+    "sha256": "359d61fbdf6d778fd4eba56418709f5653f9fc1087a15b84caee42e5ff7754a1",
+    "size": 461927
+  },
+  "js/missions.js": {
+    "sha256": "49aea5f722570c0fa75b29e3f835d83b8e6a6924f732ec1df8a0a6d6dd25b4fd",
+    "size": 36539
   },
   "js/multiplayer.js": {
-    "sha256": "0f2d6ff217e95b5a7e44340fe9243a51180dc0c174c8a31c0ad692123180cd48",
-    "size": 19718
+    "sha256": "ba16ca8c6c42d069cf141be58c9422b47dbf337e6a4cc58160679a18ba3dcf96",
+    "size": 32144
+  },
+  "js/police_rp.js": {
+    "sha256": "283dffa673eeb232fb1efc065172884f92ccdc6d9eb7f6a6badefd2b732ac81e",
+    "size": 19969
+  },
+  "js/telemetry_crash.js": {
+    "sha256": "b7240877ddd2c2daf70c4ef9b55839127cd863687d93e3c0159fb3b1772483ce",
+    "size": 18409
   },
   "js/three.min.js": {
     "sha256": "9274bbcec8d96168626c732b5d31c775aa8cfb7eaa0599bec0c175908a2c1ce2",
@@ -86,6 +106,10 @@
   "models/chars/player.glb": {
     "sha256": "2610f53f02605dcb8d77328fc61d75b1cdb481a9dc11b38642b041305c875d31",
     "size": 117236
+  },
+  "models/chars/special_force_swat_police.glb": {
+    "sha256": "80fdefcb4eb3980439c32e7edb05693c19638b0a5e10480b592930358fb67d38",
+    "size": 3030840
   },
   "models/chars/woman_walking.glb": {
     "sha256": "2f13acf11826b30067b268f763c11ab1ec08e7400839814cce3178145f7c9754",
@@ -407,8 +431,12 @@
     "sha256": "a043e05af9c5fa48e38333be0f49776e3772716ce9a19e1249945f2243e86144",
     "size": 164100
   },
+  "models/map/collision_floor.bin": {
+    "sha256": "ea903f11bed945706b3440640cb8c44b380139f03bf07072bdfaca12cda1b744",
+    "size": 4959084
+  },
   "models/map/collision_map.bin": {
-    "sha256": "68c5ee5b3250a5ac0fd1dd10df09010520d785214f6a14d2ea945487c67fb185",
+    "sha256": "75dec4359b8ed03d24f23d36a414025400a2b427bd05d349fb5bada7aab1c9d4",
     "size": 2479542
   },
   "models/map/collision_meta.json": {
@@ -420,12 +448,16 @@
     "size": 14222
   },
   "models/map/road_grid.bin": {
-    "sha256": "1836a22eec79106add08aa93a01c8672a9761c16bb2c3b5052217dc06ccb2286",
+    "sha256": "da821324dd6c3da171838b11339a9eda0fc7f828af03cfee491506b3d61893aa",
     "size": 1048576
   },
   "models/map/traffic_lights.json": {
     "sha256": "f8b746acac7ad1c6510c841ee336d54959e3ae90438f1bbc5718ef755e696bdc",
     "size": 9965
+  },
+  "models/props/mcdonalds_drivethru.glb": {
+    "sha256": "a4fc79a7e6a74a4f42192fca4d855e642a777f04696b909578a04b3b6e61c8ab",
+    "size": 1223680
   },
   "models/props/prop_atm.glb": {
     "sha256": "8977b71df4a0638d9ef7efee0970e7eddf9dad5d99b73453928e7e553c7838c6",
@@ -435,13 +467,13 @@
     "sha256": "0dda6b0f7cc5c9fde0de3736e2a08b0770a3e18da310e92ebf94982658499a17",
     "size": 24476
   },
+  "models/props/set_policia.glb": {
+    "sha256": "5c11a7d49558db97d845fed5efec403fdc14b9a23cdd59cae9a8b9da3433b7e1",
+    "size": 2276464
+  },
   "models/vehicles/car_gol.glb": {
     "sha256": "238d64295fac1aa39f284e0a9d3c4fc865648c13eec0ae4d52d9267e9d6c12ab",
     "size": 172860
-  },
-  "models/vehicles/car_pm.glb": {
-    "sha256": "9d1f4de690aaaa1f75763fbe0392df7b57480bedb324c0f7fea8f430ccbf5c44",
-    "size": 212192
   },
   "models/vehicles/car_sport.glb": {
     "sha256": "1f028e54a9d4bc12e606603b23224bf98d4fbcaf2542ea7b15d07ed2bd77f237",
@@ -451,20 +483,28 @@
     "sha256": "57da24bf6b6af3db90868b888f888a1cd01ff4b2bb2ae7de5680497f74c68fa9",
     "size": 4241624
   },
+  "models/vehicles/helicopter.glb": {
+    "sha256": "42e95e666cd79fd534405695cd69724ddd264529cb27e5cba06ef4d0ff6e8fff",
+    "size": 24358712
+  },
   "models/vehicles/lexus_lc_500_wald.glb": {
     "sha256": "d46bcd87a73cb6d8840f2bcbb428d2b605a7397a1a43ec90e50def1ef62e2df4",
     "size": 26849240
+  },
+  "models/vehicles/saveiro_brasil.glb": {
+    "sha256": "08efb607a12a9ff425ca8548bd2653c3542e54418c9236363939116a87ed6426",
+    "size": 5652144
+  },
+  "models/vehicles/toyota_gr_supra_gt300.glb": {
+    "sha256": "cf500c1e45219bceb921e2978d90f4c085800c32330921bd3b9769da637d5374",
+    "size": 8761368
   },
   "models/vehicles/traffic_rider_npc_vehicles.glb": {
     "sha256": "3e1e0e1c9b2d0bffdfe37e85b0ea6a0545102523b0aa7bff8318497193b1211f",
     "size": 16463608
   },
-  "models/vehicles/volkswagen_saveiro.glb": {
-    "sha256": "566c0207e69a1d7fdb442ca716e84e78a51d2e2a49bd540a9d62a9e6609b6055",
-    "size": 6738840
-  },
   "style.css": {
-    "sha256": "39afe730ae5e641ee64fcbf748c2f56a2afabfc1952d82c18c461c7cc14f512c",
-    "size": 28520
+    "sha256": "a0c87ad7a8f15391435740d1e6f1a552730a947977ea0a05d1cb57be158dbe73",
+    "size": 44078
   }
 }
