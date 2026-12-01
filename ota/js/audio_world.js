@@ -51,6 +51,7 @@
     shiftPop: null,
     tireScreech: null,
     heliBuffer: null,
+    oceanBuffer: null,
     v8Sources: [],
     v8Gains: [],
     screechSrc: null,
@@ -58,6 +59,9 @@
     heliSrc: null,
     heliGain: null,
     heliFilter: null,
+    oceanSrc: null,
+    oceanRealGain: null,
+    oceanRealFilter: null,
     prevGear: 0
   };
 
@@ -72,7 +76,8 @@
       'audio/v8_muscle_4.wav',
       'audio/shift_pop.wav',
       'audio/tire_screech.wav',
-      'audio/heli_rotor.wav'
+      'audio/heli_rotor.wav',
+      'audio/ocean_waves.wav'
     ];
     Promise.all(files.map((url) =>
       fetch(url)
@@ -84,6 +89,7 @@
       apexBank.shiftPop = bufs[5];
       apexBank.tireScreech = bufs[6];
       apexBank.heliBuffer = bufs[7];
+      apexBank.oceanBuffer = bufs[8];
       apexBank.loaded = true;
       startApexV8Loops();
     }).catch(() => { apexBank.loading = false; });
@@ -133,6 +139,23 @@
       apexBank.heliSrc = hSrc;
       apexBank.heliFilter = hFilt;
       apexBank.heliGain = hGain;
+    }
+    if (apexBank.oceanBuffer && !apexBank.oceanSrc) {
+      const oSrc = ctx.createBufferSource();
+      oSrc.buffer = apexBank.oceanBuffer;
+      oSrc.loop = true;
+      const oFilt = ctx.createBiquadFilter();
+      oFilt.type = 'lowpass';
+      oFilt.frequency.value = 600;
+      const oGain = ctx.createGain();
+      oGain.gain.value = 0.0;
+      oSrc.connect(oFilt);
+      oFilt.connect(oGain);
+      oGain.connect(masterGain);
+      oSrc.start();
+      apexBank.oceanSrc = oSrc;
+      apexBank.oceanRealFilter = oFilt;
+      apexBank.oceanRealGain = oGain;
     }
   }
 
@@ -564,6 +587,7 @@
       tireGain.gain.setTargetAtTime(0, now, 0.08);
       if (apexBank.screechGain) apexBank.screechGain.gain.setTargetAtTime(0, now, 0.06);
       if (apexBank.heliGain) apexBank.heliGain.gain.setTargetAtTime(0, now, 0.06);
+      if (apexBank.oceanRealGain) apexBank.oceanRealGain.gain.setTargetAtTime(0, now, 0.08);
       trafficGain.gain.setTargetAtTime(0, now, 0.1);
       setHornHeld(false);
       return;
@@ -586,9 +610,18 @@
     const windWave = 290 + Math.sin(now * 0.45) * 85;
     ambFilter.frequency.setTargetAtTime(windWave, now, 0.25);
 
-    const edgeDist = Math.max(Math.abs(px), Math.abs(pz));
-    const oceanVol = (playing && edgeDist > 155) ? Math.min(0.08, ((edgeDist - 155) / 65) * 0.08) : 0.0;
-    oceanGain.gain.setTargetAtTime(oceanVol * (0.75 + 0.25 * Math.sin(now * 0.7)), now, 0.2);
+    const py = inCar ? p.inCar.pos.y : p.pos.y;
+    const waterProx = (playing && typeof b.getWaterProximity === 'function')
+      ? b.getWaterProximity(px, pz, py)
+      : 0.0;
+    if (waterProx > 0.01) ensureApexAudioLoaded();
+    const oceanVol = waterProx * 0.24;
+    oceanGain.gain.setTargetAtTime(oceanVol * (0.75 + 0.25 * Math.sin(now * 0.7)), now, 0.22);
+    if (apexBank.loaded && apexBank.oceanRealGain && apexBank.oceanRealFilter) {
+      const carAtten = inCar ? 0.55 : 1.0;
+      apexBank.oceanRealGain.gain.setTargetAtTime(waterProx * 0.48 * carAtten, now, 0.20);
+      apexBank.oceanRealFilter.frequency.setTargetAtTime(380 + waterProx * 2100, now, 0.20);
+    }
 
     // Pássaros (dia/pôr do sol) ou Grilos (noite)
     if (playing && !inCar) {

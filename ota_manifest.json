@@ -1,28 +1,32 @@
 {
-  "otaVersion": 64,
+  "otaVersion": 65,
   "minApkCodeForOta": 42,
-  "changelog": "Mar e canais com água 3D animada (water_wave_for_ar.glb) + física real de ondas, natação e empuxo",
-  "totalBytes": 79945163,
+  "changelog": "Som espacial realista de ondas do mar (ocean_waves.wav) aumentando ao se aproximar da água",
+  "totalBytes": 80124038,
   "files": {
     "audio/heli_rotor.wav": {
       "sha256": "88b96c50ee34bb4c0b5acf07ebff24f77e5ca44a90c4276f9894197999b6fb15",
       "size": 88244
+    },
+    "audio/ocean_waves.wav": {
+      "sha256": "82b2d3dac2053f4c5f4fb538fc6624dd2e222810eb017b381466cf0df8722baf",
+      "size": 176444
     },
     "images/minimap_real.jpg": {
       "sha256": "99ee7abbfe53ce9612921418b285d22d4a7dc0d2bd6d204c434ca3c89908804b",
       "size": 930201
     },
     "index.html": {
-      "sha256": "1db47062f123bc5a159a4268393137ade6a58129b0b73fd07caef2cb64e1b690",
-      "size": 59676
+      "sha256": "dc3cc75f6a4f821f47f67a07054efed53fab602bff3e19be354eef7ed688f8ff",
+      "size": 60021
     },
     "js/audio_world.js": {
-      "sha256": "70c4bb2161d6af89e82456fa6b59520704c47ad88045035df585f7437f461077",
-      "size": 27922
+      "sha256": "ad5e82145a1044257a980d664ebb19e666d28436b5ba9658113b007de2fcc0a4",
+      "size": 29166
     },
     "js/game.js": {
-      "sha256": "3e52dffb07ec2ffe2f09972284fd6bc541d6b225a9ca842d8319a53114f58521",
-      "size": 449793
+      "sha256": "ead35cbf408fe7b916304bea8969a19d8afb450ddb5b1cdafd011ff689ea98d1",
+      "size": 450635
     },
     "js/missions.js": {
       "sha256": "49aea5f722570c0fa75b29e3f835d83b8e6a6924f732ec1df8a0a6d6dd25b4fd",

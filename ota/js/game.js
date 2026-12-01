@@ -6786,6 +6786,27 @@
         spawnNPC,
         getSafeGroundForSpawn,
         getRoadCellAt,
+        getWaterProximity: (wx, wz, wy = 0) => {
+          let minD = 110;
+          if (isWaterAt(wx, wz)) {
+            minD = 0;
+          } else {
+            const rings = [6, 14, 25, 42, 65, 95];
+            const dirs = [[1,0],[-1,0],[0,1],[0,-1],[0.707,0.707],[-0.707,0.707],[0.707,-0.707],[-0.707,-0.707]];
+            for (let r = 0; r < rings.length && minD > rings[r]; r++) {
+              const rad = rings[r];
+              for (let d = 0; d < 8; d++) {
+                if (isWaterAt(wx + dirs[d][0] * rad, wz + dirs[d][1] * rad)) {
+                  minD = rad;
+                  break;
+                }
+              }
+            }
+          }
+          const hp = Math.max(0, 1.0 - minD / 105.0);
+          const altAtten = Math.max(0.15, 1.0 - Math.max(0, wy - 8) / 130.0);
+          return hp * hp * altAtten;
+        },
         applyEnv,
         roadCells,
         getGameMode: () => gameMode,
