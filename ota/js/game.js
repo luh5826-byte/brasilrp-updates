@@ -6166,6 +6166,7 @@
     };
   });
 
+  if (el('phCallHeli')) el('phCallHeli').onclick = () => deliverPhoneCar('helicopter', '🚁 Helicóptero ALH Dhruv');
   if (el('phCallMustang')) el('phCallMustang').onclick = () => deliverPhoneCar('ford_mustang_gtd', '🏎️ Ford Mustang GTD');
   if (el('phCallGt300')) el('phCallGt300').onclick = () => deliverPhoneCar('toyota_gr_supra_gt300', '🏁 Toyota GR Supra GT300');
   if (el('phCallLexus')) el('phCallLexus').onclick = () => deliverPhoneCar('lexus_lc_500_wald', '🏁 Lexus LC 500 Wald');

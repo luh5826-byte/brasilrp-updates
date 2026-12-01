@@ -787,12 +787,16 @@ html, body {
   gap: 6px;
   max-height: 46vh;
   overflow-y: auto;
-  padding-right: 2px;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  padding-right: 4px;
 }
 
 .phone-app {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 10px;
   padding: 8px 10px;
   border-radius: 13px;

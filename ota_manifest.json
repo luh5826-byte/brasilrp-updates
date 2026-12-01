@@ -1,8 +1,8 @@
 {
-  "otaVersion": 56,
+  "otaVersion": 57,
   "minApkCodeForOta": 42,
-  "changelog": "Controle do helicóptero restaurado, sem rádio no heli, heliporto 80m com física de escada por raycast",
-  "totalBytes": 78680287,
+  "changelog": "Habilitada rolagem touch na Garagem do iFruit e adicionado Helicóptero ALH Dhruv na lista",
+  "totalBytes": 78680698,
   "files": {
     "audio/heli_rotor.wav": {
       "sha256": "88b96c50ee34bb4c0b5acf07ebff24f77e5ca44a90c4276f9894197999b6fb15",
@@ -13,16 +13,16 @@
       "size": 930201
     },
     "index.html": {
-      "sha256": "4e14504a6cd67d06eed0c9dc1398372a78f6c16363db8d46bc9133bf76a4756d",
-      "size": 54512
+      "sha256": "323d81b3b5fc840635dded9b5a42f2a5ac15e5a207f591d7bd09ab5f9d2466d5",
+      "size": 54694
     },
     "js/audio_world.js": {
       "sha256": "70c4bb2161d6af89e82456fa6b59520704c47ad88045035df585f7437f461077",
       "size": 27922
     },
     "js/game.js": {
-      "sha256": "d9b65851e018f28dbbd2719868be4aae1e51efe4ee98e7b568567c52884e556e",
-      "size": 445533
+      "sha256": "9e0a0816bc34915076ed3076318ea000978edb0424299c330e710f7f18f3b5bb",
+      "size": 445652
     },
     "js/missions.js": {
       "sha256": "49aea5f722570c0fa75b29e3f835d83b8e6a6924f732ec1df8a0a6d6dd25b4fd",
@@ -81,8 +81,8 @@
       "size": 8761368
     },
     "style.css": {
-      "sha256": "47b4052ef7bd4e1d9de5e4fc932e703796e61a7edccc664df1e7ee99be947f6e",
-      "size": 43672
+      "sha256": "828d49853334aa39efd9580fdc10cd979f30acb14332de71a896fca958d143fa",
+      "size": 43782
     }
   },
   "deleted": [
