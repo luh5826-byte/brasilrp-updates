@@ -10174,16 +10174,16 @@
       let hardStop = false;
       let stoppedByLight = false;
 
-      // Só para no semáforo se estiver VERMELHO (passa normalmente no verde e amarelo)
+      // Só para no semáforo se estiver VERMELHO (em traffic_lights.json, axis='EW' aponta para vias NS e 'NS' para vias EW)
       for (const tl of trafficLights) {
         if (tl.state !== 'RED') continue;
-        const aligned = (tl.axis === 'NS') ? (Math.abs(fwdZ) > 0.42) : (Math.abs(fwdX) > 0.42);
+        const aligned = (tl.axis === 'EW') ? (Math.abs(fwdZ) > 0.42) : (Math.abs(fwdX) > 0.42);
         if (!aligned) continue;
         const cdx = tl.x - tc.pos.x;
         const cdz = tl.z - tc.pos.z;
         const proj = cdx * fwdX + cdz * fwdZ;
         const lat = Math.abs(-cdx * fwdZ + cdz * fwdX);
-        if (proj > 1.6 && proj < 22.0 && lat < 11.0 && Math.abs((tl.y || tc.pos.y) - tc.pos.y) < 4.5) {
+        if (proj > 2.2 && proj < 20.0 && lat < 9.5 && Math.abs((tl.y || tc.pos.y) - tc.pos.y) < 4.5) {
           shouldBrake = true;
           stoppedByLight = true;
           if (proj < 10.5) hardStop = true;

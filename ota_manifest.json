@@ -1,8 +1,8 @@
 {
-  "otaVersion": 78,
+  "otaVersion": 79,
   "minApkCodeForOta": 42,
-  "changelog": "Tráfego NPC circula por toda a cidade virando em cruzamentos reais e com raio ampliado (170m)",
-  "totalBytes": 55511725,
+  "changelog": "Corrigida inversão de eixo dos semáforos (para no vermelho, anda no verde) e liberados cruzamentos para circulação por toda a cidade",
+  "totalBytes": 55512151,
   "files": {
     "audio/heli_rotor.wav": {
       "sha256": "88b96c50ee34bb4c0b5acf07ebff24f77e5ca44a90c4276f9894197999b6fb15",
@@ -13,16 +13,16 @@
       "size": 930201
     },
     "index.html": {
-      "sha256": "25736bd1969429ab88e48e7a08309b5b1fb685b57848249bc30a23db44679d04",
-      "size": 64622
+      "sha256": "cd71ef6a120b5ebd365b60ceee1e1c7e4cb9a5f0f472ca23b1e361f55011d226",
+      "size": 65012
     },
     "js/audio_world.js": {
       "sha256": "3be383ea2562e09b04b7412712dded7a83227a598cb89570d84789525746f519",
       "size": 29000
     },
     "js/game.js": {
-      "sha256": "c39527c964a7aef13eca541309137b1e1cbc33f26d6076b38e87b7f19e4146b0",
-      "size": 458251
+      "sha256": "4b030e519926ba5ee5801ef1d6376812960687550f3b12786a285eab1da043d7",
+      "size": 458287
     },
     "js/missions.js": {
       "sha256": "49aea5f722570c0fa75b29e3f835d83b8e6a6924f732ec1df8a0a6d6dd25b4fd",
@@ -53,7 +53,7 @@
       "size": 2479542
     },
     "models/map/road_grid.bin": {
-      "sha256": "f51ef718b6a75054ff413de3d7afc3dd33fede5a7cfec7931669b0a7f24ba104",
+      "sha256": "da821324dd6c3da171838b11339a9eda0fc7f828af03cfee491506b3d61893aa",
       "size": 1048576
     },
     "models/props/mcdonalds_drivethru.glb": {
