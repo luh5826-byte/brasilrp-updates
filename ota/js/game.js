@@ -528,14 +528,12 @@
   }
 
   const WATER_Y = -0.50;
-  const waterMixers = [];
   let oceanReady = false;
-  let oceanWaveSurface = null;
-  let oceanBaseCoords = null;
+  let oceanWaveUniform = { value: 0 };
   let isCameraUnderwater = false;
 
   function getWaveHeightAt(x, z, timeSec) {
-    return WATER_Y + Math.sin(x * 0.032 + timeSec * 1.65) * 0.22 + Math.cos(z * 0.028 + timeSec * 1.35) * 0.18;
+    return WATER_Y + Math.sin(x * 0.038 + timeSec * 1.65) * 0.22 + Math.cos(z * 0.032 + timeSec * 1.35) * 0.18;
   }
 
   function isWaterAt(x, z) {
@@ -543,76 +541,96 @@
     return getGroundHeight(x, z) === null;
   }
 
-  function buildOceanFromGLB(waterScene) {
-    if (!waterScene || oceanReady) return;
+  function buildRealOceanFromColGrid() {
+    if (oceanReady || !colMeta || !colGrid) return;
     oceanReady = true;
-    const clips = (waterScene.userData && waterScene.userData._animations) ? waterScene.userData._animations : [];
-    // Fundo oceânico arenoso/azulado abaixo da água transparente para dar profundidade real
-    const deepBed = new THREE.Mesh(
-      new THREE.PlaneGeometry(5400, 5400),
-      new THREE.MeshBasicMaterial({ color: 0x06324d })
-    );
-    deepBed.rotation.x = -Math.PI * 0.5;
-    deepBed.position.set(-70, WATER_Y - 3.0, -613);
-    scene.add(deepBed);
 
-    waterScene.traverse((o) => {
-      if (!o.isMesh) return;
-      o.receiveShadow = true;
-      o.castShadow = false;
-      const mats = Array.isArray(o.material) ? o.material : [o.material];
-      mats.forEach((m) => {
-        if (!m) return;
-        m.color = new THREE.Color(0x1b9cd4);
-        m.normalMap = seaNormalTex;
-        m.normalScale = new THREE.Vector2(0.75, 0.75);
-        m.roughness = 0.04;
-        m.metalness = 0.14;
-        m.envMapIntensity = 2.75;
-        m.transparent = true;
-        m.opacity = 0.54;
-        m.depthWrite = false;
-        m.side = THREE.DoubleSide;
-      });
-    });
-
-    // Malha única contínua sem emendas retas/quadradas cobrindo toda a ilha, canais e mar ao redor
-    const oceanMesh = waterScene.clone(true);
-    oceanMesh.scale.set(2.5, 0.48, 5.2);
-    oceanMesh.position.set(-70, WATER_Y, -613);
-    scene.add(oceanMesh);
-    if (clips.length > 0) {
-      const mixer = new THREE.AnimationMixer(oceanMesh);
-      const act = mixer.clipAction(clips[0]);
-      act.setLoop(THREE.LoopRepeat, Infinity);
-      act.play();
-      waterMixers.push(mixer);
-    }
-
-    // Camada de ondas dinâmicas com reflexo de luz e movimento orgânico nas bordas da costa
-    const waveGeo = new THREE.PlaneGeometry(3400, 3400, 72, 72);
-    waveGeo.rotateX(-Math.PI * 0.5);
-    const posAttr = waveGeo.attributes.position;
-    oceanBaseCoords = new Float32Array(posAttr.count * 2);
-    for (let i = 0; i < posAttr.count; i++) {
-      oceanBaseCoords[i * 2] = posAttr.getX(i) - 70;
-      oceanBaseCoords[i * 2 + 1] = posAttr.getZ(i) - 613;
-    }
-    const waveSurfMat = new THREE.MeshStandardMaterial({
+    const oceanMat = new THREE.MeshStandardMaterial({
       map: seaTex,
       normalMap: seaNormalTex,
-      normalScale: new THREE.Vector2(0.9, 0.9),
-      color: 0x38bdf8,
-      roughness: 0.05,
-      metalness: 0.18,
-      envMapIntensity: 2.8,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      color: 0x0d709e,
+      roughness: 0.07,
+      metalness: 0.32,
+      envMapIntensity: 2.45,
       transparent: true,
-      opacity: 0.34,
-      depthWrite: false
+      opacity: 0.84,
+      side: THREE.DoubleSide
     });
-    oceanWaveSurface = new THREE.Mesh(waveGeo, waveSurfMat);
-    oceanWaveSurface.position.set(-70, WATER_Y + 0.04, -613);
-    scene.add(oceanWaveSurface);
+    oceanMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uWaveTime = oceanWaveUniform;
+      shader.vertexShader = 'uniform float uWaveTime;\n' + shader.vertexShader;
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+         vec4 wp = modelMatrix * vec4(transformed, 1.0);
+         transformed.y += sin(wp.x * 0.038 + uWaveTime * 1.65) * 0.22 + cos(wp.z * 0.032 + uWaveTime * 1.35) * 0.18;`
+      );
+    };
+
+    // 1. Malha de água exata apenas sobre células vazias (-32768) do mapa (nunca cobre ruas/túneis!)
+    const W = colMeta.W, H = colMeta.H, step = colMeta.step;
+    const S = 4; // blocos de 6m x 6m
+    const positions = [];
+    const normals = [];
+    const uvs = [];
+    const indices = [];
+    let vCount = 0;
+
+    for (let gz = 0; gz < H - S; gz += S) {
+      for (let gx = 0; gx < W - S; gx += S) {
+        let voidCnt = 0;
+        for (let dz = 0; dz < S; dz++) {
+          const row = (gz + dz) * W + gx;
+          for (let dx = 0; dx < S; dx++) {
+            if (colGrid[row + dx] === -32768) voidCnt++;
+          }
+        }
+        // Só coloca água se todo o bloco (16/16) for vazio sem chão/estrada
+        if (voidCnt < S * S) continue;
+
+        const x0 = colMeta.minX + gx * step;
+        const x1 = x0 + S * step;
+        const z0 = -(colMeta.minY + gz * step);
+        const z1 = z0 - S * step;
+
+        positions.push(x0, WATER_Y, z0,  x1, WATER_Y, z0,  x1, WATER_Y, z1,  x0, WATER_Y, z1);
+        normals.push(0, 1, 0,  0, 1, 0,  0, 1, 0,  0, 1, 0);
+        uvs.push(x0 * 0.015, z0 * 0.015,  x1 * 0.015, z0 * 0.015,  x1 * 0.015, z1 * 0.015,  x0 * 0.015, z1 * 0.015);
+        indices.push(vCount, vCount + 1, vCount + 2,  vCount, vCount + 2, vCount + 3);
+        vCount += 4;
+      }
+    }
+
+    if (vCount > 0) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      const innerOcean = new THREE.Mesh(geo, oceanMat);
+      innerOcean.receiveShadow = true;
+      scene.add(innerOcean);
+    }
+
+    // 2. Anel oceânico externo ao redor dos limites da ilha até o horizonte (subdividido para ondas reais)
+    const minX = colMeta.minX, maxX = colMeta.minX + W * step;
+    const minZ = -(colMeta.minY + H * step), maxZ = -colMeta.minY;
+    const pad = 2200;
+    const outerStrips = [
+      { x: (minX + maxX) * 0.5, z: minZ - pad * 0.5, w: (maxX - minX) + pad * 2, d: pad },
+      { x: (minX + maxX) * 0.5, z: maxZ + pad * 0.5, w: (maxX - minX) + pad * 2, d: pad },
+      { x: minX - pad * 0.5, z: (minZ + maxZ) * 0.5, w: pad, d: maxZ - minZ },
+      { x: maxX + pad * 0.5, z: (minZ + maxZ) * 0.5, w: pad, d: maxZ - minZ }
+    ];
+    for (const st of outerStrips) {
+      const og = new THREE.PlaneGeometry(st.w, st.d, 36, 36);
+      og.rotateX(-Math.PI * 0.5);
+      const om = new THREE.Mesh(og, oceanMat);
+      om.position.set(st.x, WATER_Y, st.z);
+      om.receiveShadow = true;
+      scene.add(om);
+    }
   }
   // Textura procedural realista de mar (azul oceano + cristas de ondas + espuma sutil)
   const seaTex = (function buildSeaTexture() {
@@ -6445,7 +6463,7 @@
       ui.loadStatus.textContent = 'Carregando Veículos, Personagens e Tráfego...';
       ui.loadFill.style.width = '45%';
 
-      const [coolManScene, npcJobScene, npcDoaScene, trafficPackScene, saveiroBrasilScene, mustangScene, lexusScene, gt300Scene, golScene, heliScene, waterWaveScene, swatGuardScene, policeSetScene, atmScene, jobScene] = await Promise.all([
+      const [coolManScene, npcJobScene, npcDoaScene, trafficPackScene, saveiroBrasilScene, mustangScene, lexusScene, gt300Scene, golScene, heliScene, swatGuardScene, policeSetScene, atmScene, jobScene] = await Promise.all([
         loadGLB('models/chars/cool_man.glb'),
         loadGLB('models/chars/npc_outer_plane.glb'),
         loadGLB('models/chars/doa_npc_fighter.glb'),
@@ -6456,13 +6474,12 @@
         loadGLB('models/vehicles/toyota_gr_supra_gt300.glb'),
         loadGLB('models/vehicles/car_gol.glb'),
         loadGLB('models/vehicles/helicopter.glb'),
-        loadGLB('models/props/water_wave_for_ar.glb'),
         loadGLB('models/chars/special_force_swat_police.glb'),
         loadGLB('models/props/set_policia.glb'),
         loadGLB('models/props/prop_atm.glb'),
         loadGLB('models/props/prop_job.glb')
       ]);
-      buildOceanFromGLB(waterWaveScene);
+      buildRealOceanFromColGrid();
 
       const carKeep = new Set(['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR', 'DoorL', 'DoorR', 'SteeringWheel', 'LightBlue', 'LightRed', 'HeadL', 'HeadR', 'TailL', 'TailR']);
       // Separa portas articuladas (DoorL e DoorR) no Mustang e Gol antes de otimizar draw calls!
@@ -7261,19 +7278,7 @@
     seaTex.offset.y = (timeSec * 0.019) % 1;
     seaNormalTex.offset.x = (timeSec * -0.042) % 1;
     seaNormalTex.offset.y = (timeSec * 0.031) % 1;
-    for (let i = 0; i < waterMixers.length; i++) {
-      waterMixers[i].update(dt * 0.85);
-    }
-    if (oceanWaveSurface && oceanBaseCoords) {
-      const posAttr = oceanWaveSurface.geometry.attributes.position;
-      for (let i = 0; i < posAttr.count; i++) {
-        const wx = oceanBaseCoords[i * 2];
-        const wz = oceanBaseCoords[i * 2 + 1];
-        const wy = Math.sin(wx * 0.032 + timeSec * 1.65) * 0.22 + Math.cos(wz * 0.028 + timeSec * 1.35) * 0.18;
-        posAttr.setY(i, wy);
-      }
-      posAttr.needsUpdate = true;
-    }
+    oceanWaveUniform.value = timeSec;
     for (const sm of seaMeshes) {
       sm.mesh.position.y = WATER_Y + Math.sin(timeSec * 1.4) * 0.10;
     }

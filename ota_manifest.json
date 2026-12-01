@@ -1,8 +1,8 @@
 {
-  "otaVersion": 68,
+  "otaVersion": 69,
   "minApkCodeForOta": 42,
-  "changelog": "Removido o heliporto adicionado e seu GLB (mantido helicóptero via iFruit e prédios nativos com H)",
-  "totalBytes": 56933108,
+  "changelog": "Água realista gerada exclusivamente fora das estradas (colGrid) com shader de ondas 3D na GPU, sem azul chapado e sem carros embaixo d'água",
+  "totalBytes": 55678689,
   "files": {
     "audio/heli_rotor.wav": {
       "sha256": "88b96c50ee34bb4c0b5acf07ebff24f77e5ca44a90c4276f9894197999b6fb15",
@@ -17,16 +17,16 @@
       "size": 930201
     },
     "index.html": {
-      "sha256": "ac4eadd0e4c66a67d92af60c0c292a793b2e5b8710adc59aa650e71bd4c9ed4c",
-      "size": 61016
+      "sha256": "2e13fcabe89447d4eb74fbcddb192dd63b5dad4714a428a16893c4c720ed778c",
+      "size": 61411
     },
     "js/audio_world.js": {
       "sha256": "f5c37d8a0fdeec76b9f86d8d7f5b45c69b4402420145990f251b2408011fa9cc",
       "size": 30451
     },
     "js/game.js": {
-      "sha256": "7c001f675338098ad3c6b060d6b8bfee472d69eaa9efa199c6b8c64d2be7bf07",
-      "size": 449581
+      "sha256": "cd6db3560e41edca1b154529184e8bd2b18a9a8fed3d8121cd47cf05a6482dcf",
+      "size": 449955
     },
     "js/missions.js": {
       "sha256": "49aea5f722570c0fa75b29e3f835d83b8e6a6924f732ec1df8a0a6d6dd25b4fd",
@@ -67,10 +67,6 @@
     "models/props/set_policia.glb": {
       "sha256": "5c11a7d49558db97d845fed5efec403fdc14b9a23cdd59cae9a8b9da3433b7e1",
       "size": 2276464
-    },
-    "models/props/water_wave_for_ar.glb": {
-      "sha256": "8904a70f5d000c028c76ce00e27e88615b183ed1199ed938d933ddab890fd237",
-      "size": 1255188
     },
     "models/vehicles/helicopter.glb": {
       "sha256": "42e95e666cd79fd534405695cd69724ddd264529cb27e5cba06ef4d0ff6e8fff",
