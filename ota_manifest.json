@@ -1,8 +1,8 @@
 {
-  "otaVersion": 54,
+  "otaVersion": 55,
   "minApkCodeForOta": 42,
-  "changelog": "Correções: rodas/hélices ao sair, heliporto maior, giro por toque no voo, câmera interior do heli e rádios musicais 24h",
-  "totalBytes": 78679894,
+  "changelog": "Piloto alinhado exatamente no banco do cockpit do helicóptero + câmera interior e HUD de altitude",
+  "totalBytes": 78679944,
   "files": {
     "audio/heli_rotor.wav": {
       "sha256": "88b96c50ee34bb4c0b5acf07ebff24f77e5ca44a90c4276f9894197999b6fb15",
@@ -21,8 +21,8 @@
       "size": 27922
     },
     "js/game.js": {
-      "sha256": "1d35d3419cace753a6b6e7c1a9bc6e1c4edb73f2114d0c08fa3de574c3138fcc",
-      "size": 445080
+      "sha256": "9ea00fcdada1b4d176fac4684f57840d55504f8f0f3f372510903ce6d5ce3dc3",
+      "size": 445117
     },
     "js/missions.js": {
       "sha256": "49aea5f722570c0fa75b29e3f835d83b8e6a6924f732ec1df8a0a6d6dd25b4fd",
@@ -81,8 +81,8 @@
       "size": 8761368
     },
     "style.css": {
-      "sha256": "33937de94e24ee2cee216063871dc36af21e46151cf93ab77803a670138fe26d",
-      "size": 43659
+      "sha256": "47b4052ef7bd4e1d9de5e4fc932e703796e61a7edccc664df1e7ee99be947f6e",
+      "size": 43672
     }
   },
   "deleted": [

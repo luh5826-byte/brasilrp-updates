@@ -1759,7 +1759,7 @@ body.gamepad-mode .weapon-phone-col {
 }
 .heli-alt-badge {
   position: fixed;
-  top: max(14px, env(safe-area-inset-top));
+  top: max(68px, calc(env(safe-area-inset-top) + 56px));
   left: 50%;
   transform: translateX(-50%);
   padding: 5px 12px;

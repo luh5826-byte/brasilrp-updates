@@ -3150,13 +3150,12 @@
       obj.material = Array.isArray(obj.material) ? newMats : newMats[0];
     });
 
-    // Posição real dos assentos dianteiros dentro da cabine do ALH Dhruv
-    const sz2 = new THREE.Vector3();
-    box2.getSize(sz2);
+    // Posição exata dos assentos dianteiros (seat_151 / seat.001_152) dentro da cabine do ALH Dhruv:
+    // Base do banco em y=0.955, encosto até y=1.68, centro Z=3.78; player.mesh tem quadril a ~0.50m acima da origem
     const seatOffset = {
-      x: 0.40,
-      y: Math.max(0.55, sz2.y * 0.27),
-      z: Math.max(1.25, sz2.z * 0.16)
+      x: 0.44,
+      y: 0.55,
+      z: 3.76
     };
 
     wrapper.add(chassis);
@@ -4032,8 +4031,8 @@
     const dz = base.z;
     if (car.isHelicopter) {
       return [
-        { id: 'driver', label: 'Piloto', x: dx, y: dy, z: dz, standX: dx + 1.65, standZ: dz - 0.1, doorSide: 1 },
-        { id: 'front_pass', label: 'Copiloto', x: -dx, y: dy, z: dz, standX: -dx - 1.65, standZ: dz - 0.1, doorSide: -1 }
+        { id: 'driver', label: 'Piloto', x: dx, y: dy, z: dz, standX: dx + 1.55, standZ: dz - 0.15, doorSide: 1 },
+        { id: 'front_pass', label: 'Copiloto', x: -0.38, y: dy, z: dz, standX: -1.95, standZ: dz - 0.15, doorSide: -1 }
       ];
     }
     const sideSign = dx >= 0 ? 1 : -1;
@@ -10210,8 +10209,8 @@
     if (player.inCar && player.firstPersonCar) {
       const car = player.inCar;
       if (car.isHelicopter) {
-        const seat = (car.parts && car.parts.driverSeatOffset) ? car.parts.driverSeatOffset : { x: 0.40, y: 0.90, z: 1.85 };
-        const localEye = new THREE.Vector3(seat.x, seat.y + 0.56, seat.z + 0.65).applyEuler(car.mesh.rotation).add(car.pos);
+        const seat = (car.parts && car.parts.driverSeatOffset) ? car.parts.driverSeatOffset : { x: 0.44, y: 0.55, z: 3.76 };
+        const localEye = new THREE.Vector3(seat.x, seat.y + 0.98, seat.z + 0.26).applyEuler(car.mesh.rotation).add(car.pos);
         const totalYaw = car.yaw + input.interiorYaw;
         const cosP = Math.cos(input.interiorPitch);
         const lookDir = new THREE.Vector3(
