@@ -1,8 +1,8 @@
 {
-  "otaVersion": 77,
+  "otaVersion": 78,
   "minApkCodeForOta": 42,
-  "changelog": "Tráfego NPC buzina se entrar na frente, só para no semáforo vermelho e permanece sempre em movimento",
-  "totalBytes": 55510696,
+  "changelog": "Tráfego NPC circula por toda a cidade virando em cruzamentos reais e com raio ampliado (170m)",
+  "totalBytes": 55511725,
   "files": {
     "audio/heli_rotor.wav": {
       "sha256": "88b96c50ee34bb4c0b5acf07ebff24f77e5ca44a90c4276f9894197999b6fb15",
@@ -13,16 +13,16 @@
       "size": 930201
     },
     "index.html": {
-      "sha256": "7f5e63ad6f26832e9d909c640b04965906bebc5fe2732254391082d6ae97a594",
-      "size": 64274
+      "sha256": "25736bd1969429ab88e48e7a08309b5b1fb685b57848249bc30a23db44679d04",
+      "size": 64622
     },
     "js/audio_world.js": {
       "sha256": "3be383ea2562e09b04b7412712dded7a83227a598cb89570d84789525746f519",
       "size": 29000
     },
     "js/game.js": {
-      "sha256": "fbc93942d7d7e4b39876df706d1a260075a766e5d445a0e0e0815664c6cd3601",
-      "size": 457570
+      "sha256": "c39527c964a7aef13eca541309137b1e1cbc33f26d6076b38e87b7f19e4146b0",
+      "size": 458251
     },
     "js/missions.js": {
       "sha256": "49aea5f722570c0fa75b29e3f835d83b8e6a6924f732ec1df8a0a6d6dd25b4fd",

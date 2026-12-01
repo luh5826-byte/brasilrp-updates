@@ -10020,11 +10020,11 @@
 
     for (const tc of trafficCars) {
       const distP = Math.hypot(tc.pos.x - pFocus.x, tc.pos.z - pFocus.z);
-      tc.mesh.visible = distP < 115;
+      tc.mesh.visible = distP < 170;
 
-      // Recicla se foi muito longe ou saiu dos limites da cidade
-      if (distP > 125 || isOutsideIsland(tc.pos.x, tc.pos.z)) {
-        const sp = pickTrafficSpawnNear(pFocus.x, pFocus.z, 42, 105);
+      // Recicla apenas quando bem longe para circular por toda a cidade
+      if (distP > 190 || isOutsideIsland(tc.pos.x, tc.pos.z)) {
+        const sp = pickTrafficSpawnNear(pFocus.x, pFocus.z, 45, 165);
         if (sp) {
           tc.pos.set(sp.x, sp.y, sp.z);
           tc.gx = sp.gx; tc.gy = sp.gy;
@@ -10273,16 +10273,29 @@
         const left = (tc.dirIdx + 6) % 8;
 
         const chooseNextDir = (requireCore) => {
-          // Regra estrita: SEMPRE seguir em frente enquanto houver faixa livre à frente!
-          if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, straight, stepCells, requireCore)) {
+          const canS = canStepTraffic(tc.gx, tc.gy, tc.pos.y, straight, stepCells, requireCore);
+          // Só permite virar no cruzamento real (rua transversal com >= 9 células ~15m livres!) após rodar reto
+          const crossCheck = stepCells * 3;
+          if (canS) {
+            tc.straightSteps = (tc.straightSteps || 0) + 1;
+            if (tc.straightSteps >= 5) {
+              const crossDirs = [];
+              if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, right, crossCheck, requireCore)) crossDirs.push(right);
+              if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, left, crossCheck, requireCore)) crossDirs.push(left);
+              if (crossDirs.length > 0 && Math.random() < 0.32) {
+                tc.straightSteps = 0;
+                return crossDirs[Math.floor(Math.random() * crossDirs.length)];
+              }
+            }
             return straight;
           }
-          // Só vira quando a rua à frente realmente termina ou faz curva, exigindo pista longa (>= 2 passos) na nova direção
+          // Quando a rua à frente termina ou curva, exige pista longa (>= 2 passos) na nova direção
+          tc.straightSteps = 0;
           const longTurn = stepCells * 2;
           const sharp = [];
           if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, right, longTurn, requireCore)) sharp.push(right);
           if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, left, longTurn, requireCore)) sharp.push(left);
-          if (sharp.length > 0) return sharp[0]; // prioriza curva à direita (mão direita)
+          if (sharp.length > 0) return sharp[Math.floor(Math.random() * sharp.length)];
           const soft = [];
           if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, diagR, stepCells, requireCore)) soft.push(diagR);
           if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, diagL, stepCells, requireCore)) soft.push(diagL);
