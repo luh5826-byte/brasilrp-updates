@@ -3744,6 +3744,13 @@
         wheelGroups.push(pivot);
       });
 
+      // Garante que a base exata dos pneus fique apoiada em y = 0 no wrapper (zero afundamento!)
+      wrapper.updateMatrixWorld(true);
+      const finalWBox = new THREE.Box3().setFromObject(wrapper);
+      if (isFinite(finalWBox.min.y) && Math.abs(finalWBox.min.y) > 0.004) {
+        wrapper.children.forEach((ch) => { ch.position.y -= finalWBox.min.y; });
+      }
+
       list.push({
         name: vn.name,
         mesh: wrapper,
@@ -10116,8 +10123,8 @@
         tc.physVelY = (tc.physVelY || 0) - 22 * dt;
         tc.pos.y += tc.physVelY * dt;
         const kGy = getWalkableGround(tc.pos.x, tc.pos.z, tc.pos.y, 1.65);
-        if (kGy !== null && tc.pos.y <= kGy + 0.08) {
-          tc.pos.y = kGy;
+        if (kGy !== null && tc.pos.y <= kGy + 0.14) {
+          tc.pos.y = kGy + 0.08;
           if (tc.physVelY < -2.5) tc.impactPitch = (tc.impactPitch || 0) + 0.08;
           tc.physVelY = 0;
         } else if (tc.pos.y < -35) {
@@ -10352,7 +10359,7 @@
       }
       const gy = getTrafficGroundY(tc.pos.x, tc.pos.z, tc.pos.y);
       if (gy !== null) {
-        tc.pos.y += (gy - tc.pos.y) * Math.min(1, dt * 14);
+        tc.pos.y += ((gy + 0.08) - tc.pos.y) * Math.min(1, dt * 14);
       }
 
       const segDx = tc.segEndX - tc.segStartX;
