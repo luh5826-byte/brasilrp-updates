@@ -1,24 +1,28 @@
 {
-  "otaVersion": 52,
+  "otaVersion": 53,
   "minApkCodeForOta": 42,
-  "changelog": "Corrigido esterçamento dos veículos com pivô natural no eixo traseiro (frente vira primeiro)",
-  "totalBytes": 31014768,
+  "changelog": "Heliporto no topo do edifício + Helicóptero ALH Dhruv com física real de voo, som de rotor e vidros transparentes",
+  "totalBytes": 78678440,
   "files": {
+    "audio/heli_rotor.wav": {
+      "sha256": "88b96c50ee34bb4c0b5acf07ebff24f77e5ca44a90c4276f9894197999b6fb15",
+      "size": 88244
+    },
     "images/minimap_real.jpg": {
       "sha256": "99ee7abbfe53ce9612921418b285d22d4a7dc0d2bd6d204c434ca3c89908804b",
       "size": 930201
     },
     "index.html": {
-      "sha256": "d234edd46dda60dbfc71cc671a19bc06baa1d88796818d3388f1019e478ab45e",
-      "size": 52989
+      "sha256": "4e14504a6cd67d06eed0c9dc1398372a78f6c16363db8d46bc9133bf76a4756d",
+      "size": 54512
     },
     "js/audio_world.js": {
-      "sha256": "35bfde4fffd2d3cda329209b22cd18086d7909d076389f8ac4cbf13931f7ea33",
-      "size": 25574
+      "sha256": "70c4bb2161d6af89e82456fa6b59520704c47ad88045035df585f7437f461077",
+      "size": 27922
     },
     "js/game.js": {
-      "sha256": "7bc51dcc9fd5d44b349d9ee2beffa9f98896758eba9f987c86102d480f38e8f0",
-      "size": 424785
+      "sha256": "6a7aee6fb3b6b550d32c38755bd7993bf4ac970f2ea8487ab5d5f837571cfc1b",
+      "size": 443699
     },
     "js/missions.js": {
       "sha256": "49aea5f722570c0fa75b29e3f835d83b8e6a6924f732ec1df8a0a6d6dd25b4fd",
@@ -52,6 +56,10 @@
       "sha256": "da821324dd6c3da171838b11339a9eda0fc7f828af03cfee491506b3d61893aa",
       "size": 1048576
     },
+    "models/props/heliport_helipad_air_base_helicopter.glb": {
+      "sha256": "16cf59878879357b386b9c74351cae7388b940be9be4a1917c4468fc98e07f9e",
+      "size": 23192732
+    },
     "models/props/mcdonalds_drivethru.glb": {
       "sha256": "a4fc79a7e6a74a4f42192fca4d855e642a777f04696b909578a04b3b6e61c8ab",
       "size": 1223680
@@ -59,6 +67,10 @@
     "models/props/set_policia.glb": {
       "sha256": "5c11a7d49558db97d845fed5efec403fdc14b9a23cdd59cae9a8b9da3433b7e1",
       "size": 2276464
+    },
+    "models/vehicles/helicopter.glb": {
+      "sha256": "42e95e666cd79fd534405695cd69724ddd264529cb27e5cba06ef4d0ff6e8fff",
+      "size": 24358712
     },
     "models/vehicles/saveiro_brasil.glb": {
       "sha256": "08efb607a12a9ff425ca8548bd2653c3542e54418c9236363939116a87ed6426",
@@ -69,8 +81,8 @@
       "size": 8761368
     },
     "style.css": {
-      "sha256": "ea005faa403dbac9e6468ba9383cfa5c38f55a63fcc867805ff93768d05bc2e3",
-      "size": 42460
+      "sha256": "33937de94e24ee2cee216063871dc36af21e46151cf93ab77803a670138fe26d",
+      "size": 43659
     }
   },
   "deleted": [

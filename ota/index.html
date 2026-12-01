@@ -549,6 +549,29 @@
         <button id="btnGas" class="pedal gas">ACELERAR</button>
       </div>
     </div>
+
+    <!-- Controles de Voo do Helicóptero (Cíclico + Coletivo + Pedais de Cauda) -->
+    <div id="heliControls" class="controls-layer hidden">
+      <div id="heliTelemetryBadge" class="heli-alt-badge">🚁 ALT 0m • RPM 0%</div>
+      <div class="heli-cyclic-pad">
+        <button id="btnHeliFwd" class="steer-btn h-up">▲</button>
+        <button id="btnHeliLeft" class="steer-btn h-left">◄</button>
+        <button id="btnHeliRight" class="steer-btn h-right">►</button>
+        <button id="btnHeliBack" class="steer-btn h-down">▼</button>
+      </div>
+      <div class="car-quick-bar">
+        <button id="btnHeliLights" class="mini-pill">💡 LUZES</button>
+        <button id="btnHeliCam" class="mini-pill">📷 INTERIOR</button>
+        <button id="btnHeliHover" class="mini-pill">⚖️ PAIRAR</button>
+      </div>
+      <div class="drive-pad heli-drive-pad">
+        <button id="btnHeliYawL" class="act-btn">⟲<span>ESQ</span></button>
+        <button id="btnHeliYawR" class="act-btn">⟳<span>DIR</span></button>
+        <button id="btnHeliDown" class="pedal brake">▼ DESCER</button>
+        <button id="btnHeliUp" class="pedal gas">▲ SUBIR</button>
+        <button id="btnExitHeli" class="act-btn exit" style="grid-column: span 2; width: 100%; height: 42px;">🚶<span>SAIR</span></button>
+      </div>
+    </div>
   </div>
 
   <!-- SMARTPHONE iFRUIT BRASIL RP (DESIGN MODERNO ESTILO iOS / GTA VI) -->
@@ -666,6 +689,7 @@
           <button class="phone-app" id="phGoMcDrive"><span class="ico">🚗</span><div><b>McDonald's Drive-Thru</b><small>Atendimento rápido no carro</small></div></button>
           <button class="phone-app" id="phGpsStadium"><span class="ico">🏟️</span><div><b>Estádio Memorial</b><small>Staunton Island Norte</small></div></button>
           <button class="phone-app" id="phGpsAirport"><span class="ico">✈️</span><div><b>Aeroporto Internacional</b><small>Shoreside Vale</small></div></button>
+          <button class="phone-app" id="phGpsHeliport"><span class="ico">🚁</span><div><b>Heliporto Central</b><small>Topo do Edifício • Elevador de Acesso</small></div></button>
         </div>
       </div>
 

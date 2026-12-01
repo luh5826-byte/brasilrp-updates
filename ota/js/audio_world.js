@@ -50,10 +50,14 @@
     v8Buffers: [null, null, null, null, null],
     shiftPop: null,
     tireScreech: null,
+    heliBuffer: null,
     v8Sources: [],
     v8Gains: [],
     screechSrc: null,
     screechGain: null,
+    heliSrc: null,
+    heliGain: null,
+    heliFilter: null,
     prevGear: 0
   };
 
@@ -67,7 +71,8 @@
       'audio/v8_muscle_3.wav',
       'audio/v8_muscle_4.wav',
       'audio/shift_pop.wav',
-      'audio/tire_screech.wav'
+      'audio/tire_screech.wav',
+      'audio/heli_rotor.wav'
     ];
     Promise.all(files.map((url) =>
       fetch(url)
@@ -78,6 +83,7 @@
       for (let i = 0; i < 5; i++) apexBank.v8Buffers[i] = bufs[i];
       apexBank.shiftPop = bufs[5];
       apexBank.tireScreech = bufs[6];
+      apexBank.heliBuffer = bufs[7];
       apexBank.loaded = true;
       startApexV8Loops();
     }).catch(() => { apexBank.loading = false; });
@@ -110,6 +116,23 @@
       sSrc.start();
       apexBank.screechSrc = sSrc;
       apexBank.screechGain = sGain;
+    }
+    if (apexBank.heliBuffer && !apexBank.heliSrc) {
+      const hSrc = ctx.createBufferSource();
+      hSrc.buffer = apexBank.heliBuffer;
+      hSrc.loop = true;
+      const hFilt = ctx.createBiquadFilter();
+      hFilt.type = 'lowpass';
+      hFilt.frequency.value = 1800;
+      const hGain = ctx.createGain();
+      hGain.gain.value = 0.0;
+      hSrc.connect(hFilt);
+      hFilt.connect(hGain);
+      hGain.connect(masterGain);
+      hSrc.start();
+      apexBank.heliSrc = hSrc;
+      apexBank.heliFilter = hFilt;
+      apexBank.heliGain = hGain;
     }
   }
 
@@ -540,6 +563,7 @@
       engGain.gain.setTargetAtTime(0, now, 0.08);
       tireGain.gain.setTargetAtTime(0, now, 0.08);
       if (apexBank.screechGain) apexBank.screechGain.gain.setTargetAtTime(0, now, 0.06);
+      if (apexBank.heliGain) apexBank.heliGain.gain.setTargetAtTime(0, now, 0.06);
       trafficGain.gain.setTargetAtTime(0, now, 0.1);
       setHornHeld(false);
       return;
@@ -611,8 +635,9 @@
       wasGrounded = true;
     }
 
-    // 3. Motor realista + Marchas + Chiado de pneu/freio/burnout (inclui V8 Muscle oficial do Apex Circuit para o Lexus!)
-    if (playing && inCar && !p.inCar.broken) {
+    // 3. Motor realista + Marchas + Chiado de pneu/freio/burnout + Som real de Helicóptero
+    const activeHeli = (playing && inCar && p.inCar.isHelicopter && !p.inCar.broken) ? p.inCar : null;
+    if (playing && inCar && !p.inCar.broken && !p.inCar.isHelicopter) {
       const car = p.inCar;
       const spd = Math.abs(car.speed || 0); // m/s
       const isBurnout = Boolean(car.burnoutActive);
@@ -694,6 +719,38 @@
       tireGain.gain.setTargetAtTime(0.0, now, 0.06);
       prevCarSpeed = 0;
       apexBank.prevGear = 0;
+    }
+
+    // 3b. Som espacial realista do rotor e turbina do Helicóptero (dentro ou perto dele)
+    let heliRef = activeHeli;
+    let heliDist = 0;
+    if (!heliRef && playing && Array.isArray(b.vehicles)) {
+      for (let i = 0; i < b.vehicles.length; i++) {
+        const vh = b.vehicles[i];
+        if (vh && vh.isHelicopter && !vh.broken && (vh.rotorRpm || 0) > 0.02) {
+          const d = Math.hypot(vh.pos.x - px, vh.pos.y - p.pos.y, vh.pos.z - pz);
+          if (d < 90 && (!heliRef || d < heliDist)) {
+            heliRef = vh;
+            heliDist = d;
+          }
+        }
+      }
+    }
+    if (heliRef && (heliRef.rotorRpm || 0) > 0.02) {
+      ensureApexAudioLoaded();
+      if (apexBank.loaded && apexBank.heliGain && apexBank.heliSrc) {
+        const rpm = Math.max(0, Math.min(1.25, heliRef.rotorRpm || 0));
+        const load = Math.max(0, Math.min(1.0, heliRef.collectiveLoad || 0));
+        const prox = activeHeli ? 1.0 : Math.max(0, 1.0 - heliDist / 90);
+        const vol = (0.08 + rpm * 0.44 + load * 0.12) * (prox * prox);
+        apexBank.heliGain.gain.setTargetAtTime(vol, now, 0.06);
+        apexBank.heliSrc.playbackRate.setTargetAtTime(0.32 + rpm * 0.78 + load * 0.10, now, 0.06);
+        if (apexBank.heliFilter) {
+          apexBank.heliFilter.frequency.setTargetAtTime(420 + rpm * 2200 + load * 600, now, 0.08);
+        }
+      }
+    } else if (apexBank.heliGain) {
+      apexBank.heliGain.gain.setTargetAtTime(0.0, now, 0.08);
     }
 
     // 4. Som espacial de carros de tráfego passando por perto

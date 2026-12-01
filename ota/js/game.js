@@ -353,6 +353,8 @@
     toastBox: el('toastBox'),
     footControls: el('footControls'),
     carControls: el('carControls'),
+    heliControls: el('heliControls'),
+    heliTelemetryBadge: el('heliTelemetryBadge'),
     btnEnterCar: el('btnEnterCar'),
     btnInteract: el('btnInteract'),
     btnSprint: el('btnSprint'),
@@ -1764,7 +1766,12 @@
     return colGrid[iy * colMeta.W + ix];
   }
 
+  const HELIPORT_PAD = { x: -105.0, z: -203.75, baseY: 77.52, deckY: 79.05, radius: 10.6, ready: false };
+
   function getGroundHeight(x, z) {
+    if (HELIPORT_PAD.ready && Math.hypot(x - HELIPORT_PAD.x, z - HELIPORT_PAD.z) <= HELIPORT_PAD.radius) {
+      return HELIPORT_PAD.deckY;
+    }
     if (!colMeta || !colGrid) return null;
     const by = -z;
     const ix = Math.floor((x - colMeta.minX) / colMeta.step);
@@ -2009,6 +2016,11 @@
   }
 
   function getWalkableGround(x, z, curY, maxStep = 1.25) {
+    if (HELIPORT_PAD.ready && Math.hypot(x - HELIPORT_PAD.x, z - HELIPORT_PAD.z) <= HELIPORT_PAD.radius) {
+      if (curY >= HELIPORT_PAD.baseY - 1.5 && HELIPORT_PAD.deckY - curY <= Math.max(maxStep, 2.2)) {
+        return HELIPORT_PAD.deckY;
+      }
+    }
     if (!colMeta || !colGrid) return null;
     const fx = (x - colMeta.minX) / colMeta.step - 0.5;
     const fy = (-z - colMeta.minY) / colMeta.step - 0.5;
@@ -3089,13 +3101,147 @@
     return wrapper;
   }
 
+  function normalizeHelicopterScene(root, targetLen = 11.5) {
+    const wrapper = new THREE.Group();
+    const chassis = new THREE.Group();
+    chassis.name = 'Chassis';
+    const box = new THREE.Box3().setFromObject(root);
+    const sz = new THREE.Vector3();
+    box.getSize(sz);
+    const maxHoriz = Math.max(sz.x, sz.z, 0.001);
+    const s = targetLen / maxHoriz;
+    root.scale.multiplyScalar(s);
+    root.updateMatrixWorld(true);
+    const box2 = new THREE.Box3().setFromObject(root);
+    const center = new THREE.Vector3();
+    box2.getCenter(center);
+    root.position.x -= center.x;
+    root.position.z -= center.z;
+    root.position.y -= box2.min.y;
+    chassis.add(root);
+    chassis.updateMatrixWorld(true);
+
+    // Converte vidros do cockpit em vidro transparente realista para ver os tripulantes lá dentro
+    const glassMatCache = new Map();
+    root.traverse((obj) => {
+      if (!obj.isMesh) return;
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      const newMats = mats.map((m) => {
+        if (!m) return m;
+        const mName = (m.name || '').toLowerCase();
+        if (/glass|vidro|canopy|windshield|window/.test(mName)) {
+          if (glassMatCache.has(m)) return glassMatCache.get(m);
+          const gm = new THREE.MeshStandardMaterial({
+            name: m.name || 'heli_glass',
+            color: 0x99d6ff,
+            transparent: true,
+            opacity: 0.24,
+            roughness: 0.06,
+            metalness: 0.16,
+            depthWrite: false,
+            side: THREE.DoubleSide
+          });
+          glassMatCache.set(m, gm);
+          return gm;
+        }
+        return m;
+      });
+      obj.material = Array.isArray(obj.material) ? newMats : newMats[0];
+    });
+
+    // Calcula posição real dos assentos da cabine dentro do chassi normalizado
+    let seatOffset = { x: 0.42, y: 0.88, z: 1.85 };
+    const cockpitNode = root.getObjectByName('cockpit_85') || root.getObjectByName('seat_151');
+    if (cockpitNode) {
+      const cBox = new THREE.Box3().setFromObject(cockpitNode);
+      if (!cBox.isEmpty()) {
+        const cCenter = new THREE.Vector3();
+        const cSz = new THREE.Vector3();
+        cBox.getCenter(cCenter);
+        cBox.getSize(cSz);
+        seatOffset = {
+          x: Math.max(0.32, Math.min(0.55, cSz.x * 0.22)),
+          y: cBox.min.y + cSz.y * 0.28,
+          z: cCenter.z + cSz.z * 0.10
+        };
+      }
+    }
+
+    wrapper.add(chassis);
+    wrapper.userData._animations = root.userData._animations || [];
+    wrapper.userData.driverSeatOffset = seatOffset;
+    return wrapper;
+  }
+
   function spawnVehicle(typeKey, x, y, z, yaw = 0) {
     const tpl = vehicleTemplates[typeKey];
     if (!tpl) return null;
+    const isHelicopter = typeKey === 'helicopter';
     const mesh = tpl.clone(true);
     mesh.position.set(x, y, z);
     mesh.rotation.y = yaw;
     scene.add(mesh);
+
+    if (isHelicopter) {
+      const chassis = mesh.getObjectByName('Chassis') || mesh;
+      const seatOffset = (tpl.userData && tpl.userData.driverSeatOffset) ? tpl.userData.driverSeatOffset : { x: 0.42, y: 0.88, z: 1.85 };
+      const clips = (tpl.userData && tpl.userData._animations) ? tpl.userData._animations : [];
+      let heliMixer = null;
+      if (clips.length > 0) {
+        heliMixer = new THREE.AnimationMixer(mesh);
+        const action = heliMixer.clipAction(clips[0]);
+        action.setLoop(THREE.LoopRepeat, Infinity);
+        action.play();
+      }
+      const hv = {
+        type: 'helicopter',
+        isHelicopter: true,
+        apexPhysics: false,
+        forwardSign: 1,
+        name: 'Helicóptero ALH Dhruv',
+        mesh,
+        parts: {
+          chassis,
+          wheels: [],
+          driverSeatOffset: seatOffset,
+          headMats: [],
+          tailMats: [],
+          intLightMats: []
+        },
+        pos: mesh.position,
+        vel: new THREE.Vector3(),
+        velY: 0,
+        grounded: true,
+        yaw,
+        speed: 0,
+        steerAngle: 0,
+        roll: 0,
+        pitch: 0,
+        rollVel: 0,
+        pitchVel: 0,
+        angVel: 0,
+        mass: 2.2,
+        hp: 100,
+        broken: false,
+        nitro: 100,
+        nitroActive: false,
+        doorsOpen: false,
+        doorAngle: 0,
+        lightsOn: true,
+        sirenOn: false,
+        engineOn: false,
+        rotorRpm: 0,
+        collectiveLoad: 0,
+        autoHover: true,
+        heliMixer,
+        maxTopSpeedMs: 205 / 3.6,
+        soundProfile: 'helicopter'
+      };
+      vehicles.push(hv);
+      return hv;
+    }
 
     const isSaveiroBrasil = typeKey === 'saveiro_brasil';
     const isMustang = typeKey === 'ford_mustang_gtd';
@@ -3774,6 +3920,42 @@
   bindHold('btnBrake', 'brake');
   bindHold('btnDrift', 'drift');
   bindHold('btnNitro', 'nitro');
+  bindHold('btnHeliFwd', 'heliFwd');
+  bindHold('btnHeliBack', 'heliBack');
+  bindHold('btnHeliLeft', 'heliLeft');
+  bindHold('btnHeliRight', 'heliRight');
+  bindHold('btnHeliUp', 'heliUp');
+  bindHold('btnHeliDown', 'heliDown');
+  bindHold('btnHeliYawL', 'heliYawL');
+  bindHold('btnHeliYawR', 'heliYawR');
+  if (el('btnExitHeli')) el('btnExitHeli').onclick = () => exitVehicle();
+  if (el('btnHeliLights')) {
+    el('btnHeliLights').onclick = () => {
+      const c = player.inCar;
+      if (!c) return;
+      c.lightsOn = !c.lightsOn;
+      el('btnHeliLights').classList.toggle('on', c.lightsOn);
+      showToast(c.lightsOn ? '💡 Farol de busca ligado' : '💡 Luzes apagadas');
+    };
+  }
+  if (el('btnHeliCam')) {
+    el('btnHeliCam').onclick = () => {
+      if (!player.inCar) return;
+      player.firstPersonCar = !player.firstPersonCar;
+      el('btnHeliCam').classList.toggle('on', player.firstPersonCar);
+      el('btnHeliCam').textContent = player.firstPersonCar ? '📷 EXTERIOR' : '📷 INTERIOR';
+      showToast(player.firstPersonCar ? '📷 Câmera do Piloto (Cockpit)' : '📷 Câmera Externa de Voo');
+    };
+  }
+  if (el('btnHeliHover')) {
+    el('btnHeliHover').onclick = () => {
+      const c = player.inCar;
+      if (!c || !c.isHelicopter) return;
+      c.autoHover = !c.autoHover;
+      el('btnHeliHover').classList.toggle('on', c.autoHover);
+      showToast(c.autoHover ? '⚖️ Auto-Hover ATIVADO (Estabilização)' : '⚖️ Auto-Hover DESATIVADO (Manual)');
+    };
+  }
 
   ui.btnCarDoors.onclick = () => {
     const c = player.inCar;
@@ -3846,6 +4028,12 @@
     const dx = base.x;
     const dy = base.y;
     const dz = base.z;
+    if (car.isHelicopter) {
+      return [
+        { id: 'driver', label: 'Piloto', x: dx, y: dy, z: dz, standX: dx + 1.65, standZ: dz - 0.1, doorSide: 1 },
+        { id: 'front_pass', label: 'Copiloto', x: -dx, y: dy, z: dz, standX: -dx - 1.65, standZ: dz - 0.1, doorSide: -1 }
+      ];
+    }
     const sideSign = dx >= 0 ? 1 : -1;
     const isSedan4Doors = car.type === 'lexus_lc_500_wald' || car.type === 'car_gol';
     const seats = [
@@ -4009,7 +4197,17 @@
     carAccessAnim.slamPlayed = false;
 
     ui.footControls.classList.add('hidden');
-    ui.carControls.classList.remove('hidden');
+    if (car.isHelicopter) {
+      if (ui.carControls) ui.carControls.classList.add('hidden');
+      if (ui.heliControls) ui.heliControls.classList.remove('hidden');
+      car.engineOn = true;
+      if (el('btnHeliLights')) el('btnHeliLights').classList.toggle('on', car.lightsOn);
+      if (el('btnHeliCam')) el('btnHeliCam').classList.toggle('on', player.firstPersonCar);
+      if (el('btnHeliHover')) el('btnHeliHover').classList.toggle('on', car.autoHover !== false);
+    } else {
+      ui.carControls.classList.remove('hidden');
+      if (ui.heliControls) ui.heliControls.classList.add('hidden');
+    }
     ui.speedBox.classList.remove('hidden');
     ui.btnCarLights.classList.toggle('on', car.lightsOn);
     ui.btnCarDoors.classList.remove('on');
@@ -4059,6 +4257,14 @@
   function exitVehicle() {
     const car = player.inCar;
     if (!car || carAccessAnim.active) return;
+    if (car.isHelicopter) {
+      const groundUnder = getGroundHeight(car.pos.x, car.pos.z) ?? 0;
+      if (!car.grounded && (car.pos.y - groundUnder) > 2.6) {
+        showToast('🚁 Pouse o helicóptero antes de sair!');
+        return;
+      }
+      car.engineOn = false;
+    }
     GtaRadio.stop(true);
     player.firstPersonCar = false;
     ui.screenFx.classList.remove('nitro-active');
@@ -4083,6 +4289,7 @@
     }
 
     ui.carControls.classList.add('hidden');
+    if (ui.heliControls) ui.heliControls.classList.add('hidden');
     ui.footControls.classList.remove('hidden');
     ui.speedBox.classList.add('hidden');
     if (ui.btnSpinPlayer) ui.btnSpinPlayer.classList.remove('hidden');
@@ -4115,6 +4322,18 @@
       el('jobModal').classList.remove('hidden');
     } else if (nearestProp.type === 'safehouse') {
       el('safehouseModal').classList.remove('hidden');
+    } else if (nearestProp.type === 'heli_elevator_up') {
+      const ty = getGroundHeight(-105.0, -187.5) ?? HELIPORT_PAD.baseY;
+      player.pos.set(-105.0, ty + 0.15, -187.5);
+      player.vel.set(0, 0, 0);
+      AudioFX.beep(880, 0.08, 'sine', 0.08);
+      showToast('🚁 Você subiu ao Heliporto Central!');
+    } else if (nearestProp.type === 'heli_elevator_down') {
+      const gy = getGroundHeight(-105.0, -175.0) ?? 0.05;
+      player.pos.set(-105.0, gy + 0.15, -175.0);
+      player.vel.set(0, 0, 0);
+      AudioFX.beep(620, 0.08, 'sine', 0.08);
+      showToast('🛗 Você desceu para a avenida.');
     } else if (nearestProp.type === 'mcdonalds') {
       if (save.cash >= 25) {
         save.cash -= 25;
@@ -5995,6 +6214,13 @@
       AudioFX.coin();
     };
   }
+  if (el('phGpsHeliport')) {
+    el('phGpsHeliport').onclick = () => {
+      el('phoneModal').classList.add('hidden');
+      setGpsDestination(-105.0, -175.0, '🚁 Heliporto Central (Elevador)');
+      AudioFX.coin();
+    };
+  }
   if (el('phOpenFullMap')) {
     el('phOpenFullMap').onclick = () => {
       el('phoneModal').classList.add('hidden');
@@ -6138,7 +6364,7 @@
       ui.loadStatus.textContent = 'Carregando Veículos, Personagens e Tráfego...';
       ui.loadFill.style.width = '45%';
 
-      const [coolManScene, npcJobScene, npcDoaScene, trafficPackScene, saveiroBrasilScene, mustangScene, lexusScene, gt300Scene, golScene, swatGuardScene, policeSetScene, atmScene, jobScene] = await Promise.all([
+      const [coolManScene, npcJobScene, npcDoaScene, trafficPackScene, saveiroBrasilScene, mustangScene, lexusScene, gt300Scene, golScene, heliScene, helipadScene, swatGuardScene, policeSetScene, atmScene, jobScene] = await Promise.all([
         loadGLB('models/chars/cool_man.glb'),
         loadGLB('models/chars/npc_outer_plane.glb'),
         loadGLB('models/chars/doa_npc_fighter.glb'),
@@ -6148,6 +6374,8 @@
         loadGLB('models/vehicles/lexus_lc_500_wald.glb'),
         loadGLB('models/vehicles/toyota_gr_supra_gt300.glb'),
         loadGLB('models/vehicles/car_gol.glb'),
+        loadGLB('models/vehicles/helicopter.glb'),
+        loadGLB('models/props/heliport_helipad_air_base_helicopter.glb'),
         loadGLB('models/chars/special_force_swat_police.glb'),
         loadGLB('models/props/set_policia.glb'),
         loadGLB('models/props/prop_atm.glb'),
@@ -6171,7 +6399,8 @@
         ford_mustang_gtd: mustangScene,
         lexus_lc_500_wald: normalizeApexVehicleScene(lexusScene, 4.55),
         toyota_gr_supra_gt300: normalizeApexVehicleScene(gt300Scene, 4.62),
-        car_gol: golScene
+        car_gol: golScene,
+        helicopter: normalizeHelicopterScene(heliScene, 11.5)
       };
       citizenTemplates = [];
       trafficTemplates = buildTrafficTemplates(trafficPackScene);
@@ -6363,6 +6592,61 @@
       document.querySelectorAll('#paint-swatches .color-swatch').forEach((s) => {
         s.classList.toggle('active', s.dataset.color === (save.paint || '#ffffff'));
       });
+
+      // Heliporto Central no topo do edifício (-105, 77.52, -203.75) + Elevador na calçada (-105, 0, -175)
+      (function buildHeliportAndSpawnHeli() {
+        if (!helipadScene) return;
+        const hpBox0 = new THREE.Box3().setFromObject(helipadScene);
+        const hpSz0 = new THREE.Vector3();
+        hpBox0.getSize(hpSz0);
+        const maxH = Math.max(hpSz0.x, hpSz0.z, 0.001);
+        const scale = 22.0 / maxH;
+        helipadScene.scale.multiplyScalar(scale);
+        helipadScene.updateMatrixWorld(true);
+
+        const hpBox = new THREE.Box3().setFromObject(helipadScene);
+        const hpCenter = new THREE.Vector3();
+        hpBox.getCenter(hpCenter);
+        const roofY = getGroundHeight(HELIPORT_PAD.x, HELIPORT_PAD.z) ?? HELIPORT_PAD.baseY;
+        HELIPORT_PAD.baseY = roofY;
+        helipadScene.position.x = HELIPORT_PAD.x - hpCenter.x;
+        helipadScene.position.z = HELIPORT_PAD.z - hpCenter.z;
+        helipadScene.position.y = roofY + 0.04 - hpBox.min.y;
+        scene.add(helipadScene);
+        helipadScene.updateMatrixWorld(true);
+
+        const hpFinalBox = new THREE.Box3().setFromObject(helipadScene);
+        const hpFinalSz = new THREE.Vector3();
+        hpFinalBox.getSize(hpFinalSz);
+        // Altura real do disco de pouso do heliporto
+        HELIPORT_PAD.deckY = hpFinalBox.min.y + hpFinalSz.y * 0.92;
+        HELIPORT_PAD.radius = Math.min(hpFinalSz.x, hpFinalSz.z) * 0.46;
+        HELIPORT_PAD.ready = true;
+
+        // Marcador de Elevador na rua (calçada sul do prédio) para subir ao heliporto
+        const elvStreetY = getSafeGroundForSpawn(-105.0, -175.0, 0);
+        const elvGrp = new THREE.Group();
+        elvGrp.position.set(-105.0, elvStreetY, -175.0);
+        const elvMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
+        const elvRing = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 2.2, 18, 1, true), elvMat);
+        elvRing.position.y = 1.1;
+        elvGrp.add(elvRing);
+        scene.add(elvGrp);
+        rpProps.push({ type: 'heli_elevator_up', label: 'Subir ao Heliporto (Elevador)', pos: elvGrp.position, mesh: elvGrp });
+
+        // Marcador de Elevador no topo do telhado para descer à rua
+        const topElvY = getGroundHeight(-105.0, -187.5) ?? roofY;
+        const topElvGrp = new THREE.Group();
+        topElvGrp.position.set(-105.0, topElvY, -187.5);
+        const topElvRing = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 2.0, 16, 1, true), elvMat);
+        topElvRing.position.y = 1.0;
+        topElvGrp.add(topElvRing);
+        scene.add(topElvGrp);
+        rpProps.push({ type: 'heli_elevator_down', label: 'Descer para a Rua (Elevador)', pos: topElvGrp.position, mesh: topElvGrp });
+
+        // Spawna o Helicóptero ALH Dhruv no centro do heliporto
+        spawnVehicle('helicopter', HELIPORT_PAD.x, HELIPORT_PAD.deckY + 0.04, HELIPORT_PAD.z, Math.PI * 0.25);
+      })();
 
       // Veículos alinhados ordenadamente nas faixas de estacionamento da avenida real (sem flutuar!)
       const starterCarKey = (save.starterCar && vehicleTemplates[save.starterCar]) ? save.starterCar : 'saveiro_brasil';
@@ -6604,7 +6888,8 @@
     if (!player.inCar) {
       if (!lockFootForAnim) updatePlayer(dt, jx, jy);
     } else if (!lockDriveForAnim && (!player.seat || player.seat.id === 'driver')) {
-      updateDrivingApex(dt);
+      if (player.inCar.isHelicopter) updateHelicopterPhysics(dt);
+      else updateDrivingApex(dt);
     } else {
       if (!player.seat || player.seat.id === 'driver') {
         player.inCar.vel.multiplyScalar(0.85);
@@ -7179,10 +7464,11 @@
     animateJobNpcBones(player, dt * animTimeScale, curHorizSpeed > 0.35);
 
     nearestCar = null;
-    let bestCDist = 4.5;
+    let bestCDist = 6.5;
     for (const v of vehicles) {
+      const maxD = v.isHelicopter ? 6.5 : 4.5;
       const d = v.pos.distanceTo(player.pos);
-      if (d < bestCDist) { bestCDist = d; nearestCar = v; }
+      if (d < maxD && d < bestCDist) { bestCDist = d; nearestCar = v; }
     }
     ui.btnEnterCar.classList.toggle('hidden', !nearestCar);
     if (nearestCar) {
@@ -7209,6 +7495,148 @@
       }
     }
     ui.btnInteract.classList.toggle('hidden', !nearestProp);
+  }
+
+  function updateHelicopterPhysics(dt) {
+    const heli = player.inCar;
+    if (!heli || !heli.isHelicopter) return;
+    heli.engineOn = !heli.broken;
+
+    const up = input.heliUp || keys['Space'] || keys['KeyE'] || keys['PageUp'];
+    const down = input.heliDown || keys['ShiftLeft'] || keys['KeyC'] || keys['PageDown'];
+    const fwd = input.heliFwd || keys['KeyW'] || keys['ArrowUp'];
+    const back = input.heliBack || keys['KeyS'] || keys['ArrowDown'];
+    const left = input.heliLeft || keys['KeyA'] || keys['ArrowLeft'];
+    const right = input.heliRight || keys['KeyD'] || keys['ArrowRight'];
+    const yawL = input.heliYawL || keys['KeyQ'];
+    const yawR = input.heliYawR || keys['KeyZ'];
+
+    const rpm = heli.rotorRpm || 0;
+    const pitchCmd = (fwd ? 1 : 0) - (back ? 1 : 0);
+    const rollCmd = (left ? 1 : 0) - (right ? 1 : 0);
+    const yawCmd = (yawL ? 1 : 0) - (yawR ? 1 : 0);
+    const colCmd = (up ? 1 : 0) - (down ? 1 : 0);
+    heli.collectiveLoad = up ? 1.0 : (down ? 0.15 : (heli.grounded ? 0.25 : 0.65));
+
+    // Coletivo & Sustentação Realista (só decola com rotor >= 72% RPM)
+    const gravity = 9.81;
+    const groundY = getGroundHeight(heli.pos.x, heli.pos.z) ?? 0;
+    const altAboveGround = Math.max(0, heli.pos.y - groundY);
+    const groundEffect = altAboveGround < 4.5 ? (1.0 + (1.0 - altAboveGround / 4.5) * 0.16) : 1.0;
+
+    // Inclinar o disco do rotor reduz componente vertical de sustentação (cos(pitch) * cos(roll))
+    const tiltCos = Math.max(0.65, Math.cos(heli.pitch || 0) * Math.cos(heli.roll || 0));
+    if (rpm >= 0.72 && !heli.broken) {
+      const rpmLiftFactor = Math.min(1.12, (rpm - 0.55) / 0.45);
+      let targetLift = gravity;
+      if (colCmd > 0) {
+        targetLift = gravity + 9.2;
+      } else if (colCmd < 0) {
+        targetLift = gravity - 6.2;
+      } else if (heli.autoHover !== false && !heli.grounded) {
+        // Auto-hover estabiliza suavemente a velocidade vertical em 0
+        targetLift = gravity - Math.max(-4.5, Math.min(4.5, heli.velY * 2.4));
+      } else if (heli.grounded) {
+        targetLift = gravity * 0.85;
+      }
+      const netAccelY = (targetLift * rpmLiftFactor * groundEffect * tiltCos) - gravity;
+      heli.velY += netAccelY * dt;
+      heli.velY = Math.max(-18.0, Math.min(14.5, heli.velY));
+    } else {
+      heli.velY -= gravity * dt;
+      if (heli.grounded && heli.velY < 0) heli.velY = 0;
+    }
+
+    // Cíclico (Pitch & Roll) e Pedais Anti-Torque (Yaw)
+    const targetPitch = (!heli.grounded && rpm >= 0.65) ? (pitchCmd * 0.42) : (pitchCmd * 0.08);
+    const targetRoll = (!heli.grounded && rpm >= 0.65) ? (rollCmd * 0.52) : (rollCmd * 0.06);
+    heli.pitch += (targetPitch - (heli.pitch || 0)) * Math.min(1, dt * 4.5);
+    heli.roll += (targetRoll - (heli.roll || 0)) * Math.min(1, dt * 4.8);
+
+    if (!heli.grounded && rpm >= 0.65) {
+      // Pedais de cauda + curva coordenada ao inclinar lateralmente
+      const yawRate = yawCmd * 1.45 + rollCmd * 0.72;
+      heli.yaw += yawRate * dt;
+    } else if (rpm >= 0.75 && Math.abs(yawCmd) > 0) {
+      heli.yaw += yawCmd * 0.65 * dt;
+    }
+
+    // Vetor de empuxo horizontal gerado pela inclinação do disco do rotor principal
+    const fSign = heli.forwardSign || 1;
+    const sinY = Math.sin(heli.yaw);
+    const cosY = Math.cos(heli.yaw);
+    const fwdX = sinY * fSign;
+    const fwdZ = cosY * fSign;
+    const rightX = fwdZ;
+    const rightZ = -fwdX;
+
+    if (!heli.grounded && rpm >= 0.68) {
+      const thrustMag = 24.0 * Math.min(1.1, rpm);
+      const accelFwd = Math.sin(heli.pitch) * thrustMag;
+      const accelLat = Math.sin(heli.roll) * thrustMag * 0.75;
+      heli.vel.x += (fwdX * accelFwd + rightX * accelLat) * dt;
+      heli.vel.z += (fwdZ * accelFwd + rightZ * accelLat) * dt;
+    }
+
+    // Arrasto aerodinâmico realista (linear + quadrático)
+    const horizSpd = Math.hypot(heli.vel.x, heli.vel.z);
+    const drag = heli.grounded ? 5.5 : (0.38 + horizSpd * 0.011);
+    const dragFactor = Math.max(0, 1.0 - drag * dt);
+    heli.vel.x *= dragFactor;
+    heli.vel.z *= dragFactor;
+
+    const maxHoriz = heli.maxTopSpeedMs || (205 / 3.6);
+    if (horizSpd > maxHoriz) {
+      const k = maxHoriz / horizSpd;
+      heli.vel.x *= k;
+      heli.vel.z *= k;
+    }
+
+    // Movimento horizontal com colisão contra prédios mais altos que a altitude atual
+    const nextX = heli.pos.x + heli.vel.x * dt;
+    const nextZ = heli.pos.z + heli.vel.z * dt;
+    if (!isSolidMapCell(nextX, heli.pos.z, heli.pos.y + 1.2, 0.4)) {
+      heli.pos.x = nextX;
+    } else {
+      heli.vel.x *= -0.25;
+    }
+    if (!isSolidMapCell(heli.pos.x, nextZ, heli.pos.y + 1.2, 0.4)) {
+      heli.pos.z = nextZ;
+    } else {
+      heli.vel.z *= -0.25;
+    }
+
+    // Movimento vertical & pouso em chão, telhados ou heliporto
+    heli.pos.y += heli.velY * dt;
+    const newGroundY = getGroundHeight(heli.pos.x, heli.pos.z);
+    if (newGroundY !== null && heli.pos.y <= newGroundY + 0.04) {
+      if (heli.velY < -14.5) {
+        const dmg = Math.min(45, Math.round((-heli.velY - 12) * 3.5));
+        heli.hp = Math.max(5, heli.hp - dmg);
+        AudioFX.crash();
+        showToast(`💥 Pouso brusco! -${dmg}% integridade`);
+      }
+      heli.pos.y = newGroundY + 0.03;
+      if (heli.velY < 0) heli.velY = 0;
+      heli.grounded = true;
+    } else if (heli.pos.y < -10.0) {
+      respawnAtHospital('Helicóptero caiu no mar!');
+      return;
+    } else {
+      heli.grounded = false;
+    }
+    if (heli.pos.y > 260) {
+      heli.pos.y = 260;
+      if (heli.velY > 0) heli.velY = 0;
+    }
+
+    heli.speed = Math.hypot(heli.vel.x, heli.vel.z);
+    heli.steerAngle = rollCmd * 0.7;
+    if (ui.heliTelemetryBadge) {
+      const altM = Math.max(0, Math.round(heli.pos.y - (newGroundY ?? 0)));
+      const spdKmh = Math.round(heli.speed * 3.6);
+      ui.heliTelemetryBadge.textContent = `🚁 ALT ${altM}m • ${spdKmh} km/h • RPM ${Math.round(rpm * 100)}%`;
+    }
   }
 
   function updateDrivingApex(dt) {
@@ -7660,6 +8088,34 @@
     AudioFX.updateEngine(!car.broken, engineAudSpd);
   }
 
+  function updateHelicopterVisuals(v, dt) {
+    // Inércia real da turbina e das pás: acelera em ~3.5s, desacelera em ~5s
+    if (v.engineOn && !v.broken) {
+      v.rotorRpm = Math.min(1.0, (v.rotorRpm || 0) + dt * 0.29);
+    } else {
+      v.rotorRpm = Math.max(0.0, (v.rotorRpm || 0) - dt * 0.20);
+      if (!v.grounded) {
+        v.velY = (v.velY || 0) - 9.81 * dt;
+        v.pos.y += v.velY * dt;
+        const gy = getGroundHeight(v.pos.x, v.pos.z) ?? 0;
+        if (v.pos.y <= gy + 0.03) {
+          v.pos.y = gy + 0.03;
+          v.velY = 0;
+          v.grounded = true;
+        }
+      }
+      v.pitch = (v.pitch || 0) * Math.max(0, 1 - dt * 4.0);
+      v.roll = (v.roll || 0) * Math.max(0, 1 - dt * 4.0);
+    }
+    if (v.heliMixer && (v.rotorRpm || 0) > 0.002) {
+      v.heliMixer.update(dt * (v.rotorRpm * 4.2));
+    }
+    v.mesh.rotation.order = 'YXZ';
+    v.mesh.rotation.y = v.yaw || 0;
+    v.mesh.rotation.x = v.pitch || 0;
+    v.mesh.rotation.z = v.roll || 0;
+  }
+
   const _steerWheelAxis = new THREE.Vector3(0, 0.3746, 0.9272);
   const _steerWheelQuat = new THREE.Quaternion();
   function updateVehiclesVisuals(dt) {
@@ -7667,6 +8123,10 @@
     let activeSpotUsed = false;
     let activeDomeUsed = false;
     for (const v of vehicles) {
+      if (v.isHelicopter) {
+        updateHelicopterVisuals(v, dt);
+        continue;
+      }
       if (v.burning && !v.exploded) {
         v.burnTimer = (v.burnTimer || 0) - dt;
         if (Math.random() < 0.75) {
@@ -9771,13 +10231,14 @@
       camFollow.y += (realTarget.y - camFollow.y) * Math.min(1, dt * GTA.camFollowRateY);
     }
     const target = camFollow;
-    const baseDist = player.inCar ? 5.2 : 3.2;
-    const dist = Math.max(player.inCar ? 1.05 : 0.65, Math.min(14.0, baseDist + input.camZoomOffset));
+    const isHeliCam = !!(player.inCar && player.inCar.isHelicopter);
+    const baseDist = isHeliCam ? 12.8 : (player.inCar ? 5.2 : 3.2);
+    const dist = Math.max(player.inCar ? 1.05 : 0.65, Math.min(22.0, baseDist + input.camZoomOffset));
     const closeT = player.inCar ? Math.max(0, Math.min(1, (3.4 - dist) / 2.35)) : 0;
-    const height = player.inCar ? (1.85 - closeT * 1.05) : (dist < 1.5 ? 1.32 : 1.45);
+    const height = isHeliCam ? (3.5 - closeT * 1.2) : (player.inCar ? (1.85 - closeT * 1.05) : (dist < 1.5 ? 1.32 : 1.45));
 
     if (camManualTimer > 0) camManualTimer -= dt;
-    if (player.inCar && !player.carFreeCam360 && Math.abs(player.inCar.speed) > 0.8 && camTouchId === null && camManualTimer <= 0) {
+    if (player.inCar && !player.carFreeCam360 && (isHeliCam || Math.abs(player.inCar.speed) > 0.8) && camTouchId === null && camManualTimer <= 0) {
       const fSign = player.inCar.forwardSign || -1;
       const desiredYaw = fSign > 0 ? (player.inCar.yaw + Math.PI) : player.inCar.yaw;
       let diff = desiredYaw - input.camYaw;
