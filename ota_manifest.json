@@ -1,8 +1,8 @@
 {
-  "otaVersion": 51,
+  "otaVersion": 52,
   "minApkCodeForOta": 42,
-  "changelog": "Removida a Viatura PM-BR (car_pm.glb) do jogo",
-  "totalBytes": 31014218,
+  "changelog": "Corrigido esterçamento dos veículos com pivô natural no eixo traseiro (frente vira primeiro)",
+  "totalBytes": 31014768,
   "files": {
     "images/minimap_real.jpg": {
       "sha256": "99ee7abbfe53ce9612921418b285d22d4a7dc0d2bd6d204c434ca3c89908804b",
@@ -17,8 +17,8 @@
       "size": 25574
     },
     "js/game.js": {
-      "sha256": "472f5aed296fb77da252f2c3a5f892732a8fbcb5315260769bf9f65dc4e2e103",
-      "size": 424235
+      "sha256": "7bc51dcc9fd5d44b349d9ee2beffa9f98896758eba9f987c86102d480f38e8f0",
+      "size": 424785
     },
     "js/missions.js": {
       "sha256": "49aea5f722570c0fa75b29e3f835d83b8e6a6924f732ec1df8a0a6d6dd25b4fd",

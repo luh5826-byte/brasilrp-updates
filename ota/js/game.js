@@ -7365,10 +7365,22 @@
     const turnRate = (car.turnRate || 2.15) * (1.0 / (1.0 + speedKmh * speedDamp)) * driftMultiplier;
     const dirSign = forwardSpeed >= -0.25 ? 1.0 : -1.0;
 
-    car.yaw += car.steerAngle * turnRate * steerSensitivity * dirSign * dt;
+    const prevFwdX = forwardDir.x;
+    const prevFwdZ = forwardDir.z;
+    const dYaw = car.steerAngle * turnRate * steerSensitivity * dirSign * dt;
+    car.yaw += dYaw;
 
     forwardDir.set(Math.sin(car.yaw) * fSign, 0, Math.cos(car.yaw) * fSign);
     rightDir.set(forwardDir.z, 0, -forwardDir.x);
+
+    // Pivô natural no eixo traseiro (Ackermann): ao esterçar, a frente entra primeiro na curva
+    // em vez de girar no centro geométrico jogando a traseira para fora como esterçamento nas 4 rodas.
+    const halfWB = (car.parts && car.parts.wheelBase) ? car.parts.wheelBase * 0.5 : 1.35;
+    if (car.grounded && Math.abs(dYaw) > 1e-6) {
+      const rearPivotWeight = drift ? 0.42 : 0.94;
+      car.pos.x += (forwardDir.x - prevFwdX) * halfWB * rearPivotWeight;
+      car.pos.z += (forwardDir.z - prevFwdZ) * halfWB * rearPivotWeight;
+    }
 
     const newForwardSpeed = car.vel.dot(forwardDir);
     const newLateralSpeed = car.vel.dot(rightDir);
@@ -7381,7 +7393,6 @@
 
     // Fumaça de pneu no burnout, arrancada, drift ou fumaça do motor se danificado
     const slipFactor = Math.abs(dampedLateral) / (Math.abs(newForwardSpeed) + 4.0);
-    const halfWB = (car.parts && car.parts.wheelBase) ? car.parts.wheelBase * 0.5 : 1.35;
     const halfTW = (car.parts && car.parts.trackWidth) ? car.parts.trackWidth * 0.5 : 0.78;
     if (car.burnoutActive) {
       const rearL = new THREE.Vector3().copy(car.pos).addScaledVector(forwardDir, -halfWB).addScaledVector(rightDir, -halfTW);
