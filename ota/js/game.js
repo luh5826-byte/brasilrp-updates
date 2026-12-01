@@ -9778,7 +9778,13 @@
   }
 
   function isCarPoseClear(wx, wz, y, pad = 1.0) {
+    // Proíbe pisar fora da faixa, cruzar faixa amarela/branca (3) ou subir no meio-fio/calçada (2/0)
     if (getRoadCellAt(wx, wz) !== 1) return false;
+    const lp = Math.min(pad, 0.95);
+    if (getRoadCellAt(wx + lp, wz) !== 1) return false;
+    if (getRoadCellAt(wx - lp, wz) !== 1) return false;
+    if (getRoadCellAt(wx, wz + lp) !== 1) return false;
+    if (getRoadCellAt(wx, wz - lp) !== 1) return false;
     if (isSolidMapCell(wx, wz, y, 0.40)) return false;
     if (isSolidMapCell(wx + pad, wz, y, 0.40)) return false;
     if (isSolidMapCell(wx - pad, wz, y, 0.40)) return false;
@@ -10085,20 +10091,20 @@
       let hardStop = false;
       let stoppedByLight = false;
 
-      const curAxis = TRAFFIC_DIRS[tc.dirIdx].axis;
-      if ((curAxis === 'NS' && nsRed) || (curAxis === 'EW' && ewRed)) {
-        for (const tl of trafficLights) {
-          if (tl.axis !== curAxis) continue;
-          const cdx = tl.x - tc.pos.x;
-          const cdz = tl.z - tc.pos.z;
-          const proj = cdx * fwdX + cdz * fwdZ;
-          const lat = Math.abs(-cdx * fwdZ + cdz * fwdX);
-          if (proj > 2.5 && proj < 18.0 && lat < 9.5 && Math.abs((tl.y || tc.pos.y) - tc.pos.y) < 4.0) {
-            shouldBrake = true;
-            stoppedByLight = true;
-            if (proj < 8.5) hardStop = true;
-            break;
-          }
+      // Respeita semáforos vermelhos/amarelos em qualquer direção alinhada à via (inclusive diagonais!)
+      for (const tl of trafficLights) {
+        if (tl.state === 'GREEN') continue;
+        const aligned = (tl.axis === 'NS') ? (Math.abs(fwdZ) > 0.42) : (Math.abs(fwdX) > 0.42);
+        if (!aligned) continue;
+        const cdx = tl.x - tc.pos.x;
+        const cdz = tl.z - tc.pos.z;
+        const proj = cdx * fwdX + cdz * fwdZ;
+        const lat = Math.abs(-cdx * fwdZ + cdz * fwdX);
+        if (proj > 1.6 && proj < 22.0 && lat < 11.0 && Math.abs((tl.y || tc.pos.y) - tc.pos.y) < 4.5) {
+          shouldBrake = true;
+          stoppedByLight = true;
+          if (proj < 10.5) hardStop = true;
+          break;
         }
       }
 
@@ -10191,8 +10197,8 @@
         let chosenDir = chooseNextDir(true);
         if (chosenDir < 0) chosenDir = chooseNextDir(false);
         if (chosenDir < 0) {
-          if (distP > 60) tc.pos.x = 99999;
-          else { tc.speed = 0; tc.waitTimer = 1.2; tc.stuckTimer = (tc.stuckTimer || 0) + 1.2; }
+          if (distP > 115) tc.pos.x = 99999;
+          else { tc.speed = 0; tc.waitTimer = 1.5; }
           continue;
         }
 
@@ -10252,7 +10258,8 @@
 
       if (!stoppedByLight && tc.speed < 0.35) {
         tc.stuckTimer = (tc.stuckTimer || 0) + dt;
-        if (tc.stuckTimer > 2.2) {
+        // Nunca faz carro desaparecer perto ou visível para o jogador; só recicla se estiver bem longe (>115m)
+        if (tc.stuckTimer > 5.0 && distP > 115) {
           tc.stuckTimer = 0;
           tc.pos.x = 99999;
           continue;

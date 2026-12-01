@@ -1,8 +1,8 @@
 {
-  "otaVersion": 74,
+  "otaVersion": 75,
   "minApkCodeForOta": 42,
-  "changelog": "Tráfego sempre seguindo em frente sem virar aleatoriamente no meio da avenida",
-  "totalBytes": 55503722,
+  "changelog": "Tráfego NPC respeitando faixas brancas/amarelas, proibido cruzar meio-fio, semáforos em todas direções e sem desaparecer perto do jogador",
+  "totalBytes": 55504649,
   "files": {
     "audio/heli_rotor.wav": {
       "sha256": "88b96c50ee34bb4c0b5acf07ebff24f77e5ca44a90c4276f9894197999b6fb15",
@@ -13,16 +13,16 @@
       "size": 930201
     },
     "index.html": {
-      "sha256": "de845885e3e260e8c39fcf36155283afb52f49ab23471b91f45aa41f0edb247c",
-      "size": 63127
+      "sha256": "5fce7145d55fbdd812f596993d275bb8cdbf8206cac652a946d6900acd5ac839",
+      "size": 63522
     },
     "js/audio_world.js": {
       "sha256": "3be383ea2562e09b04b7412712dded7a83227a598cb89570d84789525746f519",
       "size": 29000
     },
     "js/game.js": {
-      "sha256": "695ceb105fe12b0f5101b1088a11adf6d7ff65f09fb5af6b12b574117713dc64",
-      "size": 451743
+      "sha256": "766a8d5020e405be0501015db1703a7ed727413f220ae628769f0ba2f2b20422",
+      "size": 452275
     },
     "js/missions.js": {
       "sha256": "49aea5f722570c0fa75b29e3f835d83b8e6a6924f732ec1df8a0a6d6dd25b4fd",
@@ -53,7 +53,7 @@
       "size": 2479542
     },
     "models/map/road_grid.bin": {
-      "sha256": "6c8beae2b72388438478d56a952cd106e27ad386062f5b228ebad7fe9d8fbbe4",
+      "sha256": "f51ef718b6a75054ff413de3d7afc3dd33fede5a7cfec7931669b0a7f24ba104",
       "size": 1048576
     },
     "models/props/mcdonalds_drivethru.glb": {
