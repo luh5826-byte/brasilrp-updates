@@ -1872,30 +1872,7 @@
     return colGrid[iy * colMeta.W + ix];
   }
 
-  const HELIPORT_PAD = { x: -105.0, z: -203.75, baseY: 77.52, deckY: 79.05, radius: 42.0, ready: false, mesh: null };
-  const _heliRay = new THREE.Raycaster();
-  const _heliRayOrigin = new THREE.Vector3();
-  const _heliRayDown = new THREE.Vector3(0, -1, 0);
-
-  function sampleHeliportMeshY(x, z, maxY, minY) {
-    if (!HELIPORT_PAD.ready || !HELIPORT_PAD.mesh) return null;
-    if (Math.hypot(x - HELIPORT_PAD.x, z - HELIPORT_PAD.z) > HELIPORT_PAD.radius) return null;
-    _heliRayOrigin.set(x, maxY, z);
-    _heliRay.set(_heliRayOrigin, _heliRayDown);
-    _heliRay.far = Math.max(1.0, maxY - minY);
-    const hits = _heliRay.intersectObject(HELIPORT_PAD.mesh, true);
-    for (let i = 0; i < hits.length; i++) {
-      const hy = hits[i].point.y;
-      if (hy >= minY && hy <= maxY) return hy;
-    }
-    return null;
-  }
-
   function getGroundHeight(x, z) {
-    if (HELIPORT_PAD.ready) {
-      const hy = sampleHeliportMeshY(x, z, HELIPORT_PAD.baseY + 25.0, HELIPORT_PAD.baseY - 1.5);
-      if (hy !== null) return hy;
-    }
     if (!colMeta || !colGrid) return null;
     const by = -z;
     const ix = Math.floor((x - colMeta.minX) / colMeta.step);
@@ -2140,11 +2117,6 @@
   }
 
   function getWalkableGround(x, z, curY, maxStep = 1.25) {
-    if (HELIPORT_PAD.ready && curY >= HELIPORT_PAD.baseY - 2.0) {
-      const stepCap = Math.min(Math.max(maxStep, 0.72), 1.35);
-      const hy = sampleHeliportMeshY(x, z, curY + stepCap, HELIPORT_PAD.baseY - 1.5);
-      if (hy !== null) return hy;
-    }
     if (!colMeta || !colGrid) return null;
     const fx = (x - colMeta.minX) / colMeta.step - 0.5;
     const fy = (-z - colMeta.minY) / colMeta.step - 0.5;
@@ -4447,18 +4419,6 @@
       el('jobModal').classList.remove('hidden');
     } else if (nearestProp.type === 'safehouse') {
       el('safehouseModal').classList.remove('hidden');
-    } else if (nearestProp.type === 'heli_elevator_up') {
-      const ty = getGroundHeight(-105.0, -187.5) ?? HELIPORT_PAD.baseY;
-      player.pos.set(-105.0, ty + 0.15, -187.5);
-      player.vel.set(0, 0, 0);
-      AudioFX.beep(880, 0.08, 'sine', 0.08);
-      showToast('🚁 Você subiu ao Heliporto Central!');
-    } else if (nearestProp.type === 'heli_elevator_down') {
-      const gy = getGroundHeight(-105.0, -175.0) ?? 0.05;
-      player.pos.set(-105.0, gy + 0.15, -175.0);
-      player.vel.set(0, 0, 0);
-      AudioFX.beep(620, 0.08, 'sine', 0.08);
-      showToast('🛗 Você desceu para a avenida.');
     } else if (nearestProp.type === 'mcdonalds') {
       if (save.cash >= 25) {
         save.cash -= 25;
@@ -6342,13 +6302,6 @@
       AudioFX.coin();
     };
   }
-  if (el('phGpsHeliport')) {
-    el('phGpsHeliport').onclick = () => {
-      el('phoneModal').classList.add('hidden');
-      setGpsDestination(-105.0, -175.0, '🚁 Heliporto Central (Elevador)');
-      AudioFX.coin();
-    };
-  }
   if (el('phOpenFullMap')) {
     el('phOpenFullMap').onclick = () => {
       el('phoneModal').classList.add('hidden');
@@ -6492,7 +6445,7 @@
       ui.loadStatus.textContent = 'Carregando Veículos, Personagens e Tráfego...';
       ui.loadFill.style.width = '45%';
 
-      const [coolManScene, npcJobScene, npcDoaScene, trafficPackScene, saveiroBrasilScene, mustangScene, lexusScene, gt300Scene, golScene, heliScene, helipadScene, waterWaveScene, swatGuardScene, policeSetScene, atmScene, jobScene] = await Promise.all([
+      const [coolManScene, npcJobScene, npcDoaScene, trafficPackScene, saveiroBrasilScene, mustangScene, lexusScene, gt300Scene, golScene, heliScene, waterWaveScene, swatGuardScene, policeSetScene, atmScene, jobScene] = await Promise.all([
         loadGLB('models/chars/cool_man.glb'),
         loadGLB('models/chars/npc_outer_plane.glb'),
         loadGLB('models/chars/doa_npc_fighter.glb'),
@@ -6503,7 +6456,6 @@
         loadGLB('models/vehicles/toyota_gr_supra_gt300.glb'),
         loadGLB('models/vehicles/car_gol.glb'),
         loadGLB('models/vehicles/helicopter.glb'),
-        loadGLB('models/props/heliport_helipad_air_base_helicopter.glb'),
         loadGLB('models/props/water_wave_for_ar.glb'),
         loadGLB('models/chars/special_force_swat_police.glb'),
         loadGLB('models/props/set_policia.glb'),
@@ -6722,61 +6674,6 @@
       document.querySelectorAll('#paint-swatches .color-swatch').forEach((s) => {
         s.classList.toggle('active', s.dataset.color === (save.paint || '#ffffff'));
       });
-
-      // Heliporto Central no topo do edifício (-105, 77.52, -203.75) + Elevador na calçada (-105, 0, -175)
-      (function buildHeliportAndSpawnHeli() {
-        if (!helipadScene) return;
-        const hpBox0 = new THREE.Box3().setFromObject(helipadScene);
-        const hpSz0 = new THREE.Vector3();
-        hpBox0.getSize(hpSz0);
-        const maxH = Math.max(hpSz0.x, hpSz0.z, 0.001);
-        const scale = 80.0 / maxH;
-        helipadScene.scale.multiplyScalar(scale);
-        helipadScene.updateMatrixWorld(true);
-
-        const hpBox = new THREE.Box3().setFromObject(helipadScene);
-        const hpCenter = new THREE.Vector3();
-        hpBox.getCenter(hpCenter);
-        const roofY = getGroundHeight(HELIPORT_PAD.x, HELIPORT_PAD.z) ?? HELIPORT_PAD.baseY;
-        HELIPORT_PAD.baseY = roofY;
-        helipadScene.position.x = HELIPORT_PAD.x - hpCenter.x;
-        helipadScene.position.z = HELIPORT_PAD.z - hpCenter.z;
-        helipadScene.position.y = roofY + 0.04 - hpBox.min.y;
-        scene.add(helipadScene);
-        helipadScene.updateMatrixWorld(true);
-
-        const hpFinalBox = new THREE.Box3().setFromObject(helipadScene);
-        const hpFinalSz = new THREE.Vector3();
-        hpFinalBox.getSize(hpFinalSz);
-        HELIPORT_PAD.mesh = helipadScene;
-        HELIPORT_PAD.radius = Math.max(hpFinalSz.x, hpFinalSz.z) * 0.54;
-        HELIPORT_PAD.ready = true;
-        HELIPORT_PAD.deckY = getGroundHeight(HELIPORT_PAD.x, HELIPORT_PAD.z) ?? (hpFinalBox.min.y + hpFinalSz.y * 0.90);
-
-        // Marcador de Elevador na rua (calçada sul do prédio) para subir ao heliporto
-        const elvStreetY = getSafeGroundForSpawn(-105.0, -175.0, 0);
-        const elvGrp = new THREE.Group();
-        elvGrp.position.set(-105.0, elvStreetY, -175.0);
-        const elvMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
-        const elvRing = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 2.2, 18, 1, true), elvMat);
-        elvRing.position.y = 1.1;
-        elvGrp.add(elvRing);
-        scene.add(elvGrp);
-        rpProps.push({ type: 'heli_elevator_up', label: 'Subir ao Heliporto (Elevador)', pos: elvGrp.position, mesh: elvGrp });
-
-        // Marcador de Elevador no topo do telhado para descer à rua
-        const topElvY = getGroundHeight(-105.0, -187.5) ?? roofY;
-        const topElvGrp = new THREE.Group();
-        topElvGrp.position.set(-105.0, topElvY, -187.5);
-        const topElvRing = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 2.0, 16, 1, true), elvMat);
-        topElvRing.position.y = 1.0;
-        topElvGrp.add(topElvRing);
-        scene.add(topElvGrp);
-        rpProps.push({ type: 'heli_elevator_down', label: 'Descer para a Rua (Elevador)', pos: topElvGrp.position, mesh: topElvGrp });
-
-        // Spawna o Helicóptero ALH Dhruv no centro do heliporto
-        spawnVehicle('helicopter', HELIPORT_PAD.x, HELIPORT_PAD.deckY + 0.04, HELIPORT_PAD.z, Math.PI * 0.25);
-      })();
 
       // Veículos alinhados ordenadamente nas faixas de estacionamento da avenida real (sem flutuar!)
       const starterCarKey = (save.starterCar && vehicleTemplates[save.starterCar]) ? save.starterCar : 'saveiro_brasil';
