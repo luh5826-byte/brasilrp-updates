@@ -203,15 +203,6 @@
       if (b.AudioFX && b.AudioFX.coin) b.AudioFX.coin();
       if (b.showToast) b.showToast('👮 Você entrou em SERVIÇO PM-BR! Farda equipada — aguarde chamado.', 3500);
       speakPolice('Policial em serviço. QAP na rede.');
-
-      // Garante viatura PM-BR próxima se não houver nenhuma perto
-      const hasPmCar = (b.vehicles || []).some((v) => v.type === 'car_pm' && v.pos.distanceTo(b.player.pos) < 35);
-      if (!hasPmCar && b.spawnVehicle) {
-        const vx = b.player.pos.x + 3.2;
-        const vz = b.player.pos.z + 2.5;
-        const vy = b.getSafeGroundForSpawn ? b.getSafeGroundForSpawn(vx, vz, b.player.pos.y) : b.player.pos.y;
-        b.spawnVehicle('car_pm', vx, vy + 0.05, vz, 0);
-      }
       state.nextCallTimer = 2.5;
     } else {
       attachPoliceGear(false);

@@ -32,7 +32,7 @@
     if (raw) save = Object.assign(save, JSON.parse(raw));
   } catch (e) {}
   if (save.playerChar !== 'cool_man') save.playerChar = 'cool_man';
-  if (!save.starterCar || save.starterCar === 'volkswagen_saveiro') save.starterCar = 'saveiro_brasil';
+  if (!save.starterCar || save.starterCar === 'volkswagen_saveiro' || save.starterCar === 'car_pm') save.starterCar = 'saveiro_brasil';
   function persistSave() {
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
   }
@@ -3105,13 +3105,12 @@
     const forwardPlusZ = true;
     const parts = setupCarHierarchy(mesh, forwardPlusZ);
 
-    const isPm = typeKey === 'car_pm';
-    const isLexusSpec = isLexus || isSaveiroBrasil || isPm;
+    const isLexusSpec = isLexus || isSaveiroBrasil;
     const v = {
       type: typeKey,
       apexPhysics: isGt300,
       forwardSign: forwardPlusZ ? 1 : -1,
-      name: isGt300 ? 'Toyota GR Supra GT300' : isLexus ? 'Lexus LC 500 Wald' : isMustang ? 'Ford Mustang GTD' : isSaveiroBrasil ? 'Saveiro Cross Brasil' : isPm ? 'Viatura PM-BR' : 'Gol Quadrado',
+      name: isGt300 ? 'Toyota GR Supra GT300' : isLexus ? 'Lexus LC 500 Wald' : isMustang ? 'Ford Mustang GTD' : isSaveiroBrasil ? 'Saveiro Cross Brasil' : 'Gol Quadrado',
       mesh,
       parts,
       pos: mesh.position,
@@ -3126,7 +3125,7 @@
       rollVel: 0,
       pitchVel: 0,
       angVel: 0,
-      mass: isGt300 ? 1.28 : isLexusSpec ? 1.40 : isMustang ? 1.35 : isPm ? 1.45 : 1.08,
+      mass: isGt300 ? 1.28 : isLexusSpec ? 1.40 : isMustang ? 1.35 : 1.08,
       hp: 100,
       broken: false,
       nitro: 100,
@@ -3141,8 +3140,8 @@
       reverseHoldTimer: 0,
       inReverseGear: false,
       // GT300 usa física, aceleração, esterçamento e drift fiéis ao Apex Circuit!
-      maxTopSpeedMs: isGt300 ? (296 / 3.6) : isMustang ? (190 / 3.6) : isLexusSpec ? (175 / 3.6) : isPm ? (178 / 3.6) : (145 / 3.6),
-      accelPower: isGt300 ? 34.0 : isMustang ? 19.0 : isLexusSpec ? 17.5 : isPm ? 17.5 : 14.5,
+      maxTopSpeedMs: isGt300 ? (296 / 3.6) : isMustang ? (190 / 3.6) : isLexusSpec ? (175 / 3.6) : (145 / 3.6),
+      accelPower: isGt300 ? 34.0 : isMustang ? 19.0 : isLexusSpec ? 17.5 : 14.5,
       turnRate: isGt300 ? 2.15 : isLexusSpec ? 1.92 : 1.98,
       wheelSteerMax: isGt300 ? 0.44 : 0.34,
       soundProfile: (isGt300 || isLexusSpec) ? 'v8_muscle' : null
@@ -3848,7 +3847,7 @@
     const dy = base.y;
     const dz = base.z;
     const sideSign = dx >= 0 ? 1 : -1;
-    const isSedan4Doors = car.type === 'lexus_lc_500_wald' || car.type === 'car_gol' || car.type === 'car_pm';
+    const isSedan4Doors = car.type === 'lexus_lc_500_wald' || car.type === 'car_gol';
     const seats = [
       { id: 'driver', label: 'Motorista', x: dx, y: dy, z: dz, standX: sideSign * 1.44, standZ: dz - 0.05, doorSide: sideSign },
       { id: 'front_pass', label: 'Passageiro', x: -dx, y: dy, z: dz, standX: -sideSign * 1.44, standZ: dz - 0.05, doorSide: -sideSign }
@@ -5939,7 +5938,6 @@
   if (el('phCallLexus')) el('phCallLexus').onclick = () => deliverPhoneCar('lexus_lc_500_wald', '🏁 Lexus LC 500 Wald');
   if (el('phCallSaveiroBrasil')) el('phCallSaveiroBrasil').onclick = () => deliverPhoneCar('saveiro_brasil', '🇧🇷 Saveiro Cross Brasil');
   if (el('phCallGol')) el('phCallGol').onclick = () => deliverPhoneCar('car_gol', '🚗 VW Gol Quadrado');
-  if (el('phCallPm')) el('phCallPm').onclick = () => deliverPhoneCar('car_pm', '🚓 Viatura PM-BR');
 
   if (el('phGoHomeQuick')) {
     el('phGoHomeQuick').onclick = () => {
@@ -6140,7 +6138,7 @@
       ui.loadStatus.textContent = 'Carregando Veículos, Personagens e Tráfego...';
       ui.loadFill.style.width = '45%';
 
-      const [coolManScene, npcJobScene, npcDoaScene, trafficPackScene, saveiroBrasilScene, mustangScene, lexusScene, gt300Scene, golScene, pmScene, swatGuardScene, policeSetScene, atmScene, jobScene] = await Promise.all([
+      const [coolManScene, npcJobScene, npcDoaScene, trafficPackScene, saveiroBrasilScene, mustangScene, lexusScene, gt300Scene, golScene, swatGuardScene, policeSetScene, atmScene, jobScene] = await Promise.all([
         loadGLB('models/chars/cool_man.glb'),
         loadGLB('models/chars/npc_outer_plane.glb'),
         loadGLB('models/chars/doa_npc_fighter.glb'),
@@ -6150,7 +6148,6 @@
         loadGLB('models/vehicles/lexus_lc_500_wald.glb'),
         loadGLB('models/vehicles/toyota_gr_supra_gt300.glb'),
         loadGLB('models/vehicles/car_gol.glb'),
-        loadGLB('models/vehicles/car_pm.glb'),
         loadGLB('models/chars/special_force_swat_police.glb'),
         loadGLB('models/props/set_policia.glb'),
         loadGLB('models/props/prop_atm.glb'),
@@ -6158,14 +6155,12 @@
       ]);
 
       const carKeep = new Set(['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR', 'DoorL', 'DoorR', 'SteeringWheel', 'LightBlue', 'LightRed', 'HeadL', 'HeadR', 'TailL', 'TailR']);
-      // Separa portas articuladas (DoorL e DoorR) no Mustang, Gol e Viatura PM antes de otimizar draw calls!
+      // Separa portas articuladas (DoorL e DoorR) no Mustang e Gol antes de otimizar draw calls!
       ensureArticulatedCarDoors(mustangScene);
       ensureArticulatedCarDoors(golScene);
-      ensureArticulatedCarDoors(pmScene);
       mergeStaticMeshesByMaterial(saveiroBrasilScene, carKeep);
       mergeStaticMeshesByMaterial(mustangScene, carKeep);
       mergeStaticMeshesByMaterial(golScene, carKeep);
-      mergeStaticMeshesByMaterial(pmScene, carKeep);
 
       // Desativa castShadow nas NPCs do Job para economizar draw calls no shadow map
       npcJobScene.traverse((o) => { if (o.isMesh) o.castShadow = false; });
@@ -6176,8 +6171,7 @@
         ford_mustang_gtd: mustangScene,
         lexus_lc_500_wald: normalizeApexVehicleScene(lexusScene, 4.55),
         toyota_gr_supra_gt300: normalizeApexVehicleScene(gt300Scene, 4.62),
-        car_gol: golScene,
-        car_pm: pmScene
+        car_gol: golScene
       };
       citizenTemplates = [];
       trafficTemplates = buildTrafficTemplates(trafficPackScene);
@@ -6289,9 +6283,6 @@
           policeSetScene.position.set(px - 1.8, setY, pz);
           scene.add(policeSetScene);
         }
-        // Viatura PM-BR (com física completa) estacionada na Delegacia
-        const pmY = getSafeGroundForSpawn(px - 4.0, pz + 4.5, groundY);
-        spawnVehicle('car_pm', px - 4.0, pmY + 0.03, pz + 4.5, 0.0);
       })();
 
       // McDonald's Drive-Thru real em terreno plano aberto ao lado do meio-fio da Av. Sul (-45, 30)
@@ -6384,7 +6375,6 @@
       spawnVehicle('ford_mustang_gtd', -172.0, getSafeGroundForSpawn(-172.0, -180.5, groundY) + 0.03, -180.5, 0.0);
       spawnVehicle('lexus_lc_500_wald', -172.0, getSafeGroundForSpawn(-172.0, -188.0, groundY) + 0.03, -188.0, 0.0);
       spawnVehicle('toyota_gr_supra_gt300', -172.0, getSafeGroundForSpawn(-172.0, -195.5, groundY) + 0.03, -195.5, 0.0);
-      spawnVehicle('car_pm', -172.0, getSafeGroundForSpawn(-172.0, -195.5, groundY) + 0.03, -195.5, 0.0);
 
       // Semáforos nativos do mapa funcionando + Tráfego de veículos
       await setupTrafficLightsAndCrosswalks();
@@ -6491,7 +6481,7 @@
           animateJobNpcBones(st, dt, walking);
         },
         createRemoteCarVisual: (idNum, carType) => {
-          const keys = ['toyota_gr_supra_gt300', 'lexus_lc_500_wald', 'ford_mustang_gtd', 'saveiro_brasil', 'car_gol', 'car_pm'];
+          const keys = ['toyota_gr_supra_gt300', 'lexus_lc_500_wald', 'ford_mustang_gtd', 'saveiro_brasil', 'car_gol'];
           const k = (carType && vehicleTemplates[carType]) ? carType : keys[Math.abs(idNum || 0) % keys.length];
           const tpl = vehicleTemplates[k];
           if (!tpl) return null;
@@ -8074,12 +8064,6 @@
       v.parts.headMats.forEach((m) => { if (m.emissiveIntensity !== undefined) m.emissiveIntensity = v.lightsOn ? 2.8 : 0.05; });
       v.parts.tailMats.forEach((m) => { if (m.emissiveIntensity !== undefined) m.emissiveIntensity = braking ? 4.5 : (v.lightsOn ? 1.8 : 0.1); });
       v.parts.intLightMats.forEach((m) => { if (m.emissiveIntensity !== undefined) m.emissiveIntensity = interiorLit ? 3.0 : 0.2; });
-
-      if (v.type === 'car_pm' && v.parts.lightB && v.parts.lightR) {
-        const blink = v.sirenOn ? Math.sin(t * 2.2) > 0 : false;
-        v.parts.lightB.visible = !v.sirenOn || blink;
-        v.parts.lightR.visible = !v.sirenOn || !blink;
-      }
     }
     if (!activeSpotUsed && window._sharedCarHeadSpot) window._sharedCarHeadSpot.intensity = 0.0;
     if (!activeDomeUsed && window._sharedCarDomeLight) window._sharedCarDomeLight.intensity = 0.0;
@@ -9864,7 +9848,7 @@
 
     vehicles.forEach((v) => {
       const pt = toMini(v.pos.x, v.pos.z);
-      ctx.fillStyle = v.type === 'ford_mustang_gtd' ? '#ff1744' : v.type === 'car_pm' ? '#00f0ff' : v.type === 'saveiro_brasil' ? '#00e676' : '#ffd43b';
+      ctx.fillStyle = v.type === 'ford_mustang_gtd' ? '#ff1744' : v.type === 'saveiro_brasil' ? '#00e676' : '#ffd43b';
       ctx.fillRect(pt.x - 2.5, pt.y - 2.5, 5, 5);
     });
     trafficCars.forEach((tc) => {

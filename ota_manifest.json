@@ -1,24 +1,24 @@
 {
-  "otaVersion": 50,
+  "otaVersion": 51,
   "minApkCodeForOta": 42,
-  "changelog": "Removida a VW Pickup Azul do jogo",
-  "totalBytes": 31015947,
+  "changelog": "Removida a Viatura PM-BR (car_pm.glb) do jogo",
+  "totalBytes": 31014218,
   "files": {
     "images/minimap_real.jpg": {
       "sha256": "99ee7abbfe53ce9612921418b285d22d4a7dc0d2bd6d204c434ca3c89908804b",
       "size": 930201
     },
     "index.html": {
-      "sha256": "efca9c9f75b3b4b578783b4d369dd3d2fd606239f21f93b9aaeb2011e1ffebf6",
-      "size": 53215
+      "sha256": "d234edd46dda60dbfc71cc671a19bc06baa1d88796818d3388f1019e478ab45e",
+      "size": 52989
     },
     "js/audio_world.js": {
       "sha256": "35bfde4fffd2d3cda329209b22cd18086d7909d076389f8ac4cbf13931f7ea33",
       "size": 25574
     },
     "js/game.js": {
-      "sha256": "3ac9dbb8f2e479dd36667d3298de194f0c17f47349ebddfe74469e26f486297c",
-      "size": 425255
+      "sha256": "472f5aed296fb77da252f2c3a5f892732a8fbcb5315260769bf9f65dc4e2e103",
+      "size": 424235
     },
     "js/missions.js": {
       "sha256": "49aea5f722570c0fa75b29e3f835d83b8e6a6924f732ec1df8a0a6d6dd25b4fd",
@@ -29,8 +29,8 @@
       "size": 32144
     },
     "js/police_rp.js": {
-      "sha256": "d8037cd07c7a08628310be815aa39a3894467348dd5d36bc655e6651271a32c6",
-      "size": 20452
+      "sha256": "283dffa673eeb232fb1efc065172884f92ccdc6d9eb7f6a6badefd2b732ac81e",
+      "size": 19969
     },
     "js/telemetry_crash.js": {
       "sha256": "b7240877ddd2c2daf70c4ef9b55839127cd863687d93e3c0159fb3b1772483ce",
@@ -74,6 +74,7 @@
     }
   },
   "deleted": [
+    "models/vehicles/car_pm.glb",
     "models/vehicles/volkswagen_saveiro.glb"
   ]
 }
