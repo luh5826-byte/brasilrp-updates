@@ -4099,15 +4099,19 @@
     const car = jobNpcRef.inCar;
     const seat = jobNpcRef.seat || getVehicleSeats(car)[1] || getVehicleSeats(car)[0];
     const standPos = localCarToWorld(car, seat.standX, seat.standZ);
-    const gy = getWalkableGround(standPos.x, standPos.z, car.pos.y, 1.5) ?? car.pos.y;
+    const gy = getWalkableGround(standPos.x, standPos.z, car.pos.y, 3.0) ?? getGroundHeight(standPos.x, standPos.z) ?? car.pos.y;
     jobNpcRef.inCar = null;
     jobNpcRef.seat = null;
     jobNpcRef.carTarget = null;
     jobNpcRef.carSeatTarget = null;
     jobNpcRef.carAnim = null;
+    jobNpcRef.velY = 0;
     jobNpcRef.pos.set(standPos.x, gy + 0.05, standPos.z);
     if (jobNpcRef.mesh) {
+      jobNpcRef.mesh.visible = true;
       jobNpcRef.mesh.scale.setScalar(1.0);
+      jobNpcRef.mesh.quaternion.set(0, 0, 0, 1);
+      jobNpcRef.mesh.rotation.set(0, car.yaw || 0, 0);
       jobNpcRef.mesh.position.copy(jobNpcRef.pos);
     }
     jobNpcRef.followingPlayer = true;
@@ -6853,12 +6857,15 @@
         mb.mesh.visible = ((mb.x - px) ** 2 + (mb.z - pz) ** 2) < (240 * 240);
       }
       if (jobNpcSwapFn && gameMode === 'playing') {
-        jobNpcShiftTimer += 0.45;
-        if (jobNpcShiftTimer >= 75 && jobNpcRef && Math.hypot(px - jobNpcRef.homePos.x, pz - jobNpcRef.homePos.z) > 22) {
-          jobNpcShiftTimer = 0;
-          save.jobNpcTurn = (save.jobNpcTurn === 1 ? 2 : 1);
-          persistSave();
-          jobNpcSwapFn(save.jobNpcTurn);
+        const npcBusy = jobNpcRef && (jobNpcRef.followingPlayer || jobNpcRef.summoned || jobNpcRef.inCar || jobNpcRef.carTarget);
+        if (!npcBusy) {
+          jobNpcShiftTimer += 0.45;
+          if (jobNpcShiftTimer >= 75 && jobNpcRef && Math.hypot(px - jobNpcRef.homePos.x, pz - jobNpcRef.homePos.z) > 22) {
+            jobNpcShiftTimer = 0;
+            save.jobNpcTurn = (save.jobNpcTurn === 1 ? 2 : 1);
+            persistSave();
+            jobNpcSwapFn(save.jobNpcTurn);
+          }
         }
       }
     }

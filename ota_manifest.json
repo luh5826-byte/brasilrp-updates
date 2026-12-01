@@ -1,8 +1,8 @@
 {
-  "otaVersion": 60,
+  "otaVersion": 61,
   "minApkCodeForOta": 42,
-  "changelog": "Desliga motor e para as hélices do helicóptero corretamente ao descer",
-  "totalBytes": 78681480,
+  "changelog": "Impede troca/remoção da NPC do Job enquanto acompanha o jogador no carro ou helicóptero",
+  "totalBytes": 78681866,
   "files": {
     "audio/heli_rotor.wav": {
       "sha256": "88b96c50ee34bb4c0b5acf07ebff24f77e5ca44a90c4276f9894197999b6fb15",
@@ -21,8 +21,8 @@
       "size": 27922
     },
     "js/game.js": {
-      "sha256": "15d92d02a6971191d99b64a43982bc04e18826935bfe08f9dbda770318a81601",
-      "size": 446280
+      "sha256": "b73b325dcaa85c27183af7e2f2fd6c7e251ded0e50d9719817d5decba9d8bb1a",
+      "size": 446666
     },
     "js/missions.js": {
       "sha256": "49aea5f722570c0fa75b29e3f835d83b8e6a6924f732ec1df8a0a6d6dd25b4fd",
