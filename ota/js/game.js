@@ -527,7 +527,69 @@
     targetFrameMs = targetFps >= 120 ? 0 : (1000 / targetFps);
   }
 
-  const WATER_Y = -0.45;
+  const WATER_Y = -0.50;
+  const waterMixers = [];
+  let oceanReady = false;
+
+  function getWaveHeightAt(x, z, timeSec) {
+    return WATER_Y + Math.sin(x * 0.032 + timeSec * 1.65) * 0.18 + Math.cos(z * 0.028 + timeSec * 1.35) * 0.15;
+  }
+
+  function isWaterAt(x, z) {
+    if (isOutsideIsland(x, z)) return true;
+    return getGroundHeight(x, z) === null;
+  }
+
+  function buildOceanFromGLB(waterScene) {
+    if (!waterScene || oceanReady) return;
+    oceanReady = true;
+    const clips = (waterScene.userData && waterScene.userData._animations) ? waterScene.userData._animations : [];
+    // Fundo oceânico escuro abaixo da água animada para dar profundidade realista sem parecer vazio azul
+    const deepBed = new THREE.Mesh(
+      new THREE.PlaneGeometry(5200, 5200),
+      new THREE.MeshBasicMaterial({ color: 0x042842 })
+    );
+    deepBed.rotation.x = -Math.PI * 0.5;
+    deepBed.position.set(-70, WATER_Y - 2.6, -613);
+    scene.add(deepBed);
+
+    waterScene.traverse((o) => {
+      if (!o.isMesh) return;
+      o.receiveShadow = true;
+      o.castShadow = false;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      mats.forEach((m) => {
+        if (!m) return;
+        m.color = new THREE.Color(0x1684b8);
+        m.roughness = 0.14;
+        m.metalness = 0.38;
+        m.envMapIntensity = 1.85;
+        m.transparent = true;
+        m.opacity = 0.84;
+        m.side = THREE.DoubleSide;
+      });
+    });
+
+    // Grade 2x3 cobrindo toda a ilha, canais internos e mar ao redor (-1600..+1500)
+    const tilePositions = [
+      [-860, -1320], [720, -1320],
+      [-860, -613],  [720, -613],
+      [-860, 95],    [720, 95]
+    ];
+    for (const [tx, tz] of tilePositions) {
+      const tile = waterScene.clone(true);
+      tile.scale.set(1.02, 0.36, 1.02);
+      tile.position.set(tx, WATER_Y, tz);
+      scene.add(tile);
+      if (clips.length > 0) {
+        const mixer = new THREE.AnimationMixer(tile);
+        const act = mixer.clipAction(clips[0]);
+        act.setLoop(THREE.LoopRepeat, Infinity);
+        act.play();
+        waterMixers.push(mixer);
+      }
+    }
+  }
   // Textura procedural realista de mar (azul oceano + cristas de ondas + espuma sutil)
   const seaTex = (function buildSeaTexture() {
     const c = document.createElement('canvas');
@@ -610,9 +672,8 @@
   void seaPanels; void waterMat; void seaGroup;
 
   let oceanWarnCooldown = 0;
-  // Limite do mapa = borda da cidade (sem mar ao redor)
   function clampOceanBounds(pos, vel = null) {
-    const minX = -922, maxX = 786, minZ = -1414, maxZ = 188;
+    const minX = -1120, maxX = 980, minZ = -1620, maxZ = 380;
     let clamped = false;
     if (pos.x < minX) { pos.x = minX; clamped = true; }
     if (pos.x > maxX) { pos.x = maxX; clamped = true; }
@@ -6405,7 +6466,7 @@
       ui.loadStatus.textContent = 'Carregando Veículos, Personagens e Tráfego...';
       ui.loadFill.style.width = '45%';
 
-      const [coolManScene, npcJobScene, npcDoaScene, trafficPackScene, saveiroBrasilScene, mustangScene, lexusScene, gt300Scene, golScene, heliScene, helipadScene, swatGuardScene, policeSetScene, atmScene, jobScene] = await Promise.all([
+      const [coolManScene, npcJobScene, npcDoaScene, trafficPackScene, saveiroBrasilScene, mustangScene, lexusScene, gt300Scene, golScene, heliScene, helipadScene, waterWaveScene, swatGuardScene, policeSetScene, atmScene, jobScene] = await Promise.all([
         loadGLB('models/chars/cool_man.glb'),
         loadGLB('models/chars/npc_outer_plane.glb'),
         loadGLB('models/chars/doa_npc_fighter.glb'),
@@ -6417,11 +6478,13 @@
         loadGLB('models/vehicles/car_gol.glb'),
         loadGLB('models/vehicles/helicopter.glb'),
         loadGLB('models/props/heliport_helipad_air_base_helicopter.glb'),
+        loadGLB('models/props/water_wave_for_ar.glb'),
         loadGLB('models/chars/special_force_swat_police.glb'),
         loadGLB('models/props/set_policia.glb'),
         loadGLB('models/props/prop_atm.glb'),
         loadGLB('models/props/prop_job.glb')
       ]);
+      buildOceanFromGLB(waterWaveScene);
 
       const carKeep = new Set(['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR', 'DoorL', 'DoorR', 'SteeringWheel', 'LightBlue', 'LightRed', 'HeadL', 'HeadR', 'TailL', 'TailR']);
       // Separa portas articuladas (DoorL e DoorR) no Mustang e Gol antes de otimizar draw calls!
@@ -6952,7 +7015,7 @@
     updatePunchFx(dt);
     updateGpsRoadIndicators();
     updateSmoke(dt);
-    updateWaterWaves(now * 0.001);
+    updateWaterWaves(now * 0.001, dt);
     updateCamera(dt);
     updateDelivery(dt);
     if (window.BrasilMissions && window.BrasilMissions.tick) window.BrasilMissions.tick(dt);
@@ -7249,11 +7312,14 @@
     pos.z += wz * pen;
     return true;
   }
-  function updateWaterWaves(timeSec) {
+  function updateWaterWaves(timeSec, dt = 0.016) {
     seaTex.offset.x = (timeSec * 0.022) % 1;
     seaTex.offset.y = (timeSec * 0.015) % 1;
     seaNormalTex.offset.x = (timeSec * -0.031) % 1;
     seaNormalTex.offset.y = (timeSec * 0.024) % 1;
+    for (let i = 0; i < waterMixers.length; i++) {
+      waterMixers[i].update(dt * 0.85);
+    }
     for (const sm of seaMeshes) {
       sm.mesh.position.y = WATER_Y + Math.sin(timeSec * 1.4) * 0.10;
     }
@@ -7449,12 +7515,12 @@
     input.jumpPressed = false;
 
     const gy = getWalkableGround(player.pos.x, player.pos.z, player.pos.y);
-    const inWater = isOutsideIsland(player.pos.x, player.pos.z) && player.pos.y <= WATER_Y + 0.35;
+    const waveSurfY = getWaveHeightAt(player.pos.x, player.pos.z, performance.now() * 0.001);
+    const inWater = isWaterAt(player.pos.x, player.pos.z) && player.pos.y <= waveSurfY + 0.55;
 
     if (inWater) {
-      const waveH = Math.sin(player.pos.x * 0.025 + performance.now() * 0.0018) * 0.14 + Math.cos(player.pos.z * 0.028 + performance.now() * 0.0014) * 0.12;
-      const surfY = WATER_Y + waveH - 0.52;
-      player.velY += (surfY - player.pos.y) * 12 * dt;
+      const surfY = waveSurfY - 0.52;
+      player.velY += (surfY - player.pos.y) * 14 * dt;
       player.velY *= 0.84;
       player.pos.y += player.velY * dt;
       player.grounded = true;
@@ -7470,11 +7536,6 @@
         if (player.parts.ArmR) player.parts.ArmR.rotation.x = -0.35 - Math.sin(performance.now() * 0.003) * 0.15;
       }
       clampOceanBounds(player.pos);
-      player.waterTimer = (player.waterTimer || 0) + dt;
-      if (player.waterTimer > 1.8) {
-        respawnAtHospital('Caiu no mar!');
-        return;
-      }
     } else {
       player.waterTimer = 0;
       player.mesh.rotation.x = 0;
@@ -7658,22 +7719,29 @@
       heli.vel.z *= -0.25;
     }
 
-    // Movimento vertical & pouso em chão, telhados ou heliporto
+    // Movimento vertical & pouso em chão, telhados, heliporto ou superfície da água
     heli.pos.y += heli.velY * dt;
-    const newGroundY = getGroundHeight(heli.pos.x, heli.pos.z);
-    if (newGroundY !== null && heli.pos.y <= newGroundY + 0.04) {
-      if (heli.velY < -14.5) {
-        const dmg = Math.min(45, Math.round((-heli.velY - 12) * 3.5));
-        heli.hp = Math.max(5, heli.hp - dmg);
-        AudioFX.crash();
-        showToast(`💥 Pouso brusco! -${dmg}% integridade`);
+    const rawGroundY = getGroundHeight(heli.pos.x, heli.pos.z);
+    const waterSurfY = getWaveHeightAt(heli.pos.x, heli.pos.z, performance.now() * 0.001);
+    const overWater = rawGroundY === null;
+    const newGroundY = overWater ? (waterSurfY - 0.15) : rawGroundY;
+    if (heli.pos.y <= newGroundY + 0.04) {
+      if (overWater) {
+        heli.vel.multiplyScalar(Math.max(0, 1 - dt * 4.5));
+        heli.pos.y = newGroundY + 0.03;
+        if (heli.velY < 0) heli.velY = 0;
+        heli.grounded = true;
+      } else {
+        if (heli.velY < -14.5) {
+          const dmg = Math.min(45, Math.round((-heli.velY - 12) * 3.5));
+          heli.hp = Math.max(5, heli.hp - dmg);
+          AudioFX.crash();
+          showToast(`💥 Pouso brusco! -${dmg}% integridade`);
+        }
+        heli.pos.y = newGroundY + 0.03;
+        if (heli.velY < 0) heli.velY = 0;
+        heli.grounded = true;
       }
-      heli.pos.y = newGroundY + 0.03;
-      if (heli.velY < 0) heli.velY = 0;
-      heli.grounded = true;
-    } else if (heli.pos.y < -10.0) {
-      respawnAtHospital('Helicóptero caiu no mar!');
-      return;
     } else {
       heli.grounded = false;
     }
@@ -8339,20 +8407,21 @@
         gy = hCenter;
       }
 
-      // Física vertical contínua com mola-amortecedor no chassi (ZERO teletransporte em degraus/meio-fios!)
-      const outside = isOutsideIsland(v.pos.x, v.pos.z);
+      // Física vertical contínua com mola-amortecedor no chassi + empuxo real na água
+      const outside = isWaterAt(v.pos.x, v.pos.z);
+      const carWaveY = getWaveHeightAt(v.pos.x, v.pos.z, performance.now() * 0.001);
 
-      if (outside && v.pos.y < WATER_Y + 0.1) {
-        // Empuxo & arrasto na água
-        const floatY = WATER_Y - 0.65;
+      if (outside && v.pos.y < carWaveY + 0.25) {
+        // Empuxo & arrasto hidrodinâmico na água
+        const floatY = carWaveY - 0.65;
         v.velY += (floatY - v.pos.y) * 8.0 * dt;
         v.velY *= 0.88;
         v.pos.y += v.velY * dt;
-        v.vel.multiplyScalar(0.92);
-        v.speed *= 0.92;
+        v.vel.multiplyScalar(0.90);
+        v.speed *= 0.90;
         if (v === player.inCar) {
           v.waterTimer = (v.waterTimer || 0) + dt;
-          if (v.waterTimer > 1.2) {
+          if (v.waterTimer > 2.2) {
             respawnAtHospital('Carro caiu no mar!');
             return;
           }
