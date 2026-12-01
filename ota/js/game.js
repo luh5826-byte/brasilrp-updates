@@ -1566,12 +1566,13 @@
         const nxt = ny * N + nx;
         if (closed[nxt]) continue;
         const cell = roadGrid[nxt];
-        if (cell !== 1 && nxt !== targetIdx) {
+        const isAsphalt = (cell === 1 || cell === 3);
+        if (!isAsphalt && nxt !== targetIdx) {
           if (cell !== 2) continue;
         }
         // Prioriza estritamente o miolo asfaltado das ruas (driveableGrid===2 -> custo 1.0, borda rua -> 1.8, calçada -> 28)
         const isCore = driveableGrid && driveableGrid[nxt] === 2;
-        const stepMult = cell === 1 ? (isCore ? 1.0 : 1.8) : 28.0;
+        const stepMult = isAsphalt ? (isCore ? 1.0 : 1.8) : 28.0;
         const tentG = gScore[cur] + dcost[i] * stepMult;
         if (tentG < gScore[nxt]) {
           gScore[nxt] = tentG;
@@ -1598,7 +1599,8 @@
       for (let s = 1; s < steps; s++) {
         const x = Math.round(a[0] + ((b[0] - a[0]) * s) / steps);
         const y = Math.round(a[1] + ((b[1] - a[1]) * s) / steps);
-        if (roadGrid[y * N + x] !== 1) return false;
+        const rc = roadGrid[y * N + x];
+        if (rc !== 1 && rc !== 3) return false;
       }
       return true;
     };
@@ -3548,10 +3550,29 @@
         const cloned = ch.clone(true);
         cloned.traverse((m) => {
           if (m.isMesh && m.material) {
+            const isWheelMesh = /teker|wheel/i.test(m.name || '') || /teker|wheel/i.test((m.parent && m.parent.name) || '');
             const isArr = Array.isArray(m.material);
             const mats = isArr ? m.material : [m.material];
-            const fast = mats.map(optimizeStaticMaterial);
-            m.material = isArr ? fast : fast[0];
+            const upgraded = mats.map((mat) => {
+              if (!mat) return mat;
+              const pbr = mat.isMeshStandardMaterial ? mat.clone() : new THREE.MeshStandardMaterial({
+                color: mat.color ? mat.color.clone() : new THREE.Color(0xffffff),
+                map: mat.map || null
+              });
+              if (pbr.map) pbr.map.anisotropy = maxAniso;
+              if (isWheelMesh || /wheel/i.test(mat.name || '')) {
+                pbr.roughness = 0.56;
+                pbr.metalness = 0.24;
+                pbr.envMapIntensity = 0.95;
+              } else {
+                // Pintura automotiva brilhante envernizada (fim do visual fosco!)
+                pbr.roughness = 0.16;
+                pbr.metalness = 0.44;
+                pbr.envMapIntensity = 2.15;
+              }
+              return pbr;
+            });
+            m.material = isArr ? upgraded : upgraded[0];
           }
         });
         bodyHolder.add(cloned);
@@ -3574,27 +3595,21 @@
       wrapper.add(bodyHolder);
       wrapper.updateMatrixWorld(true);
 
-      // Re-ancora rodas no próprio centro para girarem no eixo X durante o tráfego
+      // Re-ancora rodas diretamente no espaço do wrapper (eixo X = eixo transversal real do carro) para girarem perfeitamente!
       const wheelTargets = [];
       bodyHolder.traverse((obj) => {
         if (obj.isMesh && /teker|wheel/i.test(obj.name)) wheelTargets.push(obj);
       });
       wheelTargets.forEach((wm) => {
-        const parent = wm.parent;
-        if (!parent) return;
         const wBox = new THREE.Box3().setFromObject(wm);
         const wCenterWorld = new THREE.Vector3();
         wBox.getCenter(wCenterWorld);
         const pivot = new THREE.Group();
-        parent.worldToLocal(wCenterWorld);
+        wrapper.worldToLocal(wCenterWorld);
         pivot.position.copy(wCenterWorld);
-        parent.add(pivot);
-        const meshWorldPos = new THREE.Vector3();
-        wm.getWorldPosition(meshWorldPos);
-        pivot.add(wm);
+        wrapper.add(pivot);
         pivot.updateMatrixWorld(true);
-        pivot.worldToLocal(meshWorldPos);
-        wm.position.copy(meshWorldPos);
+        pivot.attach(wm);
         pivot.name = 'TrafficWheel';
         wheelGroups.push(pivot);
       });
@@ -10092,6 +10107,20 @@
       const u = Math.min(1, tc.segProgress / tc.segLen);
       tc.pos.x = tc.segStartX + (tc.segEndX - tc.segStartX) * u;
       tc.pos.z = tc.segStartZ + (tc.segEndZ - tc.segStartZ) * u;
+      // Regra estrita de faixa: não cruza a faixa amarela (3) à esquerda nem sobe calçada (2/0) à direita
+      if (colMeta && roadGrid && tc.speed > 0.5) {
+        const lrx = -Math.cos(tc.yaw);
+        const lrz = Math.sin(tc.yaw);
+        const cellLeft = getRoadCellAt(tc.pos.x - lrx * 1.45, tc.pos.z - lrz * 1.45);
+        const cellRight = getRoadCellAt(tc.pos.x + lrx * 1.45, tc.pos.z + lrz * 1.45);
+        if ((cellLeft === 3 || cellLeft === 0 || cellLeft === 2) && cellRight === 1) {
+          tc.pos.x += lrx * 2.4 * dt;
+          tc.pos.z += lrz * 2.4 * dt;
+        } else if ((cellRight === 0 || cellRight === 2 || cellRight === 3) && cellLeft === 1) {
+          tc.pos.x -= lrx * 2.4 * dt;
+          tc.pos.z -= lrz * 2.4 * dt;
+        }
+      }
       if (distP < 70) {
         if (resolveMapWallCollision(tc.pos, tc.radius * 0.78, null, 0.42)) {
           // Não puxa o carro de volta contra a mureta; realinha o segmento a partir da posição limpa
@@ -10150,8 +10179,8 @@
       tc.impactRoll = (tc.impactRoll || 0) * Math.max(0, 1 - dt * 6);
       tc.mesh.rotation.order = 'YXZ';
       tc.mesh.rotation.set(tc.slopePitch + tc.impactPitch, tc.yaw, tc.impactRoll);
-      if (tc.mesh.visible && tc.speed > 0.2) {
-        const wSpin = tc.speed * dt * 2.5;
+      if (tc.mesh.visible && tc.speed > 0.15) {
+        const wSpin = tc.speed * dt * 2.95;
         for (const w of tc.wheels) w.rotation.x = (w.rotation.x + wSpin) % (Math.PI * 2);
       }
     }
