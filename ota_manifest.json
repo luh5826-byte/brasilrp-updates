@@ -1,8 +1,8 @@
 {
-  "otaVersion": 57,
+  "otaVersion": 58,
   "minApkCodeForOta": 42,
-  "changelog": "Habilitada rolagem touch na Garagem do iFruit e adicionado Helicóptero ALH Dhruv na lista",
-  "totalBytes": 78680698,
+  "changelog": "Corrigido scroll touch do iFruit sobrescrevendo touch-action:none dos botões internos",
+  "totalBytes": 78680852,
   "files": {
     "audio/heli_rotor.wav": {
       "sha256": "88b96c50ee34bb4c0b5acf07ebff24f77e5ca44a90c4276f9894197999b6fb15",
@@ -81,8 +81,8 @@
       "size": 8761368
     },
     "style.css": {
-      "sha256": "828d49853334aa39efd9580fdc10cd979f30acb14332de71a896fca958d143fa",
-      "size": 43782
+      "sha256": "63cf0f0ef6ee904dbcdded693c3659e96a720251358c84e5968095f3bc24db84",
+      "size": 43936
     }
   },
   "deleted": [
