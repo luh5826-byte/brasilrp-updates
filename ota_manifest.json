@@ -1,8 +1,8 @@
 {
-  "otaVersion": 62,
+  "otaVersion": 63,
   "minApkCodeForOta": 42,
-  "changelog": "Renderização completa do mapa ao voar (chunks visíveis + camera.far 1800m + neblina suave)",
-  "totalBytes": 78682568,
+  "changelog": "Histórico de atualizações atualizado até OTA #63 com registro automático",
+  "totalBytes": 78687195,
   "files": {
     "audio/heli_rotor.wav": {
       "sha256": "88b96c50ee34bb4c0b5acf07ebff24f77e5ca44a90c4276f9894197999b6fb15",
@@ -13,8 +13,8 @@
       "size": 930201
     },
     "index.html": {
-      "sha256": "323d81b3b5fc840635dded9b5a42f2a5ac15e5a207f591d7bd09ab5f9d2466d5",
-      "size": 54694
+      "sha256": "50c4f9b923b819ac1e4fc3f97cf6f2e6cfaa22ccc592ba84c6ea423d098d4499",
+      "size": 59321
     },
     "js/audio_world.js": {
       "sha256": "70c4bb2161d6af89e82456fa6b59520704c47ad88045035df585f7437f461077",
