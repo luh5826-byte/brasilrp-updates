@@ -10169,21 +10169,22 @@
         const left = (tc.dirIdx + 6) % 8;
 
         const chooseNextDir = (requireCore) => {
-          const canS = canStepTraffic(tc.gx, tc.gy, tc.pos.y, straight, stepCells, requireCore);
-          const sharp = [];
-          if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, right, stepCells, requireCore)) sharp.push(right);
-          if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, left, stepCells, requireCore)) sharp.push(left);
-          if (canS) {
-            if (sharp.length > 0 && Math.random() < 0.08) {
-              return sharp[Math.floor(Math.random() * sharp.length)];
-            }
+          // Regra estrita: SEMPRE seguir em frente enquanto houver faixa livre à frente!
+          if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, straight, stepCells, requireCore)) {
             return straight;
           }
+          // Só vira quando a rua à frente realmente termina ou faz curva, exigindo pista longa (>= 2 passos) na nova direção
+          const longTurn = stepCells * 2;
+          const sharp = [];
+          if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, right, longTurn, requireCore)) sharp.push(right);
+          if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, left, longTurn, requireCore)) sharp.push(left);
+          if (sharp.length > 0) return sharp[0]; // prioriza curva à direita (mão direita)
           const soft = [];
           if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, diagR, stepCells, requireCore)) soft.push(diagR);
           if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, diagL, stepCells, requireCore)) soft.push(diagL);
-          if (soft.length > 0) return soft[Math.floor(Math.random() * soft.length)];
-          if (sharp.length > 0) return sharp[Math.floor(Math.random() * sharp.length)];
+          if (soft.length > 0) return soft[0];
+          if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, right, stepCells, requireCore)) return right;
+          if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, left, stepCells, requireCore)) return left;
           return -1;
         };
 
@@ -10212,20 +10213,6 @@
       const u = Math.min(1, tc.segProgress / tc.segLen);
       tc.pos.x = tc.segStartX + (tc.segEndX - tc.segStartX) * u;
       tc.pos.z = tc.segStartZ + (tc.segEndZ - tc.segStartZ) * u;
-      // Regra estrita de faixa: não cruza a faixa amarela (3) à esquerda nem sobe calçada (2/0) à direita
-      if (colMeta && roadGrid && tc.speed > 0.5) {
-        const lrx = -Math.cos(tc.yaw);
-        const lrz = Math.sin(tc.yaw);
-        const cellLeft = getRoadCellAt(tc.pos.x - lrx * 1.45, tc.pos.z - lrz * 1.45);
-        const cellRight = getRoadCellAt(tc.pos.x + lrx * 1.45, tc.pos.z + lrz * 1.45);
-        if ((cellLeft === 3 || cellLeft === 0 || cellLeft === 2) && cellRight === 1) {
-          tc.pos.x += lrx * 2.4 * dt;
-          tc.pos.z += lrz * 2.4 * dt;
-        } else if ((cellRight === 0 || cellRight === 2 || cellRight === 3) && cellLeft === 1) {
-          tc.pos.x -= lrx * 2.4 * dt;
-          tc.pos.z -= lrz * 2.4 * dt;
-        }
-      }
       if (distP < 70) {
         if (resolveMapWallCollision(tc.pos, tc.radius * 0.78, null, 0.42)) {
           // Não puxa o carro de volta contra a mureta; realinha o segmento a partir da posição limpa
