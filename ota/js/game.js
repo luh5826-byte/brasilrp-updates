@@ -394,10 +394,10 @@
   const canvas = el('gameCanvas');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
   const gfxQualities = {
-    low: { dpr: 0.70, shadows: false, shadowSize: 512, far: 185 },
-    medium: { dpr: Math.min(window.devicePixelRatio || 1, 0.95), shadows: false, shadowSize: 1024, far: 245 },
-    high: { dpr: Math.min(window.devicePixelRatio || 1, 1.25), shadows: true, shadowSize: 1024, far: 295 },
-    ultra: { dpr: Math.min(window.devicePixelRatio || 1, 1.50), shadows: true, shadowSize: 1024, far: 350 }
+    low: { dpr: 0.70, shadows: false, shadowSize: 512, far: 260 },
+    medium: { dpr: Math.min(window.devicePixelRatio || 1, 0.95), shadows: false, shadowSize: 1024, far: 380 },
+    high: { dpr: Math.min(window.devicePixelRatio || 1, 1.25), shadows: true, shadowSize: 1024, far: 500 },
+    ultra: { dpr: Math.min(window.devicePixelRatio || 1, 1.50), shadows: true, shadowSize: 1024, far: 650 }
   };
   let currentGfxQuality = 'medium';
   let targetFps = 90;
@@ -849,9 +849,9 @@
   const pendingDisposals = [];
   let activeChunkLoads = 0;
   const qualityLevels = [
-    { label: 'Curta', radius: 90 },
-    { label: 'Média', radius: 120 },
-    { label: 'Longa', radius: 165 }
+    { label: 'Curta', radius: 160 },
+    { label: 'Média', radius: 240 },
+    { label: 'Longa', radius: 360 }
   ];
   let qualityIdx = 1;
 
@@ -1025,6 +1025,25 @@
 
   async function updateChunkStreaming(px, pz) {
     if (!mapManifest) return;
+    const py = player.inCar ? player.inCar.pos.y : player.pos.y;
+    const isAerialView = Boolean((player.inCar && player.inCar.isHelicopter) || py > 18);
+    if (isAerialView) {
+      for (const entry of loadedChunks.values()) {
+        if (entry.group) entry.group.visible = true;
+      }
+      if (camera.far < 1800) {
+        camera.far = 1800;
+        camera.updateProjectionMatrix();
+      }
+      if (scene.fog) scene.fog.density = 0.00045;
+      return;
+    }
+    const cfgFar = (gfxQualities[currentGfxQuality] || gfxQualities.medium).far;
+    if (camera.far !== cfgFar) {
+      camera.far = cfgFar;
+      camera.updateProjectionMatrix();
+    }
+    if (scene.fog) scene.fog.density = 0.0014;
     const rad = qualityLevels[qualityIdx].radius;
     const visRadSq = (rad + 25) * (rad + 25);
     for (const entry of loadedChunks.values()) {
