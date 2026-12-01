@@ -411,8 +411,83 @@
   renderer.toneMappingExposure = 1.06;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x6db3f2);
-  scene.fog = new THREE.FogExp2(0x6db3f2, 0.0022);
+  scene.background = new THREE.Color(0x0b3d5e);
+  scene.fog = new THREE.FogExp2(0x7cc4f8, 0.0014);
+
+  // Domo de Céu com gradiente atmosférico diferenciado do mar + Camada de Nuvens animadas
+  const skyVisuals = (function setupSkyAndClouds() {
+    const sc = document.createElement('canvas');
+    sc.width = 512; sc.height = 512;
+    const sctx = sc.getContext('2d');
+    const sg = sctx.createLinearGradient(0, 0, 0, 512);
+    sg.addColorStop(0.00, '#0f56b8'); // Zênite azul profundo
+    sg.addColorStop(0.28, '#3896ec'); // Céu médio vibrante
+    sg.addColorStop(0.47, '#bfe3ff'); // Horizonte luminoso
+    sg.addColorStop(0.505, '#0b4469'); // Linha do horizonte -> mar escuro distinto!
+    sg.addColorStop(0.65, '#072f4a');
+    sg.addColorStop(1.00, '#041c2e');
+    sctx.fillStyle = sg;
+    sctx.fillRect(0, 0, 512, 512);
+    const skyTex = new THREE.CanvasTexture(sc);
+    skyTex.encoding = THREE.sRGBEncoding;
+
+    const skyMat = new THREE.MeshBasicMaterial({
+      map: skyTex,
+      side: THREE.BackSide,
+      depthTest: false,
+      depthWrite: false,
+      fog: false,
+      color: 0xffffff
+    });
+    const skyDome = new THREE.Mesh(new THREE.SphereGeometry(220, 28, 18), skyMat);
+    skyDome.renderOrder = -2;
+    skyDome.frustumCulled = false;
+    scene.add(skyDome);
+
+    // Textura procedural de nuvens fofas (apenas na metade superior do céu!)
+    const cc = document.createElement('canvas');
+    cc.width = 1024; cc.height = 512;
+    const cctx = cc.getContext('2d');
+    cctx.clearRect(0, 0, 1024, 512);
+    let seed = 4242;
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    for (let i = 0; i < 65; i++) {
+      const cx = rnd() * 1024;
+      const cy = 32 + rnd() * 185; // só acima do horizonte (y < 235)
+      const puffs = 4 + Math.floor(rnd() * 5);
+      for (let p = 0; p < puffs; p++) {
+        const px = cx + (rnd() - 0.5) * 68;
+        const py = cy + (rnd() - 0.5) * 20;
+        const rad = 16 + rnd() * 30;
+        const g = cctx.createRadialGradient(px, py, rad * 0.1, px, py, rad);
+        g.addColorStop(0, 'rgba(255,255,255,0.78)');
+        g.addColorStop(0.55, 'rgba(240,248,255,0.42)');
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        cctx.fillStyle = g;
+        cctx.beginPath();
+        cctx.arc(px, py, rad, 0, Math.PI * 2);
+        cctx.fill();
+      }
+    }
+    const cloudTex = new THREE.CanvasTexture(cc);
+    cloudTex.wrapS = THREE.RepeatWrapping;
+    cloudTex.encoding = THREE.sRGBEncoding;
+    const cloudMat = new THREE.MeshBasicMaterial({
+      map: cloudTex,
+      side: THREE.BackSide,
+      transparent: true,
+      opacity: 0.92,
+      depthTest: false,
+      depthWrite: false,
+      fog: false,
+      color: 0xffffff
+    });
+    const cloudDome = new THREE.Mesh(new THREE.SphereGeometry(205, 28, 16), cloudMat);
+    cloudDome.renderOrder = -1;
+    cloudDome.frustumCulled = false;
+    scene.add(cloudDome);
+    return { skyDome, skyMat, cloudDome, cloudMat };
+  })();
 
   // Environment Map HDR-like procedural 512x256 para reflexos nível GTA V em carros, vidros e água
   (function setupEnvReflections() {
@@ -1954,6 +2029,7 @@
     }
     for (let bi = 0; bi < extraSolidBoxes.length; bi++) {
       const b = extraSolidBoxes[bi];
+      if (b.maxY !== undefined && pos.y > b.maxY) continue;
       const cx = Math.max(b.minX, Math.min(pos.x, b.maxX));
       const cz = Math.max(b.minZ, Math.min(pos.z, b.maxZ));
       const dx = pos.x - cx;
@@ -4417,6 +4493,16 @@
       scene.fog.color.copy(_cSkyA);
       renderer.toneMappingExposure = k0.exp + (k1.exp - k0.exp) * t;
     }
+    if (skyVisuals && skyVisuals.skyMat && skyVisuals.cloudMat) {
+      const dayTint = 1.0 - (k0.night + (k1.night - k0.night) * t) * 0.82;
+      skyVisuals.skyMat.color.setRGB(
+        Math.max(0.12, (_cSkyA.r * 0.55 + 0.55) * dayTint),
+        Math.max(0.14, (_cSkyA.g * 0.55 + 0.55) * dayTint),
+        Math.max(0.22, (_cSkyA.b * 0.55 + 0.55) * dayTint)
+      );
+      skyVisuals.cloudMat.color.copy(_cSunA).lerp(new THREE.Color(0xffffff), 0.45);
+      skyVisuals.cloudMat.opacity = 0.25 + dayTint * 0.70;
+    }
 
     _cSunA.setHex(k0.sun); _cSunB.setHex(k1.sun);
     sunLight.color.copy(_cSunA.lerp(_cSunB, t));
@@ -6567,6 +6653,25 @@
             }
           });
           scene.add(mcScene);
+          mcScene.updateMatrixWorld(true);
+          const mcBox = new THREE.Box3().setFromObject(mcScene);
+          // Colisão sólida nas paredes do prédio do McDonald's (deixando o corredor do Drive-Thru em x≈-41 livre!)
+          extraSolidBoxes.push({
+            minX: mcBox.min.x + 0.35,
+            maxX: Math.min(mcBox.max.x - 0.35, -43.3),
+            minZ: Math.max(mcBox.min.z + 0.4, 18.2),
+            maxZ: mcBox.max.z - 0.4,
+            maxY: mcBox.max.y + 0.6
+          });
+          if (mcBox.max.x > -38.0) {
+            extraSolidBoxes.push({
+              minX: -38.6,
+              maxX: mcBox.max.x - 0.25,
+              minZ: mcBox.min.z + 2.2,
+              maxZ: mcBox.max.z - 2.2,
+              maxY: mcBox.max.y + 0.6
+            });
+          }
           mcBuildings.push({ mesh: mcScene, x: -53.3, z: 30.5 });
           // Balcão de atendimento a pé (fachada frontal voltada para o meio-fio da avenida)
           const counterPos = new THREE.Vector3(-53.1, getSafeGroundForSpawn(-53.1, 17.2, mcY), 17.2);
@@ -10346,6 +10451,11 @@
     }
     const lookY = player.inCar ? (0.95 - closeT * 0.30) : 1.18;
     camera.lookAt(target.x, target.y + lookY, target.z);
+    if (skyVisuals && skyVisuals.skyDome) {
+      skyVisuals.skyDome.position.copy(camera.position);
+      skyVisuals.cloudDome.position.copy(camera.position);
+      skyVisuals.cloudDome.rotation.y += dt * 0.0045;
+    }
 
     // Efeito subaquático real: muda brilho, exposição e neblina quando a câmera mergulha na água
     const nowSec = performance.now() * 0.001;

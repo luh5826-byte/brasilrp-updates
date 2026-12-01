@@ -1,8 +1,8 @@
 {
-  "otaVersion": 72,
+  "otaVersion": 73,
   "minApkCodeForOta": 42,
-  "changelog": "Tráfego respeitando faixa amarela e calçada (road_grid.bin), pintura PBR brilhante e rodas girando no eixo real",
-  "totalBytes": 55499074,
+  "changelog": "Domo de céu com nuvens animadas e horizonte diferenciado do mar + colisão sólida nas paredes do McDonald's",
+  "totalBytes": 55503904,
   "files": {
     "audio/heli_rotor.wav": {
       "sha256": "88b96c50ee34bb4c0b5acf07ebff24f77e5ca44a90c4276f9894197999b6fb15",
@@ -13,16 +13,16 @@
       "size": 930201
     },
     "index.html": {
-      "sha256": "d84a1d6ed9d10d6dc41c08610c44d6c662b579d98e13294049f830ae0bf7ec84",
-      "size": 62432
+      "sha256": "f18c3a7d54ddd0021a27d6d4c2a7c54a501409d3802d074c3532cd3e91a102e7",
+      "size": 62795
     },
     "js/audio_world.js": {
       "sha256": "3be383ea2562e09b04b7412712dded7a83227a598cb89570d84789525746f519",
       "size": 29000
     },
     "js/game.js": {
-      "sha256": "ecea3b46e9fcbc412b1927fb0432381c81dbdaaad8aac474bdab5069af35588a",
-      "size": 447790
+      "sha256": "eb483133271d88f02fe19143d1e0d955dd16a75b45756dd43b979d3d05eb10af",
+      "size": 452257
     },
     "js/missions.js": {
       "sha256": "49aea5f722570c0fa75b29e3f835d83b8e6a6924f732ec1df8a0a6d6dd25b4fd",
