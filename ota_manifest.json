@@ -1,8 +1,8 @@
 {
-  "otaVersion": 58,
+  "otaVersion": 59,
   "minApkCodeForOta": 42,
-  "changelog": "Corrigido scroll touch do iFruit sobrescrevendo touch-action:none dos botões internos",
-  "totalBytes": 78680852,
+  "changelog": "Bloqueio total do rádio dentro do helicóptero (entrada, animação e despausar)",
+  "totalBytes": 78681188,
   "files": {
     "audio/heli_rotor.wav": {
       "sha256": "88b96c50ee34bb4c0b5acf07ebff24f77e5ca44a90c4276f9894197999b6fb15",
@@ -21,8 +21,8 @@
       "size": 27922
     },
     "js/game.js": {
-      "sha256": "9e0a0816bc34915076ed3076318ea000978edb0424299c330e710f7f18f3b5bb",
-      "size": 445652
+      "sha256": "e155d08f1fee0f6c5957c73eaa4e4b2485e56abf21f97de063656b481dd7aab5",
+      "size": 445988
     },
     "js/missions.js": {
       "sha256": "49aea5f722570c0fa75b29e3f835d83b8e6a6924f732ec1df8a0a6d6dd25b4fd",

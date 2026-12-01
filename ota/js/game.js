@@ -278,6 +278,7 @@
       return a;
     },
     showBanner() {
+      if (player.inCar && player.inCar.isHelicopter) return;
       const st = GTA_RADIO_STATIONS[this.stationIdx];
       const b = el('radioBanner');
       if (!b || !st) return;
@@ -288,6 +289,7 @@
       this.bannerTimer = setTimeout(() => b.classList.add('hidden'), 3200);
     },
     start() {
+      if (player.inCar && player.inCar.isHelicopter) { this.stop(true); return; }
       this.stop(false);
       this.loadApiStations();
       const st = GTA_RADIO_STATIONS[this.stationIdx];
@@ -309,6 +311,7 @@
       if (hideBanner && el('radioBanner')) el('radioBanner').classList.add('hidden');
     },
     next() {
+      if (player.inCar && player.inCar.isHelicopter) { this.stop(true); return; }
       this.retryCount = 0;
       this.stationIdx = (this.stationIdx + 1) % GTA_RADIO_STATIONS.length;
       save.radioStation = this.stationIdx;
@@ -7053,8 +7056,12 @@
             AudioFX.doorSlam();
             car.roll = (car.roll || 0) - sideSign * 0.042;
             vibrate(38);
-            GtaRadio.showBanner();
-            if (!isPaused) GtaRadio.start();
+            if (!car.isHelicopter) {
+              GtaRadio.showBanner();
+              if (!isPaused) GtaRadio.start();
+            } else {
+              GtaRadio.stop(true);
+            }
           }
         }
         setSeatDoorAngle(dAng);
