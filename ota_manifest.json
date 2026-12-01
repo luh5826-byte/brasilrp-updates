@@ -1,8 +1,8 @@
 {
-  "otaVersion": 66,
+  "otaVersion": 67,
   "minApkCodeForOta": 42,
-  "changelog": "Água transparente com reflexos de luz nas ondas, bordas contínuas sem emendas, visual subaquático ao mergulhar e personagem molhado que seca aos poucos",
-  "totalBytes": 80128929,
+  "changelog": "Som do mar só audível perto da água com volume progressivo + som realista de pulo na água (splash)",
+  "totalBytes": 80130848,
   "files": {
     "audio/heli_rotor.wav": {
       "sha256": "88b96c50ee34bb4c0b5acf07ebff24f77e5ca44a90c4276f9894197999b6fb15",
@@ -17,16 +17,16 @@
       "size": 930201
     },
     "index.html": {
-      "sha256": "5e08e26c52e3e1ce2449a41e2b71cb1009b9ce7f9cf93bd8f7dd59d24094f3c1",
-      "size": 60490
+      "sha256": "085a7fda72fc053415a0d940f3d53751fd4a0734699ebca3a6bc2016474509ce",
+      "size": 60846
     },
     "js/audio_world.js": {
-      "sha256": "ad5e82145a1044257a980d664ebb19e666d28436b5ba9658113b007de2fcc0a4",
-      "size": 29166
+      "sha256": "f5c37d8a0fdeec76b9f86d8d7f5b45c69b4402420145990f251b2408011fa9cc",
+      "size": 30451
     },
     "js/game.js": {
-      "sha256": "ed204686e4a38636e63a0d1e1ba858159bdc6fdb5df5355e6f6c276204baec8e",
-      "size": 454481
+      "sha256": "1223e11effbf3fde211dad9ff4b8f6a837c84c5ac1eb4b7b46aa9a074a0bad88",
+      "size": 454759
     },
     "js/missions.js": {
       "sha256": "49aea5f722570c0fa75b29e3f835d83b8e6a6924f732ec1df8a0a6d6dd25b4fd",

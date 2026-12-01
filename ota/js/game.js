@@ -6813,11 +6813,11 @@
         getSafeGroundForSpawn,
         getRoadCellAt,
         getWaterProximity: (wx, wz, wy = 0) => {
-          let minD = 110;
+          let minD = 45;
           if (isWaterAt(wx, wz)) {
             minD = 0;
           } else {
-            const rings = [6, 14, 25, 42, 65, 95];
+            const rings = [3, 7, 13, 21, 30, 40];
             const dirs = [[1,0],[-1,0],[0,1],[0,-1],[0.707,0.707],[-0.707,0.707],[0.707,-0.707],[-0.707,-0.707]];
             for (let r = 0; r < rings.length && minD > rings[r]; r++) {
               const rad = rings[r];
@@ -6829,9 +6829,9 @@
               }
             }
           }
-          const hp = Math.max(0, 1.0 - minD / 105.0);
-          const altAtten = Math.max(0.15, 1.0 - Math.max(0, wy - 8) / 130.0);
-          return hp * hp * altAtten;
+          const hp = Math.max(0, 1.0 - minD / 42.0);
+          const altAtten = Math.max(0.05, 1.0 - Math.max(0, wy - 4) / 48.0);
+          return hp * hp * hp * altAtten;
         },
         applyEnv,
         roadCells,
@@ -7601,6 +7601,11 @@
     const gy = getWalkableGround(player.pos.x, player.pos.z, player.pos.y);
     const waveSurfY = getWaveHeightAt(player.pos.x, player.pos.z, performance.now() * 0.001);
     const inWater = isWaterAt(player.pos.x, player.pos.z) && player.pos.y <= waveSurfY + 0.55;
+    if (inWater && !player.inWater && window.BrasilAudio && window.BrasilAudio.playWaterSplash) {
+      const impactSpd = Math.min(1.5, Math.max(0.55, Math.abs(player.velY || 0) / 10.0));
+      window.BrasilAudio.playWaterSplash(impactSpd);
+    }
+    player.inWater = inWater;
 
     if (inWater) {
       player.wetness = Math.min(1.0, (player.wetness || 0) + dt * 1.6);

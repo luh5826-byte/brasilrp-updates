@@ -615,12 +615,12 @@
       ? b.getWaterProximity(px, pz, py)
       : 0.0;
     if (waterProx > 0.01) ensureApexAudioLoaded();
-    const oceanVol = waterProx * 0.24;
+    const oceanVol = waterProx * 0.14;
     oceanGain.gain.setTargetAtTime(oceanVol * (0.75 + 0.25 * Math.sin(now * 0.7)), now, 0.22);
     if (apexBank.loaded && apexBank.oceanRealGain && apexBank.oceanRealFilter) {
-      const carAtten = inCar ? 0.55 : 1.0;
-      apexBank.oceanRealGain.gain.setTargetAtTime(waterProx * 0.48 * carAtten, now, 0.20);
-      apexBank.oceanRealFilter.frequency.setTargetAtTime(380 + waterProx * 2100, now, 0.20);
+      const carAtten = inCar ? 0.50 : 1.0;
+      apexBank.oceanRealGain.gain.setTargetAtTime(waterProx * 0.36 * carAtten, now, 0.20);
+      apexBank.oceanRealFilter.frequency.setTargetAtTime(320 + waterProx * 2200, now, 0.20);
     }
 
     // Pássaros (dia/pôr do sol) ou Grilos (noite)
@@ -816,6 +816,43 @@
     // Voz dos NPCs desativada conforme preferência do usuário
   }
 
+  function playWaterSplash(intensity = 1.0) {
+    if (!ctx || !masterGain || !noiseBuf || !isAudioOn()) return;
+    const now = ctx.currentTime;
+    const vol = Math.min(0.65, 0.30 * intensity);
+
+    // Impacto grave na água ("tchibum")
+    const osc = ctx.createOscillator();
+    const og = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(115, now);
+    osc.frequency.exponentialRampToValueAtTime(36, now + 0.22);
+    og.gain.setValueAtTime(vol * 0.8, now);
+    og.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+    osc.connect(og);
+    og.connect(masterGain);
+    osc.start(now);
+    osc.stop(now + 0.28);
+
+    // Espuma e borbulhas do mergulho
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+    const filt = ctx.createBiquadFilter();
+    filt.type = 'bandpass';
+    filt.frequency.setValueAtTime(1600, now);
+    filt.frequency.exponentialRampToValueAtTime(280, now + 0.58);
+    filt.Q.value = 1.1;
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.01, now);
+    ng.gain.linearRampToValueAtTime(vol, now + 0.04);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+    src.connect(filt);
+    filt.connect(ng);
+    ng.connect(masterGain);
+    src.start(now);
+    src.stop(now + 0.68);
+  }
+
   function setPaused(paused) {
     if (!ctx) return;
     if (paused) {
@@ -827,5 +864,5 @@
     }
   }
 
-  window.BrasilAudio = { tick, playHornBurst, playDoorSlam, playFootstep, setPaused };
+  window.BrasilAudio = { tick, playHornBurst, playDoorSlam, playFootstep, playWaterSplash, setPaused };
 })();
