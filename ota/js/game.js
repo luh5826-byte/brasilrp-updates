@@ -7522,6 +7522,10 @@
   function updateHelicopterPhysics(dt) {
     const heli = player.inCar;
     if (!heli || !heli.isHelicopter) return;
+    if (carAccessAnim.active && carAccessAnim.mode === 'exit' && carAccessAnim.car === heli) {
+      heli.engineOn = false;
+      return;
+    }
     heli.engineOn = !heli.broken;
 
     const up = input.heliUp || keys['Space'] || keys['KeyE'] || keys['PageUp'];
@@ -8111,6 +8115,9 @@
   }
 
   function updateHelicopterVisuals(v, dt) {
+    if (player.inCar !== v || (carAccessAnim.active && carAccessAnim.mode === 'exit' && carAccessAnim.car === v)) {
+      v.engineOn = false;
+    }
     // Inércia real da turbina e das pás: acelera em ~3.5s, desacelera até parar em ~1.5s ao desligar
     if (v.engineOn && !v.broken) {
       v.rotorRpm = Math.min(1.0, (v.rotorRpm || 0) + dt * 0.29);

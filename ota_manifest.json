@@ -1,8 +1,8 @@
 {
-  "otaVersion": 59,
+  "otaVersion": 60,
   "minApkCodeForOta": 42,
-  "changelog": "Bloqueio total do rádio dentro do helicóptero (entrada, animação e despausar)",
-  "totalBytes": 78681188,
+  "changelog": "Desliga motor e para as hélices do helicóptero corretamente ao descer",
+  "totalBytes": 78681480,
   "files": {
     "audio/heli_rotor.wav": {
       "sha256": "88b96c50ee34bb4c0b5acf07ebff24f77e5ca44a90c4276f9894197999b6fb15",
@@ -21,8 +21,8 @@
       "size": 27922
     },
     "js/game.js": {
-      "sha256": "e155d08f1fee0f6c5957c73eaa4e4b2485e56abf21f97de063656b481dd7aab5",
-      "size": 445988
+      "sha256": "15d92d02a6971191d99b64a43982bc04e18826935bfe08f9dbda770318a81601",
+      "size": 446280
     },
     "js/missions.js": {
       "sha256": "49aea5f722570c0fa75b29e3f835d83b8e6a6924f732ec1df8a0a6d6dd25b4fd",
