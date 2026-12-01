@@ -1,8 +1,8 @@
 {
-  "otaVersion": 53,
+  "otaVersion": 54,
   "minApkCodeForOta": 42,
-  "changelog": "Heliporto no topo do edifício + Helicóptero ALH Dhruv com física real de voo, som de rotor e vidros transparentes",
-  "totalBytes": 78678440,
+  "changelog": "Correções: rodas/hélices ao sair, heliporto maior, giro por toque no voo, câmera interior do heli e rádios musicais 24h",
+  "totalBytes": 78679894,
   "files": {
     "audio/heli_rotor.wav": {
       "sha256": "88b96c50ee34bb4c0b5acf07ebff24f77e5ca44a90c4276f9894197999b6fb15",
@@ -13,16 +13,16 @@
       "size": 930201
     },
     "index.html": {
-      "sha256": "4e14504a6cd67d06eed0c9dc1398372a78f6c16363db8d46bc9133bf76a4756d",
-      "size": 54512
+      "sha256": "05e11dff80b8f0ec3c13386d114978035058be9d77c3bd2e73f2f9d68ca79196",
+      "size": 54585
     },
     "js/audio_world.js": {
       "sha256": "70c4bb2161d6af89e82456fa6b59520704c47ad88045035df585f7437f461077",
       "size": 27922
     },
     "js/game.js": {
-      "sha256": "6a7aee6fb3b6b550d32c38755bd7993bf4ac970f2ea8487ab5d5f837571cfc1b",
-      "size": 443699
+      "sha256": "1d35d3419cace753a6b6e7c1a9bc6e1c4edb73f2114d0c08fa3de574c3138fcc",
+      "size": 445080
     },
     "js/missions.js": {
       "sha256": "49aea5f722570c0fa75b29e3f835d83b8e6a6924f732ec1df8a0a6d6dd25b4fd",

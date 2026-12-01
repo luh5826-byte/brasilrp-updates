@@ -198,14 +198,15 @@
     }
   };
 
-  // --- Rádios Estilo GTA (API Real Web Radio - Radio Browser) ---
+  // --- Rádios Estilo GTA (Nacionais e Internacionais 24h Música) ---
   const GTA_RADIO_STATIONS = [
     { id: 'off', name: 'RÁDIO DESLIGADA', genre: 'SEM ÁUDIO' },
-    { id: 'jp', name: 'JOVEM PAN 100.9 FM', genre: 'AO VIVO • BRASIL POP / HITS', streamUrl: 'https://stream.zeno.fm/c45wbq2us3buv' },
-    { id: 'hits80', name: '80 HITS BRASIL FM', genre: 'AO VIVO • CLÁSSICOS & MPB', streamUrl: 'https://stm5.painelcast.com:7662/stream' },
-    { id: 'sertaneja', name: 'SERTANEJA 106.7 FM', genre: 'AO VIVO • SERTANEJO BRASIL', streamUrl: 'https://sc4s.cdn.upx.com:8067/stream' },
-    { id: 'mix', name: 'RÁDIO MIX 106.3 FM', genre: 'AO VIVO • POP / ROCK / JOVEM', streamUrl: 'https://playerservices.streamtheworld.com/api/livestream-redirect/MIXFM_SAOPAULOAAC.aac' },
-    { id: 'jazz', name: 'SMOOTH JAZZ LOUNGE', genre: 'AO VIVO • LOUNGE / CHILL', streamUrl: 'https://radio4.vip-radios.fm:18060/stream-128kmp3-SmoothJazzLounge' }
+    { id: 'antena1', name: 'ANTENA 1 FM', genre: 'AO VIVO • INTERNACIONAL HITS 24H', streamUrl: 'https://antenaone.crossradio.com.br/stream/1;' },
+    { id: '89rock', name: '89 FM A RÁDIO ROCK', genre: 'AO VIVO • ROCK NACIONAL & INTL 24H', streamUrl: 'https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO_89FM_ADP.aac' },
+    { id: 'mix', name: 'RÁDIO MIX 106.3 FM', genre: 'AO VIVO • POP / HITS BRASIL 24H', streamUrl: 'https://playerservices.streamtheworld.com/api/livestream-redirect/MIXFM_SAOPAULOAAC.aac' },
+    { id: 'hits80', name: '80 HITS BRASIL FM', genre: 'AO VIVO • CLÁSSICOS & MPB 24H', streamUrl: 'https://stm5.painelcast.com:7662/stream' },
+    { id: 'sertaneja', name: 'SERTANEJA 106.7 FM', genre: 'AO VIVO • SERTANEJO BRASIL 24H', streamUrl: 'https://sc4s.cdn.upx.com:8067/stream' },
+    { id: 'jazz', name: 'SMOOTH JAZZ LOUNGE', genre: 'AO VIVO • LOUNGE INTERNACIONAL 24H', streamUrl: 'https://radio4.vip-radios.fm:18060/stream-128kmp3-SmoothJazzLounge' }
   ];
 
   const GtaRadio = {
@@ -234,8 +235,11 @@
             const sUrl = (st.url_resolved || st.url || '').trim();
             if (!sUrl.startsWith('https://')) continue;
             if (sUrl.includes('.m3u8') || sUrl.includes('.pls')) continue;
+            const rawTags = (st.tags || '').toLowerCase();
+            const rawName = (st.name || '').toLowerCase();
+            if (/news|talk|sport|relig|gospel|jornal|cbn|bandnews|noticias|futebol|igreja/.test(rawTags + ' ' + rawName)) continue;
             const cleanName = (st.name || 'WEB RADIO BR').trim().slice(0, 30).toUpperCase();
-            if (seen.has(cleanName)) continue;
+            if (seen.has(cleanName) || GTA_RADIO_STATIONS.some((g) => g.name === cleanName)) continue;
             seen.add(cleanName);
             const tag = (st.tags || 'MÚSICA AO VIVO').split(',')[0].trim().toUpperCase() || 'AO VIVO';
             const br = st.bitrate ? ` • ${st.bitrate}KBPS` : '';
@@ -245,15 +249,10 @@
               genre: `WEB RADIO • ${tag}${br}`,
               streamUrl: sUrl
             });
-            if (webStations.length >= 8) break;
+            if (webStations.length >= 6) break;
           }
-          if (webStations.length >= 3) {
-            GTA_RADIO_STATIONS.splice(1, GTA_RADIO_STATIONS.length - 1, ...webStations);
-            if (this.stationIdx >= GTA_RADIO_STATIONS.length) this.stationIdx = 1;
-            if (this.playing && player.inCar) {
-              this.showBanner();
-              this.start();
-            }
+          if (webStations.length >= 1) {
+            GTA_RADIO_STATIONS.push(...webStations);
           }
           break;
         } catch (e) {}
@@ -3151,23 +3150,14 @@
       obj.material = Array.isArray(obj.material) ? newMats : newMats[0];
     });
 
-    // Calcula posição real dos assentos da cabine dentro do chassi normalizado
-    let seatOffset = { x: 0.42, y: 0.88, z: 1.85 };
-    const cockpitNode = root.getObjectByName('cockpit_85') || root.getObjectByName('seat_151');
-    if (cockpitNode) {
-      const cBox = new THREE.Box3().setFromObject(cockpitNode);
-      if (!cBox.isEmpty()) {
-        const cCenter = new THREE.Vector3();
-        const cSz = new THREE.Vector3();
-        cBox.getCenter(cCenter);
-        cBox.getSize(cSz);
-        seatOffset = {
-          x: Math.max(0.32, Math.min(0.55, cSz.x * 0.22)),
-          y: cBox.min.y + cSz.y * 0.28,
-          z: cCenter.z + cSz.z * 0.10
-        };
-      }
-    }
+    // Posição real dos assentos dianteiros dentro da cabine do ALH Dhruv
+    const sz2 = new THREE.Vector3();
+    box2.getSize(sz2);
+    const seatOffset = {
+      x: 0.40,
+      y: Math.max(0.55, sz2.y * 0.27),
+      z: Math.max(1.25, sz2.z * 0.16)
+    };
 
     wrapper.add(chassis);
     wrapper.userData._animations = root.userData._animations || [];
@@ -3812,6 +3802,12 @@
       player.yaw += dxNorm * 1.9;
       return;
     }
+    if (gameMode === 'playing' && player.inCar && player.inCar.isHelicopter && !player.firstPersonCar) {
+      player.inCar.yaw -= dxNorm * 1.45;
+      input.camYaw -= dxNorm * 1.45;
+      input.camPitch = Math.max(-0.22, Math.min(1.15, input.camPitch + dyNorm));
+      return;
+    }
     if (setManualTimer) camManualTimer = 4.5;
     input.camYaw -= dxNorm;
     // Permite olhar de perto na altura da roda/placa (-0.22) até visão superior (1.15) sem bloqueio
@@ -3929,6 +3925,12 @@
   bindHold('btnHeliYawL', 'heliYawL');
   bindHold('btnHeliYawR', 'heliYawR');
   if (el('btnExitHeli')) el('btnExitHeli').onclick = () => exitVehicle();
+  if (el('btnHeliRadio')) {
+    el('btnHeliRadio').onclick = () => {
+      if (!player.inCar) return;
+      GtaRadio.next();
+    };
+  }
   if (el('btnHeliLights')) {
     el('btnHeliLights').onclick = () => {
       const c = player.inCar;
@@ -4218,6 +4220,10 @@
     }
     ui.btnCarCam.classList.toggle('on', player.firstPersonCar);
     input.camYaw = car.forwardSign > 0 ? (car.yaw + Math.PI) : car.yaw;
+    if (save.radioStation > 0 && soundEnabled && (!seat || seat.id === 'driver')) {
+      GtaRadio.start();
+      GtaRadio.showBanner();
+    }
     vibrate(30);
     showToast(seat.id === 'driver' ? `Entrando em: ${car.name}` : `🪑 Entrando como ${seat.label} • ${car.name}`);
     if (jobNpcRef && !jobNpcRef.dead && (jobNpcRef.followingPlayer || jobNpcRef.summoned || jobNpcRef.pos.distanceTo(car.pos) < 14)) {
@@ -4272,8 +4278,9 @@
 
     car.doorsOpen = false;
     car.doorAutoTimer = 0;
-    car.speed *= 0.25;
-    car.vel.multiplyScalar(0.25);
+    car.burnoutActive = false;
+    car.speed = 0;
+    car.vel.set(0, 0, 0);
 
     carAccessAnim.active = true;
     carAccessAnim.mode = 'exit';
@@ -6600,7 +6607,7 @@
         const hpSz0 = new THREE.Vector3();
         hpBox0.getSize(hpSz0);
         const maxH = Math.max(hpSz0.x, hpSz0.z, 0.001);
-        const scale = 22.0 / maxH;
+        const scale = 34.0 / maxH;
         helipadScene.scale.multiplyScalar(scale);
         helipadScene.updateMatrixWorld(true);
 
@@ -8089,11 +8096,12 @@
   }
 
   function updateHelicopterVisuals(v, dt) {
-    // Inércia real da turbina e das pás: acelera em ~3.5s, desacelera em ~5s
+    // Inércia real da turbina e das pás: acelera em ~3.5s, desacelera até parar em ~1.5s ao desligar
     if (v.engineOn && !v.broken) {
       v.rotorRpm = Math.min(1.0, (v.rotorRpm || 0) + dt * 0.29);
     } else {
-      v.rotorRpm = Math.max(0.0, (v.rotorRpm || 0) - dt * 0.20);
+      v.rotorRpm = Math.max(0.0, (v.rotorRpm || 0) - dt * 0.68);
+      if (v.rotorRpm < 0.01) v.rotorRpm = 0;
       if (!v.grounded) {
         v.velY = (v.velY || 0) - 9.81 * dt;
         v.pos.y += v.velY * dt;
@@ -8373,10 +8381,14 @@
         }
       }
       if (v !== player.inCar) {
-        if (v.vel.lengthSq() > 0.01) {
+        if (v.vel.lengthSq() > 0.04) {
           v.pos.addScaledVector(v.vel, dt);
           v.vel.multiplyScalar(Math.max(0, 1 - dt * 3.8));
           resolveMapWallCollision(v.pos, 1.55, v.vel, 1.45);
+          v.speed = v.vel.x * fwdX + v.vel.z * fwdZ;
+        } else {
+          v.vel.set(0, 0, 0);
+          v.speed = 0;
         }
         if (Math.abs(v.angVel || 0) > 0.01) {
           v.yaw += v.angVel * dt;
@@ -10197,6 +10209,20 @@
     }
     if (player.inCar && player.firstPersonCar) {
       const car = player.inCar;
+      if (car.isHelicopter) {
+        const seat = (car.parts && car.parts.driverSeatOffset) ? car.parts.driverSeatOffset : { x: 0.40, y: 0.90, z: 1.85 };
+        const localEye = new THREE.Vector3(seat.x, seat.y + 0.56, seat.z + 0.65).applyEuler(car.mesh.rotation).add(car.pos);
+        const totalYaw = car.yaw + input.interiorYaw;
+        const cosP = Math.cos(input.interiorPitch);
+        const lookDir = new THREE.Vector3(
+          Math.sin(totalYaw) * cosP,
+          Math.sin(input.interiorPitch) - Math.sin(car.pitch || 0) * 0.65,
+          Math.cos(totalYaw) * cosP
+        );
+        camera.position.copy(localEye);
+        camera.lookAt(localEye.clone().add(lookDir.multiplyScalar(12)));
+        return;
+      }
       const fSign = car.forwardSign || -1;
       const eyeX = fSign > 0 ? 0.36 : -0.34;
       const eyeY = fSign > 0 ? 1.03 : 1.06;
