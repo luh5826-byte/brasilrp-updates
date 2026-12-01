@@ -1,8 +1,8 @@
 {
-  "otaVersion": 80,
+  "otaVersion": 81,
   "minApkCodeForOta": 42,
-  "changelog": "Corrigida altura dos pneus dos carros NPCs sobre o asfalto (fim das rodas afundando)",
-  "totalBytes": 55512873,
+  "changelog": "Impede tráfego de ser empurrado para calçadas/escadas, reduz escala de caminhões e garante variedade de carros",
+  "totalBytes": 55514196,
   "files": {
     "audio/heli_rotor.wav": {
       "sha256": "88b96c50ee34bb4c0b5acf07ebff24f77e5ca44a90c4276f9894197999b6fb15",
@@ -13,16 +13,16 @@
       "size": 930201
     },
     "index.html": {
-      "sha256": "b5b03fa64f976b9688fd69051b0dcfb13020c552ddcbde01438bb96137e6eea5",
-      "size": 65350
+      "sha256": "fef517faa67bbf21cb1dd88752ff4d129a77b8e7418a2b7b3eebe2fc6d6e91cc",
+      "size": 65717
     },
     "js/audio_world.js": {
       "sha256": "3be383ea2562e09b04b7412712dded7a83227a598cb89570d84789525746f519",
       "size": 29000
     },
     "js/game.js": {
-      "sha256": "0b9285b35f02216d940759a6dc2589e20d810d299ac713c07f8a186c29a628c0",
-      "size": 458671
+      "sha256": "b1bbd2e4d2eeacb1498669ca4130088e70f2f054786a06529c19c503cf3f27ee",
+      "size": 459627
     },
     "js/missions.js": {
       "sha256": "49aea5f722570c0fa75b29e3f835d83b8e6a6924f732ec1df8a0a6d6dd25b4fd",

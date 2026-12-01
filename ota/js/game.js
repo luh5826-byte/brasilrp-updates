@@ -3711,9 +3711,9 @@
       bodyHolder.updateMatrixWorld(true);
       _box.setFromObject(bodyHolder);
       _box.getSize(_size);
-      // Padroniza escala para o tamanho real do mapa (Saveiro ~4.4m, carros ~4.1-5.2m, caminhões ~8-9.5m)
-      const isHeavyTruck = _size.z > 12.0;
-      const scaleFactor = isHeavyTruck ? 0.56 : 0.68;
+      // Padroniza escala para caber com folga dentro das faixas da cidade
+      const isHeavyTruck = _size.z > 10.5 || /unimog|scania|truck|atlas|atleon|maxity|sprinter/i.test(vn.name || '');
+      const scaleFactor = isHeavyTruck ? 0.44 : 0.62;
 
       const wrapper = new THREE.Group();
       bodyHolder.scale.multiplyScalar(scaleFactor);
@@ -9854,8 +9854,8 @@
       return null;
     }
     let best = null;
-    let bestDiff = 0.72;
-    const uf = getUnderFloorWorld(wx, wz, refY, 0.72, 2.0);
+    let bestDiff = 0.38;
+    const uf = getUnderFloorWorld(wx, wz, refY, 0.38, 2.0);
     if (uf !== null) {
       const d = Math.abs(uf - refY);
       if (d <= bestDiff) { best = uf; bestDiff = d; }
@@ -9970,11 +9970,17 @@
 
   function setupTrafficSystem(px, pz) {
     if (trafficTemplates.length === 0 || roadCells.length === 0) return;
+    // Prioriza carros de passeio variados (máximo 1 caminhão no tráfego, sem repetir 3 iguais!)
+    const lightPool = trafficTemplates.filter((t) => !t.isHeavy);
+    const heavyPool = trafficTemplates.filter((t) => t.isHeavy);
+    const pool = lightPool.length >= 4 ? lightPool : trafficTemplates;
     const TARGET_TRAFFIC = 10;
     for (let i = 0; i < TARGET_TRAFFIC; i++) {
-      const sp = pickTrafficSpawnNear(px, pz, i < 8 ? 16 : 34, i < 8 ? 55 : 102);
+      const sp = pickTrafficSpawnNear(px, pz, i < 8 ? 18 : 38, i < 8 ? 65 : 125);
       if (!sp) continue;
-      const tpl = trafficTemplates[Math.floor(Math.random() * trafficTemplates.length)];
+      const tpl = (i === 9 && heavyPool.length > 0)
+        ? heavyPool[Math.floor(Math.random() * heavyPool.length)]
+        : pool[i % pool.length];
       const mesh = tpl.mesh.clone(true);
       const wheels = [];
       mesh.traverse((o) => { if (o.name === 'TrafficWheel') wheels.push(o); });
@@ -10345,9 +10351,19 @@
         tc.segProgress = 0;
       }
 
+      const prevTx = tc.pos.x, prevTz = tc.pos.z;
       const u = Math.min(1, tc.segProgress / tc.segLen);
-      tc.pos.x = tc.segStartX + (tc.segEndX - tc.segStartX) * u;
-      tc.pos.z = tc.segStartZ + (tc.segEndZ - tc.segStartZ) * u;
+      const nextTx = tc.segStartX + (tc.segEndX - tc.segStartX) * u;
+      const nextTz = tc.segStartZ + (tc.segEndZ - tc.segStartZ) * u;
+      if (getRoadCellAt(nextTx, nextTz) === 1) {
+        tc.pos.x = nextTx;
+        tc.pos.z = nextTz;
+      } else {
+        tc.pos.x = prevTx;
+        tc.pos.z = prevTz;
+        tc.segProgress = tc.segLen;
+        tc.speed *= 0.3;
+      }
       if (distP < 70) {
         if (resolveMapWallCollision(tc.pos, tc.radius * 0.78, null, 0.42)) {
           // Não puxa o carro de volta contra a mureta; realinha o segmento a partir da posição limpa
@@ -10379,9 +10395,16 @@
         const od = Math.hypot(odx, odz);
         const minSep = tc.radius + other.radius + 0.35;
         if (od > 0.01 && od < minSep) {
-          const push = (minSep - od) * 0.5;
-          tc.pos.x += (odx / od) * push;
-          tc.pos.z += (odz / od) * push;
+          const push = (minSep - od) * 0.45;
+          const px2 = tc.pos.x + (odx / od) * push;
+          const pz2 = tc.pos.z + (odz / od) * push;
+          // Nunca empurra o carro para cima da calçada ou escada!
+          if (getRoadCellAt(px2, pz2) === 1) {
+            tc.pos.x = px2;
+            tc.pos.z = pz2;
+          } else {
+            tc.speed = 0;
+          }
         }
       }
 
