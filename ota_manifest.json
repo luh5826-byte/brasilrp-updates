@@ -1,32 +1,28 @@
 {
-  "otaVersion": 70,
+  "otaVersion": 71,
   "minApkCodeForOta": 42,
-  "changelog": "Corrigida textura/UV da água (fim do granulado), fechamento de buracos na costa mantendo avenidas baixas secas",
-  "totalBytes": 55680682,
+  "changelog": "Removidas as ondas/malha de água adicionadas e o som do mar, restaurando o visual limpo do mapa",
+  "totalBytes": 55497116,
   "files": {
     "audio/heli_rotor.wav": {
       "sha256": "88b96c50ee34bb4c0b5acf07ebff24f77e5ca44a90c4276f9894197999b6fb15",
       "size": 88244
-    },
-    "audio/ocean_waves.wav": {
-      "sha256": "82b2d3dac2053f4c5f4fb538fc6624dd2e222810eb017b381466cf0df8722baf",
-      "size": 176444
     },
     "images/minimap_real.jpg": {
       "sha256": "99ee7abbfe53ce9612921418b285d22d4a7dc0d2bd6d204c434ca3c89908804b",
       "size": 930201
     },
     "index.html": {
-      "sha256": "5ee62824552dd26b52a860f30f4eaae9efafad2a651b878a20e172039158b26a",
-      "size": 61776
+      "sha256": "63be9693e73f140f01e923614930db6cc6bd35b08f22d5887aae6d3d834a33ed",
+      "size": 62065
     },
     "js/audio_world.js": {
-      "sha256": "f5c37d8a0fdeec76b9f86d8d7f5b45c69b4402420145990f251b2408011fa9cc",
-      "size": 30451
+      "sha256": "3be383ea2562e09b04b7412712dded7a83227a598cb89570d84789525746f519",
+      "size": 29000
     },
     "js/game.js": {
-      "sha256": "c9a2689e9278739ea63f237ba026e00b459f7668abf6ea77903c89e6736911ad",
-      "size": 451583
+      "sha256": "f34237c673fac4dbef391d571f828d5a754cbaa095463b4feb0e5088ef8eee2f",
+      "size": 446199
     },
     "js/missions.js": {
       "sha256": "49aea5f722570c0fa75b29e3f835d83b8e6a6924f732ec1df8a0a6d6dd25b4fd",
@@ -81,8 +77,8 @@
       "size": 8761368
     },
     "style.css": {
-      "sha256": "057282c76c7ab613a11c5521e1a33a48d344ea07bcdfcd7a88fcfb45609aaada",
-      "size": 44512
+      "sha256": "63cf0f0ef6ee904dbcdded693c3659e96a720251358c84e5968095f3bc24db84",
+      "size": 43936
     }
   },
   "deleted": [

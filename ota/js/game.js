@@ -527,141 +527,19 @@
     targetFrameMs = targetFps >= 120 ? 0 : (1000 / targetFps);
   }
 
-  const WATER_Y = -0.50;
-  let oceanReady = false;
-  let oceanWaveUniform = { value: 0 };
-  let oceanColorTex = null;
-  let oceanNormTex = null;
+  const WATER_Y = -0.45;
   let isCameraUnderwater = false;
 
   function getWaveHeightAt(x, z, timeSec) {
-    return WATER_Y + Math.sin(x * 0.038 + timeSec * 1.65) * 0.22 + Math.cos(z * 0.032 + timeSec * 1.35) * 0.18;
+    return WATER_Y + Math.sin(x * 0.025 + timeSec * 1.4) * 0.10;
   }
 
   function isWaterAt(x, z) {
-    if (isOutsideIsland(x, z)) return true;
-    return getGroundHeight(x, z) === null;
+    return isOutsideIsland(x, z);
   }
 
   function buildRealOceanFromColGrid() {
-    if (oceanReady || !colMeta || !colGrid) return;
-    oceanReady = true;
-
-    // Texturas próprias da água com repetição 1:1 (UV já em escala de mundo) — evita o padrão granulado
-    oceanColorTex = seaTex.clone();
-    oceanColorTex.repeat.set(1, 1);
-    oceanColorTex.needsUpdate = true;
-    oceanNormTex = seaNormalTex.clone();
-    oceanNormTex.repeat.set(1, 1);
-    oceanNormTex.needsUpdate = true;
-    const oceanMat = new THREE.MeshStandardMaterial({
-      map: oceanColorTex,
-      normalMap: oceanNormTex,
-      normalScale: new THREE.Vector2(0.55, 0.55),
-      color: 0x1a6f94,
-      roughness: 0.12,
-      metalness: 0.25,
-      envMapIntensity: 1.9,
-      transparent: true,
-      opacity: 0.94,
-      depthWrite: true,
-      side: THREE.DoubleSide
-    });
-    oceanMat.onBeforeCompile = (shader) => {
-      shader.uniforms.uWaveTime = oceanWaveUniform;
-      shader.vertexShader = 'uniform float uWaveTime;\n' + shader.vertexShader;
-      shader.vertexShader = shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-         vec4 wp = modelMatrix * vec4(transformed, 1.0);
-         transformed.y += sin(wp.x * 0.038 + uWaveTime * 1.65) * 0.22 + cos(wp.z * 0.032 + uWaveTime * 1.35) * 0.18;`
-      );
-    };
-
-    // 1. Malha de água exata apenas sobre células vazias (-32768) do mapa (nunca cobre ruas/túneis!)
-    const W = colMeta.W, H = colMeta.H, step = colMeta.step;
-    const S = 4; // blocos de 6m x 6m
-    const positions = [];
-    const normals = [];
-    const uvs = [];
-    const indices = [];
-    let vCount = 0;
-
-    const pushQuad = (x0, x1, z0, z1) => {
-      positions.push(x0, WATER_Y, z0,  x1, WATER_Y, z0,  x1, WATER_Y, z1,  x0, WATER_Y, z1);
-      normals.push(0, 1, 0,  0, 1, 0,  0, 1, 0,  0, 1, 0);
-      uvs.push(x0 * 0.04, z0 * 0.04,  x1 * 0.04, z0 * 0.04,  x1 * 0.04, z1 * 0.04,  x0 * 0.04, z1 * 0.04);
-      indices.push(vCount, vCount + 1, vCount + 2,  vCount, vCount + 2, vCount + 3);
-      vCount += 4;
-    };
-
-    for (let gz = 0; gz < H - S; gz += S) {
-      for (let gx = 0; gx < W - S; gx += S) {
-        let voidCnt = 0;
-        let hasLowGround = false;
-        for (let dz = 0; dz < S; dz++) {
-          const row = (gz + dz) * W + gx;
-          for (let dx = 0; dx < S; dx++) {
-            const raw = colGrid[row + dx];
-            if (raw === -32768) voidCnt++;
-            else if (raw * 0.01 < WATER_Y + 0.45) hasLowGround = true;
-          }
-        }
-        if (voidCnt === 0) continue;
-
-        if (!hasLowGround) {
-          // Bloco inteiro de água (chão acima do nível esconde a água por baixo naturalmente)
-          const x0 = colMeta.minX + gx * step;
-          const z0 = -(colMeta.minY + gz * step);
-          pushQuad(x0, x0 + S * step, z0, z0 - S * step);
-        } else {
-          // Bloco com avenida/chão abaixo do nível: água só nas células vazias (estrada fica seca, sem buracos na costa)
-          for (let dz = 0; dz < S; dz++) {
-            for (let dx = 0; dx < S; dx++) {
-              if (colGrid[(gz + dz) * W + gx + dx] !== -32768) continue;
-              const cx0 = colMeta.minX + (gx + dx) * step;
-              const cz0 = -(colMeta.minY + (gz + dz) * step);
-              pushQuad(cx0, cx0 + step, cz0, cz0 - step);
-            }
-          }
-        }
-      }
-    }
-
-    if (vCount > 0) {
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-      geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-      geo.setIndex(indices);
-      const innerOcean = new THREE.Mesh(geo, oceanMat);
-      innerOcean.receiveShadow = true;
-      scene.add(innerOcean);
-    }
-
-    // 2. Anel oceânico externo ao redor dos limites da ilha até o horizonte (subdividido para ondas reais)
-    const minX = colMeta.minX, maxX = colMeta.minX + W * step;
-    const minZ = -(colMeta.minY + H * step), maxZ = -colMeta.minY;
-    const pad = 2200;
-    const outerStrips = [
-      { x: (minX + maxX) * 0.5, z: minZ - pad * 0.5, w: (maxX - minX) + pad * 2, d: pad },
-      { x: (minX + maxX) * 0.5, z: maxZ + pad * 0.5, w: (maxX - minX) + pad * 2, d: pad },
-      { x: minX - pad * 0.5, z: (minZ + maxZ) * 0.5, w: pad, d: maxZ - minZ },
-      { x: maxX + pad * 0.5, z: (minZ + maxZ) * 0.5, w: pad, d: maxZ - minZ }
-    ];
-    for (const st of outerStrips) {
-      const og = new THREE.PlaneGeometry(st.w, st.d, 36, 36);
-      og.rotateX(-Math.PI * 0.5);
-      const ogUv = og.attributes.uv;
-      for (let ui = 0; ui < ogUv.count; ui++) {
-        ogUv.setXY(ui, ogUv.getX(ui) * st.w * 0.04, ogUv.getY(ui) * st.d * 0.04);
-      }
-      ogUv.needsUpdate = true;
-      const om = new THREE.Mesh(og, oceanMat);
-      om.position.set(st.x, WATER_Y, st.z);
-      om.receiveShadow = true;
-      scene.add(om);
-    }
+    // Ondas/malha de água desativadas conforme solicitado
   }
   // Textura procedural realista de mar (azul oceano + cristas de ondas + espuma sutil)
   const seaTex = (function buildSeaTexture() {
@@ -7304,20 +7182,11 @@
     pos.z += wz * pen;
     return true;
   }
-  function updateWaterWaves(timeSec, dt = 0.016) {
-    seaTex.offset.x = (timeSec * 0.028) % 1;
-    seaTex.offset.y = (timeSec * 0.019) % 1;
-    seaNormalTex.offset.x = (timeSec * -0.042) % 1;
-    seaNormalTex.offset.y = (timeSec * 0.031) % 1;
-    oceanWaveUniform.value = timeSec;
-    if (oceanColorTex) {
-      oceanColorTex.offset.x = (timeSec * 0.012) % 1;
-      oceanColorTex.offset.y = (timeSec * 0.008) % 1;
-    }
-    if (oceanNormTex) {
-      oceanNormTex.offset.x = (timeSec * -0.02) % 1;
-      oceanNormTex.offset.y = (timeSec * 0.015) % 1;
-    }
+  function updateWaterWaves(timeSec) {
+    seaTex.offset.x = (timeSec * 0.022) % 1;
+    seaTex.offset.y = (timeSec * 0.015) % 1;
+    seaNormalTex.offset.x = (timeSec * -0.031) % 1;
+    seaNormalTex.offset.y = (timeSec * 0.024) % 1;
     for (const sm of seaMeshes) {
       sm.mesh.position.y = WATER_Y + Math.sin(timeSec * 1.4) * 0.10;
     }

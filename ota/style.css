@@ -1795,21 +1795,3 @@ body.gamepad-mode .weapon-phone-col {
   height: 52px;
   font-size: 11px;
 }
-
-/* Efeito visual subaquático ao mergulhar */
-.underwater-fx {
-  position: fixed;
-  inset: 0;
-  z-index: 45;
-  pointer-events: none;
-  background:
-    radial-gradient(circle at 50% 15%, rgba(125, 211, 252, 0.28) 0%, rgba(14, 116, 144, 0.44) 55%, rgba(8, 51, 68, 0.72) 100%);
-  box-shadow: inset 0 0 80px rgba(34, 211, 238, 0.35);
-  backdrop-filter: saturate(1.25) contrast(1.06);
-  animation: underwaterPulse 3.2s ease-in-out infinite;
-}
-.underwater-fx.hidden { display: none !important; }
-@keyframes underwaterPulse {
-  0%, 100% { opacity: 0.88; }
-  50% { opacity: 1.0; }
-}
