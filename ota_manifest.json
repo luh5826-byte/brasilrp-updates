@@ -1,16 +1,16 @@
 {
-  "otaVersion": 1,
+  "otaVersion": 2,
   "minApkCodeForOta": 44,
-  "changelog": "Novas rodas do Mustang GTD na Saveiro Cross Brasil",
-  "totalBytes": 6685797,
+  "changelog": "Rodas da Saveiro Cross Brasil na cor prata metálico",
+  "totalBytes": 6714345,
   "files": {
     "js/game.js": {
       "sha256": "8baf1042a411e1ae25476b79d9e9be6eb913e6f8b56ec0fa2e1da34e2cfc1fa5",
       "size": 466069
     },
     "models/vehicles/saveiro_brasil.glb": {
-      "sha256": "77b4ebfbb78736a2310cb69fbbd5413aaec1341743a82410c1dc8f5f096e4a3f",
-      "size": 6219728
+      "sha256": "dac84049cf059168bb17a7b98eea54bdacc5418931e7f060f93df830296333c0",
+      "size": 6248276
     }
   },
   "deleted": []
