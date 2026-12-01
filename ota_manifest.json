@@ -1,8 +1,8 @@
 {
-  "otaVersion": 75,
+  "otaVersion": 76,
   "minApkCodeForOta": 42,
-  "changelog": "Tráfego NPC respeitando faixas brancas/amarelas, proibido cruzar meio-fio, semáforos em todas direções e sem desaparecer perto do jogador",
-  "totalBytes": 55504649,
+  "changelog": "Sol e Lua no céu, sombras reais seguindo o arco solar, ciclo 24h automático com pôr do sol dourado nas nuvens e visão livre total do céu",
+  "totalBytes": 55509233,
   "files": {
     "audio/heli_rotor.wav": {
       "sha256": "88b96c50ee34bb4c0b5acf07ebff24f77e5ca44a90c4276f9894197999b6fb15",
@@ -13,16 +13,16 @@
       "size": 930201
     },
     "index.html": {
-      "sha256": "5fce7145d55fbdd812f596993d275bb8cdbf8206cac652a946d6900acd5ac839",
-      "size": 63522
+      "sha256": "5700129f3384620147dd2dccda088932b476aa28b4e805b4f93db33019681135",
+      "size": 63917
     },
     "js/audio_world.js": {
       "sha256": "3be383ea2562e09b04b7412712dded7a83227a598cb89570d84789525746f519",
       "size": 29000
     },
     "js/game.js": {
-      "sha256": "766a8d5020e405be0501015db1703a7ed727413f220ae628769f0ba2f2b20422",
-      "size": 452275
+      "sha256": "2196aab30fd026145150f2581934cb204a0acc80f1c81a8e3797b1855ab4dc0c",
+      "size": 456464
     },
     "js/missions.js": {
       "sha256": "49aea5f722570c0fa75b29e3f835d83b8e6a6924f732ec1df8a0a6d6dd25b4fd",

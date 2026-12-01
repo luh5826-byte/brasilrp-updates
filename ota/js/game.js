@@ -18,7 +18,7 @@
     paint: '#ffffff',
     camSens: 1.0,
     padSens: 1.0,
-    env: 'day',
+    env: 'auto',
     gfxQuality: 'medium',
     steerMode: 'buttons',
     burnoutEnabled: true,
@@ -395,7 +395,7 @@
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
   const gfxQualities = {
     low: { dpr: 0.70, shadows: false, shadowSize: 512, far: 260 },
-    medium: { dpr: Math.min(window.devicePixelRatio || 1, 0.95), shadows: false, shadowSize: 1024, far: 380 },
+    medium: { dpr: Math.min(window.devicePixelRatio || 1, 0.95), shadows: true, shadowSize: 1024, far: 380 },
     high: { dpr: Math.min(window.devicePixelRatio || 1, 1.25), shadows: true, shadowSize: 1024, far: 500 },
     ultra: { dpr: Math.min(window.devicePixelRatio || 1, 1.50), shadows: true, shadowSize: 1024, far: 650 }
   };
@@ -405,7 +405,7 @@
   renderer.setPixelRatio(gfxQualities.medium.dpr);
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputEncoding = THREE.sRGBEncoding;
-  renderer.shadowMap.enabled = false;
+  renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
@@ -444,24 +444,24 @@
     skyDome.frustumCulled = false;
     scene.add(skyDome);
 
-    // Textura procedural de nuvens fofas (apenas na metade superior do céu!)
+    // Textura procedural de nuvens fofas BEM ACIMA DOS PRÉDIOS (apenas no alto do céu!)
     const cc = document.createElement('canvas');
     cc.width = 1024; cc.height = 512;
     const cctx = cc.getContext('2d');
     cctx.clearRect(0, 0, 1024, 512);
     let seed = 4242;
     const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-    for (let i = 0; i < 65; i++) {
+    for (let i = 0; i < 70; i++) {
       const cx = rnd() * 1024;
-      const cy = 32 + rnd() * 185; // só acima do horizonte (y < 235)
+      const cy = 18 + rnd() * 130; // alto no céu (bem acima de todos os prédios!)
       const puffs = 4 + Math.floor(rnd() * 5);
       for (let p = 0; p < puffs; p++) {
-        const px = cx + (rnd() - 0.5) * 68;
-        const py = cy + (rnd() - 0.5) * 20;
-        const rad = 16 + rnd() * 30;
+        const px = cx + (rnd() - 0.5) * 72;
+        const py = cy + (rnd() - 0.5) * 18;
+        const rad = 16 + rnd() * 32;
         const g = cctx.createRadialGradient(px, py, rad * 0.1, px, py, rad);
-        g.addColorStop(0, 'rgba(255,255,255,0.78)');
-        g.addColorStop(0.55, 'rgba(240,248,255,0.42)');
+        g.addColorStop(0, 'rgba(255,255,255,0.84)');
+        g.addColorStop(0.55, 'rgba(244,250,255,0.46)');
         g.addColorStop(1, 'rgba(255,255,255,0)');
         cctx.fillStyle = g;
         cctx.beginPath();
@@ -486,7 +486,61 @@
     cloudDome.renderOrder = -1;
     cloudDome.frustumCulled = false;
     scene.add(cloudDome);
-    return { skyDome, skyMat, cloudDome, cloudMat };
+
+    // Disco Solar brilhante com halo atmosférico + Lua para a noite
+    const sunCanvas = document.createElement('canvas');
+    sunCanvas.width = 256; sunCanvas.height = 256;
+    const snCtx = sunCanvas.getContext('2d');
+    const snG = snCtx.createRadialGradient(128, 128, 4, 128, 128, 124);
+    snG.addColorStop(0.0, 'rgba(255,255,245,1.0)');
+    snG.addColorStop(0.22, 'rgba(255,242,190,0.95)');
+    snG.addColorStop(0.50, 'rgba(255,205,110,0.38)');
+    snG.addColorStop(1.0, 'rgba(255,170,60,0.0)');
+    snCtx.fillStyle = snG;
+    snCtx.fillRect(0, 0, 256, 256);
+    const sunTex = new THREE.CanvasTexture(sunCanvas);
+    sunTex.encoding = THREE.sRGBEncoding;
+    const sunSpriteMat = new THREE.SpriteMaterial({
+      map: sunTex,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthTest: false,
+      depthWrite: false,
+      fog: false,
+      color: 0xffffff
+    });
+    const sunSprite = new THREE.Sprite(sunSpriteMat);
+    sunSprite.scale.set(58, 58, 1);
+    sunSprite.renderOrder = -1;
+    sunSprite.frustumCulled = false;
+    scene.add(sunSprite);
+
+    const moonCanvas = document.createElement('canvas');
+    moonCanvas.width = 128; moonCanvas.height = 128;
+    const mnCtx = moonCanvas.getContext('2d');
+    const mnG = mnCtx.createRadialGradient(64, 64, 8, 64, 64, 58);
+    mnG.addColorStop(0.0, 'rgba(235,245,255,0.95)');
+    mnG.addColorStop(0.32, 'rgba(195,220,255,0.65)');
+    mnG.addColorStop(1.0, 'rgba(140,180,255,0.0)');
+    mnCtx.fillStyle = mnG;
+    mnCtx.fillRect(0, 0, 128, 128);
+    const moonTex = new THREE.CanvasTexture(moonCanvas);
+    moonTex.encoding = THREE.sRGBEncoding;
+    const moonSpriteMat = new THREE.SpriteMaterial({
+      map: moonTex,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthTest: false,
+      depthWrite: false,
+      fog: false
+    });
+    const moonSprite = new THREE.Sprite(moonSpriteMat);
+    moonSprite.scale.set(34, 34, 1);
+    moonSprite.renderOrder = -1;
+    moonSprite.frustumCulled = false;
+    scene.add(moonSprite);
+
+    return { skyDome, skyMat, cloudDome, cloudMat, sunSprite, sunSpriteMat, moonSprite, moonSpriteMat, sunDir: new THREE.Vector3(0.5, 0.78, 0.35).normalize() };
   })();
 
   // Environment Map HDR-like procedural 512x256 para reflexos nível GTA V em carros, vidros e água
@@ -3918,8 +3972,8 @@
     }
     if (setManualTimer) camManualTimer = 4.5;
     input.camYaw -= dxNorm;
-    // Permite olhar de perto na altura da roda/placa (-0.22) até visão superior (1.15) sem bloqueio
-    input.camPitch = Math.max(-0.22, Math.min(1.15, input.camPitch + dyNorm));
+    // Visão livre total do céu e do horizonte em qualquer direção (-81° olhando para o céu até +81° de cima)
+    input.camPitch = Math.max(-1.42, Math.min(1.42, input.camPitch + dyNorm));
     if (player.inCar && player.firstPersonCar) {
       input.interiorYaw -= dxNorm * 1.05;
       input.interiorPitch = Math.max(-0.85, Math.min(0.85, input.interiorPitch - dyNorm * 1.07));
@@ -4466,11 +4520,12 @@
   const DAY_KEYFRAMES = [
     { h: 0.0,  sky: 0x070c18, sun: 0x6b8cff, hemi: 0.36, sunI: 0.28, exp: 0.98, night: 1.0 },
     { h: 5.2,  sky: 0x16223d, sun: 0x8fa8ff, hemi: 0.42, sunI: 0.35, exp: 1.00, night: 0.85 },
-    { h: 6.8,  sky: 0xe89b72, sun: 0xffb878, hemi: 0.62, sunI: 0.92, exp: 1.08, night: 0.15 },
-    { h: 9.0,  sky: 0x6db3f2, sun: 0xfff6e5, hemi: 0.66, sunI: 1.18, exp: 1.06, night: 0.0 },
-    { h: 15.8, sky: 0x6db3f2, sun: 0xfff4de, hemi: 0.66, sunI: 1.16, exp: 1.06, night: 0.0 },
-    { h: 17.8, sky: 0xd97a54, sun: 0xff8c42, hemi: 0.70, sunI: 1.08, exp: 1.12, night: 0.35 },
-    { h: 19.3, sky: 0x182038, sun: 0x7c98ff, hemi: 0.44, sunI: 0.38, exp: 1.02, night: 0.92 },
+    { h: 6.5,  sky: 0xf4a261, sun: 0xffc36d, hemi: 0.64, sunI: 0.95, exp: 1.10, night: 0.15 },
+    { h: 9.0,  sky: 0x6db3f2, sun: 0xfff6e5, hemi: 0.68, sunI: 1.24, exp: 1.08, night: 0.0 },
+    { h: 15.6, sky: 0x6db3f2, sun: 0xfff1d6, hemi: 0.68, sunI: 1.20, exp: 1.08, night: 0.0 },
+    { h: 17.5, sky: 0xf09b42, sun: 0xffb338, hemi: 0.72, sunI: 1.18, exp: 1.15, night: 0.22 },
+    { h: 18.7, sky: 0xc95a3c, sun: 0xff7b29, hemi: 0.56, sunI: 0.72, exp: 1.08, night: 0.58 },
+    { h: 19.6, sky: 0x141d36, sun: 0x7c98ff, hemi: 0.42, sunI: 0.36, exp: 1.00, night: 0.94 },
     { h: 24.0, sky: 0x070c18, sun: 0x6b8cff, hemi: 0.36, sunI: 0.28, exp: 0.98, night: 1.0 }
   ];
 
@@ -4494,14 +4549,33 @@
       renderer.toneMappingExposure = k0.exp + (k1.exp - k0.exp) * t;
     }
     if (skyVisuals && skyVisuals.skyMat && skyVisuals.cloudMat) {
-      const dayTint = 1.0 - (k0.night + (k1.night - k0.night) * t) * 0.82;
+      const nfNow = k0.night + (k1.night - k0.night) * t;
+      const dayTint = 1.0 - nfNow * 0.82;
+      // Arco solar real de Leste (6h) -> Zênite (12h) -> Oeste (18h)
+      const sunAngle = ((h - 6.0) / 12.0) * Math.PI;
+      const sunElev = Math.sin(sunAngle);
+      const sunHoriz = Math.cos(sunAngle);
+      skyVisuals.sunDir.set(sunHoriz * 0.92, sunElev, 0.34).normalize();
+
+      // Efeito dourado/amarelado nas nuvens no nascer e pôr do sol
+      const goldenFactor = Math.max(0, 1.0 - Math.abs(h - 17.6) / 2.2) + Math.max(0, 1.0 - Math.abs(h - 6.6) / 1.8);
+      const gClamped = Math.min(1.0, goldenFactor);
       skyVisuals.skyMat.color.setRGB(
-        Math.max(0.12, (_cSkyA.r * 0.55 + 0.55) * dayTint),
-        Math.max(0.14, (_cSkyA.g * 0.55 + 0.55) * dayTint),
-        Math.max(0.22, (_cSkyA.b * 0.55 + 0.55) * dayTint)
+        Math.max(0.12, (_cSkyA.r * 0.60 + 0.52) * dayTint + gClamped * 0.22),
+        Math.max(0.14, (_cSkyA.g * 0.56 + 0.52) * dayTint + gClamped * 0.08),
+        Math.max(0.22, (_cSkyA.b * 0.55 + 0.52) * dayTint - gClamped * 0.14)
       );
-      skyVisuals.cloudMat.color.copy(_cSunA).lerp(new THREE.Color(0xffffff), 0.45);
-      skyVisuals.cloudMat.opacity = 0.25 + dayTint * 0.70;
+      skyVisuals.cloudMat.color.copy(_cSunA).lerp(new THREE.Color(gClamped > 0.2 ? 0xffd27a : 0xffffff), 0.35);
+      skyVisuals.cloudMat.opacity = 0.24 + dayTint * 0.72;
+      if (skyVisuals.sunSprite) {
+        skyVisuals.sunSprite.visible = sunElev > -0.08;
+        skyVisuals.sunSpriteMat.color.setHex(gClamped > 0.35 ? 0xffc660 : 0xffffff);
+        skyVisuals.sunSpriteMat.opacity = Math.max(0, Math.min(1, (sunElev + 0.08) * 3.5));
+      }
+      if (skyVisuals.moonSprite) {
+        skyVisuals.moonSprite.visible = nfNow > 0.25;
+        skyVisuals.moonSpriteMat.opacity = Math.max(0, Math.min(0.95, (nfNow - 0.25) * 1.4));
+      }
     }
 
     _cSunA.setHex(k0.sun); _cSunB.setHex(k1.sun);
@@ -7016,9 +7090,18 @@
       drawMinimap();
     }
 
-    // Atualiza sombra solar acompanhando o jogador
+    // Atualiza sombra solar real acompanhando a posição do Sol (ou Lua à noite) no céu!
     const spFocus = player.inCar ? player.inCar.pos : player.pos;
-    sunLight.position.set(spFocus.x + 48, 78, spFocus.z + 32);
+    if (skyVisuals && skyVisuals.sunDir) {
+      const sd = skyVisuals.sunDir;
+      const isNightLight = sd.y < 0.08;
+      const lx = isNightLight ? -sd.x : sd.x;
+      const ly = Math.max(0.22, isNightLight ? -sd.y : sd.y);
+      const lz = isNightLight ? -sd.z : sd.z;
+      sunLight.position.set(spFocus.x + lx * 95, Math.max(22, ly * 105), spFocus.z + lz * 95);
+    } else {
+      sunLight.position.set(spFocus.x + 48, 78, spFocus.z + 32);
+    }
     sunLight.target.position.set(spFocus.x, 0, spFocus.z);
 
     renderer.render(scene, camera);
@@ -10349,7 +10432,7 @@
     if (!player.inCar && player.firstPersonFoot) {
       if (player.mesh) player.mesh.visible = false;
       const eye = new THREE.Vector3(player.pos.x, player.pos.y + 1.56, player.pos.z);
-      const fpPitch = Math.max(-0.85, Math.min(0.85, (0.24 - input.camPitch) * 1.8));
+      const fpPitch = Math.max(-1.42, Math.min(1.42, (0.24 - input.camPitch) * 1.8));
       const cosP = Math.cos(fpPitch);
       // Em 3ª pessoa câmera fica em +sin(camYaw), +cos(camYaw) olhando para -sin(camYaw), -cos(camYaw)
       const lookDir = new THREE.Vector3(-Math.sin(input.camYaw) * cosP, Math.sin(fpPitch), -Math.cos(input.camYaw) * cosP);
@@ -10443,12 +10526,19 @@
       camera.position.y += (Math.random() - 0.5) * s;
       camera.position.z += (Math.random() - 0.5) * s;
     }
-    const lookY = player.inCar ? (0.95 - closeT * 0.30) : 1.18;
+    const upSkyLook = input.camPitch < -0.15 ? (-input.camPitch - 0.15) * 6.8 : 0;
+    const lookY = (player.inCar ? (0.95 - closeT * 0.30) : 1.18) + upSkyLook;
     camera.lookAt(target.x, target.y + lookY, target.z);
     if (skyVisuals && skyVisuals.skyDome) {
       skyVisuals.skyDome.position.copy(camera.position);
       skyVisuals.cloudDome.position.copy(camera.position);
       skyVisuals.cloudDome.rotation.y += dt * 0.0045;
+      if (skyVisuals.sunSprite) {
+        skyVisuals.sunSprite.position.copy(camera.position).addScaledVector(skyVisuals.sunDir, 190);
+      }
+      if (skyVisuals.moonSprite) {
+        skyVisuals.moonSprite.position.copy(camera.position).addScaledVector(skyVisuals.sunDir, -190);
+      }
     }
 
     // Efeito subaquático real: muda brilho, exposição e neblina quando a câmera mergulha na água
