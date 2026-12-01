@@ -10174,9 +10174,9 @@
       let hardStop = false;
       let stoppedByLight = false;
 
-      // Respeita semáforos vermelhos/amarelos em qualquer direção alinhada à via (inclusive diagonais!)
+      // Só para no semáforo se estiver VERMELHO (passa normalmente no verde e amarelo)
       for (const tl of trafficLights) {
-        if (tl.state === 'GREEN') continue;
+        if (tl.state !== 'RED') continue;
         const aligned = (tl.axis === 'NS') ? (Math.abs(fwdZ) > 0.42) : (Math.abs(fwdX) > 0.42);
         if (!aligned) continue;
         const cdx = tl.x - tc.pos.x;
@@ -10216,6 +10216,12 @@
           if (proj > 0 && proj < tc.radius + 6.5 && lat < 2.7) {
             shouldBrake = true;
             if (proj < tc.radius + 3.2) hardStop = true;
+            if (v === player.inCar && (tc.hornCooldown || 0) <= 0 && distP < 42) {
+              tc.hornCooldown = 2.4;
+              if (window.BrasilAudio && window.BrasilAudio.playHornBurst) {
+                window.BrasilAudio.playHornBurst(0.28, 0.20, 0.88 + Math.random() * 0.24);
+              }
+            }
             break;
           }
         }
@@ -10225,7 +10231,16 @@
         const pdz = player.pos.z - tc.pos.z;
         const proj = pdx * fwdX + pdz * fwdZ;
         const lat = Math.abs(-pdx * fwdZ + pdz * fwdX);
-        if (proj > 0 && proj < tc.radius + 5.2 && lat < 2.3) { shouldBrake = true; hardStop = true; }
+        if (proj > 0 && proj < tc.radius + 5.2 && lat < 2.3) {
+          shouldBrake = true;
+          hardStop = true;
+          if ((tc.hornCooldown || 0) <= 0 && distP < 36) {
+            tc.hornCooldown = 2.2;
+            if (window.BrasilAudio && window.BrasilAudio.playHornBurst) {
+              window.BrasilAudio.playHornBurst(0.25, 0.24, 0.94 + Math.random() * 0.22);
+            }
+          }
+        }
       }
       if (!shouldBrake) {
         for (const n of npcs) {
@@ -10280,8 +10295,19 @@
         let chosenDir = chooseNextDir(true);
         if (chosenDir < 0) chosenDir = chooseNextDir(false);
         if (chosenDir < 0) {
+          // Nunca para à toa: se chegou num beco/fim de pista, faz retorno para manter movimento contínuo
+          const uTurn = (tc.dirIdx + 4) % 8;
+          if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, uTurn, stepCells, false)) {
+            chosenDir = uTurn;
+          } else {
+            for (let dTry = 0; dTry < 8; dTry++) {
+              if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, dTry, 1, false)) { chosenDir = dTry; break; }
+            }
+          }
+        }
+        if (chosenDir < 0) {
           if (distP > 115) tc.pos.x = 99999;
-          else { tc.speed = 0; tc.waitTimer = 1.5; }
+          else tc.dirIdx = (tc.dirIdx + 4) % 8;
           continue;
         }
 
