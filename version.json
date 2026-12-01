@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "• OTIMIZAÇÃO DEFINITIVA (53,6x menos Draw Calls: 7.660 -> 143 DC) com MSAA (antialiasing) religado\n• Linhas brilhantes / vazamento de mipmap no Texture Atlas corrigidos (inset 0.5 texel + gradiente 1.4 texel + trilinear)\n• Atualização OTA agora é automática (sem perguntar); confirmação apenas para novo APK\n• Merge por material nos veículos (Lexus, Saveiro, Mustang, Gol, PM) e -149 MB VRAM",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.42/BrasilRP_GTA6.apk",
-  "otaVersion": 56,
+  "otaVersion": 57,
   "minApkCodeForOta": 42,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/b91a6d2a4b94f8604a63747627ec48c695e7d8f4/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/b91a6d2a4b94f8604a63747627ec48c695e7d8f4/ota_manifest.json",
-  "otaChangelog": "Controle do helicóptero restaurado, sem rádio no heli, heliporto 80m com física de escada por raycast"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/3eda2d68a4ef4fdce937d39e26305587af88c52a/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/3eda2d68a4ef4fdce937d39e26305587af88c52a/ota_manifest.json",
+  "otaChangelog": "Habilitada rolagem touch na Garagem do iFruit e adicionado Helicóptero ALH Dhruv na lista"
 }
