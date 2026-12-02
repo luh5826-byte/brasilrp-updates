@@ -13492,7 +13492,18 @@
     ctx.translate(-W / 2, -H / 2);
 
     if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.drawFullMapBackground) {
-      window.BrasilLosSantos.drawFullMapBackground(ctx, offX, offY, mapW, mapH);
+      const lsBView = window.BrasilLosSantos.getWorldBounds();
+      const rawLeft = (0 - W / 2 - fullMapPanX) / fullMapZoom + W / 2;
+      const rawRight = (W - W / 2 - fullMapPanX) / fullMapZoom + W / 2;
+      const rawTop = (0 - H / 2 - fullMapPanY) / fullMapZoom + H / 2;
+      const rawBot = (H - H / 2 - fullMapPanY) / fullMapZoom + H / 2;
+      const viewBox = {
+        minX: lsBView.minX + ((rawLeft - offX) / mapW) * worldW,
+        maxX: lsBView.minX + ((rawRight - offX) / mapW) * worldW,
+        minZ: lsBView.minZ + ((rawTop - offY) / mapH) * worldH,
+        maxZ: lsBView.minZ + ((rawBot - offY) / mapH) * worldH
+      };
+      window.BrasilLosSantos.drawFullMapBackground(ctx, offX, offY, mapW, mapH, fullMapZoom, viewBox);
     } else {
       if (mapAiReady) {
         ctx.drawImage(mapAiImage, offX, offY, mapW, mapH);
@@ -13648,8 +13659,8 @@
   el('btnCloseFullMap').onclick = () => el('fullMapModal').classList.add('hidden');
   el('btnClearRoute').onclick = () => { clearGpsDestination(); drawFullMap(); };
   el('btnMapZoomIn').onclick = () => {
-    const maxZ = activeMapMode === 'ls' ? 45.0 : 6.0;
-    fullMapZoom = Math.min(maxZ, activeMapMode === 'ls' ? fullMapZoom * 1.45 : fullMapZoom + 0.6);
+    const maxZ = activeMapMode === 'ls' ? 90.0 : 6.0;
+    fullMapZoom = Math.min(maxZ, activeMapMode === 'ls' ? fullMapZoom * 1.55 : fullMapZoom + 0.6);
     drawFullMap();
   };
   el('btnMapZoomOut').onclick = () => {
@@ -13719,7 +13730,7 @@
         moved = true;
         const t1 = e.touches[0], t2 = e.touches[1];
         const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
-        const maxZ = activeMapMode === 'ls' ? 45.0 : 6.0;
+        const maxZ = activeMapMode === 'ls' ? 90.0 : 6.0;
         const newZoom = Math.max(1.0, Math.min(maxZ, pinchStartZoom * (dist / pinchStartDist)));
         const midX = ((t1.clientX + t2.clientX) * 0.5 - rect.left) / rect.width * fCanvas.width;
         const midY = ((t1.clientY + t2.clientY) * 0.5 - rect.top) / rect.height * fCanvas.height;
@@ -13760,7 +13771,7 @@
 
     fCanvas.addEventListener('wheel', (e) => {
       e.preventDefault();
-      const maxZ = activeMapMode === 'ls' ? 45.0 : 6.0;
+      const maxZ = activeMapMode === 'ls' ? 90.0 : 6.0;
       const factor = activeMapMode === 'ls' ? (e.deltaY < 0 ? 1.25 : 0.8) : 1.0;
       const delta = e.deltaY < 0 ? 0.35 : -0.35;
       fullMapZoom = Math.max(1.0, Math.min(maxZ, activeMapMode === 'ls' ? fullMapZoom * factor : fullMapZoom + delta));

@@ -1654,14 +1654,14 @@
     }
     const cacheKey = slod2Count * 1000 + slod1Count;
     if (lsMapCacheCanvas && lsMapCacheVer === cacheKey && cacheKey > 0) return lsMapCacheCanvas;
-    const cw = 1536, ch = 2160;
+    const cw = 2048, ch = 2880;
     if (!lsMapCacheCanvas) {
       lsMapCacheCanvas = document.createElement('canvas');
       lsMapCacheCanvas.width = cw;
       lsMapCacheCanvas.height = ch;
     }
     const ctx = lsMapCacheCanvas.getContext('2d');
-    ctx.fillStyle = '#0b1c30';
+    ctx.fillStyle = '#091829';
     ctx.fillRect(0, 0, cw, ch);
 
     const wSpan = LS_WORLD_BOUNDS.maxX - LS_WORLD_BOUNDS.minX;
@@ -1669,8 +1669,8 @@
     const toX = (wx) => ((wx - LS_WORLD_BOUNDS.minX) / wSpan) * cw;
     const toY = (wz) => ((wz - LS_WORLD_BOUNDS.minZ) / zSpan) * ch;
 
-    // 1. Rasteriza slod2 (ilha inteira) + slod1 (ruas, avenidas, calçadas e prédios com alta definição)
-    const paintEntry = (entry, isSlod1) => {
+    // 1. Base da ilha (slod2) sem buracos
+    const paintSlod2 = (entry) => {
       for (const mesh of entry.meshes) {
         const geo = mesh.geometry;
         if (!geo || !geo.attributes || !geo.attributes.position) continue;
@@ -1680,8 +1680,7 @@
         const posArr = geo.attributes.position.array;
         const iArr = geo.index ? geo.index.array : null;
         const triCount = iArr ? (iArr.length / 3) : (geo.attributes.position.count / 3);
-        const stepTri = isSlod1 ? 2 : 1;
-        for (let t = 0; t < triCount; t += stepTri) {
+        for (let t = 0; t < triCount; t++) {
           const i0 = (iArr ? iArr[t * 3] : t * 3) * 3;
           const i1 = (iArr ? iArr[t * 3 + 1] : t * 3 + 1) * 3;
           const i2 = (iArr ? iArr[t * 3 + 2] : t * 3 + 2) * 3;
@@ -1694,35 +1693,60 @@
           const cx = m0 * posArr[i2] + m4 * posArr[i2 + 1] + m8 * posArr[i2 + 2] + m12;
           const cy = m1 * posArr[i2] + m5 * posArr[i2 + 1] + m9 * posArr[i2 + 2] + m13;
           const cz = m2 * posArr[i2] + m6 * posArr[i2 + 1] + m10 * posArr[i2 + 2] + m14;
+          const avgY = (ay + by + cy) / 3;
+          if (avgY < 0.15) continue;
+          ctx.fillStyle = avgY < 3.2 ? '#786d52' : (avgY < 48 ? '#2b3642' : '#2c3d32');
+          ctx.beginPath();
+          ctx.moveTo(toX(ax), toY(az));
+          ctx.lineTo(toX(bx), toY(bz));
+          ctx.lineTo(toX(cx), toY(cz));
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+    };
+
+    // 2. Cidade detalhada (slod1 completo stepTri=1) em 2 passadas: prédios/terreno depois ruas planas por cima!
+    const paintSlod1Pass = (entry, roadsOnly) => {
+      for (const mesh of entry.meshes) {
+        const geo = mesh.geometry;
+        if (!geo || !geo.attributes || !geo.attributes.position) continue;
+        const m = mesh.matrixWorld.elements;
+        const m0 = m[0], m1 = m[1], m2 = m[2], m4 = m[4], m5 = m[5], m6 = m[6];
+        const m8 = m[8], m9 = m[9], m10 = m[10], m12 = m[12], m13 = m[13], m14 = m[14];
+        const posArr = geo.attributes.position.array;
+        const iArr = geo.index ? geo.index.array : null;
+        const triCount = iArr ? (iArr.length / 3) : (geo.attributes.position.count / 3);
+        for (let t = 0; t < triCount; t++) {
+          const i0 = (iArr ? iArr[t * 3] : t * 3) * 3;
+          const i1 = (iArr ? iArr[t * 3 + 1] : t * 3 + 1) * 3;
+          const i2 = (iArr ? iArr[t * 3 + 2] : t * 3 + 2) * 3;
+          const ax = m0 * posArr[i0] + m4 * posArr[i0 + 1] + m8 * posArr[i0 + 2] + m12;
+          const ay = m1 * posArr[i0] + m5 * posArr[i0 + 1] + m9 * posArr[i0 + 2] + m13;
+          const az = m2 * posArr[i0] + m6 * posArr[i0 + 1] + m10 * posArr[i0 + 2] + m14;
+          const bx = m0 * posArr[i1] + m4 * posArr[i1 + 1] + m8 * posArr[i1 + 2] + m12;
+          const by = m1 * posArr[i1] + m5 * posArr[i1 + 1] + m9 * posArr[i1 + 2] + m13;
+          const bz = m2 * posArr[i1] + m6 * posArr[i1 + 1] + m10 * posArr[i1 + 2] + m14;
+          const cx = m0 * posArr[i2] + m4 * posArr[i2 + 1] + m8 * posArr[i2 + 2] + m12;
+          const cy = m1 * posArr[i2] + m5 * posArr[i2 + 1] + m9 * posArr[i2 + 2] + m13;
+          const cz = m2 * posArr[i2] + m6 * posArr[i2 + 1] + m10 * posArr[i2 + 2] + m14;
+          const avgY = (ay + by + cy) / 3;
+          if (avgY < 0.15) continue;
 
           const ux = bx - ax, uy = by - ay, uz = bz - az;
           const vx = cx - ax, vy = cy - ay, vz = cz - az;
           const ny = uz * vx - ux * vz;
           const nx = uy * vz - uz * vy;
           const nz = ux * vy - uy * vx;
-          const nLen = Math.sqrt(nx * nx + ny * ny + nz * nz);
-          if (nLen < 1e-4) continue;
-          const slope = Math.abs(ny) / nLen;
-          const avgY = (ay + by + cy) / 3;
-          if (avgY < 0.15) continue;
+          const nLenSq = nx * nx + ny * ny + nz * nz;
+          if (nLenSq < 1e-8) continue;
+          const slopeSq = (ny * ny) / nLenSq;
+          const isFlat = slopeSq >= 0.94 && avgY < 62;
+          if (roadsOnly !== isFlat) continue;
 
-          if (isSlod1) {
-            if (slope >= 0.96) {
-              ctx.fillStyle = avgY < 3.0 ? '#9c8d6a' : (avgY < 55 ? '#64748b' : '#475569');
-            } else if (slope >= 0.60) {
-              ctx.fillStyle = avgY < 4.0 ? '#8c7e5d' : '#3a4b3f';
-            } else {
-              ctx.fillStyle = '#1e293b';
-            }
-          } else {
-            if (slope >= 0.94) {
-              ctx.fillStyle = avgY < 3.2 ? '#9a8b68' : (avgY < 45 ? '#525e6b' : '#3d4f3f');
-            } else if (slope >= 0.55) {
-              ctx.fillStyle = avgY < 4.0 ? '#8c7e5d' : '#324536';
-            } else {
-              ctx.fillStyle = '#202933';
-            }
-          }
+          ctx.fillStyle = roadsOnly
+            ? (avgY < 3.0 ? '#968868' : '#6b788a')
+            : (slopeSq < 0.40 ? '#18222e' : (avgY < 4.0 ? '#786d52' : '#314237'));
           ctx.beginPath();
           ctx.moveTo(toX(ax), toY(az));
           ctx.lineTo(toX(bx), toY(bz));
@@ -1734,19 +1758,83 @@
     };
 
     for (const entry of state.loadedTiles.values()) {
-      if (entry.level === 'slod2' && entry.group && !entry.empty) paintEntry(entry, false);
+      if (entry.level === 'slod2' && entry.group && !entry.empty) paintSlod2(entry);
     }
     for (const entry of state.loadedTiles.values()) {
-      if (entry.level === 'slod1' && entry.group && !entry.empty) paintEntry(entry, true);
+      if (entry.level === 'slod1' && entry.group && !entry.empty) paintSlod1Pass(entry, false);
+    }
+    for (const entry of state.loadedTiles.values()) {
+      if (entry.level === 'slod1' && entry.group && !entry.empty) paintSlod1Pass(entry, true);
     }
 
     lsMapCacheVer = cacheKey;
     return lsMapCacheCanvas;
   }
 
-  function drawFullMapBackground(ctx, offX, offY, mapW, mapH) {
+  function drawFullMapBackground(ctx, offX, offY, mapW, mapH, zoom = 1.0, viewWorldBox = null) {
     const c = ensureFullMapCanvas();
     ctx.drawImage(c, offX, offY, mapW, mapH);
+
+    // Em zoom alto (>= 6x), renderiza vetorialmente os triângulos reais de SLOD1 dentro da janela visível (nitidez total até 90x!)
+    if (zoom >= 6.0 && viewWorldBox) {
+      const wSpan = LS_WORLD_BOUNDS.maxX - LS_WORLD_BOUNDS.minX;
+      const zSpan = LS_WORLD_BOUNDS.maxZ - LS_WORLD_BOUNDS.minZ;
+      const toFX = (wx) => offX + ((wx - LS_WORLD_BOUNDS.minX) / wSpan) * mapW;
+      const toFY = (wz) => offY + ((wz - LS_WORLD_BOUNDS.minZ) / zSpan) * mapH;
+      const vMinX = viewWorldBox.minX, vMaxX = viewWorldBox.maxX;
+      const vMinZ = viewWorldBox.minZ, vMaxZ = viewWorldBox.maxZ;
+
+      for (const passRoads of [false, true]) {
+        ctx.fillStyle = passRoads ? '#6c7a8e' : '#1b2634';
+        ctx.beginPath();
+        for (const entry of state.loadedTiles.values()) {
+          if (entry.level !== 'slod1' || !entry.group || entry.empty) continue;
+          const t = entry.tile;
+          if (t.maxX < vMinX || t.minX > vMaxX || t.maxZ < vMinZ || t.minZ > vMaxZ) continue;
+          for (const mesh of entry.meshes) {
+            const geo = mesh.geometry;
+            if (!geo || !geo.attributes || !geo.attributes.position) continue;
+            const m = mesh.matrixWorld.elements;
+            const m0 = m[0], m1 = m[1], m2 = m[2], m4 = m[4], m5 = m[5], m6 = m[6];
+            const m8 = m[8], m9 = m[9], m10 = m[10], m12 = m[12], m13 = m[13], m14 = m[14];
+            const posArr = geo.attributes.position.array;
+            const iArr = geo.index ? geo.index.array : null;
+            const triCount = iArr ? (iArr.length / 3) : (geo.attributes.position.count / 3);
+            for (let tri = 0; tri < triCount; tri++) {
+              const i0 = (iArr ? iArr[tri * 3] : tri * 3) * 3;
+              const i1 = (iArr ? iArr[tri * 3 + 1] : tri * 3 + 1) * 3;
+              const i2 = (iArr ? iArr[tri * 3 + 2] : tri * 3 + 2) * 3;
+              const ax = m0 * posArr[i0] + m4 * posArr[i0 + 1] + m8 * posArr[i0 + 2] + m12;
+              const bx = m0 * posArr[i1] + m4 * posArr[i1 + 1] + m8 * posArr[i1 + 2] + m12;
+              const cx = m0 * posArr[i2] + m4 * posArr[i2 + 1] + m8 * posArr[i2 + 2] + m12;
+              if ((ax < vMinX && bx < vMinX && cx < vMinX) || (ax > vMaxX && bx > vMaxX && cx > vMaxX)) continue;
+              const az = m2 * posArr[i0] + m6 * posArr[i0 + 1] + m10 * posArr[i0 + 2] + m14;
+              const bz = m2 * posArr[i1] + m6 * posArr[i1 + 1] + m10 * posArr[i1 + 2] + m14;
+              const cz = m2 * posArr[i2] + m6 * posArr[i2 + 1] + m10 * posArr[i2 + 2] + m14;
+              if ((az < vMinZ && bz < vMinZ && cz < vMinZ) || (az > vMaxZ && bz > vMaxZ && cz > vMaxZ)) continue;
+              const ay = m1 * posArr[i0] + m5 * posArr[i0 + 1] + m9 * posArr[i0 + 2] + m13;
+              const by = m1 * posArr[i1] + m5 * posArr[i1 + 1] + m9 * posArr[i1 + 2] + m13;
+              const cy = m1 * posArr[i2] + m5 * posArr[i2 + 1] + m9 * posArr[i2 + 2] + m13;
+              if ((ay + by + cy) < 0.45) continue;
+              const ux = bx - ax, uy = by - ay, uz = bz - az;
+              const vx = cx - ax, vy = cy - ay, vz = cz - az;
+              const ny = uz * vx - ux * vz;
+              const nx = uy * vz - uz * vy;
+              const nz = ux * vy - uy * vx;
+              const nLenSq = nx * nx + ny * ny + nz * nz;
+              if (nLenSq < 1e-8) continue;
+              const isFlat = ((ny * ny) / nLenSq) >= 0.94 && (ay + by + cy) < 186;
+              if (passRoads !== isFlat) continue;
+              ctx.moveTo(toFX(ax), toFY(az));
+              ctx.lineTo(toFX(bx), toFY(bz));
+              ctx.lineTo(toFX(cx), toFY(cz));
+            }
+          }
+        }
+        ctx.fill();
+      }
+    }
+
     if (localGridCanvas && localGrid.cx < 1e8) {
       const wSpan = LS_WORLD_BOUNDS.maxX - LS_WORLD_BOUNDS.minX;
       const zSpan = LS_WORLD_BOUNDS.maxZ - LS_WORLD_BOUNDS.minZ;

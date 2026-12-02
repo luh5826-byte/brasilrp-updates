@@ -1,12 +1,12 @@
 {
-  "otaVersion": 156,
+  "otaVersion": 157,
   "minApkCodeForOta": 44,
-  "changelog": "Los Santos: marcadores 3D de teleporte (Entrada ciano / Saída dourado) para entrar direto nos interiores de casas, delegacia, hospital, oficina, boate e lojas",
-  "totalBytes": 71338287,
+  "changelog": "Los Santos: mapa 2048x2880 em 2 passadas + renderização vetorial ao vivo em zoom alto (nitidez total até 90x sem triângulos faltando)",
+  "totalBytes": 71344797,
   "files": {
     "index.html": {
-      "sha256": "a22465efe210d1b4b262c8f811116448eea7c1dda03d30863023e68cdea11385",
-      "size": 98154
+      "sha256": "3d001fb1b874a5ecbe9cd95343b942845e7d26b80accb0da06cb41ae1deb5f15",
+      "size": 98546
     },
     "js/BasisTextureLoader.js": {
       "sha256": "912c6d7b4c1bc110f6e7c4f75f47902ce5e2b662ace029566d9538bd970bb34c",
@@ -53,12 +53,12 @@
       "size": 53604
     },
     "js/game.js": {
-      "sha256": "d92d8232a41093b515413f952849d124aef1271b4e434d7d505877ee9d992d8c",
-      "size": 577097
+      "sha256": "ec3730637c4a418e769af8c5fe4ac50ceb86066592c4555092d5fd13528e69a7",
+      "size": 577756
     },
     "js/map_los_santos.js": {
-      "sha256": "8f7396a179f7a3c50022729d2d28e1b2e07b40fece6d54c10cb498c5945c5ea6",
-      "size": 90094
+      "sha256": "a777a69372f0de00b6e2a2292c3cdfbe3c852202158cc5247825f02d658f1782",
+      "size": 95553
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",
