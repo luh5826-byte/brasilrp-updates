@@ -7246,15 +7246,33 @@
     }
   }
 
+  function startLosSantosBackgroundPreload() {
+    if (!window.BrasilLosSantos) return;
+    try {
+      window.BrasilLosSantos.init({
+        scene,
+        gltfLoader,
+        isLowRam: isTvOrLowRam,
+        maxAnisotropy: Math.min(16, (renderer.capabilities && renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 8) || 8),
+        convertMaterial: convertToFastMapMaterial
+      });
+      if (window.BrasilLosSantos.setQuality) window.BrasilLosSantos.setQuality(currentGfxQuality);
+      window.BrasilLosSantos.preloadAroundSpawn().catch(() => {});
+    } catch (e) {}
+  }
+
   async function activateLosSantosMode() {
     if (!window.BrasilLosSantos) {
       showToast('Módulo Los Santos Online indisponível.', 3000);
       return false;
     }
+    const alreadyReady = window.BrasilLosSantos.isPreloaded && window.BrasilLosSantos.isPreloaded();
     const loadScreen = el('loading-screen');
-    if (loadScreen) loadScreen.classList.remove('hidden');
-    if (ui.loadStatus) ui.loadStatus.textContent = 'Conectando a Los Santos Online...';
-    if (ui.loadFill) ui.loadFill.style.width = '12%';
+    if (!alreadyReady) {
+      if (loadScreen) loadScreen.classList.remove('hidden');
+      if (ui.loadStatus) ui.loadStatus.textContent = 'Conectando a Los Santos Online...';
+      if (ui.loadFill) ui.loadFill.style.width = '12%';
+    }
 
     try {
       window.BrasilLosSantos.init({
@@ -7278,6 +7296,7 @@
         if (ui.loadStatus) ui.loadStatus.textContent = msg;
         if (ui.loadFill) ui.loadFill.style.width = pct + '%';
       });
+      window.BrasilLosSantos.updateStreaming(sp.x, sp.z, true);
       const carPt = findClearRoadPointNear(sp.x - 4.0, sp.z - 4.0, sp.y);
       SAFEHOUSE_POS.x = sp.x;
       SAFEHOUSE_POS.y = sp.y;
@@ -8609,6 +8628,7 @@
         gameMode = 'lobby';
         ui.lobby3d.classList.remove('hidden');
         requestAnimationFrame(loop);
+        setTimeout(startLosSantosBackgroundPreload, 400);
       }, 350);
     } catch (err) {
       ui.loadStatus.textContent = 'Erro: ' + err.message;

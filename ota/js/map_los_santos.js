@@ -73,7 +73,13 @@
     maxAnisotropy: 8,
     lastPx: 1e9,
     lastPz: 1e9,
-    hdBoxUniform: null
+    hdBoxUniform: null,
+    preloadPromise: null,
+    preloadDone: false,
+    preloadSpawn: null,
+    preloadProgressCb: null,
+    preloadLastMsg: 'Conectando a Los Santos Online...',
+    preloadLastPct: 12
   };
 
   // --- Decoder GTN1 (blocos HD detalhados do GTA V) ---
@@ -1141,44 +1147,72 @@
   }
 
   async function preloadAroundSpawn(onProgress) {
-    await ensureManifest(onProgress);
-    const sx = DEFAULT_SPAWN.x;
-    const sz = DEFAULT_SPAWN.z;
-
-    // Carrega sequencialmente com yield entre tiles para não travar a UI e salvar tudo no IndexedDB
-    const hdInitSq = 185 * 185;
-    const slod1InitSq = 460 * 460;
-    const initialHd = state.levels.hd
-      .filter((t) => distToTileSq(t, sx, sz) <= hdInitSq)
-      .sort((a, b) => distToTileSq(a, sx, sz) - distToTileSq(b, sx, sz));
-    const initialSlod1 = state.levels.slod1
-      .filter((t) => distToTileSq(t, sx, sz) <= slod1InitSq)
-      .sort((a, b) => distToTileSq(a, sx, sz) - distToTileSq(b, sx, sz));
-    const initialSlod2 = state.levels.slod2
-      .slice()
-      .sort((a, b) => distToTileSq(a, sx, sz) - distToTileSq(b, sx, sz));
-    const queue = [...initialHd, ...initialSlod1, ...initialSlod2];
-    const total = Math.max(1, queue.length);
-    let done = 0;
-
-    for (let i = 0; i < queue.length; i++) {
-      await loadTile(queue[i]);
-      done++;
-      if (onProgress) {
-        const pct = 18 + Math.round((done / total) * 78);
-        onProgress('Carregando e cacheando Los Santos (' + done + '/' + total + ')...', pct);
-      }
-      await new Promise((r) => setTimeout(r, 0));
+    if (onProgress) state.preloadProgressCb = onProgress;
+    if (state.preloadDone && state.preloadSpawn) {
+      if (state.preloadProgressCb) state.preloadProgressCb('Los Santos pronto!', 100);
+      return state.preloadSpawn;
+    }
+    if (state.preloadPromise) {
+      if (state.preloadProgressCb) state.preloadProgressCb(state.preloadLastMsg, state.preloadLastPct);
+      return state.preloadPromise;
     }
 
-    updateStreaming(sx, sz, true);
-    rebuildLocalGrid(sx, sz);
-    const gy = getGroundHeight(sx, sz);
-    return {
-      x: sx,
-      y: gy !== null ? gy : DEFAULT_SPAWN.y,
-      z: sz
+    const notify = (msg, pct) => {
+      state.preloadLastMsg = msg;
+      state.preloadLastPct = pct;
+      if (state.preloadProgressCb) state.preloadProgressCb(msg, pct);
     };
+
+    state.preloadPromise = (async () => {
+      await ensureManifest(notify);
+      const sx = DEFAULT_SPAWN.x;
+      const sz = DEFAULT_SPAWN.z;
+
+      // Carrega sequencialmente com yield entre tiles para não travar a UI/lobby e salvar tudo no IndexedDB
+      const hdInitSq = 185 * 185;
+      const slod1InitSq = 460 * 460;
+      const initialHd = state.levels.hd
+        .filter((t) => distToTileSq(t, sx, sz) <= hdInitSq)
+        .sort((a, b) => distToTileSq(a, sx, sz) - distToTileSq(b, sx, sz));
+      const initialSlod1 = state.levels.slod1
+        .filter((t) => distToTileSq(t, sx, sz) <= slod1InitSq)
+        .sort((a, b) => distToTileSq(a, sx, sz) - distToTileSq(b, sx, sz));
+      const initialSlod2 = state.levels.slod2
+        .slice()
+        .sort((a, b) => distToTileSq(a, sx, sz) - distToTileSq(b, sx, sz));
+      const queue = [...initialHd, ...initialSlod1, ...initialSlod2];
+      const total = Math.max(1, queue.length);
+      let done = 0;
+
+      for (let i = 0; i < queue.length; i++) {
+        await loadTile(queue[i]);
+        done++;
+        const pct = 18 + Math.round((done / total) * 78);
+        notify('Carregando e cacheando Los Santos (' + done + '/' + total + ')...', pct);
+        await new Promise((r) => setTimeout(r, state.active ? 0 : 12));
+      }
+
+      if (state.active) updateStreaming(sx, sz, true);
+      rebuildLocalGrid(sx, sz);
+      const gy = getGroundHeight(sx, sz);
+      state.preloadSpawn = {
+        x: sx,
+        y: gy !== null ? gy : DEFAULT_SPAWN.y,
+        z: sz
+      };
+      state.preloadDone = true;
+      notify('Los Santos pronto!', 100);
+      return state.preloadSpawn;
+    })().catch((err) => {
+      state.preloadPromise = null;
+      throw err;
+    });
+
+    return state.preloadPromise;
+  }
+
+  function isPreloaded() {
+    return !!state.preloadDone;
   }
 
   function setActive(active) {
@@ -1785,6 +1819,7 @@
   window.BrasilLosSantos = {
     init,
     preloadAroundSpawn,
+    isPreloaded,
     setActive,
     setQuality,
     setPlayerAnchor,

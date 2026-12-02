@@ -1,12 +1,12 @@
 {
-  "otaVersion": 147,
+  "otaVersion": 148,
   "minApkCodeForOta": 44,
-  "changelog": "Los Santos: suporte a interiores e entrada em casas (colisão sub-célula 0.625m para portas, 6 camadas verticais sem puxar para o teto e câmera adaptativa interna)",
-  "totalBytes": 71299241,
+  "changelog": "Pré-carregamento automático do mapa Los Santos em segundo plano ao abrir o lobby (entrada instantânea ao clicar em Jogar)",
+  "totalBytes": 71301694,
   "files": {
     "index.html": {
-      "sha256": "5b04a1b0c1e40107f0ec39824b6157097cbf0f05e565b2aeccb119260992d011",
-      "size": 94507
+      "sha256": "d8652dee386394d400e6b27535786f7e5b3ff47def43639c61475fb8ae63a818",
+      "size": 94886
     },
     "js/BasisTextureLoader.js": {
       "sha256": "912c6d7b4c1bc110f6e7c4f75f47902ce5e2b662ace029566d9538bd970bb34c",
@@ -53,12 +53,12 @@
       "size": 53604
     },
     "js/game.js": {
-      "sha256": "c12f8d8b61ba0f91dba960ddfb2999402ebb0242523d4ae10b3db3448d64fe46",
-      "size": 561574
+      "sha256": "86d919f6585fd8a0be7fabca3bbeb87ec2181c29eedc531ae9ab5f9fdc70077d",
+      "size": 562441
     },
     "js/map_los_santos.js": {
-      "sha256": "61bb4b5a423988e838dcf4b86de25fdbc4ced07c7d2ed543852f1fdbd7445a5c",
-      "size": 70218
+      "sha256": "959c6826d10fa9eff8995b01364eedfd1adad782d5680c81c0211335d2671af1",
+      "size": 71425
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",
