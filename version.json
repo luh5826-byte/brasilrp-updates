@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Compatibilidade Android TV Philco (minSdk 21, assinatura v1+v2+v3, microfone e OpenGL opcionais)",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.44/BrasilRP_GTA6.apk",
-  "otaVersion": 102,
+  "otaVersion": 103,
   "minApkCodeForOta": 44,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/8c35d1d05f18a18d9d0c2f310c078f08a0fd1a63/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/8c35d1d05f18a18d9d0c2f310c078f08a0fd1a63/ota_manifest.json",
-  "otaChangelog": "Garotas do Job sentadas dirigindo dentro do Lexus e Mustang no trafego"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/22b09c928e902e0efd577e6acb34b08a37f865bd/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/22b09c928e902e0efd577e6acb34b08a37f865bd/ota_manifest.json",
+  "otaChangelog": "Garotas do Job fazem programa cobrando em R$ e removem roupa externa"
 }
