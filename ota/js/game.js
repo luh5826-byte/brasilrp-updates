@@ -6206,7 +6206,7 @@
     player.mesh = meshObj;
     player.charId = charId;
     player.isDoa = (info.kind === 'npc2');
-    player.isCustomChar = (info.kind === 'custom');
+    player.isCustomChar = (info.kind === 'custom' || info.kind === 'gta5_pack');
     player.armRestZ = (info.armRestZ !== undefined) ? info.armRestZ : 0.38;
     player.customRoot = meshObj.userData && meshObj.userData.customRoot ? meshObj.userData.customRoot : null;
     player.customBaseY = (meshObj.userData && meshObj.userData.customBaseY !== undefined) ? meshObj.userData.customBaseY : 0;
@@ -6509,6 +6509,172 @@
     } catch (_) {}
   }
 
+  // Auto-rigging anatômico para malhas em T-pose sem esqueleto (ex: Protagonistas 1, 2 e 3)
+  function autoRigTPoseToSkinned(rawGroup) {
+    rawGroup.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(rawGroup);
+    if (box.isEmpty()) return rawGroup;
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    box.getSize(size);
+    box.getCenter(center);
+
+    const H = Math.max(0.01, size.y);
+    const W = Math.max(0.01, size.x);
+    const minY = box.min.y;
+    const cx = center.x;
+    const cz = center.z;
+
+    // Cria hierarquia de 15 ossos compatível com buildCustomRigMap
+    const bHips = new THREE.Bone(); bHips.name = 'Hips'; bHips.position.set(cx, minY + H * 0.52, cz);
+    const bSpine = new THREE.Bone(); bSpine.name = 'Spine'; bSpine.position.set(0, H * 0.10, 0);
+    const bChest = new THREE.Bone(); bChest.name = 'Spine2'; bChest.position.set(0, H * 0.16, 0);
+    const bNeck = new THREE.Bone(); bNeck.name = 'Neck'; bNeck.position.set(0, H * 0.08, 0);
+    const bHead = new THREE.Bone(); bHead.name = 'Head'; bHead.position.set(0, H * 0.06, 0);
+
+    const shoulderX = Math.min(W * 0.13, H * 0.115);
+    const elbowDX = Math.max(W * 0.16, H * 0.14);
+    const bArmL = new THREE.Bone(); bArmL.name = 'LeftArm'; bArmL.position.set(shoulderX, H * 0.12, 0);
+    const bForeL = new THREE.Bone(); bForeL.name = 'LeftForeArm'; bForeL.position.set(elbowDX, 0, 0);
+    const bArmR = new THREE.Bone(); bArmR.name = 'RightArm'; bArmR.position.set(-shoulderX, H * 0.12, 0);
+    const bForeR = new THREE.Bone(); bForeR.name = 'RightForeArm'; bForeR.position.set(-elbowDX, 0, 0);
+
+    const hipLegX = Math.min(W * 0.065, H * 0.06);
+    const bThighL = new THREE.Bone(); bThighL.name = 'LeftUpLeg'; bThighL.position.set(hipLegX, -H * 0.02, 0);
+    const bCalfL = new THREE.Bone(); bCalfL.name = 'LeftLeg'; bCalfL.position.set(0, -H * 0.23, 0);
+    const bFootL = new THREE.Bone(); bFootL.name = 'LeftFoot'; bFootL.position.set(0, -H * 0.21, 0);
+    const bThighR = new THREE.Bone(); bThighR.name = 'RightUpLeg'; bThighR.position.set(-hipLegX, -H * 0.02, 0);
+    const bCalfR = new THREE.Bone(); bCalfR.name = 'RightLeg'; bCalfR.position.set(0, -H * 0.23, 0);
+    const bFootR = new THREE.Bone(); bFootR.name = 'RightFoot'; bFootR.position.set(0, -H * 0.21, 0);
+
+    bHips.add(bSpine, bThighL, bThighR);
+    bSpine.add(bChest);
+    bChest.add(bNeck, bArmL, bArmR);
+    bNeck.add(bHead);
+    bArmL.add(bForeL);
+    bArmR.add(bForeR);
+    bThighL.add(bCalfL);
+    bCalfL.add(bFootL);
+    bThighR.add(bCalfR);
+    bCalfR.add(bFootR);
+
+    // Índices: 0:Hips, 1:Spine, 2:Chest, 3:Neck, 4:Head, 5:ArmL, 6:ForeL, 7:ArmR, 8:ForeR, 9:ThighL, 10:CalfL, 11:FootL, 12:ThighR, 13:CalfR, 14:FootR
+    const bones = [bHips, bSpine, bChest, bNeck, bHead, bArmL, bForeL, bArmR, bForeR, bThighL, bCalfL, bFootL, bThighR, bCalfR, bFootR];
+    const skeleton = new THREE.Skeleton(bones);
+
+    const outGroup = new THREE.Group();
+    outGroup.add(bHips);
+    outGroup.updateMatrixWorld(true);
+    skeleton.calculateInverses();
+
+    const yHip = minY + H * 0.52;
+    const ySpine = minY + H * 0.62;
+    const yChest = minY + H * 0.78;
+    const yShoulder = minY + H * 0.72;
+    const yNeck = minY + H * 0.85;
+    const yHead = minY + H * 0.90;
+    const yKnee = minY + H * 0.27;
+    const yAnkle = minY + H * 0.06;
+    const torsoHalfW = shoulderX * 1.05;
+    const elbowAbsX = shoulderX + elbowDX;
+    const blendArm = Math.max(0.03, H * 0.045);
+    const blendLeg = Math.max(0.03, H * 0.045);
+
+    const _v = new THREE.Vector3();
+    const meshesToConvert = [];
+    rawGroup.traverse((o) => { if (o.isMesh && o.geometry) meshesToConvert.push(o); });
+
+    for (const m of meshesToConvert) {
+      const geo = m.geometry.clone();
+      geo.applyMatrix4(m.matrixWorld);
+      const posAttr = geo.attributes.position;
+      const vCount = posAttr.count;
+      const skinIdx = new Uint16Array(vCount * 4);
+      const skinWgt = new Float32Array(vCount * 4);
+
+      for (let i = 0; i < vCount; i++) {
+        _v.fromBufferAttribute(posAttr, i);
+        const dx = _v.x - cx;
+        const absX = Math.abs(dx);
+        const y = _v.y;
+        let b0 = 0, w0 = 1, b1 = 0, w1 = 0;
+
+        if (y >= yShoulder && absX > torsoHalfW) {
+          const isL = dx >= 0;
+          const armB = isL ? 5 : 7;
+          const foreB = isL ? 6 : 8;
+          if (absX < torsoHalfW + blendArm) {
+            const t = (absX - torsoHalfW) / blendArm;
+            b0 = 2; w0 = 1 - t;
+            b1 = armB; w1 = t;
+          } else if (absX < elbowAbsX - blendArm) {
+            b0 = armB; w0 = 1;
+          } else if (absX < elbowAbsX + blendArm) {
+            const t = (absX - (elbowAbsX - blendArm)) / (2 * blendArm);
+            b0 = armB; w0 = 1 - t;
+            b1 = foreB; w1 = t;
+          } else {
+            b0 = foreB; w0 = 1;
+          }
+        } else if (y < yHip + blendLeg * 0.5) {
+          const isL = dx >= 0;
+          const thighB = isL ? 9 : 12;
+          const calfB = isL ? 10 : 13;
+          const footB = isL ? 11 : 14;
+          if (y > yHip - blendLeg * 0.5) {
+            const t = (y - (yHip - blendLeg * 0.5)) / blendLeg;
+            b0 = thighB; w0 = 1 - t;
+            b1 = 0; w1 = t;
+          } else if (y > yKnee + blendLeg) {
+            b0 = thighB; w0 = 1;
+          } else if (y > yKnee - blendLeg) {
+            const t = (y - (yKnee - blendLeg)) / (2 * blendLeg);
+            b0 = calfB; w0 = 1 - t;
+            b1 = thighB; w1 = t;
+          } else if (y > yAnkle + blendLeg * 0.6) {
+            b0 = calfB; w0 = 1;
+          } else if (y > yAnkle - blendLeg * 0.6) {
+            const t = (y - (yAnkle - blendLeg * 0.6)) / (1.2 * blendLeg);
+            b0 = footB; w0 = 1 - t;
+            b1 = calfB; w1 = t;
+          } else {
+            b0 = footB; w0 = 1;
+          }
+        } else if (y < ySpine) {
+          const t = (y - yHip) / Math.max(0.01, ySpine - yHip);
+          b0 = 0; w0 = 1 - t; b1 = 1; w1 = t;
+        } else if (y < yChest) {
+          const t = (y - ySpine) / Math.max(0.01, yChest - ySpine);
+          b0 = 1; w0 = 1 - t; b1 = 2; w1 = t;
+        } else if (y < yNeck) {
+          const t = (y - yChest) / Math.max(0.01, yNeck - yChest);
+          b0 = 2; w0 = 1 - t; b1 = 3; w1 = t;
+        } else if (y < yHead) {
+          const t = (y - yNeck) / Math.max(0.01, yHead - yNeck);
+          b0 = 3; w0 = 1 - t; b1 = 4; w1 = t;
+        } else {
+          b0 = 4; w0 = 1;
+        }
+
+        const o = i * 4;
+        skinIdx[o] = b0; skinIdx[o + 1] = b1;
+        skinWgt[o] = w0; skinWgt[o + 1] = w1;
+      }
+
+      geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIdx, 4));
+      geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWgt, 4));
+      const skMesh = new THREE.SkinnedMesh(geo, m.material);
+      skMesh.castShadow = m.castShadow;
+      skMesh.receiveShadow = m.receiveShadow;
+      skMesh.frustumCulled = false;
+      skMesh.bind(skeleton);
+      outGroup.add(skMesh);
+    }
+
+    outGroup.updateMatrixWorld(true);
+    return outGroup;
+  }
+
   async function selectPlayableCharacter(charId, silent) {
     if (!PLAYABLE_CHARS[charId]) charId = 'cool_man';
     const info = PLAYABLE_CHARS[charId];
@@ -6547,7 +6713,8 @@
             }
           }
         });
-        built = normalizeCustomCharScene(sub, 1.38);
+        const riggedSub = autoRigTPoseToSkinned(sub);
+        built = normalizeCustomCharScene(riggedSub, 1.38);
       } else {
         const raw = await loadGLB(info.path);
         if (info.kind === 'npc1') {
@@ -10690,6 +10857,81 @@
     }
   }
 
+  // Parâmetros de Ragdoll Ativo e Cinemática Inversa (IK) estilo Euphoria com limites articulares anatômicos
+  const EUPHORIA_PHYS = {
+    massKg: 78,
+    stiffness: { spine: 38, chest: 36, neck: 34, head: 30, arm: 28, fore: 26, thigh: 42, calf: 40 },
+    damping: { spine: 7.2, chest: 7.0, neck: 6.8, head: 6.2, arm: 5.5, fore: 5.2, thigh: 7.8, calf: 7.4 },
+    // [minX, maxX, minY, maxY, minZ, maxZ] em radianos para impedir dobras não naturais
+    limits: {
+      hips: [-0.65, 0.75, -0.55, 0.55, -0.45, 0.45],
+      spine: [-0.45, 0.55, -0.45, 0.45, -0.38, 0.38],
+      chest: [-0.40, 0.50, -0.40, 0.40, -0.35, 0.35],
+      neck: [-0.55, 0.55, -0.65, 0.65, -0.45, 0.45],
+      head: [-0.60, 0.60, -0.75, 0.75, -0.45, 0.45],
+      thigh: [-1.75, 0.95, -0.45, 0.45, -0.55, 0.55],
+      calf: [0.0, 2.25, -0.15, 0.15, -0.15, 0.15],
+      foot: [-0.65, 0.75, -0.25, 0.25, -0.30, 0.30],
+      arm: [-2.40, 1.45, -1.20, 1.20, -1.65, 1.65],
+      fore: [-2.30, 0.05, -0.35, 0.35, -0.35, 0.35]
+    }
+  };
+
+  function clampJointDelta(slot, dx, dy, dz) {
+    const lim = EUPHORIA_PHYS.limits[slot];
+    if (!lim) return [dx, dy, dz];
+    return [
+      Math.max(lim[0], Math.min(lim[1], dx)),
+      Math.max(lim[2], Math.min(lim[3], dy)),
+      Math.max(lim[4], Math.min(lim[5], dz))
+    ];
+  }
+
+  function applyClampedBoneDelta(n, boneName, slot, dx, dy, dz) {
+    if (!boneName) return;
+    const [cx, cy, cz] = clampJointDelta(slot, dx, dy, dz);
+    setBoneWorldDelta(n, boneName, cx, cy, cz);
+  }
+
+  function updateActiveRagdoll(n, dt, isDead, impactSpeed) {
+    const r = n.customRig;
+    if (!r) return;
+    if (!n._ragState) {
+      n._ragState = {
+        ang: { spine: [0, 0, 0], head: [0, 0, 0], armL: [0, 0, 0], armR: [0, 0, 0], foreL: [0, 0, 0], foreR: [0, 0, 0], thighL: [0, 0, 0], thighR: [0, 0, 0], calfL: [0, 0, 0], calfR: [0, 0, 0] },
+        vel: { spine: [0, 0, 0], head: [0, 0, 0], armL: [0, 0, 0], armR: [0, 0, 0], foreL: [0, 0, 0], foreR: [0, 0, 0], thighL: [0, 0, 0], thighR: [0, 0, 0], calfL: [0, 0, 0], calfR: [0, 0, 0] }
+      };
+    }
+    const rs = n._ragState;
+    const limp = isDead ? 0.25 : 1.0;
+    const tgt = {
+      spine: [isDead ? 0.35 : -0.22, 0, Math.sin(impactSpeed) * 0.15],
+      head: [isDead ? 0.42 : -0.25, 0.20, 0.15],
+      armL: [-0.85, 0, 0.75],
+      armR: [-0.70, 0, -0.82],
+      foreL: [-0.95, 0, 0],
+      foreR: [-1.05, 0, 0],
+      thighL: [isDead ? -0.35 : -0.45, 0, 0.15],
+      thighR: [isDead ? 0.18 : 0.22, 0, -0.15],
+      calfL: [0.65, 0, 0],
+      calfR: [0.45, 0, 0]
+    };
+    const keys = Object.keys(tgt);
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      const slot = k.replace(/[LR]$/, '');
+      const kStiff = (EUPHORIA_PHYS.stiffness[slot] || 30) * limp;
+      const kDamp = EUPHORIA_PHYS.damping[slot] || 6.0;
+      const a = rs.ang[k], v = rs.vel[k], t = tgt[k];
+      for (let axis = 0; axis < 3; axis++) {
+        v[axis] += ((t[axis] - a[axis]) * kStiff - v[axis] * kDamp) * dt;
+        a[axis] += v[axis] * dt;
+      }
+      const boneName = r[k];
+      if (boneName) applyClampedBoneDelta(n, boneName, slot, a[0], a[1], a[2]);
+    }
+  }
+
   function animateJobNpcBones(n, dt, isWalking) {
     if (n.isDoa && n.bones && n.bones['pelvis_07']) {
       animateDoaNpcBones(n, dt, isWalking);
@@ -10752,6 +10994,10 @@
         const headNodX = Math.sin(t * 1.5) * 0.05;
         const headTiltZ = Math.sin(t * 0.9) * 0.04;
 
+        if (n.knockTimer > 0 || n.dead) {
+          updateActiveRagdoll(n, dt, !!n.dead, Math.hypot((n.vel && n.vel.x) || 0, (n.vel && n.vel.z) || 0));
+          return;
+        }
         if (isCrouching) {
           if (r.thighL) setBoneWorldDelta(n, r.thighL, -0.52, 0, 0);
           if (r.thighR) setBoneWorldDelta(n, r.thighR, -0.52, 0, 0);
@@ -10773,12 +11019,38 @@
           const g1 = Math.sin(t * 2.1 + n.phase * 0.5);
           const g2 = Math.cos(t * 1.7 + n.phase * 0.3);
 
-          if (r.thighL) setBoneWorldDelta(n, r.thighL, (-s * strideAmp) + (-0.75) * ab, 0, 0);
-          if (r.thighR) setBoneWorldDelta(n, r.thighR, (s * strideAmp) + (0.20) * ab, 0, 0);
-          if (r.calfL) setBoneWorldDelta(n, r.calfL, 0.05 * ib + kneeLWalk + 1.25 * ab, 0, 0);
-          if (r.calfR) setBoneWorldDelta(n, r.calfR, 0.05 * ib + kneeRWalk + 0.55 * ab, 0, 0);
-          if (r.footL) setBoneWorldDelta(n, r.footL, footLWalk * mb + 0.25 * ab, 0, 0);
-          if (r.footR) setBoneWorldDelta(n, r.footR, footRWalk * mb + 0.20 * ab, 0, 0);
+          // Cinemática Inversa (IK) de Pés em rampas/degraus quando parado ou andando devagar
+          let ikKneeL = 0, ikKneeR = 0, ikThighL = 0, ikThighR = 0, ikHipDrop = 0;
+          if (!isAirborne && ib > 0.35 && n.pos) {
+            const yaw = (n.mesh && n.mesh.rotation) ? n.mesh.rotation.y : 0;
+            const sideX = Math.cos(yaw) * 0.16;
+            const sideZ = -Math.sin(yaw) * 0.16;
+            const hL = getWalkableGround(n.pos.x + sideX, n.pos.z + sideZ, n.pos.y, 0.55);
+            const hR = getWalkableGround(n.pos.x - sideX, n.pos.z - sideZ, n.pos.y, 0.55);
+            if (hL !== null && hR !== null) {
+              const diff = Math.max(-0.28, Math.min(0.28, hL - hR));
+              if (Math.abs(diff) > 0.03) {
+                ikHipDrop = -Math.abs(diff) * 0.45 * ib;
+                if (diff > 0) {
+                  ikThighL = -diff * 1.45 * ib;
+                  ikKneeL = diff * 2.55 * ib;
+                } else {
+                  ikThighR = diff * 1.45 * ib;
+                  ikKneeR = -diff * 2.55 * ib;
+                }
+              }
+            }
+          }
+          if (n.customRoot && ikHipDrop !== 0) {
+            n.customRoot.position.y += ikHipDrop;
+          }
+
+          applyClampedBoneDelta(n, r.thighL, 'thigh', (-s * strideAmp) + (-0.75) * ab + ikThighL, 0, 0);
+          applyClampedBoneDelta(n, r.thighR, 'thigh', (s * strideAmp) + (0.20) * ab + ikThighR, 0, 0);
+          applyClampedBoneDelta(n, r.calfL, 'calf', 0.05 * ib + kneeLWalk + 1.25 * ab + ikKneeL, 0, 0);
+          applyClampedBoneDelta(n, r.calfR, 'calf', 0.05 * ib + kneeRWalk + 0.55 * ab + ikKneeR, 0, 0);
+          applyClampedBoneDelta(n, r.footL, 'foot', footLWalk * mb + 0.25 * ab - ikKneeL * 0.35, 0, 0);
+          applyClampedBoneDelta(n, r.footR, 'foot', footRWalk * mb + 0.20 * ab - ikKneeR * 0.35, 0, 0);
           const armSwing = 0.38 * mb + 0.28 * sb;
           const armClear = 0.11 * (1 - sb * 0.2) + 0.16 * sb;
           if (r.armL) setBoneWorldDelta(n, r.armL, (-0.06 + g1 * 0.06) * ib + (s * armSwing) + (-0.72) * ab, 0, (armClear + g2 * 0.03) * ib + armClear * mb + 0.34 * ab);
@@ -11282,6 +11554,7 @@
           n.mesh.rotation.x = -0.36 * stg;
           n.mesh.rotation.z = 0.18 * stg;
         }
+        if (n.isCustomChar && n.customRig) animateJobNpcBones(n, dt, false);
         const gy = getWalkableGround(n.pos.x, n.pos.z, n.pos.y) ?? getGroundHeight(n.pos.x, n.pos.z);
         if (gy !== null && n.pos.y <= gy + 0.06) { n.pos.y = gy; n.velY = 0; }
         continue;

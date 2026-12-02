@@ -1,12 +1,12 @@
 {
-  "otaVersion": 152,
+  "otaVersion": 153,
   "minApkCodeForOta": 44,
-  "changelog": "Los Santos: mapa completo HD 1536x2160 com ruas de SLOD1, zoom até 18x e 32 ícones de lojas, oficinas, boates, delegacias, hospitais e casas/interiores",
-  "totalBytes": 71310568,
+  "changelog": "Protagonistas 1, 2 e 3: auto-rigging SkinnedMesh (fim da T-pose) + física articular estilo Euphoria com ragdoll ativo, Foot IK em rampas e limites anatômicos",
+  "totalBytes": 71322821,
   "files": {
     "index.html": {
-      "sha256": "928eb3ebb6ce73d8ca4a2260284b115cc9680428bdc7f383e7a2fc395ee9894c",
-      "size": 96484
+      "sha256": "6484ac00f3546fd5b8f675cba3c9cf8922a9088705cf879205d4b93b287c6b7f",
+      "size": 96898
     },
     "js/BasisTextureLoader.js": {
       "sha256": "912c6d7b4c1bc110f6e7c4f75f47902ce5e2b662ace029566d9538bd970bb34c",
@@ -53,8 +53,8 @@
       "size": 53604
     },
     "js/game.js": {
-      "sha256": "651f178bdf111fc073133f31998f8af2d8475d70fafdd6ceae7421d9371d1558",
-      "size": 563845
+      "sha256": "f6717c2ef92d769becd3dfbe15fbdea85d0fde769ea5a56c15a8f08bed3f0a9b",
+      "size": 575684
     },
     "js/map_los_santos.js": {
       "sha256": "7a7b6dcc7e3115127a95660599b31e64630543faece0e15145c47144f5e61443",
