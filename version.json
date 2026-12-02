@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Compatibilidade Android TV Philco (minSdk 21, assinatura v1+v2+v3, microfone e OpenGL opcionais)",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.44/BrasilRP_GTA6.apk",
-  "otaVersion": 118,
+  "otaVersion": 119,
   "minApkCodeForOta": 44,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/42d3adc051422ada51ec27d5e65a65eb92af86d0/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/42d3adc051422ada51ec27d5e65a65eb92af86d0/ota_manifest.json",
-  "otaChangelog": "Voos comerciais sincronizados da TAM e GOL no Aeroporto Internacional: decolagem, fisica real de voo, sobrevoo no ceu, pouso na pista e som 3D de turbina com efeito Doppler"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/ebeb7eeaa36ad63536c9dfad0e3c57804128cc94/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/ebeb7eeaa36ad63536c9dfad0e3c57804128cc94/ota_manifest.json",
+  "otaChangelog": "Trem de pouso retratil nos avioes TAM e GOL, fumaca nos pneus e som de pneu cantando ao tocar a pista"
 }
