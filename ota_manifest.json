@@ -1,12 +1,12 @@
 {
-  "otaVersion": 123,
+  "otaVersion": 124,
   "minApkCodeForOta": 44,
-  "changelog": "Avioes em altitude segura acima dos predios, pedestres mais calmos com interacao ao aproximar e novo NPC homem Claude (gta_iii_-_claude.glb)",
-  "totalBytes": 38003743,
+  "changelog": "Gangues estilo GTA SA (gta_sa_npc_1.glb) andando em bonde e revidando em grupo, e 3 novos protagonistas jogaveis do GTA 5 (obj_gta_5_protagonist.glb)",
+  "totalBytes": 46239514,
   "files": {
     "index.html": {
-      "sha256": "afd74d8ae2de9755495a57c5645328f1607edca61100fd990b75667c936bb114",
-      "size": 83834
+      "sha256": "c90e8536ebd891322da330e0991d0c60cb3ee39027f574fd135cb797f44f4db4",
+      "size": 85072
     },
     "js/airplanes.js": {
       "sha256": "21b1787af086c003d16067a0397e7d70e0107f6ddabf8035310a97b7fcbe77c9",
@@ -17,8 +17,8 @@
       "size": 33772
     },
     "js/game.js": {
-      "sha256": "c7fee95763075aa713ac1cbb6cb4e85f584b62d9ffad38da9a88b06b3ea79296",
-      "size": 515697
+      "sha256": "a6036bfc02b70bbc9edda7e48cd4e5d487995c4e4ff154a0c4537da50c4f21ff",
+      "size": 521466
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",
@@ -43,6 +43,14 @@
     "models/chars/gta_iii_-_claude.glb": {
       "sha256": "f139bbdaad99c1b4357a68fcee336036f2dd0dad2bb261a370fa13aa929028e6",
       "size": 370668
+    },
+    "models/chars/gta_sa_npc_1.glb": {
+      "sha256": "f68b7337c61a6044b1d7a18ae094d7c4c04fb880be83a6d9f7a490fd2023eb3f",
+      "size": 251104
+    },
+    "models/chars/obj_gta_5_protagonist.glb": {
+      "sha256": "b06122b377d0f17c6629faa296c9d302dc62a6f1c9b55dac50554e0406264c7a",
+      "size": 7977660
     },
     "models/map/road_graph_3d.json": {
       "sha256": "9eb8af880d0e25dca8ba334bcd616e5cee61a01dfe391a9fc1706aaa12ecb5f3",
