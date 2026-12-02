@@ -10546,6 +10546,32 @@
         if (['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR'].includes(o.name)) wheels.push(o);
       });
       let driverMesh = null;
+      const driverTpl = (j === 0 && npcDoaTemplate) ? npcDoaTemplate : (npcJobTemplate || npcDoaTemplate);
+      if (driverTpl) {
+        try {
+          driverMesh = cloneSkinnedObject(driverTpl);
+          const drvBones = {};
+          const drvInitQ = {};
+          driverMesh.traverse((o) => {
+            if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; }
+            if (o.isBone && o.name) {
+              drvBones[o.name] = o;
+              drvInitQ[o.name] = o.quaternion.clone();
+            }
+          });
+          const drvState = {
+            mesh: driverMesh,
+            bones: drvBones,
+            boneInitQ: drvInitQ,
+            isDoa: Boolean(j === 0 && npcDoaTemplate),
+            customRig: (driverTpl.userData && driverTpl.userData._cachedRigInit) ? driverTpl.userData._cachedRigInit : null
+          };
+          applyDriverPoseBlend(drvState, 1.0, 0, true);
+          driverMesh.position.set(0.36, -0.26, -0.16);
+          driverMesh.scale.setScalar(0.92);
+          mesh.add(driverMesh);
+        } catch (e) {}
+      }
       mesh.position.set(sp.x, sp.y, sp.z);
       mesh.rotation.order = 'YXZ';
       mesh.rotation.y = sp.yaw;
@@ -10599,8 +10625,8 @@
 
     for (const tc of trafficCars) {
       const distP = Math.hypot(tc.pos.x - pFocus.x, tc.pos.z - pFocus.z);
-      tc.mesh.visible = tc.isJobNpcCar ? (distP < 55) : (distP < 140);
-      if (tc.driverMesh) tc.driverMesh.visible = distP < 28;
+      tc.mesh.visible = tc.isJobNpcCar ? (distP < 65) : (distP < 140);
+      if (tc.driverMesh) tc.driverMesh.visible = distP < 50;
 
       // Recicla apenas quando bem longe para circular por toda a cidade
       if (distP > 190 || isOutsideIsland(tc.pos.x, tc.pos.z)) {
