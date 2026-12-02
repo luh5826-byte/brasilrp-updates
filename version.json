@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Compatibilidade Android TV Philco (minSdk 21, assinatura v1+v2+v3, microfone e OpenGL opcionais)",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.44/BrasilRP_GTA6.apk",
-  "otaVersion": 16,
+  "otaVersion": 17,
   "minApkCodeForOta": 44,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/cd4518c56282b0ca9faea4f35617e193fadddd1a/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/cd4518c56282b0ca9faea4f35617e193fadddd1a/ota_manifest.json",
-  "otaChangelog": "Sombras ate 8192px e aplicacao global das configuracoes graficas em todo o jogo"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/b4991560159ff00f5a3d43c4aaa1dcf76567760b/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/b4991560159ff00f5a3d43c4aaa1dcf76567760b/ota_manifest.json",
+  "otaChangelog": "Niveis de anti-serrilhado (OFF/Baixo/Medio/Alto/Ultra com supersampling DPR + MSAA + Filtro 8x)"
 }
