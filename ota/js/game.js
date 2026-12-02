@@ -1718,6 +1718,213 @@
 
   let roadGrid = null;
   let roadGridN = 1024;
+  let roadGraph3d = null;
+  let roadGraph3dCells = null;
+
+  function buildRoadGraph3dIndex(g) {
+    if (!g || !g.n || !g.gx || !g.gy) return null;
+    const cells = new Map();
+    const G = g.g || 512;
+    for (let i = 0; i < g.n; i++) {
+      const key = g.gy[i] * G + g.gx[i];
+      let arr = cells.get(key);
+      if (!arr) {
+        arr = [];
+        cells.set(key, arr);
+      }
+      arr.push(i);
+    }
+    return cells;
+  }
+
+  function snapNode3D(wx, wy, wz, maxR = 45) {
+    if (!roadGraph3d || !roadGraph3dCells || !colMeta) return -1;
+    const g = roadGraph3d;
+    const G = g.g || 512;
+    const worldW = colMeta.W * colMeta.step;
+    const worldH = colMeta.H * colMeta.step;
+    const gx0 = Math.max(0, Math.min(G - 1, Math.floor(((wx - colMeta.minX) / worldW) * G)));
+    const gy0 = Math.max(0, Math.min(G - 1, Math.floor((1.0 - (-wz - colMeta.minY) / worldH) * G)));
+    const cellSize = Math.min(worldW, worldH) / G;
+    const useY = wy !== null && wy !== undefined && Number.isFinite(wy);
+
+    let bestIdx = -1;
+    let bestScore = Infinity;
+
+    for (let r = 0; r <= maxR; r++) {
+      if (bestIdx >= 0 && r > 1) {
+        const minRingDist = Math.max(0, (r - 1) * cellSize);
+        if (minRingDist * minRingDist > bestScore) break;
+      }
+      const yMin = Math.max(0, gy0 - r), yMax = Math.min(G - 1, gy0 + r);
+      const xMin = Math.max(0, gx0 - r), xMax = Math.min(G - 1, gx0 + r);
+      for (let cy = yMin; cy <= yMax; cy++) {
+        for (let cx = xMin; cx <= xMax; cx++) {
+          if (r > 0 && cy !== yMin && cy !== yMax && cx !== xMin && cx !== xMax) continue;
+          const bucket = roadGraph3dCells.get(cy * G + cx);
+          if (!bucket) continue;
+          for (let k = 0; k < bucket.length; k++) {
+            const idx = bucket[k];
+            const dx = g.x[idx] - wx;
+            const dz = g.z[idx] - wz;
+            let score = dx * dx + dz * dz;
+            if (useY) {
+              const dy = g.y[idx] - wy;
+              score += dy * dy * 324.0; // 1m de desnivel pesa como 18m horizontais (nao pula para ponte acima)
+            }
+            if (score < bestScore) {
+              bestScore = score;
+              bestIdx = idx;
+            }
+          }
+        }
+      }
+    }
+    return bestIdx;
+  }
+
+  function computeGpsRoute3D(startX, startZ, endX, endZ, startY, endY) {
+    const g = roadGraph3d;
+    if (!g || !roadGraph3dCells || !colMeta || !g.n) return null;
+    const sIdx = snapNode3D(startX, startY, startZ, 50);
+    const tIdx = snapNode3D(endX, endY, endZ, 50);
+    if (sIdx < 0 || tIdx < 0) return null;
+    if (sIdx === tIdx) {
+      return [
+        { x: startX, y: g.y[sIdx], z: startZ },
+        { x: endX, y: g.y[tIdx], z: endZ }
+      ];
+    }
+
+    const N = g.n;
+    const gx = g.x, gy = g.y, gz = g.z, adj = g.adj;
+    const tx = gx[tIdx], ty = gy[tIdx], tz = gz[tIdx];
+
+    const gScore = new Float32Array(N);
+    gScore.fill(1e30);
+    const parent = new Int32Array(N);
+    parent.fill(-1);
+    const closed = new Uint8Array(N);
+
+    // Min-heap [f, nodeIdx]
+    const heapF = [];
+    const heapN = [];
+    const pushHeap = (f, node) => {
+      let i = heapN.length;
+      heapF.push(f);
+      heapN.push(node);
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (heapF[p] <= f) break;
+        heapF[i] = heapF[p];
+        heapN[i] = heapN[p];
+        i = p;
+      }
+      heapF[i] = f;
+      heapN[i] = node;
+    };
+    const popHeap = () => {
+      const top = heapN[0];
+      const lastF = heapF.pop();
+      const lastN = heapN.pop();
+      const len = heapN.length;
+      if (len > 0) {
+        let i = 0;
+        while (true) {
+          let l = i * 2 + 1, r = l + 1, best = i;
+          if (l < len && heapF[l] < (best === i ? lastF : heapF[best])) best = l;
+          if (r < len && heapF[r] < (best === i ? lastF : heapF[best])) best = r;
+          if (best === i) break;
+          heapF[i] = heapF[best];
+          heapN[i] = heapN[best];
+          i = best;
+        }
+        heapF[i] = lastF;
+        heapN[i] = lastN;
+      }
+      return top;
+    };
+
+    const h0 = Math.hypot(gx[sIdx] - tx, (gy[sIdx] - ty) * 1.5, gz[sIdx] - tz);
+    gScore[sIdx] = 0;
+    pushHeap(h0, sIdx);
+
+    let found = false;
+    let bestClosest = sIdx;
+    let bestClosestH = h0;
+    let iters = 0;
+    const maxIters = 32000;
+
+    while (heapN.length > 0 && iters++ < maxIters) {
+      const u = popHeap();
+      if (closed[u]) continue;
+      closed[u] = 1;
+      if (u === tIdx) { found = true; break; }
+
+      const hCur = Math.hypot(gx[u] - tx, (gy[u] - ty) * 1.5, gz[u] - tz);
+      if (hCur < bestClosestH) {
+        bestClosestH = hCur;
+        bestClosest = u;
+      }
+
+      const ux = gx[u], uy = gy[u], uz = gz[u];
+      const ug = gScore[u];
+      const neighbors = adj[u];
+      if (!neighbors) continue;
+      for (let k = 0; k < neighbors.length; k++) {
+        const v = neighbors[k];
+        if (closed[v]) continue;
+        const stepCost = Math.hypot(gx[v] - ux, (gy[v] - uy) * 1.4, gz[v] - uz);
+        const ng = ug + stepCost;
+        if (ng < gScore[v]) {
+          gScore[v] = ng;
+          parent[v] = u;
+          const hv = Math.hypot(gx[v] - tx, (gy[v] - ty) * 1.5, gz[v] - tz);
+          pushHeap(ng + hv, v);
+        }
+      }
+    }
+
+    const endNode = found ? tIdx : bestClosest;
+    if (!found && endNode === sIdx) return null;
+
+    const rawPts = [];
+    let cur = endNode;
+    let guard = 0;
+    while (cur !== -1 && guard++ < N) {
+      rawPts.push({ x: gx[cur], y: gy[cur], z: gz[cur] });
+      cur = parent[cur];
+    }
+    rawPts.reverse();
+    if (rawPts.length === 0) return null;
+
+    // Suaviza removendo pontos quase colineares no mesmo nivel vertical, mantendo curvas e rampas
+    const smooth = [{ x: startX, y: startY ?? gy[sIdx], z: startZ }];
+    for (let i = 0; i < rawPts.length; i++) {
+      const pt = rawPts[i];
+      if (i === 0 || i === rawPts.length - 1) {
+        smooth.push(pt);
+        continue;
+      }
+      const prev = smooth[smooth.length - 1];
+      const next = rawPts[i + 1];
+      const dPrev = Math.hypot(pt.x - prev.x, pt.z - prev.z);
+      const dy = Math.abs(pt.y - prev.y) + Math.abs(next.y - pt.y);
+      if (dy > 0.35 || dPrev > 7.5) {
+        smooth.push(pt);
+      } else {
+        const v1x = pt.x - prev.x, v1z = pt.z - prev.z;
+        const v2x = next.x - pt.x, v2z = next.z - pt.z;
+        const l1 = Math.hypot(v1x, v1z), l2 = Math.hypot(v2x, v2z);
+        if (l1 > 0.01 && l2 > 0.01) {
+          const dot = (v1x * v2x + v1z * v2z) / (l1 * l2);
+          if (dot < 0.992) smooth.push(pt);
+        }
+      }
+    }
+    smooth.push({ x: endX, y: endY ?? gy[endNode], z: endZ });
+    return smooth;
+  }
 
   function getRoadCellAt(wx, wz) {
     if (!colMeta || !roadGrid) return 2;
@@ -1751,7 +1958,14 @@
     return [gx0, gy0];
   }
 
-  function computeGpsRoute(startX, startZ, endX, endZ) {
+  function computeGpsRoute(startX, startZ, endX, endZ, startY = null, endY = null) {
+    const syRef = (startY !== null && startY !== undefined && Number.isFinite(startY))
+      ? startY
+      : (player.inCar ? player.inCar.pos.y : player.pos.y);
+    if (roadGraph3d && roadGraph3dCells && colMeta) {
+      const route3d = computeGpsRoute3D(startX, startZ, endX, endZ, syRef, endY);
+      if (route3d && route3d.length >= 2) return route3d;
+    }
     if (!colMeta || !roadGrid) return [{ x: startX, z: startZ }, { x: endX, z: endZ }];
     const N = roadGridN;
     const worldW = colMeta.W * colMeta.step;
@@ -2039,7 +2253,8 @@
           cx = colMeta.minX + ((rx + 0.5) / N) * worldW;
           cz = -(colMeta.minY + (1.0 - (ry + 0.5) / N) * worldH);
         }
-        const gy = getWalkableGround(cx, cz, refPos.y, 3.5) ?? refPos.y;
+        const wpY = (wps[segIdx] && wps[segIdx].y !== undefined) ? wps[segIdx].y : refPos.y;
+        const gy = getWalkableGround(cx, cz, wpY, 3.5) ?? wpY;
         const yaw = Math.atan2(dx, dz);
         dummy.position.set(cx, gy + 0.11, cz);
         dummy.rotation.set(0, yaw, 0);
@@ -2072,7 +2287,7 @@
     gpsRoute.label = label;
     gpsRoute.target.set(wx, gy, wz);
     const refP = player.inCar ? player.inCar.pos : player.pos;
-    gpsRoute.waypoints = computeGpsRoute(refP.x, refP.z, wx, wz);
+    gpsRoute.waypoints = computeGpsRoute(refP.x, refP.z, wx, wz, refP.y, gy);
     if (!gpsRoute.beacon) {
       gpsRoute.beacon = new THREE.Mesh(
         new THREE.CylinderGeometry(1.8, 1.8, 30, 14, 1, true),
@@ -7305,6 +7520,15 @@
       colGrid = new Int16Array(await binRes.arrayBuffer());
       roadGrid = new Uint8Array(await roadRes.arrayBuffer());
       roadGridN = Math.round(Math.sqrt(roadGrid.length)) || 1024;
+      fetch('models/map/road_graph_3d.json')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((g) => {
+          if (g && g.n) {
+            roadGraph3d = g;
+            roadGraph3dCells = buildRoadGraph3dIndex(g);
+          }
+        })
+        .catch(() => {});
       try {
         const floorRes = await fetch('models/map/collision_floor.bin');
         if (floorRes.ok) {
@@ -11320,7 +11544,7 @@
       gpsRecalcTimer += dt;
       if (gpsRecalcTimer > 0.75) {
         gpsRecalcTimer = 0;
-        gpsRoute.waypoints = computeGpsRoute(gp.x, gp.z, gpsRoute.target.x, gpsRoute.target.z);
+        gpsRoute.waypoints = computeGpsRoute(gp.x, gp.z, gpsRoute.target.x, gpsRoute.target.z, gp.y, gpsRoute.target.y);
       }
       if (Math.hypot(gp.x - gpsRoute.target.x, gp.z - gpsRoute.target.z) < 5.5) {
         clearGpsDestination();

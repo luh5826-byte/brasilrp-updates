@@ -1,16 +1,16 @@
 {
-  "otaVersion": 115,
+  "otaVersion": 116,
   "minApkCodeForOta": 44,
-  "changelog": "Corrida de Rua Drag Racing (Seu Carro vs Mustang GTD IA com contagem regressiva, waypoints e premio R$ 3.500)",
-  "totalBytes": 17835769,
+  "changelog": "Grafo 3D de todas as ruas do mapa (79 chunks, 26.674 nos 3D) para rotas exatas sob pontes e tuneis",
+  "totalBytes": 19397592,
   "files": {
     "index.html": {
-      "sha256": "fe632ebf41a6c849bb620e308e2c582b87a585bc61e70ed403c0410daf6455aa",
-      "size": 80797
+      "sha256": "d46bb321f7d54dac3476c74ef22147d53aaf1957ed6e4a73f7d490b76ae8a42e",
+      "size": 81150
     },
     "js/game.js": {
-      "sha256": "159543b6ebaf8f81ed9a77b75332db1ad3e2fcd8e4e50dfa6c366092e1ea6fe0",
-      "size": 501409
+      "sha256": "979cd4d96ed9f8ddab8bf43844e1130a207c993e6392de92df489fc677286a23",
+      "size": 508863
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",
@@ -27,6 +27,10 @@
     "models/chars/doa_npc_fighter.glb": {
       "sha256": "8dfe7ea4f9ab704fe0abae1c5e0a25ea6e569dbedd33e72446430aac8dff55ff",
       "size": 10843264
+    },
+    "models/map/road_graph_3d.json": {
+      "sha256": "9eb8af880d0e25dca8ba334bcd616e5cee61a01dfe391a9fc1706aaa12ecb5f3",
+      "size": 1554016
     },
     "models/vehicles/saveiro_brasil.glb": {
       "sha256": "dac84049cf059168bb17a7b98eea54bdacc5418931e7f060f93df830296333c0",
