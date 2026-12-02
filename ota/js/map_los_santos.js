@@ -6,9 +6,9 @@
   const IDB_NAME = 'brasilrp_ls_online_v2';
   const IDB_STORE = 'tiles';
 
-  // Spawn no Hospital de Los Santos (Pillbox Hill Medical Center - GTA V)
-  // Em coordenadas Three.js: x = gta.x (298.0), y = gta.z (43.5), z = -gta.y (584.5)
-  const DEFAULT_SPAWN = { x: 298.0, y: 43.5, z: 584.5 };
+  // Spawn na Casa do Protagonista (Franklin - Forum Drive, Strawberry - GTA V)
+  // Em coordenadas Three.js: x = gta.x (-14.4), y = gta.z (31.5), z = -gta.y (1441.2)
+  const DEFAULT_SPAWN = { x: -14.4, y: 31.5, z: 1441.2 };
 
   let idbPromise = null;
   function openDB() {
