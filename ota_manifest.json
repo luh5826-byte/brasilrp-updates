@@ -1,12 +1,12 @@
 {
-  "otaVersion": 136,
+  "otaVersion": 137,
   "minApkCodeForOta": 44,
-  "changelog": "Alterado spawn de Los Santos Online para a Casa do Protagonista (Forum Drive - GTA V)",
-  "totalBytes": 71231266,
+  "changelog": "Otimização O(1) de física e renderização em Los Santos Online (zero raycast por frame, streaming leve SLOD1+SLOD2)",
+  "totalBytes": 71236954,
   "files": {
     "index.html": {
-      "sha256": "88b8596ea4cbfab929511a8cc6373f05053748dacfe71d6421cf471d25ec40cd",
-      "size": 90308
+      "sha256": "95d8452fc277da4f363b7259fa8d77a4c744e99aca4d7dfdacfd9810cc4568e4",
+      "size": 90682
     },
     "js/BasisTextureLoader.js": {
       "sha256": "912c6d7b4c1bc110f6e7c4f75f47902ce5e2b662ace029566d9538bd970bb34c",
@@ -57,8 +57,8 @@
       "size": 552004
     },
     "js/map_los_santos.js": {
-      "sha256": "f23418ceae932eb038b76f087ddd9b463ac4f8edebdc8d7c0ac9b6364530192c",
-      "size": 15982
+      "sha256": "272876ade9ec7ee5f0f46c314e6a2c71f9995125d84e8c1bca187a7e76652adc",
+      "size": 21296
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",

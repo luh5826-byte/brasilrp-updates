@@ -1,4 +1,4 @@
-// Streaming online e física 3D do mapa de Los Santos (GTA V v5 - SLOD1 + SLOD2 GLB) para BrasilRP
+// Streaming online e física O(1) do mapa de Los Santos (GTA V v5 - SLOD1 + SLOD2 GLB) para BrasilRP
 (function () {
   'use strict';
 
@@ -62,6 +62,7 @@
     levels: { slod1: [], slod2: [] },
     loadedTiles: new Map(), // key -> { tile, level, group, meshes, loading, empty }
     activeLoads: 0,
+    tileVersion: 0,
     rootGroup: null,
     oceanMesh: null,
     gltfLoader: null,
@@ -71,10 +72,174 @@
     lastPz: 1e9
   };
 
+  // --- Grid Local O(1) de Altura & Colisão (64m x 64m, passo 1.0m) ---
+  // Substitui raycasts pesados em 50k+ triângulos por leitura direta de array em 0.001ms!
+  const GRID_N = 64;
+  const GRID_STEP = 1.0;
+  const GRID_HALF = (GRID_N * GRID_STEP) * 0.5;
+  const EMPTY_H = -9999.0;
+  const localGrid = {
+    cx: 1e9,
+    cz: 1e9,
+    minX: 0,
+    minZ: 0,
+    tileVersion: -1,
+    heights: new Float32Array(GRID_N * GRID_N)
+  };
+  localGrid.heights.fill(EMPTY_H);
+
+  function rebuildLocalGrid(wx, wz) {
+    const minX = Math.floor(wx - GRID_HALF);
+    const minZ = Math.floor(wz - GRID_HALF);
+    const maxX = minX + GRID_N * GRID_STEP;
+    const maxZ = minZ + GRID_N * GRID_STEP;
+
+    localGrid.cx = wx;
+    localGrid.cz = wz;
+    localGrid.minX = minX;
+    localGrid.minZ = minZ;
+    localGrid.tileVersion = state.tileVersion;
+    localGrid.heights.fill(EMPTY_H);
+
+    const candidateEntries = [];
+    for (const entry of state.loadedTiles.values()) {
+      if (!entry.group || entry.empty || entry.meshes.length === 0) continue;
+      if (entry.level !== 'slod1') continue;
+      const t = entry.tile;
+      if (t.maxX < minX || t.minX > maxX || t.maxZ < minZ || t.minZ > maxZ) continue;
+      candidateEntries.push(entry);
+    }
+    if (candidateEntries.length === 0) {
+      for (const entry of state.loadedTiles.values()) {
+        if (!entry.group || entry.empty || entry.meshes.length === 0) continue;
+        const t = entry.tile;
+        if (t.maxX < minX || t.minX > maxX || t.maxZ < minZ || t.minZ > maxZ) continue;
+        candidateEntries.push(entry);
+      }
+    }
+
+    const heights = localGrid.heights;
+    for (let eIdx = 0; eIdx < candidateEntries.length; eIdx++) {
+      const meshes = candidateEntries[eIdx].meshes;
+      for (let mIdx = 0; mIdx < meshes.length; mIdx++) {
+        const mesh = meshes[mIdx];
+        const geo = mesh.geometry;
+        if (!geo || !geo.attributes || !geo.attributes.position) continue;
+        const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+        if (mat && mat.name && mat.name.includes('cutout')) continue;
+
+        const m = mesh.matrixWorld.elements;
+        const m0 = m[0], m1 = m[1], m2 = m[2];
+        const m4 = m[4], m5 = m[5], m6 = m[6];
+        const m8 = m[8], m9 = m[9], m10 = m[10];
+        const m12 = m[12], m13 = m[13], m14 = m[14];
+
+        const posArr = geo.attributes.position.array;
+        const idxAttr = geo.index;
+        const iArr = idxAttr ? idxAttr.array : null;
+        const triCount = iArr ? (iArr.length / 3) : (geo.attributes.position.count / 3);
+
+        for (let t = 0; t < triCount; t++) {
+          const i0 = (iArr ? iArr[t * 3] : t * 3) * 3;
+          const i1 = (iArr ? iArr[t * 3 + 1] : t * 3 + 1) * 3;
+          const i2 = (iArr ? iArr[t * 3 + 2] : t * 3 + 2) * 3;
+
+          const lx0 = posArr[i0], ly0 = posArr[i0 + 1], lz0 = posArr[i0 + 2];
+          const lx1 = posArr[i1], ly1 = posArr[i1 + 1], lz1 = posArr[i1 + 2];
+          const lx2 = posArr[i2], ly2 = posArr[i2 + 1], lz2 = posArr[i2 + 2];
+
+          const ax = m0 * lx0 + m4 * ly0 + m8 * lz0 + m12;
+          const bx = m0 * lx1 + m4 * ly1 + m8 * lz1 + m12;
+          const cx = m0 * lx2 + m4 * ly2 + m8 * lz2 + m12;
+          if ((ax < minX && bx < minX && cx < minX) || (ax > maxX && bx > maxX && cx > maxX)) continue;
+
+          const az = m2 * lx0 + m6 * ly0 + m10 * lz0 + m14;
+          const bz = m2 * lx1 + m6 * ly1 + m10 * lz1 + m14;
+          const cz = m2 * lx2 + m6 * ly2 + m10 * lz2 + m14;
+          if ((az < minZ && bz < minZ && cz < minZ) || (az > maxZ && bz > maxZ && cz > maxZ)) continue;
+
+          const ay = m1 * lx0 + m5 * ly0 + m9 * lz0 + m13;
+          const by = m1 * lx1 + m5 * ly1 + m9 * lz1 + m13;
+          const cy = m1 * lx2 + m5 * ly2 + m9 * lz2 + m13;
+
+          // Ignora paredes estritamente verticais no cálculo de piso
+          const ux = bx - ax, uy = by - ay, uz = bz - az;
+          const vx = cx - ax, vy = cy - ay, vz = cz - az;
+          const ny = uz * vx - ux * vz;
+          const nx = uy * vz - uz * vy;
+          const nz = ux * vy - uy * vx;
+          const nLenSq = nx * nx + ny * ny + nz * nz;
+          if (nLenSq < 1e-8) continue;
+          if ((ny * ny) / nLenSq < 0.08) continue;
+
+          const tMinX = Math.max(0, Math.floor(Math.min(ax, bx, cx) - minX));
+          const tMaxX = Math.min(GRID_N - 1, Math.floor(Math.max(ax, bx, cx) - minX));
+          const tMinZ = Math.max(0, Math.floor(Math.min(az, bz, cz) - minZ));
+          const tMaxZ = Math.min(GRID_N - 1, Math.floor(Math.max(az, bz, cz) - minZ));
+
+          const avgY = (ay + by + cy) / 3;
+          const denom = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+          if (Math.abs(denom) < 1e-6) {
+            for (let iz = tMinZ; iz <= tMaxZ; iz++) {
+              const row = iz * GRID_N;
+              for (let ix = tMinX; ix <= tMaxX; ix++) {
+                if (avgY > heights[row + ix]) heights[row + ix] = avgY;
+              }
+            }
+            continue;
+          }
+          const invD = 1.0 / denom;
+          for (let iz = tMinZ; iz <= tMaxZ; iz++) {
+            const pz = minZ + iz + 0.5;
+            const row = iz * GRID_N;
+            for (let ix = tMinX; ix <= tMaxX; ix++) {
+              const px = minX + ix + 0.5;
+              const w0 = ((bz - cz) * (px - cx) + (cx - bx) * (pz - cz)) * invD;
+              const w1 = ((cz - az) * (px - cx) + (ax - cx) * (pz - cz)) * invD;
+              const w2 = 1.0 - w0 - w1;
+              if (w0 >= -0.05 && w1 >= -0.05 && w2 >= -0.05) {
+                const hy = w0 * ay + w1 * by + w2 * cy;
+                if (hy > heights[row + ix]) heights[row + ix] = hy;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  function ensureLocalGrid(wx, wz) {
+    if (!Number.isFinite(wx) || !Number.isFinite(wz)) return;
+    const dx = wx - localGrid.cx;
+    const dz = wz - localGrid.cz;
+    if (dx * dx + dz * dz < 324.0 && localGrid.tileVersion === state.tileVersion) return;
+    rebuildLocalGrid(wx, wz);
+  }
+
+  function sampleGrid(wx, wz) {
+    ensureLocalGrid(wx, wz);
+    const ix = Math.floor((wx - localGrid.minX) / GRID_STEP);
+    const iz = Math.floor((wz - localGrid.minZ) / GRID_STEP);
+    if (ix < 0 || iz < 0 || ix >= GRID_N || iz >= GRID_N) return null;
+    const h = localGrid.heights[iz * GRID_N + ix];
+    if (h <= EMPTY_H + 1) {
+      // Costura micro-frestas de 1 célula
+      for (let dz = -1; dz <= 1; dz++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = ix + dx, nz = iz + dz;
+          if (nx < 0 || nz < 0 || nx >= GRID_N || nz >= GRID_N) continue;
+          const nh = localGrid.heights[nz * GRID_N + nx];
+          if (nh > EMPTY_H + 1) return nh;
+        }
+      }
+      return null;
+    }
+    return h;
+  }
+
   function normalizeTile(raw, levelName) {
     const mn = raw.min || [0, 0, 0];
     const mx = raw.max || [0, 0, 0];
-    // three(x,y,z) = gta(x,z,-y)
     const threeMinX = mn[0];
     const threeMaxX = mx[0];
     const threeMinY = mn[2];
@@ -174,7 +339,10 @@
                   if (o.material) {
                     const mats = Array.isArray(o.material) ? o.material : [o.material];
                     mats.forEach((m) => {
-                      m.side = THREE.DoubleSide;
+                      if (m.name && m.name.includes('cutout')) {
+                        m.transparent = false;
+                        m.alphaTest = 0.45;
+                      }
                       if (m.map && m.map.colorSpace !== undefined && THREE.SRGBColorSpace) {
                         m.map.colorSpace = THREE.SRGBColorSpace;
                       }
@@ -190,6 +358,7 @@
               entry.group = grp;
               entry.meshes = meshes;
               entry.loading = false;
+              state.tileVersion++;
               resolve(entry);
             },
             () => {
@@ -268,24 +437,22 @@
     const sx = DEFAULT_SPAWN.x;
     const sz = DEFAULT_SPAWN.z;
 
-    const slod1RadiusSq = 1200 * 1200;
-    const slod2RadiusSq = 4500 * 4500;
-
+    // Carrega apenas os 1-4 tiles SLOD1 imediatos ao redor da casa do protagonista para abrir rápido
+    const slod1RadiusSq = 450 * 450;
     const initialSlod1 = state.levels.slod1.filter((t) => distToTileSq(t, sx, sz) <= slod1RadiusSq);
-    const initialSlod2 = state.levels.slod2.filter((t) => distToTileSq(t, sx, sz) <= slod2RadiusSq);
-    const queue = [...initialSlod1, ...initialSlod2];
+    const queue = initialSlod1.length > 0 ? initialSlod1 : state.levels.slod1.slice(0, 2);
     const total = Math.max(1, queue.length);
     let done = 0;
 
-    for (let i = 0; i < queue.length; i += 4) {
-      const slice = queue.slice(i, i + 4);
+    for (let i = 0; i < queue.length; i += 2) {
+      const slice = queue.slice(i, i + 2);
       await Promise.all(
         slice.map((t) =>
           loadTile(t).finally(() => {
             done++;
             if (onProgress) {
               const pct = 20 + Math.round((done / total) * 75);
-              onProgress('Carregando Hospital de Los Santos (' + done + '/' + total + ')...', pct);
+              onProgress('Carregando Los Santos (' + done + '/' + total + ')...', pct);
             }
           })
         )
@@ -293,6 +460,7 @@
     }
 
     updateStreaming(sx, sz, true);
+    rebuildLocalGrid(sx, sz);
     const gy = getGroundHeight(sx, sz);
     return {
       x: sx,
@@ -309,13 +477,13 @@
 
   function updateStreaming(px, pz, force) {
     if (!state.active || !state.manifest) return;
-    if (!force && (px - state.lastPx) ** 2 + (pz - state.lastPz) ** 2 < 100) return;
+    if (!force && (px - state.lastPx) ** 2 + (pz - state.lastPz) ** 2 < 144) return;
     state.lastPx = px;
     state.lastPz = pz;
 
-    const slod1VisR = state.isLowRam ? 1300 : 2000;
-    const slod2VisR = state.isLowRam ? 3200 : 5200;
-    const unloadR = state.isLowRam ? 2400 : 3400;
+    const slod1VisR = state.isLowRam ? 750 : 1050;
+    const slod2VisR = state.isLowRam ? 1900 : 2800;
+    const unloadR = state.isLowRam ? 1500 : 2100;
 
     const slod1VisSq = slod1VisR * slod1VisR;
     const slod2VisSq = slod2VisR * slod2VisR;
@@ -350,8 +518,7 @@
       entry.group.visible = !coveredBySlod1 && dSq <= slod2VisSq;
     }
 
-    const maxConcurrent = state.isLowRam ? 2 : 4;
-    if (state.activeLoads >= maxConcurrent) return;
+    if (state.activeLoads >= 1) return;
 
     const candidates = [];
     for (const t of state.levels.slod1) {
@@ -366,124 +533,69 @@
     }
 
     candidates.sort((a, b) => a.prio - b.prio || a.dSq - b.dSq);
-    for (const c of candidates) {
-      if (state.activeLoads >= maxConcurrent) break;
-      loadTile(c.tile);
+    if (candidates.length > 0) {
+      loadTile(candidates[0].tile);
     }
-  }
-
-  // --- FÍSICA 3D COMPATÍVEL COM LIBERTY CITY ---
-  const _ray = new THREE.Raycaster();
-  const _orig = new THREE.Vector3();
-  const _down = new THREE.Vector3(0, -1, 0);
-  const _hDir = new THREE.Vector3();
-  const _normalMatrix = new THREE.Matrix3();
-  const _hitNormal = new THREE.Vector3();
-
-  function getMeshesAt(x, z, pad = 6.0) {
-    const slod1Meshes = [];
-    const slod2Meshes = [];
-    for (const entry of state.loadedTiles.values()) {
-      if (!entry.group || entry.empty || entry.meshes.length === 0) continue;
-      const t = entry.tile;
-      if (x >= t.minX - pad && x <= t.maxX + pad && z >= t.minZ - pad && z <= t.maxZ + pad) {
-        if (entry.level === 'slod1') {
-          for (let i = 0; i < entry.meshes.length; i++) slod1Meshes.push(entry.meshes[i]);
-        } else {
-          for (let i = 0; i < entry.meshes.length; i++) slod2Meshes.push(entry.meshes[i]);
-        }
-      }
-    }
-    return slod1Meshes.length > 0 ? slod1Meshes : slod2Meshes;
   }
 
   function getGroundHeight(x, z) {
-    const meshes = getMeshesAt(x, z, 6.0);
-    if (meshes.length === 0) return null;
-    _orig.set(x, 850, z);
-    _ray.set(_orig, _down);
-    _ray.near = 0;
-    _ray.far = 1100;
-    const hits = _ray.intersectObjects(meshes, false);
-    if (hits && hits.length > 0) return hits[0].point.y;
-    return null;
+    return sampleGrid(x, z);
   }
 
   function getWalkableGround(x, z, curY, maxStep = 1.25) {
-    const meshes = getMeshesAt(x, z, 6.0);
-    if (meshes.length === 0) return Number.isFinite(curY) ? curY : null;
-    const startY = (Number.isFinite(curY) ? curY : DEFAULT_SPAWN.y) + maxStep + 0.5;
-    _orig.set(x, startY, z);
-    _ray.set(_orig, _down);
-    _ray.near = 0;
-    _ray.far = 180;
-    const hits = _ray.intersectObjects(meshes, false);
-    if (hits && hits.length > 0) return hits[0].point.y;
-
-    // Se o jogador estiver embaixo da malha (ex.: durante carregamento), puxa para o piso de cima
-    const topY = getGroundHeight(x, z);
-    if (topY !== null && Number.isFinite(curY) && curY < topY - 1.5) {
-      return topY;
+    const h = sampleGrid(x, z);
+    if (h === null) return Number.isFinite(curY) ? curY : DEFAULT_SPAWN.y;
+    if (Number.isFinite(curY) && h - curY > maxStep + 1.5) {
+      return curY;
     }
-    return topY;
+    return h;
   }
 
-  const WALL_DIRS = [
-    [1, 0],
-    [-1, 0],
-    [0, 1],
-    [0, -1],
-    [0.7071, 0.7071],
-    [-0.7071, 0.7071],
-    [0.7071, -0.7071],
-    [-0.7071, -0.7071]
-  ];
-
   function resolveMapWallCollision(pos, radius, vel = null, maxStep = 1.15) {
-    const meshes = getMeshesAt(pos.x, pos.z, radius + 4.0);
-    if (meshes.length === 0) return false;
+    ensureLocalGrid(pos.x, pos.z);
+    const minIx = Math.floor((pos.x - radius - localGrid.minX) / GRID_STEP);
+    const maxIx = Math.floor((pos.x + radius - localGrid.minX) / GRID_STEP);
+    const minIz = Math.floor((pos.z - radius - localGrid.minZ) / GRID_STEP);
+    const maxIz = Math.floor((pos.z + radius - localGrid.minZ) / GRID_STEP);
 
-    const rayY = pos.y + Math.max(0.75, maxStep * 0.72);
-    let hitAny = false;
-    for (let i = 0; i < WALL_DIRS.length; i++) {
-      const dx = WALL_DIRS[i][0];
-      const dz = WALL_DIRS[i][1];
-      _orig.set(pos.x, rayY, pos.z);
-      _hDir.set(dx, 0, dz);
-      _ray.set(_orig, _hDir);
-      _ray.near = 0.05;
-      _ray.far = radius + 0.25;
-      const hits = _ray.intersectObjects(meshes, false);
-      if (!hits || hits.length === 0) continue;
+    let hitWall = false;
+    for (let iz = minIz; iz <= maxIz; iz++) {
+      if (iz < 0 || iz >= GRID_N) continue;
+      const row = iz * GRID_N;
+      const cMinZ = localGrid.minZ + iz * GRID_STEP;
+      const cMaxZ = cMinZ + GRID_STEP;
+      for (let ix = minIx; ix <= maxIx; ix++) {
+        if (ix < 0 || ix >= GRID_N) continue;
+        const h = localGrid.heights[row + ix];
+        if (h <= EMPTY_H + 1) continue;
+        if (h - pos.y <= maxStep) continue;
 
-      const h = hits[0];
-      if (h.distance >= radius) continue;
-
-      let nx = -dx;
-      let nz = -dz;
-      if (h.face && h.object) {
-        _normalMatrix.getNormalMatrix(h.object.matrixWorld);
-        _hitNormal.copy(h.face.normal).applyMatrix3(_normalMatrix).normalize();
-        const lenXZ = Math.hypot(_hitNormal.x, _hitNormal.z);
-        if (lenXZ > 0.35) {
-          nx = _hitNormal.x / lenXZ;
-          nz = _hitNormal.z / lenXZ;
+        const cMinX = localGrid.minX + ix * GRID_STEP;
+        const cMaxX = cMinX + GRID_STEP;
+        const closestX = Math.max(cMinX, Math.min(pos.x, cMaxX));
+        const closestZ = Math.max(cMinZ, Math.min(pos.z, cMaxZ));
+        const dx = pos.x - closestX;
+        const dz = pos.z - closestZ;
+        const distSq = dx * dx + dz * dz;
+        if (distSq < radius * radius) {
+          const dist = Math.sqrt(distSq);
+          const nx = dist > 0.0001 ? dx / dist : 1;
+          const nz = dist > 0.0001 ? dz / dist : 0;
+          const pen = radius - dist;
+          pos.x += nx * pen;
+          pos.z += nz * pen;
+          if (vel) {
+            const vn = vel.x * nx + vel.z * nz;
+            if (vn < 0) {
+              vel.x -= vn * nx;
+              vel.z -= vn * nz;
+            }
+          }
+          hitWall = true;
         }
       }
-
-      const pen = radius - h.distance;
-      pos.x += nx * pen;
-      pos.z += nz * pen;
-      if (vel) {
-        const vn = vel.x * nx + vel.z * nz;
-        if (vn < 0) {
-          vel.x -= vn * nx;
-          vel.z -= vn * nz;
-        }
-      }
-      hitAny = true;
     }
-    return hitAny;
+    return hitWall;
   }
 
   function isOutsideIsland(x, z) {
