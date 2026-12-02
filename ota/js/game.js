@@ -8315,6 +8315,14 @@
     if (keys['KeyS']) jy += 1;
 
     updateDayNightCycle(dt);
+    if (bustAnim.active) {
+      updateSwatBustSequence(dt);
+      try { updateTraffic(dt); } catch (e) {}
+      try { updateTrafficLights(dt); } catch (e) {}
+      if (window.BrasilAirplanes && window.BrasilAirplanes.update) try { window.BrasilAirplanes.update(dt); } catch (e) {}
+      renderer.render(scene, camera);
+      return;
+    }
     const lockFootForAnim = carAccessAnim.active && carAccessAnim.mode === 'exit' && (carAccessAnim.t / carAccessAnim.dur) < 0.72;
     const lockDriveForAnim = carAccessAnim.active && carAccessAnim.mode === 'enter' && (carAccessAnim.t / carAccessAnim.dur) < 0.78;
     const inMutual = updateMutualJobAnimation(dt);
@@ -11897,10 +11905,196 @@
   const swatUnits = [];
   let swatAlerted = false;
   let swatSirenPhase = 0;
+  let swatSurroundTimer = 0;
+
+  const bustAnim = {
+    active: false,
+    phase: 'approach',
+    timer: 0,
+    unit: null,
+    startPos: new THREE.Vector3(),
+    endPos: new THREE.Vector3()
+  };
+
+  function setSwatUnitDoors(u, openRatio) {
+    if (!u) return;
+    u.doorOpen = openRatio;
+    const ang = openRatio * 1.18;
+    if (u.doorL) u.doorL.rotation.z = (u.doorLInitZ || 0) + ang;
+    if (u.doorR) u.doorR.rotation.z = (u.doorRInitZ || 0) - ang;
+  }
+
+  function startSwatBustSequence(u) {
+    if (bustAnim.active || !u) return;
+    if (player.inCar) {
+      player.inCar.driver = null;
+      player.inCar = null;
+      ui.carControls.classList.add('hidden');
+      if (ui.heliControls) ui.heliControls.classList.add('hidden');
+      ui.footControls.classList.remove('hidden');
+    }
+    bustAnim.active = true;
+    bustAnim.phase = 'approach';
+    bustAnim.timer = 0;
+    bustAnim.unit = u;
+    bustAnim.startPos.copy(player.pos);
+    u.speed = 0;
+    swatSurroundTimer = 0;
+    showToast('🚔🚨 PRESO PELA SWAT! Jogando no camburão...', 3800);
+    if (AudioFX && AudioFX.beep) AudioFX.beep(520, 0.22, 'sawtooth', 0.12);
+    vibrate([80, 40, 120]);
+  }
+
+  function updateSwatBustSequence(dt) {
+    if (!bustAnim.active) return false;
+    const u = bustAnim.unit;
+    if (!u || !u.mesh) { bustAnim.active = false; return false; }
+
+    bustAnim.timer += dt;
+    swatSirenPhase += dt * 13.0;
+    const blueOn = Math.sin(swatSirenPhase) > 0;
+    if (u.sBlue) u.sBlue.visible = blueOn;
+    if (u.sRed) u.sRed.visible = !blueOn;
+
+    const fwdX = Math.sin(u.yaw);
+    const fwdZ = Math.cos(u.yaw);
+
+    if (bustAnim.phase === 'approach') {
+      // Abre as portas do camburão enquanto o jogador é rendido
+      const k = Math.min(1, bustAnim.timer / 0.85);
+      setSwatUnitDoors(u, k);
+      if (player.mesh) {
+        player.mesh.visible = true;
+        player.mesh.position.copy(player.pos);
+        player.mesh.rotation.y = u.yaw + Math.PI;
+      }
+      camera.position.set(u.pos.x + fwdZ * 7.2 - fwdX * 3.5, u.pos.y + 2.6, u.pos.z - fwdX * 7.2 - fwdZ * 3.5);
+      camera.lookAt(player.pos.x, player.pos.y + 1.0, player.pos.z);
+
+      if (bustAnim.timer >= 1.1) {
+        bustAnim.phase = 'throw_in';
+        bustAnim.timer = 0;
+        bustAnim.startPos.copy(player.pos);
+        bustAnim.endPos.set(u.pos.x + fwdX * 0.2, u.pos.y + 0.85, u.pos.z + fwdZ * 0.2);
+      }
+      return true;
+    }
+
+    if (bustAnim.phase === 'throw_in') {
+      // Jogador é arremessado/embarcado no camburão pelas portas abertas
+      setSwatUnitDoors(u, 1.0);
+      const t = Math.min(1, bustAnim.timer / 1.05);
+      const ease = t * t * (3 - 2 * t);
+      player.pos.lerpVectors(bustAnim.startPos, bustAnim.endPos, ease);
+      player.pos.y += Math.sin(t * Math.PI) * 0.55;
+      if (player.mesh) {
+        player.mesh.visible = t < 0.88;
+        player.mesh.position.copy(player.pos);
+        player.mesh.rotation.x = Math.sin(t * Math.PI) * 0.45;
+      }
+      camera.position.set(u.pos.x + fwdZ * 6.8 - fwdX * 4.0, u.pos.y + 2.5, u.pos.z - fwdX * 6.8 - fwdZ * 4.0);
+      camera.lookAt(u.pos.x, u.pos.y + 1.1, u.pos.z);
+
+      if (bustAnim.timer >= 1.15) {
+        bustAnim.phase = 'close_drive';
+        bustAnim.timer = 0;
+        if (player.mesh) {
+          player.mesh.visible = false;
+          player.mesh.rotation.x = 0;
+        }
+        showToast('🔒 Portas fechadas! Levando você para a Delegacia...', 3200);
+      }
+      return true;
+    }
+
+    if (bustAnim.phase === 'close_drive') {
+      // Fecha as portas e dirige até a Delegacia da cidade
+      const stPos = (window.BrasilRPBridge && window.BrasilRPBridge.policeStationPos) || { x: -162.0, y: 0, z: -172.0 };
+      const closeK = Math.max(0, 1.0 - bustAnim.timer / 0.55);
+      setSwatUnitDoors(u, closeK);
+
+      if (bustAnim.timer > 0.5) {
+        const dx = stPos.x - u.pos.x;
+        const dz = stPos.z - u.pos.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 6.5) {
+          const tYaw = Math.atan2(dx, dz);
+          let dY = tYaw - u.yaw;
+          while (dY > Math.PI) dY -= Math.PI * 2;
+          while (dY < -Math.PI) dY += Math.PI * 2;
+          u.yaw += Math.max(-2.6 * dt, Math.min(2.6 * dt, dY));
+          u.speed = Math.min(22.0, u.speed + 16.0 * dt);
+          u.pos.x += Math.sin(u.yaw) * u.speed * dt;
+          u.pos.z += Math.cos(u.yaw) * u.speed * dt;
+          const gy = getWalkableGround(u.pos.x, u.pos.z, u.pos.y) ?? getGroundHeight(u.pos.x, u.pos.z);
+          if (gy !== null && Math.abs(gy - u.pos.y) < 4.5) u.pos.y = gy;
+          u.mesh.rotation.y = u.yaw;
+        }
+        // Após 3.2s de trajeto cinematográfico, chega à porta da Delegacia
+        if (bustAnim.timer >= 3.2 || dist <= 6.5) {
+          const dropX = stPos.x + 3.2;
+          const dropZ = stPos.z + 2.5;
+          const dropY = getSafeGroundForSpawn(dropX, dropZ, stPos.y);
+          u.pos.set(dropX, dropY, dropZ);
+          u.yaw = Math.PI * 0.5;
+          u.mesh.rotation.y = u.yaw;
+          u.speed = 0;
+          bustAnim.phase = 'arrive_open';
+          bustAnim.timer = 0;
+        }
+      }
+
+      player.pos.copy(u.pos);
+      camera.position.set(u.pos.x - Math.sin(u.yaw) * 8.5 + 3.5, u.pos.y + 3.4, u.pos.z - Math.cos(u.yaw) * 8.5 + 3.5);
+      camera.lookAt(u.pos.x, u.pos.y + 1.1, u.pos.z);
+      return true;
+    }
+
+    if (bustAnim.phase === 'arrive_open') {
+      // Abre as portas na Delegacia, solta o jogador na porta e encerra a ocorrência
+      const stPos = (window.BrasilRPBridge && window.BrasilRPBridge.policeStationPos) || { x: -162.0, y: 0, z: -172.0 };
+      const openK = Math.min(1, bustAnim.timer / 0.55);
+      setSwatUnitDoors(u, openK);
+      const exitX = stPos.x + 0.6;
+      const exitZ = stPos.z + 1.8;
+      const exitY = getSafeGroundForSpawn(exitX, exitZ, stPos.y);
+      player.pos.set(exitX, exitY, exitZ);
+      if (player.mesh) {
+        player.mesh.visible = true;
+        player.mesh.position.copy(player.pos);
+        player.mesh.rotation.set(0, 0, 0);
+      }
+      camera.position.set(exitX + 4.5, exitY + 2.6, exitZ + 5.5);
+      camera.lookAt(exitX, exitY + 1.0, exitZ);
+
+      if (bustAnim.timer >= 1.55) {
+        setSwatUnitDoors(u, 0.0);
+        bustAnim.active = false;
+        player.wanted = 0;
+        player.wantedTimer = 0;
+        player.hp = 100;
+        ui.hpFill.style.width = '100%';
+        const bail = Math.min(save.cash || 0, 250);
+        if (bail > 0) { save.cash -= bail; persistSave(); refreshMoneyUI(); }
+        showToast(bail > 0 ? `🏛️ Liberado na Delegacia! Fiança: R$ ${bail}` : '🏛️ Entregue na Delegacia! Ficha limpa.', 4200);
+        swatUnits.forEach((su) => { if (su.mesh && su.mesh.parent) su.mesh.parent.remove(su.mesh); });
+        swatUnits.length = 0;
+        swatAlerted = false;
+      }
+      return true;
+    }
+
+    return true;
+  }
 
   function updateSwatPatrol(dt) {
     if (gameMode !== 'playing' || !window._swatVehicleTemplate) return;
+    if (bustAnim.active) {
+      updateSwatBustSequence(dt);
+      return;
+    }
     if (player.wanted < 5) {
+      swatSurroundTimer = 0;
       if (swatUnits.length > 0) {
         swatUnits.forEach((u) => { if (u.mesh && u.mesh.parent) u.mesh.parent.remove(u.mesh); });
         swatUnits.length = 0;
@@ -11930,13 +12124,15 @@
         }
       }
       const sy = getSafeGroundForSpawn(sx, sz, focus.y);
-      const mesh = window._swatVehicleTemplate.clone(true);
+      const mesh = cloneSkinnedObject(window._swatVehicleTemplate);
       mesh.position.set(sx, sy, sz);
       scene.add(mesh);
-      let sBlue = null, sRed = null;
+      let sBlue = null, sRed = null, doorL = null, doorR = null;
       mesh.traverse((o) => {
         if (o.name === 'SwatSirenBlue') sBlue = o;
         if (o.name === 'SwatSirenRed') sRed = o;
+        if (o.isBone && o.name === 'puerta_01') doorL = o;
+        if (o.isBone && o.name === 'puerta1_03') doorR = o;
       });
       swatUnits.push({
         mesh,
@@ -11945,12 +12141,18 @@
         speed: 14,
         sBlue,
         sRed,
+        doorL,
+        doorR,
+        doorLInitZ: doorL ? doorL.rotation.z : 0,
+        doorRInitZ: doorR ? doorR.rotation.z : 0,
+        doorOpen: 0,
         hitCooldown: 0
       });
     }
 
     swatSirenPhase += dt * 11.0;
     const blueOn = Math.sin(swatSirenPhase) > 0;
+    let anyClose = false;
 
     for (let i = 0; i < swatUnits.length; i++) {
       const u = swatUnits[i];
@@ -11961,7 +12163,6 @@
       const dz = focus.z - u.pos.z;
       const dist = Math.hypot(dx, dz);
 
-      // Se ficar muito longe (>185m), reposiciona em rua próxima ao jogador
       if (dist > 185) {
         const ang = Math.random() * Math.PI * 2;
         const rx = focus.x + Math.cos(ang) * 65;
@@ -11990,14 +12191,26 @@
       u.mesh.rotation.y = u.yaw;
 
       if (u.hitCooldown > 0) u.hitCooldown -= dt;
-      if (!player.inCar && dist < 4.5 && u.hitCooldown <= 0) {
-        u.hitCooldown = 1.4;
-        player.hp = Math.max(0, player.hp - 7);
-        ui.hpFill.style.width = player.hp + '%';
-        vibrate(40);
-        if (player.hp <= 0) { respawnAtHospital('Neutralizado pela SWAT!'); return; }
+      if (dist < 5.2 && (!player.inCar || Math.abs(player.inCar.speed || 0) < 1.5)) {
+        anyClose = true;
+        if (!player.inCar && u.hitCooldown <= 0) {
+          u.hitCooldown = 1.25;
+          player.hp = Math.max(0, player.hp - 12);
+          ui.hpFill.style.width = player.hp + '%';
+          vibrate(40);
+          if (player.hp <= 22) {
+            startSwatBustSequence(u);
+            return;
+          }
+        }
+        if (swatSurroundTimer >= 3.2) {
+          startSwatBustSequence(u);
+          return;
+        }
       }
     }
+    if (anyClose) swatSurroundTimer += dt;
+    else swatSurroundTimer = Math.max(0, swatSurroundTimer - dt * 0.5);
   }
 
   function updateWanted(dt) {
