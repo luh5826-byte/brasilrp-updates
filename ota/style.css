@@ -1122,6 +1122,7 @@ html, body {
 .act-btn span { font-size: 9px; font-weight: 700; color: #f1f5f9; }
 .gta-circle { position: absolute; }
 .gta-circle.pos-car { right: 4px; top: 0; width: 64px; height: 64px; }
+.gta-circle.pos-park { right: 80px; top: 0; width: 62px; height: 62px; border-color: rgba(56, 189, 248, 0.78); background: rgba(15, 23, 42, 0.75); }
 .gta-circle.pos-punch { right: 4px; top: 76px; width: 64px; height: 64px; }
 .gta-circle.pos-sprint { right: 4px; bottom: 4px; width: 64px; height: 64px; }
 .gta-circle.pos-jump { right: 80px; bottom: 4px; width: 62px; height: 62px; }

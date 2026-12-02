@@ -371,6 +371,7 @@
     heliControls: el('heliControls'),
     heliTelemetryBadge: el('heliTelemetryBadge'),
     btnEnterCar: el('btnEnterCar'),
+    btnParkCar: el('btnParkCar'),
     btnInteract: el('btnInteract'),
     btnSprint: el('btnSprint'),
     btnCarDoors: el('btnCarDoors'),
@@ -4605,7 +4606,27 @@
     vibrate(25);
   }
 
+  function parkVehicle(car) {
+    if (!car || player.inCar === car) return false;
+    if (jobNpcRef && jobNpcRef.inCar === car && typeof exitJobNpcFromCar === 'function') {
+      exitJobNpcFromCar();
+    }
+    if (car.mesh && car.mesh.parent) car.mesh.parent.remove(car.mesh);
+    const idx = vehicles.indexOf(car);
+    if (idx >= 0) vehicles.splice(idx, 1);
+    if (nearestCar === car) nearestCar = null;
+    if (ui.btnEnterCar) ui.btnEnterCar.classList.add('hidden');
+    if (ui.btnParkCar) ui.btnParkCar.classList.add('hidden');
+    AudioFX.beep(480, 0.09);
+    showToast(`🅿️ ${car.name || car.type} estacionado! Peça no celular quando quiser usar.`, 3000);
+    if (window.BrasilWorldContent && window.BrasilWorldContent.renderPhoneGarage) {
+      window.BrasilWorldContent.renderPhoneGarage();
+    }
+    return true;
+  }
+
   el('btnEnterCar').onclick = () => { if (nearestCar && !player.inCar) enterVehicle(nearestCar); };
+  if (el('btnParkCar')) el('btnParkCar').onclick = () => { if (nearestCar && !player.inCar) parkVehicle(nearestCar); };
   el('btnExitCar').onclick = exitVehicle;
 
   el('btnInteract').onclick = () => {
@@ -6486,6 +6507,16 @@
   }
 
   function deliverPhoneCar(typeKey, label) {
+    const existing = vehicles.find((v) => v && v.type === typeKey);
+    if (existing) {
+      if (player.inCar === existing) {
+        showToast(`🚫 Você já está dirigindo ${label}! Desça e estacione primeiro.`);
+        return;
+      }
+      parkVehicle(existing);
+      el('phoneModal').classList.add('hidden');
+      return;
+    }
     const owned = Array.isArray(save.ownedVehicles) ? save.ownedVehicles : ['saveiro_brasil', 'car_gol'];
     const price = VEHICLE_PRICES[typeKey] || 0;
     if (!owned.includes(typeKey) && price > 0) {
@@ -6664,7 +6695,14 @@
   }
   if (el('btnHouseSpawnCar')) {
     el('btnHouseSpawnCar').onclick = () => {
-      const key = save.starterCar || 'lexus_lc_500_wald';
+      const key = save.starterCar || 'saveiro_brasil';
+      const existing = vehicles.find((v) => v && v.type === key);
+      if (existing) {
+        el('safehouseModal').classList.add('hidden');
+        setGpsDestination(existing.pos.x, existing.pos.z, `📍 ${existing.name || key}`);
+        showToast('🚫 Seu veículo já está na rua! Estacione ele antes de pedir outro.');
+        return;
+      }
       const gy = getSafeGroundForSpawn(SAFEHOUSE_POS.carX, SAFEHOUSE_POS.carZ, SAFEHOUSE_POS.y);
       spawnVehicle(key, SAFEHOUSE_POS.carX, gy + 0.04, SAFEHOUSE_POS.carZ, 0);
       el('safehouseModal').classList.add('hidden');
@@ -7012,17 +7050,9 @@
         s.classList.toggle('active', s.dataset.color === (save.paint || '#ffffff'));
       });
 
-      // Veículos alinhados ordenadamente nas faixas de estacionamento da avenida real (sem flutuar!)
+      // Spawna apenas o veículo inicial escolhido (sem duplicar vários carros na rua)
       const starterCarKey = (save.starterCar && vehicleTemplates[save.starterCar]) ? save.starterCar : 'saveiro_brasil';
       spawnVehicle(starterCarKey, -172.0, getSafeGroundForSpawn(-172.0, -173.0, groundY) + 0.03, -173.0, 0.0);
-      if (starterCarKey !== 'saveiro_brasil') {
-        spawnVehicle('saveiro_brasil', -172.0, getSafeGroundForSpawn(-172.0, -165.5, groundY) + 0.03, -165.5, 0.0);
-      } else {
-        spawnVehicle('car_gol', -172.0, getSafeGroundForSpawn(-172.0, -165.5, groundY) + 0.03, -165.5, 0.0);
-      }
-      spawnVehicle('ford_mustang_gtd', -172.0, getSafeGroundForSpawn(-172.0, -180.5, groundY) + 0.03, -180.5, 0.0);
-      spawnVehicle('lexus_lc_500_wald', -172.0, getSafeGroundForSpawn(-172.0, -188.0, groundY) + 0.03, -188.0, 0.0);
-      spawnVehicle('toyota_gr_supra_gt300', -172.0, getSafeGroundForSpawn(-172.0, -195.5, groundY) + 0.03, -195.5, 0.0);
 
       // Semáforos nativos do mapa funcionando + Tráfego de veículos
       await setupTrafficLightsAndCrosswalks();
@@ -7911,6 +7941,7 @@
       if (d < maxD && d < bestCDist) { bestCDist = d; nearestCar = v; }
     }
     ui.btnEnterCar.classList.toggle('hidden', !nearestCar);
+    if (ui.btnParkCar) ui.btnParkCar.classList.toggle('hidden', !nearestCar || !!player.inCar);
     if (nearestCar) {
       const previewSeat = chooseSeatForPlayer(nearestCar);
       const span = ui.btnEnterCar.querySelector('span');

@@ -21,13 +21,17 @@
     if (!b || !b.save) return;
     const owned = Array.isArray(b.save.ownedVehicles) ? b.save.ownedVehicles : ['saveiro_brasil', 'car_gol'];
     const prices = b.VEHICLE_PRICES || {};
+    const activeTypes = new Set((b.vehicles || []).map(v => v && v.type).filter(Boolean));
     for (const item of GARAGE_BUTTONS) {
       const btn = $(item.id);
       if (!btn) continue;
       const small = btn.querySelector('small');
       if (!small) continue;
       const price = prices[item.key] || 0;
-      if (owned.includes(item.key) || price === 0) {
+      if (activeTypes.has(item.key)) {
+        small.innerHTML = `${item.desc} • <b style="color:#38bdf8">🅿️ NA RUA (TOQUE P/ ESTACIONAR)</b>`;
+        btn.style.opacity = '1';
+      } else if (owned.includes(item.key) || price === 0) {
         small.innerHTML = `${item.desc} • <b style="color:#4ade80">✔ NA GARAGEM</b>`;
         btn.style.opacity = '1';
       } else {
