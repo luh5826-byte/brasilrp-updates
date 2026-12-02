@@ -487,6 +487,235 @@
   }
 
   // =========================================================================
+  // 5B. CORRIDA DE RUA — DRAG RACING (SEU CARRO VS MUSTANG GTD IA - APEX)
+  // =========================================================================
+  const DRAG_ROUTE = [
+    { x: -46.5, z: -260.0 },
+    { x: -47.2, z: -346.9 },
+    { x: -49.0, z: -480.0 },
+    { x: -50.6, z: -580.0 },
+    { x: -51.8, z: -735.0 }
+  ];
+  let dragState = null; // { phase: 'countdown'|'racing'|'done', timer, elapsed, rivalMesh, rivalWheels, rivalPos, rivalYaw, rivalSpeed, wpIdx, finishArch, playerFinished, rivalFinished, playerTime, rivalTime }
+
+  function cleanupDragRace() {
+    const b = B();
+    if (!dragState) return;
+    if (b && b.scene) {
+      if (dragState.rivalMesh) b.scene.remove(dragState.rivalMesh);
+      if (dragState.finishArch) b.scene.remove(dragState.finishArch);
+    }
+    dragState = null;
+    if (b && b.clearGpsDestination) b.clearGpsDestination();
+    const mb = $('missionBanner');
+    if (mb) mb.classList.add('hidden');
+  }
+
+  function startDragRace() {
+    const b = B();
+    if (!b || !b.player || !b.scene) return;
+    if (!b.player.inCar || b.player.inCar.isHelicopter) {
+      b.showToast('🚗 Entre em um carro primeiro para disputar o Drag Racing!', 3000);
+      return;
+    }
+    if (dragState) cleanupDragRace();
+
+    if ($('phoneModal')) $('phoneModal').classList.add('hidden');
+
+    // Posiciona carro do jogador na faixa esquerda da largada (-51.5, -260) apontando para -Z (yaw = Math.PI)
+    const car = b.player.inCar;
+    const startY = b.getSafeGroundForSpawn(-51.5, -260.0, car.pos.y);
+    car.pos.set(-51.5, startY + 0.05, -260.0);
+    car.yaw = Math.PI;
+    car.speed = 0;
+    car.vel.set(0, 0, 0);
+    if (car.mesh) {
+      car.mesh.position.copy(car.pos);
+      car.mesh.rotation.y = car.yaw;
+    }
+
+    // Spawna Mustang GTD IA na faixa direita (-45.5, -260)
+    const tpl = b.vehicleTemplates && b.vehicleTemplates.ford_mustang_gtd;
+    let rivalMesh = null;
+    const rivalWheels = [];
+    if (tpl) {
+      rivalMesh = tpl.clone(true);
+      rivalMesh.traverse((o) => {
+        if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; }
+        if (['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR'].includes(o.name)) rivalWheels.push(o);
+      });
+    } else {
+      rivalMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(1.9, 1.1, 4.4),
+        new THREE.MeshStandardMaterial({ color: 0xe11d48, metalness: 0.7, roughness: 0.25 })
+      );
+    }
+    const rY = b.getSafeGroundForSpawn(-45.5, -260.0, startY);
+    rivalMesh.position.set(-45.5, rY + 0.04, -260.0);
+    rivalMesh.rotation.order = 'YXZ';
+    rivalMesh.rotation.y = Math.PI;
+    b.scene.add(rivalMesh);
+
+    // Arco de chegada luminoso no final da reta (-51.8, -735)
+    const fin = DRAG_ROUTE[DRAG_ROUTE.length - 1];
+    const finY = b.getSafeGroundForSpawn(fin.x, fin.z, startY);
+    const finishArch = new THREE.Group();
+    finishArch.position.set(fin.x, finY, fin.z);
+    const postGeo = new THREE.CylinderGeometry(0.22, 0.25, 6.5, 10);
+    const postMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.7 });
+    const pL = new THREE.Mesh(postGeo, postMat); pL.position.set(-6.5, 3.25, 0);
+    const pR = new THREE.Mesh(postGeo, postMat); pR.position.set(6.5, 3.25, 0);
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(13.6, 1.1, 0.5), postMat); topBar.position.set(0, 6.5, 0);
+    finishArch.add(pL, pR, topBar);
+    b.scene.add(finishArch);
+
+    if (b.setGpsDestination) b.setGpsDestination(fin.x, fin.z, '🏁 Chegada Drag Racing');
+
+    dragState = {
+      phase: 'countdown',
+      timer: 3.2,
+      lastBeep: 4,
+      elapsed: 0,
+      rivalMesh,
+      rivalWheels,
+      rivalPos: rivalMesh.position,
+      rivalYaw: Math.PI,
+      rivalSpeed: 0,
+      wpIdx: 1,
+      finishArch,
+      playerFinished: false,
+      rivalFinished: false,
+      playerTime: 0,
+      rivalTime: 0
+    };
+
+    const mb = $('missionBanner');
+    const mt = $('missionText');
+    if (mb && mt) {
+      mb.classList.remove('hidden');
+      mt.textContent = '🔥 DRAG RACING: Prepare-se... 3';
+    }
+    b.AudioFX.beep(520, 0.12);
+  }
+
+  function updateDragRace(dt) {
+    if (!dragState) return;
+    const b = B();
+    if (!b || !b.player) return;
+
+    const car = b.player.inCar;
+    if (!car || car.isHelicopter) {
+      b.showToast('❌ Drag Racing cancelado (você saiu do carro).');
+      cleanupDragRace();
+      return;
+    }
+
+    const mt = $('missionText');
+    const mTimer = $('missionTimerTag');
+
+    if (dragState.phase === 'countdown') {
+      dragState.timer -= dt;
+      // Mantém carro do jogador alinhado na largada até o JÁ!
+      car.speed = 0;
+      car.vel.set(0, 0, 0);
+      const sec = Math.ceil(dragState.timer);
+      if (sec < dragState.lastBeep && sec >= 1) {
+        dragState.lastBeep = sec;
+        b.AudioFX.beep(520, 0.1);
+        if (mt) mt.textContent = `🔥 DRAG RACING: Prepare-se... ${sec}`;
+      }
+      if (dragState.timer <= 0) {
+        dragState.phase = 'racing';
+        dragState.elapsed = 0;
+        b.AudioFX.beep(920, 0.22);
+        b.vibrate(45);
+        b.showToast('🚀 VALENDO! ACELERA TUDO!', 2000);
+      }
+      return;
+    }
+
+    if (dragState.phase === 'racing') {
+      dragState.elapsed += dt;
+      const fin = DRAG_ROUTE[DRAG_ROUTE.length - 1];
+
+      // IA do Mustang GTD estilo Apex Circuit (segue waypoints + rubber-banding justo)
+      const wp = DRAG_ROUTE[Math.min(dragState.wpIdx, DRAG_ROUTE.length - 1)];
+      const dx = wp.x - dragState.rivalPos.x;
+      const dz = wp.z - dragState.rivalPos.z;
+      const distWp = Math.hypot(dx, dz);
+      if (distWp < 12 && dragState.wpIdx < DRAG_ROUTE.length - 1) {
+        dragState.wpIdx++;
+      }
+
+      const targetYaw = Math.atan2(dx, dz);
+      let dyaw = targetYaw - dragState.rivalYaw;
+      while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+      while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+      dragState.rivalYaw += Math.max(-2.2 * dt, Math.min(2.2 * dt, dyaw * 4.5 * dt));
+
+      // Rubber-banding suave: Mustang IA acompanha o ritmo para duelo emocionante
+      const playerDistFin = Math.hypot(car.pos.x - fin.x, car.pos.z - fin.z);
+      const rivalDistFin = Math.hypot(dragState.rivalPos.x - fin.x, dragState.rivalPos.z - fin.z);
+      const gap = rivalDistFin - playerDistFin; // positivo = rival está atrás
+      let targetTopMs = 56.0; // ~201 km/h base
+      if (gap > 18) targetTopMs = 68.0; // ~245 km/h se ficar para trás
+      else if (gap < -22) targetTopMs = 46.0; // ~165 km/h se abrir muito na frente
+
+      const accel = dragState.rivalSpeed < 25 ? 21.5 : 15.5;
+      if (dragState.rivalSpeed < targetTopMs) {
+        dragState.rivalSpeed = Math.min(targetTopMs, dragState.rivalSpeed + accel * dt);
+      } else {
+        dragState.rivalSpeed = Math.max(targetTopMs, dragState.rivalSpeed - 8.0 * dt);
+      }
+
+      dragState.rivalPos.x += Math.sin(dragState.rivalYaw) * dragState.rivalSpeed * dt;
+      dragState.rivalPos.z += Math.cos(dragState.rivalYaw) * dragState.rivalSpeed * dt;
+      dragState.rivalPos.y = b.getSafeGroundForSpawn(dragState.rivalPos.x, dragState.rivalPos.z, car.pos.y) + 0.04;
+      dragState.rivalMesh.rotation.y = dragState.rivalYaw;
+
+      const spinDelta = (dragState.rivalSpeed * dt) / 0.34;
+      for (const w of dragState.rivalWheels) {
+        w.rotation.x += spinDelta;
+      }
+
+      // HUD ao vivo
+      const posTxt = playerDistFin <= rivalDistFin ? '1º LUGAR' : '2º LUGAR';
+      if (mt) mt.textContent = `🔥 DRAG RACING (${posTxt}) • ${Math.round(playerDistFin)}m até a chegada`;
+      if (mTimer) {
+        mTimer.classList.remove('hidden');
+        mTimer.textContent = `${dragState.elapsed.toFixed(1)}s`;
+      }
+
+      // Chegada
+      if (!dragState.rivalFinished && (rivalDistFin < 11 || dragState.rivalPos.z <= fin.z)) {
+        dragState.rivalFinished = true;
+        dragState.rivalTime = dragState.elapsed;
+      }
+      if (!dragState.playerFinished && (playerDistFin < 11 || car.pos.z <= fin.z)) {
+        dragState.playerFinished = true;
+        dragState.playerTime = dragState.elapsed;
+      }
+
+      if (dragState.playerFinished || dragState.rivalFinished) {
+        dragState.phase = 'done';
+        const won = dragState.playerFinished && (!dragState.rivalFinished || dragState.playerTime <= dragState.rivalTime);
+        if (won) {
+          b.save.sideDone = (b.save.sideDone || 0) + 1;
+          const tStr = dragState.playerTime.toFixed(2);
+          if (!b.save.bestDragTime || dragState.playerTime < b.save.bestDragTime) {
+            b.save.bestDragTime = Number(tStr);
+          }
+          rewardPlayer(3500, 300, `🏆 VITÓRIA NO DRAG RACING (${tStr}s)! +R$ 3.500 • +300 XP`);
+        } else {
+          b.AudioFX.beep(220, 0.25);
+          b.showToast(`🏁 O Mustang GTD IA venceu (${dragState.rivalTime.toFixed(2)}s)! Tente tunar seu carro na Oficina do Bola.`, 4000);
+        }
+        setTimeout(cleanupDragRace, 2600);
+      }
+    }
+  }
+
+  // =========================================================================
   // 6. TICK PRINCIPAL DO CONTEÚDO DE MUNDO
   // =========================================================================
   let uiCheckTimer = 0;
@@ -497,6 +726,7 @@
     if (b.getGameMode && b.getGameMode() !== 'playing') return;
 
     if (!worldPropsBuilt) buildWorldProps();
+    updateDragRace(dt);
 
     // Colete Balístico: absorve metade do dano recebido
     if ((b.player.armor || 0) > 0 && b.player.hp < prevHpForArmor) {
@@ -645,10 +875,12 @@
     }
   }
 
-  // Bind botão fechar modal equipamentos
+  // Bind botão fechar modal equipamentos e Drag Racing
   document.addEventListener('DOMContentLoaded', () => {
     const closeEq = $('btnCloseEquip');
     if (closeEq) closeEq.onclick = () => { if ($('equipModal')) $('equipModal').classList.add('hidden'); };
+    const dragBtn = $('phSideDrag');
+    if (dragBtn) dragBtn.onclick = () => startDragRace();
     renderPhoneGarage();
   });
 
@@ -657,6 +889,7 @@
     renderPhoneGarage,
     renderTuningUI,
     renderDailyUI,
-    openEquipModal
+    openEquipModal,
+    startDragRace
   };
 })();

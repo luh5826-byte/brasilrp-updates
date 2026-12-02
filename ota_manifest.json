@@ -1,16 +1,16 @@
 {
-  "otaVersion": 114,
+  "otaVersion": 115,
   "minApkCodeForOta": 44,
-  "changelog": "Ajuste de proporcao dos personagens (1.38m-1.42m) em relacao as portas dos predios e lojas do mapa",
-  "totalBytes": 17826005,
+  "changelog": "Corrida de Rua Drag Racing (Seu Carro vs Mustang GTD IA com contagem regressiva, waypoints e premio R$ 3.500)",
+  "totalBytes": 17835769,
   "files": {
     "index.html": {
-      "sha256": "9bf4ca36fac4483275f839e909fe2634700972cb9f5a46d96a57233bc2791bac",
-      "size": 80212
+      "sha256": "fe632ebf41a6c849bb620e308e2c582b87a585bc61e70ed403c0410daf6455aa",
+      "size": 80797
     },
     "js/game.js": {
-      "sha256": "03adb464a5d89615ba17e5e529ca6077981e524c9856cd8316ec0a8330b6ef15",
-      "size": 501383
+      "sha256": "159543b6ebaf8f81ed9a77b75332db1ad3e2fcd8e4e50dfa6c366092e1ea6fe0",
+      "size": 501409
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",
@@ -21,8 +21,8 @@
       "size": 34701
     },
     "js/world_content.js": {
-      "sha256": "a186a22a3d31ddb5f2fc3277651e8daf5dee60b6ccab2bee941b7a0bad5e0f19",
-      "size": 28187
+      "sha256": "bead3c16c599dc0d9209907831a3d822b310760439acab7293c95b6b94dd1dfd",
+      "size": 37340
     },
     "models/chars/doa_npc_fighter.glb": {
       "sha256": "8dfe7ea4f9ab704fe0abae1c5e0a25ea6e569dbedd33e72446430aac8dff55ff",

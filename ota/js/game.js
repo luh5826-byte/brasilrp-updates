@@ -7592,6 +7592,7 @@
         AudioFX,
         vibrate,
         spawnVehicle,
+        vehicleTemplates,
         paintVehicle,
         applyVehicleTuning,
         spendMoney,
