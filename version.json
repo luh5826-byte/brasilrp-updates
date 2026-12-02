@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Compatibilidade Android TV Philco (minSdk 21, assinatura v1+v2+v3, microfone e OpenGL opcionais)",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.44/BrasilRP_GTA6.apk",
-  "otaVersion": 15,
+  "otaVersion": 16,
   "minApkCodeForOta": 44,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/f30ca03dceb3537cadb653c68d1f821d6f24dfee/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/f30ca03dceb3537cadb653c68d1f821d6f24dfee/ota_manifest.json",
-  "otaChangelog": "Sombras 2048px e 4096px no Ultra e no menu de configuracoes"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/cd4518c56282b0ca9faea4f35617e193fadddd1a/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/cd4518c56282b0ca9faea4f35617e193fadddd1a/ota_manifest.json",
+  "otaChangelog": "Sombras ate 8192px e aplicacao global das configuracoes graficas em todo o jogo"
 }
