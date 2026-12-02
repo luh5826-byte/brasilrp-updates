@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Compatibilidade Android TV Philco (minSdk 21, assinatura v1+v2+v3, microfone e OpenGL opcionais)",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.44/BrasilRP_GTA6.apk",
-  "otaVersion": 136,
+  "otaVersion": 137,
   "minApkCodeForOta": 44,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/f8dfdb42f48a368a882e47476b86b07b4ba16f33/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/f8dfdb42f48a368a882e47476b86b07b4ba16f33/ota_manifest.json",
-  "otaChangelog": "Alterado spawn de Los Santos Online para a Casa do Protagonista (Forum Drive - GTA V)"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/806108f66929ea1c9c848a1bac09abb193131358/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/806108f66929ea1c9c848a1bac09abb193131358/ota_manifest.json",
+  "otaChangelog": "Otimização O(1) de física e renderização em Los Santos Online (zero raycast por frame, streaming leve SLOD1+SLOD2)"
 }
