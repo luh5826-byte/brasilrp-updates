@@ -7681,7 +7681,7 @@
       ui.loadStatus.textContent = 'Carregando Veículos, Personagens e Tráfego...';
       ui.loadFill.style.width = '45%';
 
-      const [coolManScene, npcJobScene, npcDoaScene, fuseWomanScene, claudeScene, gtaSaGangScene, trafficPackScene, saveiroBrasilScene, mustangScene, lexusScene, gt300Scene, golScene, heliScene, swatGuardScene, policeSetScene, atmScene, jobScene] = await Promise.all([
+      const [coolManScene, npcJobScene, npcDoaScene, fuseWomanScene, claudeScene, gtaSaGangScene, trafficPackScene, saveiroBrasilScene, mustangScene, lexusScene, gt300Scene, golScene, heliScene, swatGuardScene, swatVehicleScene, policeSetScene, atmScene, jobScene] = await Promise.all([
         loadGLB('models/chars/cool_man.glb'),
         loadGLB('models/chars/npc_outer_plane.glb'),
         loadGLB('models/chars/doa_npc_fighter.glb'),
@@ -7696,6 +7696,7 @@
         loadGLB('models/vehicles/car_gol.glb'),
         loadGLB('models/vehicles/helicopter.glb'),
         loadGLB('models/chars/special_force_swat_police.glb'),
+        loadGLB('models/vehicles/swat_vehicle.glb'),
         loadGLB('models/props/set_policia.glb'),
         loadGLB('models/props/prop_atm.glb'),
         loadGLB('models/props/prop_job.glb')
@@ -7855,15 +7856,37 @@
         scene.add(pGrp);
         rpProps.push({ type: 'police_station', label: 'Delegacia PM-BR', pos: pGrp.position, mesh: pGrp });
 
-        // Oficial SWAT (special_force_swat_police.glb) de guarda na Delegacia
-        if (swatGuardScene) {
-          const swat = normalizeCustomCharScene(swatGuardScene, 1.42);
-          const sy = getSafeGroundForSpawn(px + 1.8, pz, groundY);
-          swat.position.set(px + 1.8, sy, pz);
-          swat.rotation.y = Math.PI * 0.5;
-          scene.add(swat);
+        // Limpa objetos extras do swat_vehicle.glb (chão de 103m e plano de sombra) e prepara template da viatura SWAT
+        if (swatVehicleScene) {
+          const rmList = [];
+          swatVehicleScene.traverse((o) => {
+            const nm = (o.name || '').toLowerCase();
+            if (nm.startsWith('object_1') || nm.includes('plane') || nm.includes('sombra')) {
+              rmList.push(o);
+            } else if (o.isMesh) {
+              o.castShadow = false;
+            }
+          });
+          rmList.forEach((o) => { o.visible = false; if (o.parent) o.parent.remove(o); });
+          swatVehicleScene.rotation.y = Math.PI;
+          const swatBuilt = normalizeApexVehicleScene(swatVehicleScene, 5.4);
+          // Giroflex tático azul/vermelho no teto do blindado SWAT
+          const sirenGeo = new THREE.BoxGeometry(0.45, 0.16, 0.28);
+          const sBlue = new THREE.Mesh(sirenGeo, new THREE.MeshBasicMaterial({ color: 0x2563eb, fog: false }));
+          const sRed = new THREE.Mesh(sirenGeo, new THREE.MeshBasicMaterial({ color: 0xef4444, fog: false }));
+          sBlue.name = 'SwatSirenBlue';
+          sRed.name = 'SwatSirenRed';
+          sBlue.position.set(-0.28, 2.15, 0.45);
+          sRed.position.set(0.28, 2.15, 0.45);
+          swatBuilt.add(sBlue, sRed);
+          if (swatGuardScene) {
+            const driver = normalizeCustomCharScene(swatGuardScene, 1.15);
+            driver.position.set(-0.35, 0.45, 0.55);
+            swatBuilt.add(driver);
+          }
+          window._swatVehicleTemplate = swatBuilt;
         }
-        // Kit Tático Policial (set_policia.glb) na base PM-BR
+        // Kit Tático Policial (set_policia.glb) na base PM-BR (sem boneco estático em T)
         if (policeSetScene) {
           const pBox = new THREE.Box3().setFromObject(policeSetScene);
           const pSz = new THREE.Vector3(); pBox.getSize(pSz);
@@ -11871,12 +11894,119 @@
     }
   }
 
+  const swatUnits = [];
+  let swatAlerted = false;
+  let swatSirenPhase = 0;
+
+  function updateSwatPatrol(dt) {
+    if (gameMode !== 'playing' || !window._swatVehicleTemplate) return;
+    if (player.wanted < 5) {
+      if (swatUnits.length > 0) {
+        swatUnits.forEach((u) => { if (u.mesh && u.mesh.parent) u.mesh.parent.remove(u.mesh); });
+        swatUnits.length = 0;
+      }
+      swatAlerted = false;
+      return;
+    }
+
+    if (!swatAlerted) {
+      swatAlerted = true;
+      showToast('🚔🚨 ALERTA MÁXIMO (★★★★★): UNIDADE SWAT EM PATRULHAMENTO!', 4500);
+      if (AudioFX && AudioFX.beep) AudioFX.beep(940, 0.18, 'square', 0.1);
+    }
+
+    const focus = player.inCar ? player.inCar.pos : player.pos;
+    // Mantém até 2 viaturas blindadas da SWAT em patrulha e perseguição
+    while (swatUnits.length < 2) {
+      let sx = focus.x + (swatUnits.length === 0 ? 58 : -58);
+      let sz = focus.z + (swatUnits.length === 0 ? 48 : -48);
+      for (let att = 0; att < 20; att++) {
+        const ang = Math.random() * Math.PI * 2;
+        const r = 48 + Math.random() * 42;
+        const tx = focus.x + Math.cos(ang) * r;
+        const tz = focus.z + Math.sin(ang) * r;
+        if (getRoadCellAt(tx, tz) >= 1 && !isWaterAt(tx, tz)) {
+          sx = tx; sz = tz; break;
+        }
+      }
+      const sy = getSafeGroundForSpawn(sx, sz, focus.y);
+      const mesh = window._swatVehicleTemplate.clone(true);
+      mesh.position.set(sx, sy, sz);
+      scene.add(mesh);
+      let sBlue = null, sRed = null;
+      mesh.traverse((o) => {
+        if (o.name === 'SwatSirenBlue') sBlue = o;
+        if (o.name === 'SwatSirenRed') sRed = o;
+      });
+      swatUnits.push({
+        mesh,
+        pos: mesh.position,
+        yaw: Math.atan2(focus.x - sx, focus.z - sz),
+        speed: 14,
+        sBlue,
+        sRed,
+        hitCooldown: 0
+      });
+    }
+
+    swatSirenPhase += dt * 11.0;
+    const blueOn = Math.sin(swatSirenPhase) > 0;
+
+    for (let i = 0; i < swatUnits.length; i++) {
+      const u = swatUnits[i];
+      if (u.sBlue) u.sBlue.visible = blueOn;
+      if (u.sRed) u.sRed.visible = !blueOn;
+
+      const dx = focus.x - u.pos.x;
+      const dz = focus.z - u.pos.z;
+      const dist = Math.hypot(dx, dz);
+
+      // Se ficar muito longe (>185m), reposiciona em rua próxima ao jogador
+      if (dist > 185) {
+        const ang = Math.random() * Math.PI * 2;
+        const rx = focus.x + Math.cos(ang) * 65;
+        const rz = focus.z + Math.sin(ang) * 65;
+        u.pos.set(rx, getSafeGroundForSpawn(rx, rz, focus.y), rz);
+        continue;
+      }
+
+      const targetYaw = Math.atan2(dx, dz);
+      let dYaw = targetYaw - u.yaw;
+      while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+      while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+      u.yaw += Math.max(-2.1 * dt, Math.min(2.1 * dt, dYaw));
+
+      const targetSpd = dist > 7.5 ? 17.5 : (dist > 4.2 ? 7.0 : 0.0);
+      u.speed += (targetSpd - u.speed) * Math.min(1, dt * 2.8);
+
+      u.pos.x += Math.sin(u.yaw) * u.speed * dt;
+      u.pos.z += Math.cos(u.yaw) * u.speed * dt;
+      if (resolveMapWallCollision(u.pos, 1.85)) {
+        u.yaw += 0.95;
+        u.speed *= 0.55;
+      }
+      const gy = getWalkableGround(u.pos.x, u.pos.z, u.pos.y) ?? getGroundHeight(u.pos.x, u.pos.z);
+      if (gy !== null && Math.abs(gy - u.pos.y) < 3.5) u.pos.y = gy;
+      u.mesh.rotation.y = u.yaw;
+
+      if (u.hitCooldown > 0) u.hitCooldown -= dt;
+      if (!player.inCar && dist < 4.5 && u.hitCooldown <= 0) {
+        u.hitCooldown = 1.4;
+        player.hp = Math.max(0, player.hp - 7);
+        ui.hpFill.style.width = player.hp + '%';
+        vibrate(40);
+        if (player.hp <= 0) { respawnAtHospital('Neutralizado pela SWAT!'); return; }
+      }
+    }
+  }
+
   function updateWanted(dt) {
     if (player.wanted > 0) {
       player.wantedTimer -= dt;
       if (player.wantedTimer <= 0) { player.wanted = Math.max(0, player.wanted - 1); player.wantedTimer = 15; }
     }
     ui.wantedStars.textContent = '★'.repeat(player.wanted) + '☆'.repeat(5 - player.wanted);
+    try { updateSwatPatrol(dt); } catch (e) {}
   }
 
   const camFollow = new THREE.Vector3();

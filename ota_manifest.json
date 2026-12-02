@@ -1,12 +1,12 @@
 {
-  "otaVersion": 129,
+  "otaVersion": 130,
   "minApkCodeForOta": 44,
-  "changelog": "Correcao de altura e gravidade do NPC Claude e pedestres clonados (customRoot preservado em cloneSkinnedObject)",
-  "totalBytes": 46248794,
+  "changelog": "Removido policial SWAT parado em T na delegacia e adicionado patrulhamento SWAT em swat_vehicle.glb acionado em 5 estrelas de procurado",
+  "totalBytes": 68053288,
   "files": {
     "index.html": {
-      "sha256": "3b598fb3f1752c62e38fb7163f832829586284814b9fbee13ae01c6984983f95",
-      "size": 86937
+      "sha256": "f5e54bae9b53e230a30a294f12288e5d702481b306947706f57f6783b8f295aa",
+      "size": 87327
     },
     "js/airplanes.js": {
       "sha256": "3ca87ade3b76d2f33dc053c46340773b17963312334bec178088c88b4b489aea",
@@ -17,8 +17,8 @@
       "size": 33772
     },
     "js/game.js": {
-      "sha256": "150825046589c1587cf5ded7130b9e818b5c13e1ad76cc736e355fac92de19ed",
-      "size": 524855
+      "sha256": "67ce7b9dd1bbda8aa3af697092dd18661946382ac61764b46dacee2ec95f016f",
+      "size": 529915
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",
@@ -67,6 +67,10 @@
     "models/vehicles/saveiro_brasil.glb": {
       "sha256": "dac84049cf059168bb17a7b98eea54bdacc5418931e7f060f93df830296333c0",
       "size": 6248276
+    },
+    "models/vehicles/swat_vehicle.glb": {
+      "sha256": "91941fd320a2c33ae410de910eed41c9d0e1e248940f62aaea4a4ad70aeb526c",
+      "size": 21799044
     },
     "style.css": {
       "sha256": "624e99e9aacb6ac074b71f3da1332ed9e1baeb2a3db7436797844ed89db406c3",
