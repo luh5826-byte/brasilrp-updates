@@ -2017,6 +2017,7 @@
   }
 
   function getRoadCellAt(wx, wz) {
+    if (activeMapMode === 'ls') return 0;
     if (!colMeta || !roadGrid) return 2;
     const N = roadGridN;
     const worldW = colMeta.W * colMeta.step;
@@ -2773,12 +2774,22 @@
   // Extrai apenas os triângulos horizontais/inclinados da malha 3D real dentro de 14m×14m ao redor do carro (custo ~0.015ms/roda)
   const localMeshPatch = { cx: 1e9, cz: 1e9, chunkCount: -1, data: new Float32Array(0), count: 0 };
   function ensureLocalMeshPatch(wx, wz) {
-    if (activeMapMode === 'ls') {
-      localMeshPatch.count = 0;
-      return;
-    }
     const dx = wx - localMeshPatch.cx;
     const dz = wz - localMeshPatch.cz;
+    if (activeMapMode === 'ls') {
+      const lsVer = (window.BrasilLosSantos && window.BrasilLosSantos.getTileVersion) ? window.BrasilLosSantos.getTileVersion() : 0;
+      if (dx * dx + dz * dz < 14.0 && localMeshPatch.chunkCount === lsVer && localMeshPatch.count > 0) return;
+      const tmp = [];
+      if (window.BrasilLosSantos && window.BrasilLosSantos.collectMeshPatch) {
+        window.BrasilLosSantos.collectMeshPatch(wx, wz, 8.5, tmp);
+      }
+      localMeshPatch.cx = wx;
+      localMeshPatch.cz = wz;
+      localMeshPatch.chunkCount = lsVer;
+      localMeshPatch.data = Float32Array.from(tmp);
+      localMeshPatch.count = tmp.length / 13;
+      return;
+    }
     if (dx * dx + dz * dz < 14.0 && localMeshPatch.chunkCount === loadedChunks.size && localMeshPatch.count > 0) return;
 
     const halfBox = 8.5;

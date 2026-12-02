@@ -1,12 +1,12 @@
 {
-  "otaVersion": 145,
+  "otaVersion": 146,
   "minApkCodeForOta": 44,
-  "changelog": "Correção definitiva de FPS (fim do thrashing do localGrid em Los Santos, minimapa O(1) em offscreen canvas, shader FP16 sem sqrt + Early-Z e tráfego otimizado)",
-  "totalBytes": 71287741,
+  "changelog": "Los Santos: removidos obstáculos invisíveis (rasterização exata de paredes sem AABB) + física real de malha 3D, rampas, calçadas e degraus idêntica a Liberty City",
+  "totalBytes": 71295531,
   "files": {
     "index.html": {
-      "sha256": "48804b41b919b5d64559e9afc1f34c1da182ce7fdd0f1e64b14899867fbf5715",
-      "size": 93663
+      "sha256": "95dad2fb4bbf9a172dc0bbdb6d522a89b6359fe2487fb2be403d6e1bc1bc24cf",
+      "size": 94087
     },
     "js/BasisTextureLoader.js": {
       "sha256": "912c6d7b4c1bc110f6e7c4f75f47902ce5e2b662ace029566d9538bd970bb34c",
@@ -53,12 +53,12 @@
       "size": 53604
     },
     "js/game.js": {
-      "sha256": "ac191e1841fb97ae6579cec28eb30d408b6e920fe33d85ec90e2a07d8fd091a9",
-      "size": 560156
+      "sha256": "ca44b96e61c31ced901ffe7f38c992944c19661f40d6ce13d9cbd959b2e8fb18",
+      "size": 560785
     },
     "js/map_los_santos.js": {
-      "sha256": "ac5d70ee9fc27f5b9f773d4cf04b2cf239178fbb74762dd62f17b6a0e2ffed21",
-      "size": 60980
+      "sha256": "d132004fcc9970a493b11c9d003d9ae7df1453b373a03ec39ec318d896853273",
+      "size": 67717
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",

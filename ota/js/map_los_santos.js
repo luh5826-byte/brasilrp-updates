@@ -542,13 +542,13 @@
   }
 
   function addWallSample(cellIdx, wMin, wMax) {
-    if (wMax - wMin < 0.25) return;
+    if (wMax - wMin < 0.65) return;
     const cnt = localGrid.wallCounts[cellIdx];
     const base = cellIdx * MAX_WALLS;
     for (let i = 0; i < cnt; i++) {
       const eMin = localGrid.wallMin[base + i];
       const eMax = localGrid.wallMax[base + i];
-      if (wMin <= eMax + 0.6 && wMax >= eMin - 0.6) {
+      if (wMin <= eMax + 0.15 && wMax >= eMin - 0.15) {
         if (wMin < eMin) localGrid.wallMin[base + i] = wMin;
         if (wMax > eMax) localGrid.wallMax[base + i] = wMax;
         return;
@@ -561,6 +561,27 @@
     }
   }
 
+  function rasterWallSegment(minX, minZ, x0, z0, x1, z1, wMin, wMax) {
+    const dx = x1 - x0;
+    const dz = z1 - z0;
+    const len = Math.hypot(dx, dz);
+    const steps = Math.max(1, Math.min(48, Math.ceil(len / (GRID_STEP * 0.6))));
+    let lastCell = -1;
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      const px = x0 + dx * t;
+      const pz = z0 + dz * t;
+      const ix = Math.floor((px - minX) * INV_GRID_STEP);
+      const iz = Math.floor((pz - minZ) * INV_GRID_STEP);
+      if (ix < 0 || ix >= GRID_N || iz < 0 || iz >= GRID_N) continue;
+      const cellIdx = iz * GRID_N + ix;
+      if (cellIdx !== lastCell) {
+        addWallSample(cellIdx, wMin, wMax);
+        lastCell = cellIdx;
+      }
+    }
+  }
+
   function rasterTriangle(minX, minZ, ax, ay, az, bx, by, bz, cx, cy, cz) {
     const ux = bx - ax, uy = by - ay, uz = bz - az;
     const vx = cx - ax, vy = cy - ay, vz = cz - az;
@@ -570,25 +591,22 @@
     const nLenSq = nx * nx + ny * ny + nz * nz;
     if (nLenSq < 1e-8) return;
 
+    const slopeRatio = (ny * ny) / nLenSq;
+    if (slopeRatio < 0.14) {
+      // Parede / muro / pilar realmente vertical (>68°): rasteriza apenas ao longo das arestas 2D (nunca AABB!)
+      const wMin = Math.min(ay, by, cy);
+      const wMax = Math.max(ay, by, cy);
+      if (wMax - wMin < 0.70) return;
+      rasterWallSegment(minX, minZ, ax, az, bx, bz, wMin, wMax);
+      rasterWallSegment(minX, minZ, bx, bz, cx, cz, wMin, wMax);
+      rasterWallSegment(minX, minZ, cx, cz, ax, az, wMin, wMax);
+      return;
+    }
+
     const tMinX = Math.max(0, Math.floor((Math.min(ax, bx, cx) - minX) * INV_GRID_STEP));
     const tMaxX = Math.min(GRID_N - 1, Math.floor((Math.max(ax, bx, cx) - minX) * INV_GRID_STEP));
     const tMinZ = Math.max(0, Math.floor((Math.min(az, bz, cz) - minZ) * INV_GRID_STEP));
     const tMaxZ = Math.min(GRID_N - 1, Math.floor((Math.max(az, bz, cz) - minZ) * INV_GRID_STEP));
-
-    const slopeRatio = (ny * ny) / nLenSq;
-    if (slopeRatio < 0.25) {
-      // Parede / muro / pilar vertical real
-      const wMin = Math.min(ay, by, cy);
-      const wMax = Math.max(ay, by, cy);
-      if (wMax - wMin < 0.35) return;
-      for (let iz = tMinZ; iz <= tMaxZ; iz++) {
-        const row = iz * GRID_N;
-        for (let ix = tMinX; ix <= tMaxX; ix++) {
-          addWallSample(row + ix, wMin, wMax);
-        }
-      }
-      return;
-    }
 
     const avgY = (ay + by + cy) / 3;
     const denom = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
@@ -1314,15 +1332,6 @@
         }
       }
     }
-    const fCnt = localGrid.layerCounts[cellIdx];
-    if (fCnt > 0) {
-      const fBase = cellIdx * MAX_LAYERS;
-      for (let i = 0; i < fCnt; i++) {
-        const fh = localGrid.layers[fBase + i];
-        // Apenas degrau na altura do corpo (não bloqueia teto de túnel/viaduto >= yHigh)
-        if (fh > yLow && fh < yHigh) return true;
-      }
-    }
     return false;
   }
 
@@ -1603,6 +1612,112 @@
     return cnt;
   }
 
+  function getTileVersion() {
+    return state.tileVersion;
+  }
+
+  // Coleta triângulos reais da malha 3D de Los Santos (HD/SLOD1) ao redor do veículo para física circular de pneu (rampas, calçadas e degraus)
+  function collectMeshPatch(wx, wz, halfBox, outTmp) {
+    const minX = wx - halfBox, maxX = wx + halfBox;
+    const minZ = wz - halfBox, maxZ = wz + halfBox;
+    let foundHd = false;
+
+    for (const entry of state.loadedTiles.values()) {
+      if (!entry.group || entry.empty || entry.level !== 'hd' || !entry.gtn) continue;
+      const t = entry.tile;
+      if (t.maxX < minX || t.minX > maxX || t.maxZ < minZ || t.minZ > maxZ) continue;
+      foundHd = true;
+      const gtn = entry.gtn;
+      if (!gtn._spatialBuckets) buildGTNSpatialIndex(gtn);
+      const px0 = gtn.position[0], py0 = gtn.position[1], pz0 = gtn.position[2];
+      const sx = gtn.scale[0] / 65535, sy = gtn.scale[1] / 65535, sz = gtn.scale[2] / 65535;
+      const bMinX = Math.max(0, Math.min(7, Math.floor(((minX - px0) / gtn.scale[0]) * 8)));
+      const bMaxX = Math.max(0, Math.min(7, Math.floor(((maxX - px0) / gtn.scale[0]) * 8)));
+      const bMinZ = Math.max(0, Math.min(7, Math.floor(((minZ - pz0) / gtn.scale[2]) * 8)));
+      const bMaxZ = Math.max(0, Math.min(7, Math.floor(((maxZ - pz0) / gtn.scale[2]) * 8)));
+
+      for (const cls of gtn.classes) {
+        if (cls.kind !== 'opaque' || !cls._buckets) continue;
+        const p = cls.pos;
+        const idx = cls.idx;
+        for (let bz = bMinZ; bz <= bMaxZ; bz++) {
+          for (let bx = bMinX; bx <= bMaxX; bx++) {
+            const triList = cls._buckets[bz * 8 + bx];
+            if (!triList) continue;
+            for (let k = 0; k < triList.length; k++) {
+              const tri = triList[k];
+              const i0 = idx[tri] * 3, i1 = idx[tri + 1] * 3, i2 = idx[tri + 2] * 3;
+              const ax = px0 + p[i0] * sx, bxv = px0 + p[i1] * sx, cx = px0 + p[i2] * sx;
+              if ((ax < minX && bxv < minX && cx < minX) || (ax > maxX && bxv > maxX && cx > maxX)) continue;
+              const az = pz0 + p[i0 + 2] * sz, bzv = pz0 + p[i1 + 2] * sz, cz = pz0 + p[i2 + 2] * sz;
+              if ((az < minZ && bzv < minZ && cz < minZ) || (az > maxZ && bzv > maxZ && cz > maxZ)) continue;
+              const ay = py0 + p[i0 + 1] * sy, byv = py0 + p[i1 + 1] * sy, cy = py0 + p[i2 + 1] * sy;
+              const ux = bxv - ax, uy = byv - ay, uz = bzv - az;
+              const vx = cx - ax, vy = cy - ay, vz = cz - az;
+              const nx = uy * vz - uz * vy;
+              const ny = uz * vx - ux * vz;
+              const nz = ux * vy - uy * vx;
+              const nlSq = nx * nx + ny * ny + nz * nz;
+              if (nlSq < 1e-10) continue;
+              if ((ny * ny) / nlSq < 0.27) continue; // |ny/nl| >= 0.52 (pisos, calçadas, rampas e degraus)
+              const tMinX = ax < bxv ? (ax < cx ? ax : cx) : (bxv < cx ? bxv : cx);
+              const tMaxX = ax > bxv ? (ax > cx ? ax : cx) : (bxv > cx ? bxv : cx);
+              const tMinZ = az < bzv ? (az < cz ? az : cz) : (bzv < cz ? bzv : cz);
+              const tMaxZ = az > bzv ? (az > cz ? az : cz) : (bzv > cz ? bzv : cz);
+              outTmp.push(tMinX, tMaxX, tMinZ, tMaxZ, ax, ay, az, bxv, byv, bzv, cx, cy, cz);
+            }
+          }
+        }
+      }
+    }
+
+    if (!foundHd) {
+      for (const entry of state.loadedTiles.values()) {
+        if (!entry.group || entry.empty || entry.level !== 'slod1') continue;
+        const t = entry.tile;
+        if (t.maxX < minX || t.minX > maxX || t.maxZ < minZ || t.minZ > maxZ) continue;
+        for (const mesh of entry.meshes) {
+          const geo = mesh.geometry;
+          if (!geo || !geo.attributes || !geo.attributes.position) continue;
+          const m = mesh.matrixWorld.elements;
+          const m0 = m[0], m1 = m[1], m2 = m[2], m4 = m[4], m5 = m[5], m6 = m[6];
+          const m8 = m[8], m9 = m[9], m10 = m[10], m12 = m[12], m13 = m[13], m14 = m[14];
+          const posArr = geo.attributes.position.array;
+          const iArr = geo.index ? geo.index.array : null;
+          const triCount = iArr ? (iArr.length / 3) : (geo.attributes.position.count / 3);
+          for (let tri = 0; tri < triCount; tri++) {
+            const i0 = (iArr ? iArr[tri * 3] : tri * 3) * 3;
+            const i1 = (iArr ? iArr[tri * 3 + 1] : tri * 3 + 1) * 3;
+            const i2 = (iArr ? iArr[tri * 3 + 2] : tri * 3 + 2) * 3;
+            const ax = m0 * posArr[i0] + m4 * posArr[i0 + 1] + m8 * posArr[i0 + 2] + m12;
+            const bx = m0 * posArr[i1] + m4 * posArr[i1 + 1] + m8 * posArr[i1 + 2] + m12;
+            const cx = m0 * posArr[i2] + m4 * posArr[i2 + 1] + m8 * posArr[i2 + 2] + m12;
+            if ((ax < minX && bx < minX && cx < minX) || (ax > maxX && bx > maxX && cx > maxX)) continue;
+            const az = m2 * posArr[i0] + m6 * posArr[i0 + 1] + m10 * posArr[i0 + 2] + m14;
+            const bz = m2 * posArr[i1] + m6 * posArr[i1 + 1] + m10 * posArr[i1 + 2] + m14;
+            const cz = m2 * posArr[i2] + m6 * posArr[i2 + 1] + m10 * posArr[i2 + 2] + m14;
+            if ((az < minZ && bz < minZ && cz < minZ) || (az > maxZ && bz > maxZ && cz > maxZ)) continue;
+            const ay = m1 * posArr[i0] + m5 * posArr[i0 + 1] + m9 * posArr[i0 + 2] + m13;
+            const by = m1 * posArr[i1] + m5 * posArr[i1 + 1] + m9 * posArr[i1 + 2] + m13;
+            const cy = m1 * posArr[i2] + m5 * posArr[i2 + 1] + m9 * posArr[i2 + 2] + m13;
+            const ux = bx - ax, uy = by - ay, uz = bz - az;
+            const vx = cx - ax, vy = cy - ay, vz = cz - az;
+            const nx = uy * vz - uz * vy;
+            const ny = uz * vx - ux * vz;
+            const nz = ux * vy - uy * vx;
+            const nlSq = nx * nx + ny * ny + nz * nz;
+            if (nlSq < 1e-10 || (ny * ny) / nlSq < 0.27) continue;
+            const tMinX = ax < bx ? (ax < cx ? ax : cx) : (bx < cx ? bx : cx);
+            const tMaxX = ax > bx ? (ax > cx ? ax : cx) : (bx > cx ? bx : cx);
+            const tMinZ = az < bz ? (az < cz ? az : cz) : (bz < cz ? bz : cz);
+            const tMaxZ = az > bz ? (az > cz ? az : cz) : (bz > cz ? bz : cz);
+            outTmp.push(tMinX, tMaxX, tMinZ, tMaxZ, ax, ay, az, bx, by, bz, cx, cy, cz);
+          }
+        }
+      }
+    }
+  }
+
   window.BrasilLosSantos = {
     init,
     preloadAroundSpawn,
@@ -1622,6 +1737,8 @@
     computeGpsRoute,
     isOutsideIsland,
     getLoadedCount,
+    getTileVersion,
+    collectMeshPatch,
     DEFAULT_SPAWN
   };
 })();
