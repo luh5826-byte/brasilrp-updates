@@ -7723,8 +7723,9 @@
     updateDayNightCycle(dt);
     const lockFootForAnim = carAccessAnim.active && carAccessAnim.mode === 'exit' && (carAccessAnim.t / carAccessAnim.dur) < 0.72;
     const lockDriveForAnim = carAccessAnim.active && carAccessAnim.mode === 'enter' && (carAccessAnim.t / carAccessAnim.dur) < 0.78;
+    const inMutual = updateMutualJobAnimation(dt);
     if (!player.inCar) {
-      if (!lockFootForAnim) updatePlayer(dt, jx, jy);
+      if (!lockFootForAnim && !inMutual) updatePlayer(dt, jx, jy);
     } else if (!lockDriveForAnim && (!player.seat || player.seat.id === 'driver')) {
       if (player.inCar.isHelicopter) updateHelicopterPhysics(dt);
       else updateDrivingApex(dt);
