@@ -4263,12 +4263,13 @@
     }
     const roles = ['worker', 'tourist', 'jogger', 'shopper'];
     const role = (familyConfig && familyConfig.role) ? familyConfig.role : roles[Math.floor(Math.random() * roles.length)];
-    const baseSpeed = role === 'jogger' ? (2.8 + Math.random() * 0.8) : role === 'shopper' ? (1.15 + Math.random() * 0.35) : (1.55 + Math.random() * 0.55);
+    const baseSpeed = role === 'jogger' ? (1.35 + Math.random() * 0.30) : role === 'shopper' ? (0.68 + Math.random() * 0.22) : (0.78 + Math.random() * 0.26);
     const isCustomFemale = Boolean(mesh.userData && mesh.userData.isCustomFemaleNpc);
+    const isCustomAny = Boolean(mesh.userData && (mesh.userData.isCustomFemaleNpc || mesh.userData.isCustomNpc));
     let customRig = null;
-    if (isCustomFemale) {
+    if (isCustomAny) {
       customRig = buildCustomRigMap(bones, { armDownZ: 0.62 }, []);
-      if (!customRig.eyeL && !customRig.eyeR && customRig.head && bones[customRig.head]) {
+      if (isCustomFemale && !customRig.eyeL && !customRig.eyeR && customRig.head && bones[customRig.head]) {
         const lidMat = new THREE.MeshStandardMaterial({ color: 0xd9a17c, roughness: 0.72, metalness: 0.0 });
         const lidGeo = new THREE.BoxGeometry(1.85, 0.95, 0.65);
         const eyelidL = new THREE.Mesh(lidGeo, lidMat);
@@ -4289,7 +4290,8 @@
     const npc = {
       mesh, parts, bones, boneInitQ, boneWorldInitQ, skirtBones, skirtInfo,
       animRoot, citizenHead, isCitizen: Boolean(mesh.userData && mesh.userData.isCitizen || animRoot),
-      isCustomChar: isCustomFemale,
+      isCustomChar: isCustomAny,
+      isMaleNpc: Boolean(mesh.userData && mesh.userData.isMaleNpc),
       customRig,
       doaRoot: mesh.userData ? mesh.userData.doaRoot : null,
       doaBaseY: mesh.userData ? (mesh.userData.doaBaseY || 0) : 0,
@@ -5228,7 +5230,36 @@
     };
   }
 
+  const PED_CHAT_FEMALE = [
+    '💬 Oi! Tudo bem? Que dia lindo por aqui!',
+    '💬 Acabei de ver um avião subindo lá do aeroporto!',
+    '💬 Adoro caminhar pelas calçadas de Liberty BR!',
+    '💬 Cuidado com os carros nessa avenida, viu?',
+    '💬 Você mora por aqui ou tá só de passagem?'
+  ];
+  const PED_CHAT_MALE = [
+    '💬 E aí, parceiro! Tudo tranquilo na cidade?',
+    '💬 Movimento tá grande hoje perto do aeroporto!',
+    '💬 Boa caminhada aí, fica de olho no trânsito!',
+    '💬 Liberty BR tá ficando pesada demais, só carrão na pista!',
+    '💬 Precisando de algo, só seguir pela avenida principal!'
+  ];
+
   el('btnInteract').onclick = () => {
+    if (nearestProp && nearestProp.type === 'pedestrian') {
+      const n = nearestProp.npc;
+      if (n && !n.dead) {
+        n.aiState = 'chat';
+        n.aiTimer = 4.5;
+        n.chatPartner = null;
+        n.yaw = Math.atan2(-(player.pos.x - n.pos.x), -(player.pos.z - n.pos.z));
+        const lines = n.isMaleNpc ? PED_CHAT_MALE : PED_CHAT_FEMALE;
+        const line = lines[Math.floor(Math.random() * lines.length)];
+        AudioFX.beep(760, 0.07, 'sine', 0.08);
+        showToast(line);
+      }
+      return;
+    }
     if (nearestProp && nearestProp.type === 'job_npc') {
       const n = nearestProp.npc;
       if (n.velY === 0 && (n.crouchTimer || 0) <= 0) {
@@ -5798,20 +5829,20 @@
         bone.updateMatrixWorld(true);
       }
 
-      const thighL = findBoneByPatterns(bMap, ['cc_base_l_thigh', 'leftupleg', 'l_thigh', 'thigh_l', 'bip001 l thigh']);
-      const thighR = findBoneByPatterns(bMap, ['cc_base_r_thigh', 'rightupleg', 'r_thigh', 'thigh_r', 'bip001 r thigh']);
-      const calfL  = findBoneByPatterns(bMap, ['cc_base_l_calf', 'leftleg', 'l_calf', 'calf_l', 'shin_l', 'bip001 l calf']);
-      const calfR  = findBoneByPatterns(bMap, ['cc_base_r_calf', 'rightleg', 'r_calf', 'calf_r', 'shin_r', 'bip001 r calf']);
-      const footL  = findBoneByPatterns(bMap, ['cc_base_l_foot', 'leftfoot', 'l_foot', 'foot_l', 'bip001 l foot']);
-      const footR  = findBoneByPatterns(bMap, ['cc_base_r_foot', 'rightfoot', 'r_foot', 'foot_r', 'bip001 r foot']);
-      const toeL   = findBoneByPatterns(bMap, ['cc_base_l_toebase', 'lefttoebase', 'l_toe', 'toe_l', 'bip001 l toe0']);
-      const toeR   = findBoneByPatterns(bMap, ['cc_base_r_toebase', 'righttoebase', 'r_toe', 'toe_r', 'bip001 r toe0']);
-      const armL   = findBoneByPatterns(bMap, ['cc_base_l_upperarm', 'leftarm_0', 'leftarm', 'l_upperarm', 'upperarm_l', 'bip001 l upperarm']);
-      const armR   = findBoneByPatterns(bMap, ['cc_base_r_upperarm', 'rightarm_0', 'rightarm', 'r_upperarm', 'upperarm_r', 'bip001 r upperarm']);
-      const foreL  = findBoneByPatterns(bMap, ['cc_base_l_forearm_', 'cc_base_l_forearm', 'leftforearm_0', 'leftforearm', 'l_forearm', 'forearm_l', 'bip001 l forearm']);
-      const foreR  = findBoneByPatterns(bMap, ['cc_base_r_forearm_', 'cc_base_r_forearm', 'rightforearm_0', 'rightforearm', 'r_forearm', 'forearm_r', 'bip001 r forearm']);
-      const handL  = findBoneByPatterns(bMap, ['cc_base_l_hand', 'lefthand_0', 'lefthand', 'l_hand', 'hand_l', 'bip001 l hand']);
-      const handR  = findBoneByPatterns(bMap, ['cc_base_r_hand', 'righthand_0', 'righthand', 'r_hand', 'hand_r', 'bip001 r hand']);
+      const thighL = findBoneByPatterns(bMap, ['cc_base_l_thigh', 'leftupleg', 'supperlegl', 'l_thigh', 'thigh_l', 'bip001 l thigh']);
+      const thighR = findBoneByPatterns(bMap, ['cc_base_r_thigh', 'rightupleg', 'supperlegr', 'r_thigh', 'thigh_r', 'bip001 r thigh']);
+      const calfL  = findBoneByPatterns(bMap, ['cc_base_l_calf', 'leftleg', 'slowerlegl', 'l_calf', 'calf_l', 'shin_l', 'bip001 l calf']);
+      const calfR  = findBoneByPatterns(bMap, ['cc_base_r_calf', 'rightleg', 'slowerlegr', 'r_calf', 'calf_r', 'shin_r', 'bip001 r calf']);
+      const footL  = findBoneByPatterns(bMap, ['cc_base_l_foot', 'leftfoot', 'sfootl_0', 'sfootl', 'l_foot', 'foot_l', 'bip001 l foot']);
+      const footR  = findBoneByPatterns(bMap, ['cc_base_r_foot', 'rightfoot', 'sfootr_0', 'sfootr', 'r_foot', 'foot_r', 'bip001 r foot']);
+      const toeL   = findBoneByPatterns(bMap, ['cc_base_l_toebase', 'lefttoebase', 'sfootl_end', 'l_toe', 'toe_l', 'bip001 l toe0']);
+      const toeR   = findBoneByPatterns(bMap, ['cc_base_r_toebase', 'righttoebase', 'sfootr_end', 'r_toe', 'toe_r', 'bip001 r toe0']);
+      const armL   = findBoneByPatterns(bMap, ['cc_base_l_upperarm', 'leftarm_0', 'leftarm', 'supperarml', 'l_upperarm', 'upperarm_l', 'bip001 l upperarm']);
+      const armR   = findBoneByPatterns(bMap, ['cc_base_r_upperarm', 'rightarm_0', 'rightarm', 'supperarmr', 'r_upperarm', 'upperarm_r', 'bip001 r upperarm']);
+      const foreL  = findBoneByPatterns(bMap, ['cc_base_l_forearm_', 'cc_base_l_forearm', 'leftforearm_0', 'leftforearm', 'slowerarml', 'l_forearm', 'forearm_l', 'bip001 l forearm']);
+      const foreR  = findBoneByPatterns(bMap, ['cc_base_r_forearm_', 'cc_base_r_forearm', 'rightforearm_0', 'rightforearm', 'slowerarmr', 'r_forearm', 'forearm_r', 'bip001 r forearm']);
+      const handL  = findBoneByPatterns(bMap, ['cc_base_l_hand', 'lefthand_0', 'lefthand', 'slhand_0', 'slhand', 'l_hand', 'hand_l', 'bip001 l hand']);
+      const handR  = findBoneByPatterns(bMap, ['cc_base_r_hand', 'righthand_0', 'righthand', 'srhand_0', 'srhand', 'r_hand', 'hand_r', 'bip001 r hand']);
       const clavL  = findBoneByPatterns(bMap, ['cc_base_l_clavicle', 'leftshoulder', 'l_clavicle', 'clavicle_l']);
       const clavR  = findBoneByPatterns(bMap, ['cc_base_r_clavicle', 'rightshoulder', 'r_clavicle', 'clavicle_r']);
 
@@ -6036,25 +6067,25 @@
 
   function buildCustomRigMap(bones, info, extraHair) {
     return {
-      hips: findBoneByPatterns(bones, ['cc_base_pelvis', 'cc_base_hip', 'hips_01', 'hips', 'bip001 pelvis']),
-      spine: findBoneByPatterns(bones, ['cc_base_spine01', 'cc_base_waist', 'spine_02', 'spine1', 'spine', 'bip001 spine']),
-      chest: findBoneByPatterns(bones, ['cc_base_spine02', 'spine2_04', 'spine2', 'chest', 'bip001 spine2']),
+      hips: findBoneByPatterns(bones, ['cc_base_pelvis', 'cc_base_hip', 'hips_01', 'hips', 'swaist_0', 'swaist', 'bip001 pelvis']),
+      spine: findBoneByPatterns(bones, ['cc_base_spine01', 'cc_base_waist', 'spine_02', 'spine1', 'spine', 'smid_0', 'smid', 'bip001 spine']),
+      chest: findBoneByPatterns(bones, ['cc_base_spine02', 'spine2_04', 'spine2', 'chest', 'storso_0', 'storso', 'bip001 spine2']),
       neck: findBoneByPatterns(bones, ['cc_base_necktwist01', 'neck_05', 'neck', 'bip001 neck']),
-      head: findBoneByPatterns(bones, ['cc_base_head', 'head_08', 'head_06', 'head', 'bip001 head']),
+      head: findBoneByPatterns(bones, ['cc_base_head', 'head_08', 'head_06', 'head', 'shead_0', 'shead', 'bip001 head']),
       eyeL: findBoneByPatterns(bones, ['cc_base_l_eye', 'lefteye', 'l_eye', 'eye_l']),
       eyeR: findBoneByPatterns(bones, ['cc_base_r_eye', 'righteye', 'r_eye', 'eye_r']),
       bustL: findBoneByPatterns(bones, ['cc_base_l_breast', 'l_breast', 'breast_l', 'bustl']),
       bustR: findBoneByPatterns(bones, ['cc_base_r_breast', 'r_breast', 'breast_r', 'bustr']),
-      thighL: findBoneByPatterns(bones, ['cc_base_l_thigh', 'leftupleg', 'l_thigh', 'thigh_l', 'bip001 l thigh']),
-      thighR: findBoneByPatterns(bones, ['cc_base_r_thigh', 'rightupleg', 'r_thigh', 'thigh_r', 'bip001 r thigh']),
-      calfL: findBoneByPatterns(bones, ['cc_base_l_calf', 'leftleg', 'l_calf', 'calf_l', 'shin_l', 'bip001 l calf']),
-      calfR: findBoneByPatterns(bones, ['cc_base_r_calf', 'rightleg', 'r_calf', 'calf_r', 'shin_r', 'bip001 r calf']),
-      footL: findBoneByPatterns(bones, ['cc_base_l_foot', 'leftfoot', 'l_foot', 'foot_l', 'bip001 l foot']),
-      footR: findBoneByPatterns(bones, ['cc_base_r_foot', 'rightfoot', 'r_foot', 'foot_r', 'bip001 r foot']),
-      armL: findBoneByPatterns(bones, ['cc_base_l_upperarm', 'leftarm_0', 'leftarm', 'l_upperarm', 'upperarm_l', 'bip001 l upperarm']),
-      armR: findBoneByPatterns(bones, ['cc_base_r_upperarm', 'rightarm_0', 'rightarm', 'r_upperarm', 'upperarm_r', 'bip001 r upperarm']),
-      foreL: findBoneByPatterns(bones, ['cc_base_l_forearm_', 'cc_base_l_forearm', 'leftforearm_0', 'leftforearm', 'l_forearm', 'forearm_l', 'bip001 l forearm']),
-      foreR: findBoneByPatterns(bones, ['cc_base_r_forearm_', 'cc_base_r_forearm', 'rightforearm_0', 'rightforearm', 'r_forearm', 'forearm_r', 'bip001 r forearm']),
+      thighL: findBoneByPatterns(bones, ['cc_base_l_thigh', 'leftupleg', 'supperlegl', 'l_thigh', 'thigh_l', 'bip001 l thigh']),
+      thighR: findBoneByPatterns(bones, ['cc_base_r_thigh', 'rightupleg', 'supperlegr', 'r_thigh', 'thigh_r', 'bip001 r thigh']),
+      calfL: findBoneByPatterns(bones, ['cc_base_l_calf', 'leftleg', 'slowerlegl', 'l_calf', 'calf_l', 'shin_l', 'bip001 l calf']),
+      calfR: findBoneByPatterns(bones, ['cc_base_r_calf', 'rightleg', 'slowerlegr', 'r_calf', 'calf_r', 'shin_r', 'bip001 r calf']),
+      footL: findBoneByPatterns(bones, ['cc_base_l_foot', 'leftfoot', 'sfootl_0', 'sfootl', 'l_foot', 'foot_l', 'bip001 l foot']),
+      footR: findBoneByPatterns(bones, ['cc_base_r_foot', 'rightfoot', 'sfootr_0', 'sfootr', 'r_foot', 'foot_r', 'bip001 r foot']),
+      armL: findBoneByPatterns(bones, ['cc_base_l_upperarm', 'leftarm_0', 'leftarm', 'supperarml', 'l_upperarm', 'upperarm_l', 'bip001 l upperarm']),
+      armR: findBoneByPatterns(bones, ['cc_base_r_upperarm', 'rightarm_0', 'rightarm', 'supperarmr', 'r_upperarm', 'upperarm_r', 'bip001 r upperarm']),
+      foreL: findBoneByPatterns(bones, ['cc_base_l_forearm_', 'cc_base_l_forearm', 'leftforearm_0', 'leftforearm', 'slowerarml', 'l_forearm', 'forearm_l', 'bip001 l forearm']),
+      foreR: findBoneByPatterns(bones, ['cc_base_r_forearm_', 'cc_base_r_forearm', 'rightforearm_0', 'rightforearm', 'slowerarmr', 'r_forearm', 'forearm_r', 'bip001 r forearm']),
       extraHair,
       armDownZ: (info && info.armDownZ !== undefined) ? info.armDownZ : 0.62
     };
@@ -7573,11 +7604,12 @@
       ui.loadStatus.textContent = 'Carregando Veículos, Personagens e Tráfego...';
       ui.loadFill.style.width = '45%';
 
-      const [coolManScene, npcJobScene, npcDoaScene, fuseWomanScene, trafficPackScene, saveiroBrasilScene, mustangScene, lexusScene, gt300Scene, golScene, heliScene, swatGuardScene, policeSetScene, atmScene, jobScene] = await Promise.all([
+      const [coolManScene, npcJobScene, npcDoaScene, fuseWomanScene, claudeScene, trafficPackScene, saveiroBrasilScene, mustangScene, lexusScene, gt300Scene, golScene, heliScene, swatGuardScene, policeSetScene, atmScene, jobScene] = await Promise.all([
         loadGLB('models/chars/cool_man.glb'),
         loadGLB('models/chars/npc_outer_plane.glb'),
         loadGLB('models/chars/doa_npc_fighter.glb'),
         loadGLB('models/chars/fuse_woman_1.glb'),
+        loadGLB('models/chars/gta_iii_-_claude.glb'),
         loadGLB('models/vehicles/traffic_rider_npc_vehicles.glb'),
         loadGLB('models/vehicles/saveiro_brasil.glb'),
         loadGLB('models/vehicles/ford_mustang_gtd.glb'),
@@ -7616,7 +7648,17 @@
       fuseWomanBuilt.traverse((o) => { if (o.isMesh) o.castShadow = false; });
       fuseWomanBuilt.userData.isSkinnedCitizen = true;
       fuseWomanBuilt.userData.isCustomFemaleNpc = true;
-      citizenTemplates = [fuseWomanBuilt];
+      fuseWomanBuilt.userData.isCustomNpc = true;
+
+      // NPC Homem (Claude - gta_iii_-_claude.glb): frente original +X -> gira -90° para +Z, padrão Cool Man
+      claudeScene.rotation.y = -Math.PI / 2;
+      const claudeBuilt = normalizeCustomCharScene(claudeScene, 1.38);
+      claudeBuilt.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+      claudeBuilt.userData.isSkinnedCitizen = true;
+      claudeBuilt.userData.isCustomNpc = true;
+      claudeBuilt.userData.isMaleNpc = true;
+
+      citizenTemplates = [fuseWomanBuilt, claudeBuilt];
       trafficTemplates = buildTrafficTemplates(trafficPackScene);
       trafficTemplates.forEach((tt) => {
         if (tt && tt.mesh) tt.mesh.traverse((o) => { if (o.isMesh) o.castShadow = false; });
@@ -8790,6 +8832,17 @@
       const dn = jobNpcRef.pos.distanceTo(player.pos);
       if (dn < 4.5) {
         nearestProp = { type: 'job_npc', npc: jobNpcRef };
+      }
+    }
+    if (!nearestProp && !player.inCar) {
+      let bestPedDist = 3.0;
+      for (const n of npcs) {
+        if (!n || n.isJobNpc || n.dead || n.knockTimer > 0) continue;
+        const dn = n.pos.distanceTo(player.pos);
+        if (dn < bestPedDist) {
+          bestPedDist = dn;
+          nearestProp = { type: 'pedestrian', npc: n };
+        }
       }
     }
     ui.btnInteract.classList.toggle('hidden', !nearestProp);
@@ -10805,8 +10858,8 @@
 
       n.mesh.rotation.y = n.isCustomChar ? (n.yaw + Math.PI) : n.yaw;
       if (n.isCustomChar || (n.isCitizen && n.bones && n.bones.Hips)) {
-        // Pedestres e cidadãos usam a mesma física completa de esqueleto da NPC 1!
-        const speedScale = isMoving ? Math.max(0.75, Math.min(1.6, curSpeed / 1.7)) : 1.0;
+        // Pedestres e cidadãos usam a mesma física completa de esqueleto da NPC 1 / Cool Man!
+        const speedScale = isMoving ? Math.max(0.65, Math.min(1.15, curSpeed / 1.1)) : 1.0;
         animateJobNpcBones(n, dt * speedScale, isMoving);
       } else if (n.isCitizen && n.animRoot) {
         if (isMoving) {

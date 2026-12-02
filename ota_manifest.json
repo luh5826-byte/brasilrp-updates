@@ -1,24 +1,24 @@
 {
-  "otaVersion": 122,
+  "otaVersion": 123,
   "minApkCodeForOta": 44,
-  "changelog": "Correcao de ombros/claviculas na T-pose e alinhamento das palpebras da NPC fuse_woman_1",
-  "totalBytes": 37629876,
+  "changelog": "Avioes em altitude segura acima dos predios, pedestres mais calmos com interacao ao aproximar e novo NPC homem Claude (gta_iii_-_claude.glb)",
+  "totalBytes": 38003743,
   "files": {
     "index.html": {
-      "sha256": "68f8efe4f4e2f4213f2e73f8246fcc0d4e13c38fd76a6b7ddfa8431558585e93",
-      "size": 83439
+      "sha256": "afd74d8ae2de9755495a57c5645328f1607edca61100fd990b75667c936bb114",
+      "size": 83834
     },
     "js/airplanes.js": {
-      "sha256": "bb2646a46f3a466aa747619ab5a00f8e0362ae6ded470bc11e503688d77f4e75",
-      "size": 24085
+      "sha256": "21b1787af086c003d16067a0397e7d70e0107f6ddabf8035310a97b7fcbe77c9",
+      "size": 24101
     },
     "js/audio_world.js": {
       "sha256": "c636772ac50258cc9d51f6bda680c9536fc9f7e52c2c0f22249ec074c75033fc",
       "size": 33772
     },
     "js/game.js": {
-      "sha256": "96deb7d547862f33eb0306ead68ed7c5a706c4112bcec54aeac2598935541025",
-      "size": 512909
+      "sha256": "c7fee95763075aa713ac1cbb6cb4e85f584b62d9ffad38da9a88b06b3ea79296",
+      "size": 515697
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",
@@ -39,6 +39,10 @@
     "models/chars/fuse_woman_1.glb": {
       "sha256": "3351bcbc3c6674616f911d2244d2f85f31116b82c72aeec2292b2c0f5af12bd9",
       "size": 6150376
+    },
+    "models/chars/gta_iii_-_claude.glb": {
+      "sha256": "f139bbdaad99c1b4357a68fcee336036f2dd0dad2bb261a370fa13aa929028e6",
+      "size": 370668
     },
     "models/map/road_graph_3d.json": {
       "sha256": "9eb8af880d0e25dca8ba334bcd616e5cee61a01dfe391a9fc1706aaa12ecb5f3",

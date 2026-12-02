@@ -147,12 +147,12 @@
     };
   }
 
-  // Pontos panorâmicos sobre a cidade após a decolagem (subindo de Shoreside -> Staunton -> Portland -> Horizonte)
+  // Pontos panorâmicos bem altos acima de qualquer prédio da cidade (Shoreside -> Staunton -> Portland -> Horizonte)
   const DEPARTURE_WAYPOINTS = [
-    { x: -160, y: 68, z: -260 },
-    { x: 240, y: 118, z: -380 },
-    { x: 640, y: 158, z: -520 },
-    { x: 1220, y: 210, z: -680 }
+    { x: -220, y: 125, z: -260 },
+    { x: 180, y: 185, z: -360 },
+    { x: 640, y: 235, z: -500 },
+    { x: 1280, y: 280, z: -660 }
   ];
 
   function resetToApproach(p) {
@@ -161,7 +161,7 @@
     p.touchdownDone = false;
     p.gearDeploy = 0.0;
     p.targetGear = 0.0;
-    p.pos.set(RUNWAY.horizonWest, 148.0, RUNWAY.z);
+    p.pos.set(RUNWAY.horizonWest, 185.0, RUNWAY.z);
     p.prevPos.copy(p.pos);
     p.speed = V_CRUISE * 0.78;
     p.yaw = Math.PI / 2;
@@ -337,8 +337,8 @@
         const dz = wp.z - p.pos.z;
         const horizDist = Math.hypot(dx, dz);
 
-        const targetSpeed = p.routeIdx === 0 ? 68.0 : V_CRUISE;
-        p.speed += (targetSpeed - p.speed) * Math.min(1, dt * 0.65);
+        const targetSpeed = p.routeIdx === 0 ? 74.0 : V_CRUISE;
+        p.speed += (targetSpeed - p.speed) * Math.min(1, dt * 0.75);
 
         const desiredYaw = Math.atan2(dx, dz);
         const prevYaw = p.yaw;
@@ -351,8 +351,8 @@
         const targetRoll = Math.max(-0.42, Math.min(0.42, -Math.atan((p.speed * yawRate) / (GRAVITY * 1.8))));
         p.roll += (targetRoll - p.roll) * Math.min(1, dt * 2.5);
 
-        const desiredPitch = Math.max(-0.08, Math.min(0.21, Math.atan2(dy, Math.max(10, horizDist))));
-        p.pitch += (desiredPitch - p.pitch) * Math.min(1, dt * 1.8);
+        const desiredPitch = Math.max(-0.06, Math.min(0.30, Math.atan2(dy, Math.max(10, horizDist))));
+        p.pitch += (desiredPitch - p.pitch) * Math.min(1, dt * 2.4);
 
         const cosP = Math.cos(p.pitch);
         p.pos.x += Math.sin(p.yaw) * cosP * p.speed * dt;
@@ -399,13 +399,13 @@
       }
 
       case 'APPROACH_HIGH': {
-        // Vem do horizonte Oeste alinhado com o eixo Z=-322 da pista, descendo em glideslope
+        // Vem do horizonte Oeste sobre o mar aberto alinhado com Z=-322, bem acima de qualquer obstáculo
         if (p.pos.x > -1420.0) {
           p.targetGear = 1.0; // Abaixa o trem de pouso na aproximação
         }
         p.throttle = 0.52;
-        const targetX = -1150.0;
-        const targetY = 34.0;
+        const targetX = -1140.0;
+        const targetY = 55.0;
         const dx = targetX - p.pos.x;
         const dy = targetY - p.pos.y;
         const dz = RUNWAY.z - p.pos.z;
