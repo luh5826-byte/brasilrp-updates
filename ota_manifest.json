@@ -1,5 +1,5 @@
 {
-  "otaVersion": 18,
+  "otaVersion": 100,
   "minApkCodeForOta": 44,
   "changelog": "Menu graficos avancados compacto (4 botoes ciclicos por toque)",
   "totalBytes": 6911387,
