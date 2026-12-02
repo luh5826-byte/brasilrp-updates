@@ -3886,6 +3886,17 @@
       node.bindMatrixInverse.copy(srcMesh.bindMatrixInverse);
       node.frustumCulled = false;
     });
+    if (source.userData) {
+      if (source.userData.customRoot) {
+        clone.userData.customRoot = sourceLookup.get(source.userData.customRoot) || clone.children[0] || null;
+        clone.userData.customBaseY = source.userData.customBaseY || 0;
+      }
+      if (source.userData.isCustomFemaleNpc) clone.userData.isCustomFemaleNpc = true;
+      if (source.userData.isCustomNpc) clone.userData.isCustomNpc = true;
+      if (source.userData.isMaleNpc) clone.userData.isMaleNpc = true;
+      if (source.userData.isGangNpc) clone.userData.isGangNpc = true;
+      if (source.userData.isSkinnedCitizen) clone.userData.isSkinnedCitizen = true;
+    }
     return clone;
   }
 
@@ -10987,8 +10998,18 @@
       }
 
       const gy = getWalkableGround(n.pos.x, n.pos.z, n.pos.y) ?? getGroundHeight(n.pos.x, n.pos.z);
-      if (gy !== null && gy >= -30.0 && gy <= 75.0 && Math.abs(gy - n.pos.y) < 1.8) {
-        n.pos.y = gy;
+      if (gy !== null && gy >= -30.0 && gy <= 75.0) {
+        if (Math.abs(gy - n.pos.y) < 1.8) {
+          n.pos.y = gy;
+        } else if (n.pos.y > gy && (n.pos.y - gy) < 6.5) {
+          n.pos.y = Math.max(gy, n.pos.y - 9.8 * dt);
+        } else {
+          n.yaw += Math.PI * 0.75;
+          n.pos.x -= Math.sin(n.yaw) * 0.45;
+          n.pos.z -= Math.cos(n.yaw) * 0.45;
+          const safeGy = getWalkableGround(n.pos.x, n.pos.z, n.pos.y);
+          if (safeGy !== null && Math.abs(safeGy - n.pos.y) < 2.2) n.pos.y = safeGy;
+        }
       } else {
         // Evita cair em bordas de cais/pontes ou entrar em paredes
         n.yaw += Math.PI * 0.75;

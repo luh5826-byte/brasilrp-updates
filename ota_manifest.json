@@ -1,12 +1,12 @@
 {
-  "otaVersion": 128,
+  "otaVersion": 129,
   "minApkCodeForOta": 44,
-  "changelog": "Otimizacao de FPS sem perda visual: luzes da pista em InstancedMesh (59->5 draw calls), frustum culling traseiro e throttling de ossos para NPCs distantes",
-  "totalBytes": 46247346,
+  "changelog": "Correcao de altura e gravidade do NPC Claude e pedestres clonados (customRoot preservado em cloneSkinnedObject)",
+  "totalBytes": 46248794,
   "files": {
     "index.html": {
-      "sha256": "ad5a46bf3af14d7f4cf279bd2417749a69cfb0bddd87ca7559551b59436a1f9c",
-      "size": 86571
+      "sha256": "3b598fb3f1752c62e38fb7163f832829586284814b9fbee13ae01c6984983f95",
+      "size": 86937
     },
     "js/airplanes.js": {
       "sha256": "3ca87ade3b76d2f33dc053c46340773b17963312334bec178088c88b4b489aea",
@@ -17,8 +17,8 @@
       "size": 33772
     },
     "js/game.js": {
-      "sha256": "38ecdebb720148ae36278b749908a2d055c0fa85559b42a9844298594dea2939",
-      "size": 523773
+      "sha256": "150825046589c1587cf5ded7130b9e818b5c13e1ad76cc736e355fac92de19ed",
+      "size": 524855
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",
