@@ -15,6 +15,9 @@
     if (idbPromise) return idbPromise;
     idbPromise = new Promise((resolve) => {
       try {
+        if (navigator.storage && navigator.storage.persist) {
+          navigator.storage.persist().catch(() => {});
+        }
         const req = indexedDB.open(IDB_NAME, 1);
         req.onupgradeneeded = () => {
           const db = req.result;
@@ -48,11 +51,18 @@
 
   async function idbPut(key, val) {
     const db = await openDB();
-    if (!db) return;
-    try {
-      const tx = db.transaction(IDB_STORE, 'readwrite');
-      tx.objectStore(IDB_STORE).put(val, key);
-    } catch (e) {}
+    if (!db) return false;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(val, key);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+        tx.onabort = () => resolve(false);
+      } catch (e) {
+        resolve(false);
+      }
+    });
   }
 
   const state = {
@@ -895,7 +905,9 @@
   async function fetchRangeCached(relUrl, offset, length) {
     const cacheKey = relUrl + ':' + offset + ':' + length;
     const cached = await idbGet(cacheKey);
-    if (cached && cached.byteLength >= 64) return cached;
+    if (cached && cached.byteLength >= 64) {
+      return (cached instanceof ArrayBuffer) ? cached : cached.buffer.slice(cached.byteOffset, cached.byteOffset + cached.byteLength);
+    }
 
     const headers = (offset > 0 || length > 0)
       ? { Range: 'bytes=' + offset + '-' + (offset + length - 1) }
@@ -906,7 +918,7 @@
     if (res.status === 200 && length > 0 && buf.byteLength > length) {
       buf = buf.slice(offset, offset + length);
     }
-    idbPut(cacheKey, buf);
+    await idbPut(cacheKey, buf.slice(0));
     return buf;
   }
 

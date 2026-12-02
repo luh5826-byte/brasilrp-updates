@@ -1,12 +1,12 @@
 {
-  "otaVersion": 148,
+  "otaVersion": 149,
   "minApkCodeForOta": 44,
-  "changelog": "Pré-carregamento automático do mapa Los Santos em segundo plano ao abrir o lobby (entrada instantânea ao clicar em Jogar)",
-  "totalBytes": 71301694,
+  "changelog": "Cache persistente garantido no IndexedDB para Los Santos (corrige buffer detached por KTX2 Worker e solicita persistência de armazenamento)",
+  "totalBytes": 71302581,
   "files": {
     "index.html": {
-      "sha256": "d8652dee386394d400e6b27535786f7e5b3ff47def43639c61475fb8ae63a818",
-      "size": 94886
+      "sha256": "d0bfd4326f5f1d3972f63983a02e81b56888f512da49e6d952eef9abc6d0abe7",
+      "size": 95281
     },
     "js/BasisTextureLoader.js": {
       "sha256": "912c6d7b4c1bc110f6e7c4f75f47902ce5e2b662ace029566d9538bd970bb34c",
@@ -57,8 +57,8 @@
       "size": 562441
     },
     "js/map_los_santos.js": {
-      "sha256": "959c6826d10fa9eff8995b01364eedfd1adad782d5680c81c0211335d2671af1",
-      "size": 71425
+      "sha256": "79dc3e234372a66500e39585dac3b53f0994a3763885d00de8d80c6d6cfd4d51",
+      "size": 71917
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",
