@@ -646,42 +646,48 @@
     const grp = new THREE.Group();
     grp.name = 'AirportRunwayLights';
     const bulbGeo = new THREE.SphereGeometry(0.28, 6, 6);
-    const edgeMat = new THREE.MeshBasicMaterial({ color: 0xfff3c4, fog: false });
-    const amberMat = new THREE.MeshBasicMaterial({ color: 0xffb300, fog: false });
-    const greenMat = new THREE.MeshBasicMaterial({ color: 0x00e676, fog: false });
-    const redMat = new THREE.MeshBasicMaterial({ color: 0xff1744, fog: false });
-    const centerMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, fog: false });
-
     const yEdge = RUNWAY.y + 0.18;
     const zTop = RUNWAY.z - 9.0;
     const zBot = RUNWAY.z + 9.0;
 
-    // Luzes laterais ao longo de toda a pista (sempre acesas)
+    const addInstancedGroup = (colorHex, positions, scale = 1.0) => {
+      if (!positions.length) return;
+      const mat = new THREE.MeshBasicMaterial({ color: colorHex, fog: false });
+      const inst = new THREE.InstancedMesh(bulbGeo, mat, positions.length);
+      const dummy = new THREE.Object3D();
+      for (let i = 0; i < positions.length; i++) {
+        dummy.position.set(positions[i][0], positions[i][1], positions[i][2]);
+        dummy.scale.setScalar(scale);
+        dummy.updateMatrix();
+        inst.setMatrixAt(i, dummy.matrix);
+      }
+      inst.instanceMatrix.needsUpdate = true;
+      grp.add(inst);
+    };
+
+    const edgePos = [];
+    const amberPos = [];
     for (let x = -830; x <= -450; x += 22) {
-      const m = x > -530 ? amberMat : edgeMat;
-      const b1 = new THREE.Mesh(bulbGeo, m);
-      b1.position.set(x, yEdge, zTop);
-      const b2 = new THREE.Mesh(bulbGeo, m);
-      b2.position.set(x, yEdge, zBot);
-      grp.add(b1, b2);
+      const target = x > -530 ? amberPos : edgePos;
+      target.push([x, yEdge, zTop], [x, yEdge, zBot]);
     }
-
-    // Luzes de eixo central da pista
+    const centerPos = [];
     for (let x = -815; x <= -465; x += 28) {
-      const bc = new THREE.Mesh(bulbGeo, centerMat);
-      bc.scale.setScalar(0.75);
-      bc.position.set(x, RUNWAY.y + 0.08, RUNWAY.z);
-      grp.add(bc);
+      centerPos.push([x, RUNWAY.y + 0.08, RUNWAY.z]);
+    }
+    const greenPos = [];
+    const redPos = [];
+    for (let dz = -8; dz <= 8; dz += 4) {
+      greenPos.push([-834, yEdge, RUNWAY.z + dz]);
+      redPos.push([-446, yEdge, RUNWAY.z + dz]);
     }
 
-    // Cabeceira Oeste (verde - início) e Leste (vermelha - fim)
-    for (let dz = -8; dz <= 8; dz += 4) {
-      const gBulb = new THREE.Mesh(bulbGeo, greenMat);
-      gBulb.position.set(-834, yEdge, RUNWAY.z + dz);
-      const rBulb = new THREE.Mesh(bulbGeo, redMat);
-      rBulb.position.set(-446, yEdge, RUNWAY.z + dz);
-      grp.add(gBulb, rBulb);
-    }
+    // 5 InstancedMesh no lugar de 59 draw calls individuais (mesmo visual, 90% menos draw calls)
+    addInstancedGroup(0xfff3c4, edgePos, 1.0);
+    addInstancedGroup(0xffb300, amberPos, 1.0);
+    addInstancedGroup(0xe0f2fe, centerPos, 0.75);
+    addInstancedGroup(0x00e676, greenPos, 1.0);
+    addInstancedGroup(0xff1744, redPos, 1.0);
 
     _scene.add(grp);
   }

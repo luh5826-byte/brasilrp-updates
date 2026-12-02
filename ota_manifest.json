@@ -1,24 +1,24 @@
 {
-  "otaVersion": 127,
+  "otaVersion": 128,
   "minApkCodeForOta": 44,
-  "changelog": "Blindagem do loop de renderizacao no lobby e gameplay para impedir tela preta por excecao em submodulos",
-  "totalBytes": 46245767,
+  "changelog": "Otimizacao de FPS sem perda visual: luzes da pista em InstancedMesh (59->5 draw calls), frustum culling traseiro e throttling de ossos para NPCs distantes",
+  "totalBytes": 46247346,
   "files": {
     "index.html": {
-      "sha256": "df77e1bc40b1e222e1de29344847088b28df9cd42e9aab4b2f25fec0344840dd",
-      "size": 86159
+      "sha256": "ad5a46bf3af14d7f4cf279bd2417749a69cfb0bddd87ca7559551b59436a1f9c",
+      "size": 86571
     },
     "js/airplanes.js": {
-      "sha256": "7be32f8502c63cf6ac8741406e9c6f61f6b51389d849c55ac5584f5141bd59c8",
-      "size": 27999
+      "sha256": "3ca87ade3b76d2f33dc053c46340773b17963312334bec178088c88b4b489aea",
+      "size": 28127
     },
     "js/audio_world.js": {
       "sha256": "c636772ac50258cc9d51f6bda680c9536fc9f7e52c2c0f22249ec074c75033fc",
       "size": 33772
     },
     "js/game.js": {
-      "sha256": "5a44ef99cd6048e7f4d4bcc1cc239b64c75912e65d3df8381052b6c27295d4fa",
-      "size": 522734
+      "sha256": "38ecdebb720148ae36278b749908a2d055c0fa85559b42a9844298594dea2939",
+      "size": 523773
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",

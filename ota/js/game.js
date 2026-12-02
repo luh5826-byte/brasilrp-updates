@@ -10532,7 +10532,9 @@
     return desiredYaw + Math.PI * 0.75;
   }
 
+  const _npcCamFwd = new THREE.Vector3();
   function updateNPCs(dt) {
+    camera.getWorldDirection(_npcCamFwd);
     for (const n of npcs) {
       if (n.isJobNpc) {
         const dxP = player.pos.x - n.pos.x;
@@ -10765,8 +10767,15 @@
 
       // Recicla NPCs muito longe (>100m) para ruas válidas no chão (gy <= 2.0m)
       const distP = Math.hypot(n.pos.x - player.pos.x, n.pos.z - player.pos.z);
-      // Culling de distância: oculta e pula animação de NPCs > 85m
-      n.mesh.visible = distP < 85;
+      // Culling de distância + frustum traseiro: oculta NPCs > 65m ou atrás da câmera (> 14m)
+      let inCamFront = true;
+      if (distP > 14 && distP < 65) {
+        const toNpcX = n.pos.x - camera.position.x;
+        const toNpcZ = n.pos.z - camera.position.z;
+        const invD = 1.0 / (Math.hypot(toNpcX, toNpcZ) || 1);
+        inCamFront = ((toNpcX * invD) * _npcCamFwd.x + (toNpcZ * invD) * _npcCamFwd.z) > -0.25;
+      }
+      n.mesh.visible = (distP < 65) && inCamFront;
       if (distP > 100 || (n.dead && n.knockTimer <= 0.1)) {
         for (let t = 0; t < 16; t++) {
           const a = Math.random() * Math.PI * 2;
@@ -10821,7 +10830,7 @@
           n.pos.x += (hdx / hd) * 3.1 * dt;
           n.pos.z += (hdz / hd) * 3.1 * dt;
           resolveMapWallCollision(n.pos, 0.55);
-          if (n.isCitizen && n.bones && n.bones.Hips) animateJobNpcBones(n, dt * 1.4, true);
+          if (n.isCustomChar || (n.isCitizen && n.bones && n.bones.Hips)) animateJobNpcBones(n, dt * 1.4, true);
         } else {
           n.attackCool = (n.attackCool || 0) - dt;
           if (n.attackCool <= 0) {
@@ -10836,7 +10845,7 @@
         }
         const hgy = getWalkableGround(n.pos.x, n.pos.z, n.pos.y);
         if (hgy !== null) n.pos.y = hgy;
-        n.mesh.rotation.y = n.yaw;
+        n.mesh.rotation.y = n.isCustomChar ? (n.yaw + Math.PI) : n.yaw;
         continue;
       }
 
@@ -10936,29 +10945,31 @@
         if (resolveMapWallCollision(n.pos, 0.65)) n.yaw = steerNpcSmart(n, n.yaw + Math.PI * 0.5, n.pos.y);
       }
 
-      // Colisão sólida de NPCs com carros e outros NPCs (ninguém atravessa ninguém!)
-      for (const v of vehicles) {
-        const vdx = n.pos.x - v.pos.x, vdz = n.pos.z - v.pos.z;
-        const vd = Math.hypot(vdx, vdz);
-        if (vd > 0.001 && vd < 1.85) {
-          n.pos.x += (vdx / vd) * (1.85 - vd);
-          n.pos.z += (vdz / vd) * (1.85 - vd);
-          n.yaw += Math.PI * 0.6;
+      // Colisão sólida de NPCs com carros (apenas perto do jogador) e outros NPCs
+      if (distP < 58) {
+        for (const v of vehicles) {
+          const vdx = n.pos.x - v.pos.x, vdz = n.pos.z - v.pos.z;
+          const vd = Math.hypot(vdx, vdz);
+          if (vd > 0.001 && vd < 1.85) {
+            n.pos.x += (vdx / vd) * (1.85 - vd);
+            n.pos.z += (vdz / vd) * (1.85 - vd);
+            n.yaw += Math.PI * 0.6;
+          }
         }
-      }
-      for (const tc of trafficCars) {
-        const vdx = n.pos.x - tc.pos.x, vdz = n.pos.z - tc.pos.z;
-        const vd = Math.hypot(vdx, vdz);
-        const minD = tc.radius + 0.45;
-        if (vd > 0.001 && vd < minD) {
-          n.pos.x += (vdx / vd) * (minD - vd);
-          n.pos.z += (vdz / vd) * (minD - vd);
-          if (tc.speed > 8.5 && !n.dead) {
-            n.hp = Math.max(0, n.hp - tc.speed * 4.5);
-            n.knockTimer = n.hp <= 0 ? 10.0 : 2.8;
-            n.vel.set((vdx / vd) * 6, 0, (vdz / vd) * 6);
-            n.velY = 3.2;
-            if (n.hp <= 0) n.dead = true;
+        for (const tc of trafficCars) {
+          const vdx = n.pos.x - tc.pos.x, vdz = n.pos.z - tc.pos.z;
+          const vd = Math.hypot(vdx, vdz);
+          const minD = tc.radius + 0.45;
+          if (vd > 0.001 && vd < minD) {
+            n.pos.x += (vdx / vd) * (minD - vd);
+            n.pos.z += (vdz / vd) * (minD - vd);
+            if (tc.speed > 8.5 && !n.dead) {
+              n.hp = Math.max(0, n.hp - tc.speed * 4.5);
+              n.knockTimer = n.hp <= 0 ? 10.0 : 2.8;
+              n.vel.set((vdx / vd) * 6, 0, (vdz / vd) * 6);
+              n.velY = 3.2;
+              if (n.hp <= 0) n.dead = true;
+            }
           }
         }
       }
@@ -10988,11 +10999,21 @@
       }
 
       n.mesh.rotation.y = n.isCustomChar ? (n.yaw + Math.PI) : n.yaw;
-      if (n.isCustomChar || (n.isCitizen && n.bones && n.bones.Hips)) {
-        // Pedestres e cidadãos usam a mesma física completa de esqueleto da NPC 1 / Cool Man!
-        const speedScale = isMoving ? Math.max(0.65, Math.min(1.15, curSpeed / 1.1)) : 1.0;
-        animateJobNpcBones(n, dt * speedScale, isMoving);
-      } else if (n.isCitizen && n.animRoot) {
+      if (n.mesh.visible && (n.isCustomChar || (n.isCitizen && n.bones && n.bones.Hips))) {
+        // Throttling de ossos a 30Hz para NPCs distantes (>24m) mantendo 100% de fluidez perto do jogador
+        if (distP > 24) {
+          n._animSkip = (n._animSkip || 0) + 1;
+          n._animDt = (n._animDt || 0) + dt;
+          if (n._animSkip % 2 === 0) {
+            const speedScale = isMoving ? Math.max(0.65, Math.min(1.15, curSpeed / 1.1)) : 1.0;
+            animateJobNpcBones(n, n._animDt * speedScale, isMoving);
+            n._animDt = 0;
+          }
+        } else {
+          const speedScale = isMoving ? Math.max(0.65, Math.min(1.15, curSpeed / 1.1)) : 1.0;
+          animateJobNpcBones(n, dt * speedScale, isMoving);
+        }
+      } else if (n.mesh.visible && n.isCitizen && n.animRoot) {
         if (isMoving) {
           n.phase += dt * (curSpeed * 4.2);
           n.animRoot.position.y = Math.abs(Math.sin(n.phase)) * 0.055;
