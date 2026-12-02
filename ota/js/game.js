@@ -9237,7 +9237,7 @@
     if (curHorizSpeed > 0.02) {
       player.pos.x += player.velX * dt;
       player.pos.z += player.velZ * dt;
-      resolveMapWallCollision(player.pos, 0.65);
+      resolveMapWallCollision(player.pos, activeMapMode === 'ls' ? 0.34 : 0.65);
     }
 
     const targetLean = Math.max(-0.18, Math.min(0.18, yawDiffForLean * Math.min(1, curHorizSpeed / 8.0) * 0.25));
@@ -12795,13 +12795,30 @@
       input.camYaw += diff * (1.0 - Math.exp(-followRate * dt));
     }
 
-    const cx = target.x + Math.sin(input.camYaw) * Math.cos(input.camPitch) * dist;
+    let cx = target.x + Math.sin(input.camYaw) * Math.cos(input.camPitch) * dist;
     let cy = target.y + height + Math.sin(input.camPitch) * dist;
-    const cz = target.z + Math.cos(input.camYaw) * Math.cos(input.camPitch) * dist;
+    let cz = target.z + Math.cos(input.camYaw) * Math.cos(input.camPitch) * dist;
     if (player.inCar && cy < target.y + 0.26) cy = target.y + 0.26;
 
+    if (activeMapMode === 'ls' && window.BrasilLosSantos && !isHeliCam) {
+      if (!player.inCar && window.BrasilLosSantos.getCeilingHeight) {
+        const ceilY = window.BrasilLosSantos.getCeilingHeight(target.x, target.z, target.y);
+        if (ceilY !== null && cy > ceilY - 0.32) cy = ceilY - 0.32;
+      }
+      if (window.BrasilLosSantos.raycastWallDist) {
+        const frac = window.BrasilLosSantos.raycastWallDist(target.x, target.z, cx, cz, target.y);
+        if (frac < 0.99) {
+          cx = target.x + (cx - target.x) * frac;
+          cz = target.z + (cz - target.z) * frac;
+          if (!player.inCar) {
+            cy = target.y + (height - (1 - frac) * 0.22) + Math.sin(input.camPitch) * (dist * frac);
+          }
+        }
+      }
+    }
+
     if (!player.inCar) {
-      const camGy = getWalkableGround(cx, cz, target.y, 2.5);
+      const camGy = getWalkableGround(cx, cz, target.y, 1.35);
       if (camGy !== null && cy < camGy + 0.35) cy = camGy + 0.35;
     }
     // Posicionamento direto sem lerp defasado em X/Z = 100% fluido e ZERO trepidação em qualquer velocidade!

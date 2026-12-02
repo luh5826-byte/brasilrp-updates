@@ -460,13 +460,13 @@
     return { grp, meshes, matsTex };
   }
 
-  // --- Grid Local Multi-Camada O(1) ancorado no jogador (160m x 160m, passo 1.25m, ZERO thrashing) ---
+  // --- Grid Local Multi-Camada O(1) ancorado no jogador (160m x 160m, passo 1.25m, sub-precisão 0.625m para portas) ---
   const GRID_N = 128;
   const GRID_STEP = 1.25;
   const INV_GRID_STEP = 1.0 / GRID_STEP;
   const GRID_HALF = (GRID_N * GRID_STEP) * 0.5;
   const EMPTY_H = -9999.0;
-  const MAX_LAYERS = 4;
+  const MAX_LAYERS = 6;
   const MAX_WALLS = 4;
   const localGrid = {
     cx: 1e9,
@@ -479,7 +479,8 @@
     layerCounts: new Uint8Array(GRID_N * GRID_N),
     wallMin: new Float32Array(GRID_N * GRID_N * MAX_WALLS),
     wallMax: new Float32Array(GRID_N * GRID_N * MAX_WALLS),
-    wallCounts: new Uint8Array(GRID_N * GRID_N)
+    wallCounts: new Uint8Array(GRID_N * GRID_N),
+    subWallMask: new Uint8Array(GRID_N * GRID_N)
   };
   localGrid.layers.fill(EMPTY_H);
 
@@ -521,7 +522,7 @@
     const base = cellIdx * MAX_LAYERS;
     for (let i = 0; i < cnt; i++) {
       const existing = localGrid.layers[base + i];
-      if (Math.abs(hy - existing) < 1.85) {
+      if (Math.abs(hy - existing) < 0.85) {
         if (hy > existing) localGrid.layers[base + i] = hy;
         return;
       }
@@ -541,8 +542,9 @@
     }
   }
 
-  function addWallSample(cellIdx, wMin, wMax) {
+  function addWallSample(cellIdx, wMin, wMax, subBit = 15) {
     if (wMax - wMin < 0.65) return;
+    localGrid.subWallMask[cellIdx] |= subBit;
     const cnt = localGrid.wallCounts[cellIdx];
     const base = cellIdx * MAX_WALLS;
     for (let i = 0; i < cnt; i++) {
@@ -565,20 +567,20 @@
     const dx = x1 - x0;
     const dz = z1 - z0;
     const len = Math.hypot(dx, dz);
-    const steps = Math.max(1, Math.min(48, Math.ceil(len / (GRID_STEP * 0.6))));
-    let lastCell = -1;
+    const steps = Math.max(1, Math.min(64, Math.ceil(len / (GRID_STEP * 0.35))));
     for (let s = 0; s <= steps; s++) {
       const t = s / steps;
       const px = x0 + dx * t;
       const pz = z0 + dz * t;
-      const ix = Math.floor((px - minX) * INV_GRID_STEP);
-      const iz = Math.floor((pz - minZ) * INV_GRID_STEP);
+      const fx = (px - minX) * INV_GRID_STEP;
+      const fz = (pz - minZ) * INV_GRID_STEP;
+      const ix = Math.floor(fx);
+      const iz = Math.floor(fz);
       if (ix < 0 || ix >= GRID_N || iz < 0 || iz >= GRID_N) continue;
-      const cellIdx = iz * GRID_N + ix;
-      if (cellIdx !== lastCell) {
-        addWallSample(cellIdx, wMin, wMax);
-        lastCell = cellIdx;
-      }
+      const sx = (fx - ix) >= 0.5 ? 1 : 0;
+      const sz = (fz - iz) >= 0.5 ? 1 : 0;
+      const subBit = 1 << (sz * 2 + sx);
+      addWallSample(iz * GRID_N + ix, wMin, wMax, subBit);
     }
   }
 
@@ -649,6 +651,7 @@
     localGrid.tileVersion = state.tileVersion;
     localGrid.layerCounts.fill(0);
     localGrid.wallCounts.fill(0);
+    localGrid.subWallMask.fill(0);
 
     const hdEntries = [];
     const fallbackEntries = [];
@@ -1313,13 +1316,64 @@
     return sampleGrid(x, z, refY, refY !== null ? 2.5 : null);
   }
 
-  function getWalkableGround(x, z, curY, maxStep = 1.25) {
-    const h = sampleGrid(x, z, curY, maxStep + 1.5);
+  function getWalkableGround(x, z, curY, maxStep = 1.15) {
+    const h = sampleGrid(x, z, curY, maxStep);
     if (h === null) return Number.isFinite(curY) ? curY : DEFAULT_SPAWN.y;
-    if (Number.isFinite(curY) && h - curY > maxStep + 1.5) {
+    if (Number.isFinite(curY) && h - curY > maxStep) {
       return curY;
     }
     return h;
+  }
+
+  function getCeilingHeight(x, z, curY) {
+    if (!Number.isFinite(curY)) return null;
+    ensureLocalGrid(x, z);
+    const ix = Math.floor((x - localGrid.minX) * INV_GRID_STEP);
+    const iz = Math.floor((z - localGrid.minZ) * INV_GRID_STEP);
+    if (ix < 0 || iz < 0 || ix >= GRID_N || iz >= GRID_N) return null;
+    const cellIdx = iz * GRID_N + ix;
+    const cnt = localGrid.layerCounts[cellIdx];
+    if (cnt < 2) return null;
+    const base = cellIdx * MAX_LAYERS;
+    let ceil = null;
+    for (let i = 0; i < cnt; i++) {
+      const h = localGrid.layers[base + i];
+      if (h > curY + 1.65 && h < curY + 6.5) {
+        if (ceil === null || h < ceil) ceil = h;
+      }
+    }
+    return ceil;
+  }
+
+  function raycastWallDist(x0, z0, x1, z1, y) {
+    ensureLocalGrid(x0, z0);
+    const dx = x1 - x0;
+    const dz = z1 - z0;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 0.25) return 1.0;
+    const steps = Math.min(24, Math.ceil(dist / 0.35));
+    const yLow = y + 0.55;
+    const yHigh = y + 1.75;
+    const halfSub = GRID_STEP * 0.5;
+    for (let s = 1; s <= steps; s++) {
+      const t = s / steps;
+      const px = x0 + dx * t;
+      const pz = z0 + dz * t;
+      const fx = (px - localGrid.minX) * INV_GRID_STEP;
+      const fz = (pz - localGrid.minZ) * INV_GRID_STEP;
+      const ix = Math.floor(fx);
+      const iz = Math.floor(fz);
+      if (ix < 0 || iz < 0 || ix >= GRID_N || iz >= GRID_N) continue;
+      const cellIdx = iz * GRID_N + ix;
+      if (!hasWallAtCell(cellIdx, yLow, yHigh)) continue;
+      const mask = localGrid.subWallMask[cellIdx];
+      const sx = (fx - ix) >= 0.5 ? 1 : 0;
+      const sz = (fz - iz) >= 0.5 ? 1 : 0;
+      if (mask & (1 << (sz * 2 + sx))) {
+        return Math.max(0.15, (s - 0.8) / steps);
+      }
+    }
+    return 1.0;
   }
 
   function hasWallAtCell(cellIdx, yLow, yHigh) {
@@ -1346,37 +1400,47 @@
     const yHigh = pos.y + 1.95;
 
     let hitWall = false;
+    const halfSub = GRID_STEP * 0.5;
     for (let iz = minIz; iz <= maxIz; iz++) {
       if (iz < 0 || iz >= GRID_N) continue;
       const row = iz * GRID_N;
-      const cMinZ = localGrid.minZ + iz * GRID_STEP;
-      const cMaxZ = cMinZ + GRID_STEP;
+      const cellZ = localGrid.minZ + iz * GRID_STEP;
       for (let ix = minIx; ix <= maxIx; ix++) {
         if (ix < 0 || ix >= GRID_N) continue;
-        if (!hasWallAtCell(row + ix, yLow, yHigh)) continue;
+        const cellIdx = row + ix;
+        if (!hasWallAtCell(cellIdx, yLow, yHigh)) continue;
+        const mask = localGrid.subWallMask[cellIdx] || 15;
+        const cellX = localGrid.minX + ix * GRID_STEP;
 
-        const cMinX = localGrid.minX + ix * GRID_STEP;
-        const cMaxX = cMinX + GRID_STEP;
-        const closestX = Math.max(cMinX, Math.min(pos.x, cMaxX));
-        const closestZ = Math.max(cMinZ, Math.min(pos.z, cMaxZ));
-        const dx = pos.x - closestX;
-        const dz = pos.z - closestZ;
-        const distSq = dx * dx + dz * dz;
-        if (distSq < radius * radius) {
-          const dist = Math.sqrt(distSq);
-          const nx = dist > 0.0001 ? dx / dist : 1;
-          const nz = dist > 0.0001 ? dz / dist : 0;
-          const pen = radius - dist;
-          pos.x += nx * pen;
-          pos.z += nz * pen;
-          if (vel) {
-            const vn = vel.x * nx + vel.z * nz;
-            if (vn < 0) {
-              vel.x -= vn * nx;
-              vel.z -= vn * nz;
+        for (let sz = 0; sz < 2; sz++) {
+          const cMinZ = cellZ + sz * halfSub;
+          const cMaxZ = cMinZ + halfSub;
+          for (let sx = 0; sx < 2; sx++) {
+            if (!(mask & (1 << (sz * 2 + sx)))) continue;
+            const cMinX = cellX + sx * halfSub;
+            const cMaxX = cMinX + halfSub;
+            const closestX = Math.max(cMinX, Math.min(pos.x, cMaxX));
+            const closestZ = Math.max(cMinZ, Math.min(pos.z, cMaxZ));
+            const dx = pos.x - closestX;
+            const dz = pos.z - closestZ;
+            const distSq = dx * dx + dz * dz;
+            if (distSq < radius * radius) {
+              const dist = Math.sqrt(distSq);
+              const nx = dist > 0.0001 ? dx / dist : 1;
+              const nz = dist > 0.0001 ? dz / dist : 0;
+              const pen = radius - dist;
+              pos.x += nx * pen;
+              pos.z += nz * pen;
+              if (vel) {
+                const vn = vel.x * nx + vel.z * nz;
+                if (vn < 0) {
+                  vel.x -= vn * nx;
+                  vel.z -= vn * nz;
+                }
+              }
+              hitWall = true;
             }
           }
-          hitWall = true;
         }
       }
     }
@@ -1727,6 +1791,8 @@
     updateStreaming,
     getGroundHeight,
     getWalkableGround,
+    getCeilingHeight,
+    raycastWallDist,
     resolveMapWallCollision,
     isClearDriveable,
     findDriveablePointNear,
