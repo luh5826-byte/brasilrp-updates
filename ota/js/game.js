@@ -667,19 +667,22 @@
     try {
       currentGfxQuality = gfxQualities[q] ? q : 'medium';
       const cfg = gfxQualities[currentGfxQuality];
-      const shadowsChanged = (renderer.shadowMap.enabled !== cfg.shadows);
+      const useShadows = (typeof save.shadowMode === 'number') ? (save.shadowMode > 0) : cfg.shadows;
+      const maxTex = (renderer.capabilities && renderer.capabilities.maxTextureSize) ? renderer.capabilities.maxTextureSize : 4096;
+      const targetShadowSize = (typeof save.shadowMode === 'number' && save.shadowMode > 0) ? Math.min(maxTex, save.shadowMode) : cfg.shadowSize;
+      const shadowsChanged = (renderer.shadowMap.enabled !== useShadows);
       renderer.setPixelRatio(cfg.dpr);
       renderer.setSize(window.innerWidth, window.innerHeight, false);
-      renderer.shadowMap.enabled = cfg.shadows;
-      sunLight.castShadow = cfg.shadows;
-      if (cfg.shadows && sunLight.shadow.mapSize.width !== cfg.shadowSize) {
-        sunLight.shadow.mapSize.set(cfg.shadowSize, cfg.shadowSize);
+      renderer.shadowMap.enabled = useShadows;
+      sunLight.castShadow = useShadows;
+      if (useShadows && sunLight.shadow.mapSize.width !== targetShadowSize) {
+        sunLight.shadow.mapSize.set(targetShadowSize, targetShadowSize);
         if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
       }
       if (typeof loadedChunks !== 'undefined') {
         loadedChunks.forEach((entry) => {
           if (entry && entry.group) {
-            entry.group.traverse((o) => { if (o.isMesh) o.receiveShadow = cfg.shadows; });
+            entry.group.traverse((o) => { if (o.isMesh) o.receiveShadow = useShadows; });
           }
         });
       }
@@ -4880,16 +4883,32 @@
   function applyShadowSettings() {
     const sMode = (typeof save.shadowMode === 'number') ? save.shadowMode : (gfxQualities[currentGfxQuality].shadows ? gfxQualities[currentGfxQuality].shadowSize : 0);
     const enabled = sMode > 0;
-    const maxTex = (renderer.capabilities && renderer.capabilities.maxTextureSize) ? renderer.capabilities.maxTextureSize : 2048;
-    const rawSize = sMode >= 4096 ? 4096 : sMode >= 2048 ? 2048 : sMode >= 1024 ? 1024 : 512;
+    const maxTex = (renderer.capabilities && renderer.capabilities.maxTextureSize) ? renderer.capabilities.maxTextureSize : 4096;
+    const rawSize = sMode >= 8192 ? 8192 : sMode >= 4096 ? 4096 : sMode >= 2048 ? 2048 : sMode >= 1024 ? 1024 : 512;
     const size = Math.min(maxTex, rawSize);
+    const changed = (renderer.shadowMap.enabled !== enabled);
     renderer.shadowMap.enabled = enabled;
     sunLight.castShadow = enabled;
     if (enabled && sunLight.shadow.mapSize.width !== size) {
       sunLight.shadow.mapSize.set(size, size);
       if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
     }
+    if (typeof loadedChunks !== 'undefined') {
+      loadedChunks.forEach((entry) => {
+        if (entry && entry.group) {
+          entry.group.traverse((o) => { if (o.isMesh) o.receiveShadow = enabled; });
+        }
+      });
+    }
+    if (changed && scene) {
+      scene.traverse((o) => {
+        if (!o.isMesh || !o.material) return;
+        if (Array.isArray(o.material)) o.material.forEach((m) => { if (m) m.needsUpdate = true; });
+        else o.material.needsUpdate = true;
+      });
+    }
     renderer.shadowMap.needsUpdate = true;
+    return size;
   }
 
   function applyAnisoSettings(val) {
@@ -4940,8 +4959,8 @@
       setActivePill('#shadow-pills', btn);
       save.shadowMode = parseInt(btn.dataset.shadow, 10) || 0;
       persistSave();
-      applyShadowSettings();
-      showToast(save.shadowMode > 0 ? `🌤️ Sombras ${save.shadowMode}px` : '🚫 Sombras desligadas');
+      const applied = applyShadowSettings();
+      showToast(save.shadowMode > 0 ? `🌤️ Sombras ${applied}px aplicadas em todo o jogo!` : '🚫 Sombras desligadas');
     };
   });
   document.querySelectorAll('#shadow-rate-pills .pill-btn').forEach((btn) => {
@@ -5078,6 +5097,7 @@
     const anVal = (typeof save.anisotropy === 'number') ? save.anisotropy : (isTvOrLowRam ? 1 : 8);
     const anBtn = document.querySelector(`#aniso-pills .pill-btn[data-aniso="${anVal}"]`);
     if (anBtn) setActivePill('#aniso-pills', anBtn);
+    if (typeof save.anisotropy === 'number') applyAnisoSettings(anVal);
 
     const shVal = (typeof save.shadowMode === 'number') ? save.shadowMode : (isTvOrLowRam ? 0 : 1024);
     const shBtn = document.querySelector(`#shadow-pills .pill-btn[data-shadow="${shVal}"]`);

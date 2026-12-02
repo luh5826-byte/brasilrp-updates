@@ -1,16 +1,16 @@
 {
-  "otaVersion": 15,
+  "otaVersion": 16,
   "minApkCodeForOta": 44,
-  "changelog": "Sombras 2048px e 4096px no Ultra e no menu de configuracoes",
-  "totalBytes": 6909449,
+  "changelog": "Sombras ate 8192px e aplicacao global das configuracoes graficas em todo o jogo",
+  "totalBytes": 6910602,
   "files": {
     "index.html": {
-      "sha256": "e187279077434be67f79ca56883d5773aaf561155351ca40aafb719f8e4f020e",
-      "size": 68851
+      "sha256": "c26d59815be431c7a433989029a57f843957b28e54bd76b541e256a05c3dd0ed",
+      "size": 68917
     },
     "js/game.js": {
-      "sha256": "25449e1527157f340c4d49f44499e254f35c467215b75eca19e8ced67d57d5c4",
-      "size": 486753
+      "sha256": "9a64dc1ff4f7962a883dd1f98fd0d6f2533e9cce0310e8f13dbcdc09787f39f2",
+      "size": 487840
     },
     "js/missions.js": {
       "sha256": "55a51bb8bbdcb12576f8c6a93ea7e0556792de5090f11e6ae067621411b3d22f",
