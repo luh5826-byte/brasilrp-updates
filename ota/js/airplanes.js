@@ -147,7 +147,7 @@
     };
   }
 
-  // Pontos panorâmicos bem altos acima de qualquer prédio da cidade (Shoreside -> Staunton -> Portland -> Horizonte)
+  // Pontos panorâmicos bem altos acima de qualquer prédio da cidade (Ida: Oeste -> Leste)
   const DEPARTURE_WAYPOINTS = [
     { x: -220, y: 125, z: -260 },
     { x: 180, y: 185, z: -360 },
@@ -155,19 +155,29 @@
     { x: 1280, y: 280, z: -660 }
   ];
 
+  // Pontos panorâmicos de retorno pelo céu da cidade (Volta: Leste -> Oeste em corredor paralelo Sul -> Curva pro mar -> Pista)
+  const RETURN_WAYPOINTS = [
+    { x: 680, y: 230, z: 60 },
+    { x: 120, y: 185, z: 20 },
+    { x: -420, y: 140, z: -40 },
+    { x: -1180, y: 95, z: -180 },
+    { x: -1360, y: 68, z: -322 }
+  ];
+
   function resetToApproach(p) {
-    p.state = 'APPROACH_HIGH';
+    p.state = 'RETURN_CITY';
     p.stateTime = 0;
+    p.routeIdx = 0;
     p.touchdownDone = false;
     p.gearDeploy = 0.0;
     p.targetGear = 0.0;
-    p.pos.set(RUNWAY.horizonWest, 185.0, RUNWAY.z);
+    p.pos.set(1260.0, 260.0, 90.0);
     p.prevPos.copy(p.pos);
-    p.speed = V_CRUISE * 0.78;
-    p.yaw = Math.PI / 2;
-    p.pitch = -0.06;
+    p.speed = V_CRUISE;
+    p.yaw = -Math.PI / 2; // Rumo Oeste (-X) cruzando a cidade de volta!
+    p.pitch = -0.04;
     p.roll = 0;
-    p.throttle = 0.55;
+    p.throttle = 0.72;
     p.group.visible = true;
   }
 
@@ -389,11 +399,54 @@
       }
 
       case 'OFFSCREEN_CRUISE': {
-        // Aguarda intervalo sincronizado para retornar do horizonte Oeste sem encontrar o outro avião
+        // Aguarda intervalo sincronizado para retornar do horizonte Leste cruzando a cidade de volta
         p.throttle = 0.0;
-        const canEnterApproach = p.stateTime > 5.0 && (!other || (other.state !== 'APPROACH_HIGH' && other.state !== 'APPROACH_FINAL'));
+        const canEnterApproach = p.stateTime > 3.5 && (!other || (other.state !== 'RETURN_CITY' && other.state !== 'APPROACH_HIGH' && other.state !== 'APPROACH_FINAL'));
         if (canEnterApproach) {
           resetToApproach(p);
+        }
+        break;
+      }
+
+      case 'RETURN_CITY': {
+        // Sobrevoa a cidade de volta (Leste -> Oeste) em corredor paralelo alto até alinhar na curva sobre o mar
+        p.throttle = 0.74;
+        const wp = RETURN_WAYPOINTS[p.routeIdx] || RETURN_WAYPOINTS[RETURN_WAYPOINTS.length - 1];
+        const dx = wp.x - p.pos.x;
+        const dy = wp.y - p.pos.y;
+        const dz = wp.z - p.pos.z;
+        const horizDist = Math.hypot(dx, dz);
+
+        if (p.pos.x < -900) p.targetGear = 1.0; // Começa a baixar o trem de pouso na curva sobre o mar
+
+        const targetSpeed = p.routeIdx >= 3 ? 60.0 : V_CRUISE;
+        p.speed += (targetSpeed - p.speed) * Math.min(1, dt * 0.75);
+
+        const desiredYaw = Math.atan2(dx, dz);
+        const prevYaw = p.yaw;
+        p.yaw = lerpAngle(p.yaw, desiredYaw, dt * 0.9);
+
+        let yawRate = (p.yaw - prevYaw) / Math.max(0.001, dt);
+        while (yawRate > Math.PI) yawRate -= Math.PI * 2;
+        while (yawRate < -Math.PI) yawRate += Math.PI * 2;
+        const targetRoll = Math.max(-0.42, Math.min(0.42, -Math.atan((p.speed * yawRate) / (GRAVITY * 1.8))));
+        p.roll += (targetRoll - p.roll) * Math.min(1, dt * 2.5);
+
+        const desiredPitch = Math.max(-0.16, Math.min(0.05, Math.atan2(dy, Math.max(15, horizDist))));
+        p.pitch += (desiredPitch - p.pitch) * Math.min(1, dt * 2.0);
+
+        const cosP = Math.cos(p.pitch);
+        p.pos.x += Math.sin(p.yaw) * cosP * p.speed * dt;
+        p.pos.z += Math.cos(p.yaw) * cosP * p.speed * dt;
+        p.pos.y += Math.sin(p.pitch) * p.speed * dt;
+
+        if (horizDist < 58) {
+          if (p.routeIdx < RETURN_WAYPOINTS.length - 1) {
+            p.routeIdx++;
+          } else {
+            p.state = 'APPROACH_HIGH';
+            p.stateTime = 0;
+          }
         }
         break;
       }
@@ -613,10 +666,10 @@
       }
       if (golGltf) {
         const gol = setupPlaneModel(golGltf, 'GOL', 'GOL Linhas Aéreas');
-        // GOL já inicia em voo vindo do horizonte Oeste em aproximação sincronizada!
+        // GOL já inicia em voo voltando do horizonte Leste sobre a cidade!
         resetToApproach(gol);
-        gol.pos.x = -1480.0;
-        gol.pos.y = 128.0;
+        gol.pos.set(620.0, 225.0, 55.0);
+        gol.routeIdx = 1;
         planes.push(gol);
       }
       _initialized = true;

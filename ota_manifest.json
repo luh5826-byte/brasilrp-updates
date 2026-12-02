@@ -1,16 +1,16 @@
 {
-  "otaVersion": 124,
+  "otaVersion": 125,
   "minApkCodeForOta": 44,
-  "changelog": "Gangues estilo GTA SA (gta_sa_npc_1.glb) andando em bonde e revidando em grupo, e 3 novos protagonistas jogaveis do GTA 5 (obj_gta_5_protagonist.glb)",
-  "totalBytes": 46239514,
+  "changelog": "Rota de retorno visivel dos avioes TAM e GOL sobrevoando o ceu da cidade de volta para o aeroporto",
+  "totalBytes": 46242022,
   "files": {
     "index.html": {
-      "sha256": "c90e8536ebd891322da330e0991d0c60cb3ee39027f574fd135cb797f44f4db4",
-      "size": 85072
+      "sha256": "a3fdb41d6b21cbb33ec254f9cc0e5a679dee60ab8a4358e57f2ff637a9841608",
+      "size": 85425
     },
     "js/airplanes.js": {
-      "sha256": "21b1787af086c003d16067a0397e7d70e0107f6ddabf8035310a97b7fcbe77c9",
-      "size": 24101
+      "sha256": "ea0a94327bc41867099608b7230d85ba674a4c8d1046ca049066d906bff84a77",
+      "size": 26256
     },
     "js/audio_world.js": {
       "sha256": "c636772ac50258cc9d51f6bda680c9536fc9f7e52c2c0f22249ec074c75033fc",
