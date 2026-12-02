@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Compatibilidade Android TV Philco (minSdk 21, assinatura v1+v2+v3, microfone e OpenGL opcionais)",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.44/BrasilRP_GTA6.apk",
-  "otaVersion": 116,
+  "otaVersion": 117,
   "minApkCodeForOta": 44,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/4b6892574ce1cc24708ed7ea090b7bd095b2f933/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/4b6892574ce1cc24708ed7ea090b7bd095b2f933/ota_manifest.json",
-  "otaChangelog": "Grafo 3D de todas as ruas do mapa (79 chunks, 26.674 nos 3D) para rotas exatas sob pontes e tuneis"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/a73336c98da74bc9d73c562a2a64f48861e51643/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/a73336c98da74bc9d73c562a2a64f48861e51643/ota_manifest.json",
+  "otaChangelog": "Dirigibilidade aprimorada em alta velocidade: maior resposta de esterco, menor subesterco e grip lateral reforcado para curvas fechadas"
 }
