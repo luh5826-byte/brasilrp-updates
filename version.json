@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Compatibilidade Android TV Philco (minSdk 21, assinatura v1+v2+v3, microfone e OpenGL opcionais)",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.44/BrasilRP_GTA6.apk",
-  "otaVersion": 156,
+  "otaVersion": 157,
   "minApkCodeForOta": 44,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/56f56eed56237559a92fe5812b924dd53081045c/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/56f56eed56237559a92fe5812b924dd53081045c/ota_manifest.json",
-  "otaChangelog": "Los Santos: marcadores 3D de teleporte (Entrada ciano / Saída dourado) para entrar direto nos interiores de casas, delegacia, hospital, oficina, boate e lojas"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/4a7d0614fa6165fa4ba5ccdcd6c31409de90e7f7/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/4a7d0614fa6165fa4ba5ccdcd6c31409de90e7f7/ota_manifest.json",
+  "otaChangelog": "Los Santos: mapa 2048x2880 em 2 passadas + renderização vetorial ao vivo em zoom alto (nitidez total até 90x sem triângulos faltando)"
 }
