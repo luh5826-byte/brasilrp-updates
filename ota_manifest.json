@@ -1,16 +1,16 @@
 {
-  "otaVersion": 110,
+  "otaVersion": 111,
   "minApkCodeForOta": 44,
-  "changelog": "Fix NPC desaparecendo ao remover roupa (filtrar apenas por material.name, nao pelo prefixo LaceArms do node)",
-  "totalBytes": 17808026,
+  "changelog": "Sistema de afinidade progressiva para programa do Job + ponto movido para a periferia (somente as de carro circulam)",
+  "totalBytes": 17811852,
   "files": {
     "index.html": {
-      "sha256": "c97a0fa61663ec291170fa9a8ce9a39c9e4364dd93561dd5e95ec2b05779ea8c",
-      "size": 78309
+      "sha256": "0a5d22426ef14da8e7ba2b3da2c45832643f39d303b006d83bce4488206d64d2",
+      "size": 79184
     },
     "js/game.js": {
-      "sha256": "2ed2f00003954f2a476239a4e6f6fb3d6cb97916a7b31056c055751242a82693",
-      "size": 497907
+      "sha256": "6d6714b7879612e47dc7d9596165fd7db4443e8cedbc3d0f425153bb71fac5df",
+      "size": 500858
     },
     "js/missions.js": {
       "sha256": "55a51bb8bbdcb12576f8c6a93ea7e0556792de5090f11e6ae067621411b3d22f",

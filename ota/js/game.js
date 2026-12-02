@@ -31,6 +31,7 @@
     anisotropy: null,
     shadowMode: null,
     shadowThrottle: 3,
+    jobAffinity: 0,
     ownedVehicles: ['saveiro_brasil', 'car_gol'],
     tuning: {},
     items: { medkit: 1, energy: 1, armor: 0, taser: 0 },
@@ -4804,25 +4805,86 @@
   }
 
   let activeJobGirlNpc = null;
+  let lastJobTalkMs = 0;
+
+  function addJobAffinity(pts) {
+    save.jobAffinity = Math.max(0, Math.min(100, (save.jobAffinity || 0) + pts));
+    persistSave();
+  }
+
   function openJobGirlModal(npc) {
     activeJobGirlNpc = npc || jobNpcRef;
-    const stripBtn = el('btnJobStrip');
-    if (stripBtn && activeJobGirlNpc) {
-      if (activeJobGirlNpc.undressed) {
-        stripBtn.textContent = '👗 Colocar Roupa de Volta (Grátis)';
-      } else if (activeJobGirlNpc.stripPaid) {
-        stripBtn.textContent = '👙 Remover Roupa (Já Pago)';
+    const aff = Math.round(save.jobAffinity || 0);
+    if (el('jobAffinityVal')) el('jobAffinityVal').textContent = String(aff);
+
+    const quickBtn = el('btnJobQuick');
+    if (quickBtn) {
+      if (aff < 40) {
+        quickBtn.textContent = `🔒 Programa Rápido (Requer 40+ Afinidade • Atual: ${aff})`;
+        quickBtn.style.opacity = '0.6';
       } else {
-        stripBtn.textContent = '👙 Remover Roupa (Lingerie) — R$ 800';
+        quickBtn.textContent = '💋 Programa Rápido (+100% HP/Stam) — R$ 500';
+        quickBtn.style.opacity = '1';
       }
     }
+
+    const stripBtn = el('btnJobStrip');
+    if (stripBtn && activeJobGirlNpc) {
+      if (aff < 70) {
+        stripBtn.textContent = `🔒 Remover Roupa (Requer 70+ Afinidade • Atual: ${aff})`;
+        stripBtn.style.opacity = '0.6';
+      } else {
+        stripBtn.style.opacity = '1';
+        if (activeJobGirlNpc.undressed) {
+          stripBtn.textContent = '👗 Colocar Roupa de Volta (Grátis)';
+        } else if (activeJobGirlNpc.stripPaid) {
+          stripBtn.textContent = '👙 Remover Roupa (Já Pago)';
+        } else {
+          stripBtn.textContent = '👙 Remover Roupa (Lingerie) — R$ 800';
+        }
+      }
+    }
+
+    const vipBtn = el('btnJobVip');
+    if (vipBtn) {
+      if (aff < 85) {
+        vipBtn.textContent = `🔒 Programa Completo VIP (Requer 85+ Afinidade • Atual: ${aff})`;
+        vipBtn.style.opacity = '0.6';
+      } else {
+        vipBtn.textContent = '🔥 Programa Completo VIP — R$ 1.500';
+        vipBtn.style.opacity = '1';
+      }
+    }
+
     if (el('jobGirlModal')) el('jobGirlModal').classList.remove('hidden');
   }
 
   if (el('btnCloseJobGirl')) el('btnCloseJobGirl').onclick = () => el('jobGirlModal').classList.add('hidden');
+  if (el('btnJobTalk')) {
+    el('btnJobTalk').onclick = () => {
+      const now = performance.now();
+      if (now - lastJobTalkMs < 4000) { showToast('💬 Aguarde um pouco para elogiar novamente...'); return; }
+      lastJobTalkMs = now;
+      addJobAffinity(10);
+      AudioFX.beep(760, 0.08);
+      showToast(`❤️ Conversa agradável! Afinidade: ${save.jobAffinity}/100`);
+      openJobGirlModal(activeJobGirlNpc);
+    };
+  }
+  if (el('btnJobGift')) {
+    el('btnJobGift').onclick = () => {
+      if (!spendMoney(150)) { showToast('💰 Presente custa R$ 150!'); return; }
+      addJobAffinity(20);
+      AudioFX.coin();
+      showToast(`🎁 Ela adorou o presente! Afinidade: ${save.jobAffinity}/100`);
+      openJobGirlModal(activeJobGirlNpc);
+    };
+  }
   if (el('btnJobQuick')) {
     el('btnJobQuick').onclick = () => {
+      if ((save.jobAffinity || 0) < 40) { showToast(`🔒 Ganhe mais afinidade primeiro! (Precisa 40, atual ${save.jobAffinity || 0})`); return; }
       if (!spendMoney(500)) { showToast('💰 Precisa de R$ 500 para o programa!'); return; }
+      addJobAffinity(8);
       player.hp = 100;
       player.stamina = 100;
       ui.hpFill.style.width = '100%';
@@ -4838,6 +4900,7 @@
   }
   if (el('btnJobStrip')) {
     el('btnJobStrip').onclick = () => {
+      if ((save.jobAffinity || 0) < 70) { showToast(`🔒 Ela ainda não tem confiança! (Precisa 70, atual ${save.jobAffinity || 0})`); return; }
       const npc = activeJobGirlNpc || jobNpcRef;
       if (!npc) return;
       if (!npc.isDoa && jobNpcSwapFn) {
@@ -4874,7 +4937,9 @@
   }
   if (el('btnJobVip')) {
     el('btnJobVip').onclick = () => {
+      if ((save.jobAffinity || 0) < 85) { showToast(`🔒 Requer muita afinidade! (Precisa 85, atual ${save.jobAffinity || 0})`); return; }
       if (!spendMoney(1500)) { showToast('💰 Programa Completo VIP custa R$ 1.500!'); return; }
+      addJobAffinity(10);
       if (jobNpcRef && !jobNpcRef.isDoa && jobNpcSwapFn) {
         const oldPos = jobNpcRef.pos.clone();
         const oldYaw = jobNpcRef.yaw;
@@ -4916,9 +4981,10 @@
         target.followingPlayer = true;
         target.summoned = true;
       }
+      addJobAffinity(15);
       el('jobGirlModal').classList.add('hidden');
       AudioFX.beep(720, 0.08);
-      showToast('💃 Ela está te seguindo! Entre no carro que ela vai junto.');
+      showToast(`💃 Ela vai passear com você! (+15 Afinidade: ${save.jobAffinity}/100)`);
     };
   }
 
@@ -7095,6 +7161,13 @@
       AudioFX.coin();
     };
   }
+  if (el('phGpsPeriferia')) {
+    el('phGpsPeriferia').onclick = () => {
+      el('phoneModal').classList.add('hidden');
+      setGpsDestination(459.4, -750.0, '💃 Periferia (Portland Norte)');
+      AudioFX.coin();
+    };
+  }
   if (el('phOpenFullMap')) {
     el('phOpenFullMap').onclick = () => {
       el('phoneModal').classList.add('hidden');
@@ -7466,7 +7539,10 @@
         }).catch((e) => console.warn("McDonald's GLB indisponível:", e));
       })();
 
-      // Revezamento automático da NPC do Job na Central Delivery entre NPC 1 (npc_outer_plane) e NPC 2 (doa_npc_fighter)
+      // Revezamento automático da NPC do Job na PERIFERIA (Portland Norte) entre NPC 1 e NPC 2
+      const PERIFERIA_JOB_X = 459.4;
+      const PERIFERIA_JOB_Z = -750.0;
+      const PERIFERIA_JOB_Y = getSafeGroundForSpawn(PERIFERIA_JOB_X, PERIFERIA_JOB_Z, groundY);
       jobNpcSwapFn = (turn) => {
         if (jobNpcRef) {
           if (jobNpcRef.mesh && jobNpcRef.mesh.parent) jobNpcRef.mesh.parent.remove(jobNpcRef.mesh);
@@ -7475,7 +7551,7 @@
           jobNpcRef = null;
         }
         const useDoa = (turn === 2);
-        const spawned = spawnNPC(jobX + 0.4, jobY, jobZ + 2.4, true, { doa: useDoa });
+        const spawned = spawnNPC(PERIFERIA_JOB_X, PERIFERIA_JOB_Y, PERIFERIA_JOB_Z, true, { doa: useDoa });
         if (spawned) {
           spawned.yaw = Math.PI * 0.5;
           spawned.mesh.rotation.y = spawned.yaw;

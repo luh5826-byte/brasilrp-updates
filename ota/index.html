@@ -185,6 +185,12 @@
           <div class="config-title">LOG DE ATUALIZAÇÕES</div>
           <div class="changelog-list">
             <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #111</span></div>
+              <ul class="changelog-items">
+                <li>Sistema de afinidade progressiva para programa do Job + ponto movido para a periferia (somente as de carro circulam)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
               <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #110</span></div>
               <ul class="changelog-items">
                 <li>Fix NPC desaparecendo ao remover roupa (filtrar apenas por material.name, nao pelo prefixo LaceArms do node)</li>
@@ -1055,6 +1061,7 @@
           <button class="phone-app" id="phGoMcDrive"><span class="ico">🚗</span><div><b>McDonald's Drive-Thru</b><small>Atendimento rápido no carro</small></div></button>
           <button class="phone-app" id="phGpsStadium"><span class="ico">🏟️</span><div><b>Estádio Memorial</b><small>Staunton Island Norte</small></div></button>
           <button class="phone-app" id="phGpsAirport"><span class="ico">✈️</span><div><b>Aeroporto Internacional</b><small>Shoreside Vale</small></div></button>
+          <button class="phone-app" id="phGpsPeriferia"><span class="ico">💃</span><div><b>Periferia (Portland Norte)</b><small>Ponto das Garotas do Job</small></div></button>
         </div>
       </div>
 
@@ -1171,16 +1178,20 @@
     <button id="btnPolArrest" class="pol-act-btn danger">🔒 Prender</button>
   </div>
 
-  <!-- MODAL GAROTA DO JOB (PROGRAMA & ROUPA) -->
+  <!-- MODAL GAROTA DO JOB (PROGRAMA, AFINIDADE & ROUPA) -->
   <div id="jobGirlModal" class="modal hidden" style="z-index:99990">
     <div class="modal-card small-modal">
       <div class="game-title" style="font-size:19px">💃 GAROTA DO JOB</div>
-      <div class="game-subtitle" style="margin-bottom:10px">SERVIÇO VIP &amp; ACOMPANHANTE</div>
-      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px">
+      <div class="game-subtitle" style="margin-bottom:8px">❤️ AFINIDADE: <b id="jobAffinityVal" style="color:#f472b6">0</b> / 100</div>
+      <div style="display:flex;flex-direction:column;gap:7px;margin-bottom:10px">
+        <div style="display:flex;gap:6px">
+          <button id="btnJobTalk" class="btn-secondary" style="flex:1;padding:8px">💬 Conversar (+10)</button>
+          <button id="btnJobGift" class="btn-secondary" style="flex:1;padding:8px">🎁 Presente R$ 150 (+20)</button>
+        </div>
+        <button id="btnJobFollow" class="btn-secondary" style="width:100%">🚗 Passear de Carro (+15 Afinidade)</button>
         <button id="btnJobQuick" class="btn-primary" style="width:100%">💋 Programa Rápido (+100% HP/Stam) — R$ 500</button>
         <button id="btnJobStrip" class="btn-secondary" style="width:100%">👙 Remover Roupa (Lingerie) — R$ 800</button>
-        <button id="btnJobVip" class="btn-primary" style="width:100%;background:linear-gradient(135deg,#ec4899,#be185d)">🔥 Programa Completo VIP (Sem Roupa + Bônus) — R$ 1.500</button>
-        <button id="btnJobFollow" class="btn-secondary" style="width:100%">🚗 Acompanhar / Entrar no Carro</button>
+        <button id="btnJobVip" class="btn-primary" style="width:100%;background:linear-gradient(135deg,#ec4899,#be185d)">🔥 Programa Completo VIP — R$ 1.500</button>
       </div>
       <button id="btnCloseJobGirl" class="btn-secondary" style="width:100%">FECHAR</button>
     </div>
