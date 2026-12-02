@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Compatibilidade Android TV Philco (minSdk 21, assinatura v1+v2+v3, microfone e OpenGL opcionais)",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.44/BrasilRP_GTA6.apk",
-  "otaVersion": 132,
+  "otaVersion": 133,
   "minApkCodeForOta": 44,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/051378fced3ba8e28e9f226a8b2e830ff241b2c6/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/051378fced3ba8e28e9f226a8b2e830ff241b2c6/ota_manifest.json",
-  "otaChangelog": "Icones no minimapa e mapa completo: Aeroporto (aviao), Delegacia, Banco ($), Boate (salto), McDonald's, Casa, Estadio e avioes em voo"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/fd3339e3a20652c2701082e26d6f25cc864f70ab/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/fd3339e3a20652c2701082e26d6f25cc864f70ab/ota_manifest.json",
+  "otaChangelog": "Aeroporto UHD de Los Santos (LSIA) com voos comerciais LC <-> LSIA e botao de teletransporte direto no HUD"
 }
