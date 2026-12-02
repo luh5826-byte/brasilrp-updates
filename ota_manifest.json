@@ -1,12 +1,12 @@
 {
-  "otaVersion": 119,
+  "otaVersion": 120,
   "minApkCodeForOta": 44,
-  "changelog": "Trem de pouso retratil nos avioes TAM e GOL, fumaca nos pneus e som de pneu cantando ao tocar a pista",
-  "totalBytes": 31475677,
+  "changelog": "Novos NPCs pedestres nas calcadas (fuse_woman_1.glb) com esqueleto, olhos piscando e animacao completa da NPC 1",
+  "totalBytes": 37629255,
   "files": {
     "index.html": {
-      "sha256": "81c1fdb64bd3eac3a043af8a9d491965ba47c27621e1e7b160840c32c17eeede",
-      "size": 82365
+      "sha256": "fee5d4762233014c0d267e757116faba88d7f5fdf6898e699530f327cf43cba8",
+      "size": 82731
     },
     "js/airplanes.js": {
       "sha256": "bcb773f1b9f5e27ef25817cba6ff9ccfe2244cd5a1ce9871449aea0715db5e4d",
@@ -17,8 +17,8 @@
       "size": 33772
     },
     "js/game.js": {
-      "sha256": "8d906b204ec91e1f56ae694700a3a66a9f0fd2b997029fe504519e5f2c3f6040",
-      "size": 509558
+      "sha256": "5bc08ddfc04cf46746f337fdfbb33c85e8129c00359d04d1e81655c888d12b13",
+      "size": 512394
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",
@@ -35,6 +35,10 @@
     "models/chars/doa_npc_fighter.glb": {
       "sha256": "8dfe7ea4f9ab704fe0abae1c5e0a25ea6e569dbedd33e72446430aac8dff55ff",
       "size": 10843264
+    },
+    "models/chars/fuse_woman_1.glb": {
+      "sha256": "3351bcbc3c6674616f911d2244d2f85f31116b82c72aeec2292b2c0f5af12bd9",
+      "size": 6150376
     },
     "models/map/road_graph_3d.json": {
       "sha256": "9eb8af880d0e25dca8ba334bcd616e5cee61a01dfe391a9fc1706aaa12ecb5f3",

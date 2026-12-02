@@ -4264,9 +4264,33 @@
     const roles = ['worker', 'tourist', 'jogger', 'shopper'];
     const role = (familyConfig && familyConfig.role) ? familyConfig.role : roles[Math.floor(Math.random() * roles.length)];
     const baseSpeed = role === 'jogger' ? (2.8 + Math.random() * 0.8) : role === 'shopper' ? (1.15 + Math.random() * 0.35) : (1.55 + Math.random() * 0.55);
+    const isCustomFemale = Boolean(mesh.userData && mesh.userData.isCustomFemaleNpc);
+    let customRig = null;
+    if (isCustomFemale) {
+      customRig = buildCustomRigMap(bones, { armDownZ: 0.62 }, []);
+      if (!customRig.eyeL && !customRig.eyeR && customRig.head && bones[customRig.head]) {
+        const lidMat = new THREE.MeshStandardMaterial({ color: 0xd9a17c, roughness: 0.72, metalness: 0.0 });
+        const lidGeo = new THREE.BoxGeometry(2.8, 1.55, 1.2);
+        const eyelidL = new THREE.Mesh(lidGeo, lidMat);
+        const eyelidR = new THREE.Mesh(lidGeo, lidMat);
+        // Posição aproximada dos olhos no espaço local do osso Head_06 (escala cm)
+        eyelidL.position.set(3.2, 10.6, 9.6);
+        eyelidR.position.set(-3.2, 10.6, 9.6);
+        eyelidL.scale.y = 0.04;
+        eyelidR.scale.y = 0.04;
+        eyelidL.visible = false;
+        eyelidR.visible = false;
+        bones[customRig.head].add(eyelidL);
+        bones[customRig.head].add(eyelidR);
+        customRig.eyelidL = eyelidL;
+        customRig.eyelidR = eyelidR;
+      }
+    }
     const npc = {
       mesh, parts, bones, boneInitQ, boneWorldInitQ, skirtBones, skirtInfo,
       animRoot, citizenHead, isCitizen: Boolean(mesh.userData && mesh.userData.isCitizen || animRoot),
+      isCustomChar: isCustomFemale,
+      customRig,
       doaRoot: mesh.userData ? mesh.userData.doaRoot : null,
       doaBaseY: mesh.userData ? (mesh.userData.doaBaseY || 0) : 0,
       isDoa: Boolean(useDoa), pos: mesh.position, homePos: new THREE.Vector3(x, y, z),
@@ -6010,7 +6034,7 @@
       spine: findBoneByPatterns(bones, ['cc_base_spine01', 'cc_base_waist', 'spine_02', 'spine1', 'spine', 'bip001 spine']),
       chest: findBoneByPatterns(bones, ['cc_base_spine02', 'spine2_04', 'spine2', 'chest', 'bip001 spine2']),
       neck: findBoneByPatterns(bones, ['cc_base_necktwist01', 'neck_05', 'neck', 'bip001 neck']),
-      head: findBoneByPatterns(bones, ['cc_base_head', 'head_08', 'head', 'bip001 head']),
+      head: findBoneByPatterns(bones, ['cc_base_head', 'head_08', 'head_06', 'head', 'bip001 head']),
       eyeL: findBoneByPatterns(bones, ['cc_base_l_eye', 'lefteye', 'l_eye', 'eye_l']),
       eyeR: findBoneByPatterns(bones, ['cc_base_r_eye', 'righteye', 'r_eye', 'eye_r']),
       bustL: findBoneByPatterns(bones, ['cc_base_l_breast', 'l_breast', 'breast_l', 'bustl']),
@@ -7543,10 +7567,11 @@
       ui.loadStatus.textContent = 'Carregando Veículos, Personagens e Tráfego...';
       ui.loadFill.style.width = '45%';
 
-      const [coolManScene, npcJobScene, npcDoaScene, trafficPackScene, saveiroBrasilScene, mustangScene, lexusScene, gt300Scene, golScene, heliScene, swatGuardScene, policeSetScene, atmScene, jobScene] = await Promise.all([
+      const [coolManScene, npcJobScene, npcDoaScene, fuseWomanScene, trafficPackScene, saveiroBrasilScene, mustangScene, lexusScene, gt300Scene, golScene, heliScene, swatGuardScene, policeSetScene, atmScene, jobScene] = await Promise.all([
         loadGLB('models/chars/cool_man.glb'),
         loadGLB('models/chars/npc_outer_plane.glb'),
         loadGLB('models/chars/doa_npc_fighter.glb'),
+        loadGLB('models/chars/fuse_woman_1.glb'),
         loadGLB('models/vehicles/traffic_rider_npc_vehicles.glb'),
         loadGLB('models/vehicles/saveiro_brasil.glb'),
         loadGLB('models/vehicles/ford_mustang_gtd.glb'),
@@ -7581,7 +7606,11 @@
         car_gol: golScene,
         helicopter: normalizeHelicopterScene(heliScene, 11.5)
       };
-      citizenTemplates = [];
+      const fuseWomanBuilt = normalizeCustomCharScene(fuseWomanScene, 1.38);
+      fuseWomanBuilt.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+      fuseWomanBuilt.userData.isSkinnedCitizen = true;
+      fuseWomanBuilt.userData.isCustomFemaleNpc = true;
+      citizenTemplates = [fuseWomanBuilt];
       trafficTemplates = buildTrafficTemplates(trafficPackScene);
       trafficTemplates.forEach((tt) => {
         if (tt && tt.mesh) tt.mesh.traverse((o) => { if (o.isMesh) o.castShadow = false; });
@@ -7806,9 +7835,27 @@
       const starterCarKey = (save.starterCar && vehicleTemplates[save.starterCar]) ? save.starterCar : 'saveiro_brasil';
       spawnVehicle(starterCarKey, -172.0, getSafeGroundForSpawn(-172.0, -173.0, groundY) + 0.03, -173.0, 0.0);
 
-      // Semáforos nativos do mapa funcionando + Tráfego de veículos
+      // Semáforos nativos do mapa funcionando + Tráfego de veículos + Pedestres nas calçadas
       await setupTrafficLightsAndCrosswalks();
       setupTrafficSystem(sp.x, sp.z);
+      (function spawnSidewalkPedestrians(cx, cz) {
+        const targetCount = isTvOrLowRam ? 6 : 12;
+        let spawned = 0;
+        for (let attempt = 0; attempt < 260 && spawned < targetCount; attempt++) {
+          const ang = Math.random() * Math.PI * 2;
+          const dist = 16 + Math.random() * 145;
+          const px = cx + Math.cos(ang) * dist;
+          const pz = cz + Math.sin(ang) * dist;
+          if (getRoadCellAt(px, pz) !== 2) continue;
+          if (isWaterAt(px, pz)) continue;
+          const gy = getWalkableGround(px, pz, 2.0) ?? getGroundHeight(px, pz);
+          if (gy === null || gy < -10.0 || gy > 40.0) continue;
+          const testPos = new THREE.Vector3(px, gy, pz);
+          if (resolveMapWallCollision(testPos, 0.75)) continue;
+          const ped = spawnNPC(px, gy, pz, false);
+          if (ped) spawned++;
+        }
+      })(sp.x, sp.z);
 
       delivery.beacon = createDeliveryBeacon();
       refreshMoneyUI();
@@ -10107,6 +10154,14 @@
           n.bones[r.eyeR].scale.y = eyeScaleY;
           setBoneWorldDelta(n, r.eyeR, 0, eyeYaw, 0);
         }
+        if (r.eyelidL && r.eyelidR) {
+          const blinking = n.blinkTimer < 0.14;
+          const lidS = blinking ? Math.sin((n.blinkTimer / 0.14) * Math.PI) : 0.04;
+          r.eyelidL.visible = blinking;
+          r.eyelidR.visible = blinking;
+          r.eyelidL.scale.y = Math.max(0.04, lidS);
+          r.eyelidR.scale.y = Math.max(0.04, lidS);
+        }
         // Animação de Combo de Soco nos ossos CustomRig (Cat Woman, Lily, Office, Cool Man)
         if (n === player && n.punchAnim && n.punchAnim > 0) {
           const maxDur = n.punchCombo === 2 ? 0.34 : 0.26;
@@ -10528,7 +10583,8 @@
           const r = 18 + Math.random() * 44;
           const rx = player.pos.x + Math.cos(a) * r;
           const rz = player.pos.z + Math.sin(a) * r;
-          if (getRoadCellAt(rx, rz) < 1) continue;
+          const rc = getRoadCellAt(rx, rz);
+          if (t < 12 ? (rc !== 2) : (rc < 1)) continue;
           const rgy = getSafeGroundForSpawn(rx, rz, player.pos.y);
           if (rgy !== null && Math.abs(rgy - player.pos.y) <= 14.0 && !isNpcBlockedAt(rx, rz, rgy, n)) {
             n.pos.set(rx, rgy, rz);
@@ -10741,9 +10797,9 @@
         if (safeGy !== null && Math.abs(safeGy - n.pos.y) < 2.2) n.pos.y = safeGy;
       }
 
-      n.mesh.rotation.y = n.yaw;
-      if (n.isCitizen && n.bones && n.bones.Hips) {
-        // Cidadãos aleatórios agora usam o mesmo esqueleto de 21 ossos e física completa da NPC 1!
+      n.mesh.rotation.y = n.isCustomChar ? (n.yaw + Math.PI) : n.yaw;
+      if (n.isCustomChar || (n.isCitizen && n.bones && n.bones.Hips)) {
+        // Pedestres e cidadãos usam a mesma física completa de esqueleto da NPC 1!
         const speedScale = isMoving ? Math.max(0.75, Math.min(1.6, curSpeed / 1.7)) : 1.0;
         animateJobNpcBones(n, dt * speedScale, isMoving);
       } else if (n.isCitizen && n.animRoot) {
