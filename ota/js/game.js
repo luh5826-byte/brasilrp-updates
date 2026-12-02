@@ -3036,7 +3036,7 @@
 
     // Determina posição exata do assento do motorista DENTRO da cabine (abaixo do teto!) e qual porta é a do motorista
     const roofY = Math.max(1.18, localBox.max.y);
-    const seatCharHeight = 1.68 * 0.76; // 1.277m da base dos pés ao topo da cabeça com escala 0.76
+    const seatCharHeight = 1.38 * 0.76; // Proporcional às portas e estabelecimentos do mapa
     const maxSeatOriginY = (roofY - 0.18) - seatCharHeight;
     if (parts.steeringWheel) {
       parts.steeringWheel.getWorldPosition(_wp);
@@ -3754,7 +3754,7 @@
       measureGrp.updateMatrixWorld(true);
       _box.setFromObject(measureGrp);
       _box.getSize(_size);
-      const normScale = _size.y > 0.1 ? (1.76 / _size.y) : 1.0;
+      const normScale = _size.y > 0.1 ? (1.42 / _size.y) : 1.0;
       const finalScale = _wScale.clone().multiplyScalar(normScale);
       measureGrp.scale.copy(finalScale);
       measureGrp.updateMatrixWorld(true);
@@ -3808,6 +3808,7 @@
     const root = new THREE.Group();
     // doa_npc_fighter.glb já nasce em pé (+Y cima, +Z frente); NÃO aplicar rotação X!
     root.add(doaScene);
+    root.scale.setScalar(0.82);
     wrapper.add(root);
 
     doaScene.traverse((c) => {
@@ -5638,7 +5639,7 @@
     if (boneCount > 6 && headY > -1e6 && footY < 1e6 && (headY - footY) > 0.2) {
       // Olhos/cabeça ficam a ~92% da altura total do personagem
       const estHeight = (headY - footY) / 0.92;
-      const s = (targetHeight || 1.68) / estHeight;
+      const s = (targetHeight || 1.38) / estHeight;
       inner.scale.setScalar(s);
       wrapper.updateMatrixWorld(true);
 
@@ -5681,7 +5682,7 @@
       }
 
       const h = Math.max(size.y, 0.001);
-      const s = (targetHeight || 1.68) / h;
+      const s = (targetHeight || 1.38) / h;
       inner.scale.setScalar(s);
       wrapper.updateMatrixWorld(true);
       box.setFromObject(inner);
@@ -6038,7 +6039,7 @@
       } else if (info.kind === 'npc2') {
         built = wrapDoaNpcScene(raw);
       } else {
-        built = normalizeCustomCharScene(raw, 1.68);
+        built = normalizeCustomCharScene(raw, 1.38);
       }
       playableCharCache[charId] = built;
       applyPlayerMeshObject(charId, built);
@@ -7367,8 +7368,8 @@
       npcDoaTemplate = wrapDoaNpcScene(npcDoaScene);
       buildRoadCells();
 
-      // Personagem Principal fixo no Cool Man (demais personagens ocultos do jogador)
-      const coolManBuilt = normalizeCustomCharScene(coolManScene, 1.68);
+      // Personagem Principal fixo no Cool Man (proporcional às portas e estabelecimentos do mapa)
+      const coolManBuilt = normalizeCustomCharScene(coolManScene, 1.38);
       playableCharCache.cool_man = coolManBuilt;
       const sp = mapManifest.spawn;
       const groundY = getGroundHeight(sp.x, sp.z) ?? sp.y;
@@ -7450,7 +7451,7 @@
 
         // Oficial SWAT (special_force_swat_police.glb) de guarda na Delegacia
         if (swatGuardScene) {
-          const swat = normalizeCustomCharScene(swatGuardScene, 1.72);
+          const swat = normalizeCustomCharScene(swatGuardScene, 1.42);
           const sy = getSafeGroundForSpawn(px + 1.8, pz, groundY);
           swat.position.set(px + 1.8, sy, pz);
           swat.rotation.y = Math.PI * 0.5;
@@ -11373,7 +11374,7 @@
     }
     if (!player.inCar && player.firstPersonFoot) {
       if (player.mesh) player.mesh.visible = false;
-      const eye = new THREE.Vector3(player.pos.x, player.pos.y + 1.56, player.pos.z);
+      const eye = new THREE.Vector3(player.pos.x, player.pos.y + 1.28, player.pos.z);
       const fpPitch = Math.max(-1.42, Math.min(1.42, (0.24 - input.camPitch) * 1.8));
       const cosP = Math.cos(fpPitch);
       // Em 3ª pessoa câmera fica em +sin(camYaw), +cos(camYaw) olhando para -sin(camYaw), -cos(camYaw)

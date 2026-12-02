@@ -1,16 +1,16 @@
 {
-  "otaVersion": 113,
+  "otaVersion": 114,
   "minApkCodeForOta": 44,
-  "changelog": "Corrigida proporcao 1:1 do Mapa Completo sem esticar na horizontal",
-  "totalBytes": 17825615,
+  "changelog": "Ajuste de proporcao dos personagens (1.38m-1.42m) em relacao as portas dos predios e lojas do mapa",
+  "totalBytes": 17826005,
   "files": {
     "index.html": {
-      "sha256": "63758b6317c4d2b384302a18c7c00725170961721841b23dfb41563cf53adf10",
-      "size": 79859
+      "sha256": "9bf4ca36fac4483275f839e909fe2634700972cb9f5a46d96a57233bc2791bac",
+      "size": 80212
     },
     "js/game.js": {
-      "sha256": "7b5be9a720994ee5862c2613002ac2ea1662accb8c2bf721a94bf12bbdd337b4",
-      "size": 501346
+      "sha256": "03adb464a5d89615ba17e5e529ca6077981e524c9856cd8316ec0a8330b6ef15",
+      "size": 501383
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",
