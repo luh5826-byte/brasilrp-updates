@@ -2063,6 +2063,72 @@
     return x < -4200 || x > 4500 || z < -8200 || z > 4200;
   }
 
+  const LS_INTERIOR_PORTALS = [
+    { name: 'Casa Franklin', out: { x: -14, y: 29.65, z: 1446 }, in: { x: -15, y: 30.10, z: 1442 } },
+    { name: 'Casa Michael', out: { x: -820, y: 70.63, z: -178 }, in: { x: -816, y: 71.23, z: -178 } },
+    { name: 'Trailer Trevor', out: { x: 1972, y: 31.91, z: -3820 }, in: { x: 1972, y: 31.40, z: -3816 } },
+    { name: 'Delegacia LSPD', out: { x: 420, y: 28.61, z: 981 }, in: { x: 424, y: 30.15, z: 981 } },
+    { name: 'Hospital Pillbox', out: { x: 305, y: 56.72, z: 589 }, in: { x: 309, y: 58.04, z: 591 } },
+    { name: 'LS Customs Centro', out: { x: -360, y: 37.68, z: 131 }, in: { x: -356, y: 38.43, z: 132 } },
+    { name: 'Boate Vanilla Unicorn', out: { x: 125, y: 28.23, z: 1302 }, in: { x: 129, y: 28.26, z: 1298 } },
+    { name: 'Loja 24/7 Strawberry', out: { x: 28, y: 28.34, z: 1353 }, in: { x: 27, y: 29.23, z: 1349 } },
+    { name: 'Loja de Armas', out: { x: 22, y: 37.15, z: 1100 }, in: { x: 22, y: 37.15, z: 1104 } },
+    { name: 'Barbearia', out: { x: -32, y: 62.33, z: 147 }, in: { x: -32, y: 61.31, z: 151 } }
+  ];
+  let portalMeshes = [];
+  let portalCooldown = 0;
+
+  function ensurePortalMeshes() {
+    if (portalMeshes.length > 0 || !state.rootGroup) return;
+    const ringGeo = new THREE.CylinderGeometry(0.85, 0.85, 1.35, 20, 1, true);
+    const enterMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false });
+    const exitMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false });
+    for (const p of LS_INTERIOR_PORTALS) {
+      const mOut = new THREE.Mesh(ringGeo, enterMat);
+      mOut.position.set(p.out.x, p.out.y + 0.72, p.out.z);
+      mOut.visible = false;
+      state.rootGroup.add(mOut);
+      const mIn = new THREE.Mesh(ringGeo, exitMat);
+      mIn.position.set(p.in.x, p.in.y + 0.72, p.in.z);
+      mIn.visible = false;
+      state.rootGroup.add(mIn);
+      portalMeshes.push({ portal: p, mOut, mIn });
+    }
+  }
+
+  function tickPortals(dt, playerPos, onTeleport) {
+    if (!state.active || !playerPos) return;
+    ensurePortalMeshes();
+    if (portalCooldown > 0) portalCooldown -= dt;
+    const pulse = 0.92 + Math.sin(performance.now() * 0.005) * 0.10;
+    for (let i = 0; i < portalMeshes.length; i++) {
+      const pm = portalMeshes[i];
+      const p = pm.portal;
+      const dOutSq = (playerPos.x - p.out.x) ** 2 + (playerPos.z - p.out.z) ** 2;
+      const dInSq = (playerPos.x - p.in.x) ** 2 + (playerPos.z - p.in.z) ** 2;
+      pm.mOut.visible = dOutSq < 8100;
+      pm.mIn.visible = dInSq < 8100;
+      if (pm.mOut.visible) pm.mOut.scale.set(pulse, 1, pulse);
+      if (pm.mIn.visible) pm.mIn.scale.set(pulse, 1, pulse);
+      if (portalCooldown <= 0) {
+        if (dOutSq < 1.85 && Math.abs(playerPos.y - p.out.y) < 2.5) {
+          portalCooldown = 2.4;
+          setPlayerAnchor(p.in.x, p.in.z, true);
+          updateStreaming(p.in.x, p.in.z, true);
+          if (onTeleport) onTeleport(p.in, p.name, true);
+          return;
+        }
+        if (dInSq < 1.85 && Math.abs(playerPos.y - p.in.y) < 2.5) {
+          portalCooldown = 2.4;
+          setPlayerAnchor(p.out.x, p.out.z, true);
+          updateStreaming(p.out.x, p.out.z, true);
+          if (onTeleport) onTeleport(p.out, p.name, false);
+          return;
+        }
+      }
+    }
+  }
+
   function getLoadedCount() {
     let cnt = 0;
     for (const entry of state.loadedTiles.values()) {
@@ -2199,6 +2265,7 @@
     drawMinimapBackground,
     computeGpsRoute,
     isOutsideIsland,
+    tickPortals,
     getLoadedCount,
     getTileVersion,
     collectMeshPatch,

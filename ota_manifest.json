@@ -1,12 +1,12 @@
 {
-  "otaVersion": 155,
+  "otaVersion": 156,
   "minApkCodeForOta": 44,
-  "changelog": "Protagonistas 1-3: corrigida orientação matrixWorld do Sketchfab_model e pose neutra com braços abaixados idêntica ao Cool Man (regra permanente)",
-  "totalBytes": 71334005,
+  "changelog": "Los Santos: marcadores 3D de teleporte (Entrada ciano / Saída dourado) para entrar direto nos interiores de casas, delegacia, hospital, oficina, boate e lojas",
+  "totalBytes": 71338287,
   "files": {
     "index.html": {
-      "sha256": "18e635a6733835f2a844ed981a9d3f7aa6dd582e052cdc103e1018489eeada50",
-      "size": 97740
+      "sha256": "a22465efe210d1b4b262c8f811116448eea7c1dda03d30863023e68cdea11385",
+      "size": 98154
     },
     "js/BasisTextureLoader.js": {
       "sha256": "912c6d7b4c1bc110f6e7c4f75f47902ce5e2b662ace029566d9538bd970bb34c",
@@ -53,12 +53,12 @@
       "size": 53604
     },
     "js/game.js": {
-      "sha256": "8ad5311b30cffcebf2181ed58357d76a2988cfea7c909008e1a90d9a9b197d6c",
-      "size": 576627
+      "sha256": "d92d8232a41093b515413f952849d124aef1271b4e434d7d505877ee9d992d8c",
+      "size": 577097
     },
     "js/map_los_santos.js": {
-      "sha256": "32f95cd27acd04c676aeb20e2b71be6c2c5cf7ee63b4d4b53db69a8224588bee",
-      "size": 86696
+      "sha256": "8f7396a179f7a3c50022729d2d28e1b2e07b40fece6d54c10cb498c5945c5ea6",
+      "size": 90094
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",

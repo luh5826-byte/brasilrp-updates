@@ -8853,6 +8853,15 @@
     if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.setPlayerAnchor) {
       const anchorP = player.inCar ? player.inCar.pos : player.pos;
       window.BrasilLosSantos.setPlayerAnchor(anchorP.x, anchorP.z);
+      if (!player.inCar && window.BrasilLosSantos.tickPortals) {
+        window.BrasilLosSantos.tickPortals(dt, player.pos, (dest, name, isEnter) => {
+          player.pos.set(dest.x, dest.y + 0.08, dest.z);
+          player.velX = 0; player.velZ = 0; player.velY = 0;
+          camFollowInit = false;
+          AudioFX.beep(isEnter ? 880 : 620, 0.09, 'triangle', 0.12);
+          showToast((isEnter ? '🚪 Entrou: ' : '🚶 Saiu: ') + name, 2200);
+        });
+      }
     }
 
     stepChunkWarmups();
