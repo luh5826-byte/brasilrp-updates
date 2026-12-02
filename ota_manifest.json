@@ -1,16 +1,16 @@
 {
-  "otaVersion": 104,
+  "otaVersion": 105,
   "minApkCodeForOta": 44,
-  "changelog": "Fix remover roupa da Garota do Job (verificar material.name alem de node.name)",
-  "totalBytes": 6924415,
+  "changelog": "Animacao mutua no programa da Garota do Job + remocao de braceletes/colares",
+  "totalBytes": 6927202,
   "files": {
     "index.html": {
-      "sha256": "b2d9ccb03a3b2fdb5c5d1944560115f5278165e4764b039b75d895fe1b6aabe5",
-      "size": 76260
+      "sha256": "64b7a0f32fa9d9fcdf602cad7d21ffbbb79acd8b54fe3fffa56af3f5a880a518",
+      "size": 76590
     },
     "js/game.js": {
-      "sha256": "15cea41dd479bdbc613792451fb8c3b1148a6a07c6ceb1d93a5f31fcde10ff65",
-      "size": 494310
+      "sha256": "4c57831b7f4f7f9c314605ef0b0a1bdb7137f2a2873c9f84b2e5f30155a4bfe8",
+      "size": 496767
     },
     "js/missions.js": {
       "sha256": "55a51bb8bbdcb12576f8c6a93ea7e0556792de5090f11e6ae067621411b3d22f",

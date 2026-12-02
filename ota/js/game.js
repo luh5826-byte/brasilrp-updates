@@ -4727,10 +4727,72 @@
       if (!o.isMesh) return;
       const matNames = (Array.isArray(o.material) ? o.material : [o.material]).map((m) => (m && m.name) || '').join(' ');
       const fullTag = `${o.name || ''} ${matNames}`.toLowerCase();
-      if (/skirt|shirt|lace[\s_]*arms|lacearms/.test(fullTag)) {
+      if (/skirt|shirt|lace[\s_]*arms|lacearms|braceles|necklace/.test(fullTag)) {
         o.visible = !npc.undressed;
       }
     });
+  }
+
+  const mutualAnim = { active: false, t: 0, dur: 4.2, npc: null };
+  function startMutualJobAnimation(npc) {
+    if (!npc || !npc.mesh || player.inCar) return;
+    mutualAnim.active = true;
+    mutualAnim.t = 0;
+    mutualAnim.npc = npc;
+    npc.followingPlayer = false;
+    npc.summoned = false;
+    // Alinha frente a frente a 0.52m
+    const dirX = -Math.sin(player.yaw);
+    const dirZ = -Math.cos(player.yaw);
+    npc.pos.x = player.pos.x + dirX * 0.52;
+    npc.pos.z = player.pos.z + dirZ * 0.52;
+    npc.pos.y = player.pos.y;
+    npc.yaw = player.yaw + Math.PI;
+    npc.mesh.position.copy(npc.pos);
+    npc.mesh.rotation.y = npc.yaw;
+  }
+
+  function applyMutualPoseToChar(ch, phase, isNpc) {
+    if (!ch || !ch.bones || !ch.boneInitQ) return;
+    const findB = (re) => {
+      const k = Object.keys(ch.bones).find((n) => re.test(n));
+      return k ? { b: ch.bones[k], q0: ch.boneInitQ[k] } : null;
+    };
+    const spine = findB(/spine1|spine2/i);
+    const armL = findB(/leftarm|l_arm|upperarm.*l/i);
+    const armR = findB(/rightarm|r_arm|upperarm.*r/i);
+    const foreL = findB(/leftforearm|l_forearm/i);
+    const foreR = findB(/rightforearm|r_forearm/i);
+    const head = findB(/head/i);
+    const sway = Math.sin(phase * 3.6);
+    const pulse = 0.5 - 0.5 * Math.cos(Math.min(1, phase / 0.8) * Math.PI);
+    const setOff = (item, rx, ry, rz) => {
+      if (!item || !item.b || !item.q0) return;
+      const e = new THREE.Euler(rx * pulse, ry * pulse, rz * pulse, 'XYZ');
+      const dq = new THREE.Quaternion().setFromEuler(e);
+      item.b.quaternion.copy(item.q0).multiply(dq);
+    };
+    setOff(spine, isNpc ? 0.14 : 0.10, sway * 0.08, sway * 0.05);
+    setOff(head, isNpc ? -0.10 : 0.08, -sway * 0.10, 0);
+    setOff(armL, -0.78, 0.35, -0.42);
+    setOff(armR, -0.78, -0.35, 0.42);
+    setOff(foreL, -0.55, 0, -0.45);
+    setOff(foreR, -0.55, 0, 0.45);
+  }
+
+  function updateMutualJobAnimation(dt) {
+    if (!mutualAnim.active) return false;
+    mutualAnim.t += dt;
+    const npc = mutualAnim.npc;
+    if (!npc || npc.dead || mutualAnim.t >= mutualAnim.dur) {
+      mutualAnim.active = false;
+      mutualAnim.npc = null;
+      return false;
+    }
+    applyMutualPoseToChar(player, mutualAnim.t, false);
+    applyMutualPoseToChar(npc, mutualAnim.t, true);
+    if (Math.random() < 0.08) vibrate(15);
+    return true;
   }
 
   let activeJobGirlNpc = null;
@@ -4762,6 +4824,7 @@
       el('jobGirlModal').classList.add('hidden');
       AudioFX.coin();
       vibrate(40);
+      startMutualJobAnimation(activeJobGirlNpc || jobNpcRef);
       showToast('💋 Programa concluído! +100% Vida & Stamina • +80 XP', 3200);
     };
   }
@@ -4810,6 +4873,7 @@
       el('jobGirlModal').classList.add('hidden');
       AudioFX.coin();
       vibrate(60);
+      startMutualJobAnimation(target);
       showToast('🔥 Programa VIP completo! +100% HP/Stam • +200 XP!', 3600);
     };
   }
