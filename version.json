@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Compatibilidade Android TV Philco (minSdk 21, assinatura v1+v2+v3, microfone e OpenGL opcionais)",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.44/BrasilRP_GTA6.apk",
-  "otaVersion": 128,
+  "otaVersion": 129,
   "minApkCodeForOta": 44,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/1780265ecd105f430144bad5bc3850d44d2c8357/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/1780265ecd105f430144bad5bc3850d44d2c8357/ota_manifest.json",
-  "otaChangelog": "Otimizacao de FPS sem perda visual: luzes da pista em InstancedMesh (59->5 draw calls), frustum culling traseiro e throttling de ossos para NPCs distantes"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/265b114bb8710aafd5c254ff9f2926ec0dc4dde6/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/265b114bb8710aafd5c254ff9f2926ec0dc4dde6/ota_manifest.json",
+  "otaChangelog": "Correcao de altura e gravidade do NPC Claude e pedestres clonados (customRoot preservado em cloneSkinnedObject)"
 }
