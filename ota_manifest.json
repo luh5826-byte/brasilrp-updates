@@ -1,16 +1,24 @@
 {
-  "otaVersion": 117,
+  "otaVersion": 118,
   "minApkCodeForOta": 44,
-  "changelog": "Dirigibilidade aprimorada em alta velocidade: maior resposta de esterco, menor subesterco e grip lateral reforcado para curvas fechadas",
-  "totalBytes": 19398232,
+  "changelog": "Voos comerciais sincronizados da TAM e GOL no Aeroporto Internacional: decolagem, fisica real de voo, sobrevoo no ceu, pouso na pista e som 3D de turbina com efeito Doppler",
+  "totalBytes": 31469891,
   "files": {
     "index.html": {
-      "sha256": "a7c0f8680450fc3fc8d85e146fb9655e54e4246cb51623ea8083c9747a3e03ca",
-      "size": 81540
+      "sha256": "5106588440df1bc15f8ccd8c562497bb738b9c435a368d1e83a7468df2a6a031",
+      "size": 82009
+    },
+    "js/airplanes.js": {
+      "sha256": "212e134d22901553aa284bc31eeeea0d5293aad293ab028e0974fda31a6c1602",
+      "size": 21099
+    },
+    "js/audio_world.js": {
+      "sha256": "dddb7bcfd08441580fae4735bdffcb2c8887e085ec11f3abe700b43ba4e7968e",
+      "size": 31930
     },
     "js/game.js": {
-      "sha256": "fb20440f8f50d9d805ecc48312c8fe4e164225a4ce631d4e921f9bd2757ebc74",
-      "size": 509113
+      "sha256": "8d906b204ec91e1f56ae694700a3a66a9f0fd2b997029fe504519e5f2c3f6040",
+      "size": 509558
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",
@@ -31,6 +39,14 @@
     "models/map/road_graph_3d.json": {
       "sha256": "9eb8af880d0e25dca8ba334bcd616e5cee61a01dfe391a9fc1706aaa12ecb5f3",
       "size": 1554016
+    },
+    "models/vehicles/aviao_da_gol.glb": {
+      "sha256": "e7ad048e5633aa63c465c9ece87d7ccb17ce758583afbac0b79833964d6ba10d",
+      "size": 6538396
+    },
+    "models/vehicles/aviao_da_tam.glb": {
+      "sha256": "e6419c207f93d4938d19d234414a7f8e67f6771132878ec18805bda2fe614a67",
+      "size": 5479320
     },
     "models/vehicles/saveiro_brasil.glb": {
       "sha256": "dac84049cf059168bb17a7b98eea54bdacc5418931e7f060f93df830296333c0",

@@ -701,7 +701,7 @@
           else o.material.needsUpdate = true;
         });
       }
-      camera.far = cfg.far;
+      camera.far = Math.max(cfg.far, 1450);
       camera.updateProjectionMatrix();
       renderer.shadowMap.needsUpdate = true;
     } catch (e) {
@@ -1268,7 +1268,7 @@
       if (scene.fog) scene.fog.density = 0.00045;
       return;
     }
-    const cfgFar = (gfxQualities[currentGfxQuality] || gfxQualities.medium).far;
+    const cfgFar = Math.max((gfxQualities[currentGfxQuality] || gfxQualities.medium).far, 1450);
     if (camera.far !== cfgFar) {
       camera.far = cfgFar;
       camera.updateProjectionMatrix();
@@ -7605,6 +7605,14 @@
       ui.loadFill.style.width = '55%';
       await preloadAllMapChunks(sp.x, sp.z);
       updateChunkStreaming(sp.x, sp.z);
+      if (window.BrasilAirplanes && window.BrasilAirplanes.init) {
+        window.BrasilAirplanes.init({
+          scene,
+          loader: gltfLoader,
+          getGroundHeight,
+          spawnSmoke: (x, y, z, s) => spawnSmoke({ x, y, z }, null, { spread: s || 1.2, life: 1.15, upVel: 1.4 })
+        });
+      }
 
       // Caixa 24h e Central Delivery reposicionados em cima da CALÇADA real (fora da rua!) virados para a avenida
       const atmX = -177.2, atmZ = -173.0;
@@ -8086,6 +8094,7 @@
     updateDelivery(dt);
     if (window.BrasilMissions && window.BrasilMissions.tick) window.BrasilMissions.tick(dt);
     if (window.BrasilWorldContent && window.BrasilWorldContent.tick) window.BrasilWorldContent.tick(dt);
+    if (window.BrasilAirplanes && window.BrasilAirplanes.update) window.BrasilAirplanes.update(dt);
     updateWanted(dt);
     minimapTimer += dt;
     if (minimapTimer >= 0.16) {

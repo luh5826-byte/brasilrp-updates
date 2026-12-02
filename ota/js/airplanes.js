@@ -1,0 +1,616 @@
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // SISTEMA SINCRONIZADO DE VOOS COMERCIAIS (TAM & GOL) — BRASIL RP
+  // - Opera na Pista Principal do Aeroporto Internacional (Shoreside Vale)
+  // - Física real de voo: aceleração na pista, rotação (Vr), sustentação,
+  //   subida, inclinação coordenada (bank), cruzeiro panorâmico sobre a cidade,
+  //   desaparecimento no horizonte, retorno, aproximação ILS, flare e pouso.
+  // - Controle de Tráfego Aéreo (ATC) sincronizado: TAM e GOL nunca se
+  //   encontram na pista nem colidem no espaço aéreo.
+  // =========================================================================
+
+  const RUNWAY = {
+    y: -7.56,          // Altura exata do asfalto da pista em Shoreside Vale
+    z: -322.0,         // Eixo central Leste-Oeste da pista 09/27
+    taxiZ: -362.0,     // Faixa lateral de taxiamento (40m ao sul da pista, livre de colisão de asas)
+    xStart: -820.0,    // Cabeceira Oeste (09)
+    xEnd: -455.0,      // Fim útil da pista antes da cabeceira Leste (27)
+    horizonEast: 1180.0,
+    horizonWest: -1580.0
+  };
+
+  // Escala realista (modelo bruto ~14.2m -> ~32m de comprimento / ~31m de envergadura)
+  const PLANE_SCALE = 2.25;
+  // Altura da barriga/rodas após rotação (+90° em X): Z_max bruto = 1.30 * 2.25 = 2.925m
+  const WHEEL_OFFSET_Y = 2.92;
+
+  const GRAVITY = 9.81;
+  const V_ROTATE = 52.0;   // Velocidade de rotação para decolagem (unidades/s)
+  const V_CRUISE = 88.0;   // Velocidade de cruzeiro sobre a cidade
+  const V_APPROACH = 48.0; // Velocidade de aproximação final
+
+  let _scene = null;
+  let _loader = null;
+  let _getGroundHeight = null;
+  let _spawnSmoke = null;
+  let _initialized = false;
+  let _loadingStarted = false;
+  let _simTime = 0;
+
+  const planes = [];
+  let runwayOwner = null; // ID do avião com autorização exclusiva de pista ('TAM' | 'GOL' | null)
+
+  function createNavLights(parentGroup) {
+    const lights = { strobe: null, timer: 0 };
+
+    const makeBeacon = (colorHex, x, y, z, size) => {
+      const mat = new THREE.MeshBasicMaterial({
+        color: colorHex,
+        fog: false,
+        transparent: true,
+        opacity: 0.95
+      });
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(size, 6, 6), mat);
+      mesh.position.set(x, y, z);
+      parentGroup.add(mesh);
+      return mesh;
+    };
+
+    // Luz vermelha asa esquerda (+X no sistema do grupo com nariz em +Z), verde asa direita (-X)
+    // Envergadura ~15.5m para cada lado (6.94 * 2.25)
+    makeBeacon(0xff1744, 15.4, 0.4, -1.2, 0.42);
+    makeBeacon(0x00e676, -15.4, 0.4, -1.2, 0.42);
+    // Farol de pouso/decolagem no nariz
+    makeBeacon(0xfff8e1, 0, -1.1, 15.2, 0.48);
+    // Estrobo branco anticolisão no topo da cauda
+    lights.strobe = makeBeacon(0xffffff, 0, 7.6, -14.8, 0.52);
+
+    return lights;
+  }
+
+  function setupPlaneModel(gltf, id, label) {
+    const root = new THREE.Group();
+    root.name = 'CommercialPlane_' + id;
+
+    const model = gltf.scene;
+    // No GLB original: -Y = nariz, -Z = cima, +Z = rodas, ±X = asas.
+    // Rotação para Three.js: +Z = nariz, +Y = cima, ±X = asas.
+    model.rotation.order = 'YXZ';
+    model.rotation.x = Math.PI / 2;
+    model.rotation.y = Math.PI;
+    model.scale.setScalar(PLANE_SCALE);
+
+    model.traverse((o) => {
+      if (o.isMesh) {
+        o.castShadow = false;
+        o.receiveShadow = false;
+        o.frustumCulled = true;
+      }
+    });
+
+    root.add(model);
+    const navLights = createNavLights(root);
+
+    let mixer = null;
+    if (gltf.animations && gltf.animations.length > 0) {
+      mixer = new THREE.AnimationMixer(model);
+      gltf.animations.forEach((clip) => {
+        const act = mixer.clipAction(clip);
+        act.play();
+      });
+    }
+
+    root.visible = false;
+    _scene.add(root);
+
+    return {
+      id,
+      label,
+      group: root,
+      mixer,
+      navLights,
+      pos: new THREE.Vector3(RUNWAY.xStart, RUNWAY.y + WHEEL_OFFSET_Y, RUNWAY.z),
+      prevPos: new THREE.Vector3(RUNWAY.xStart, RUNWAY.y + WHEEL_OFFSET_Y, RUNWAY.z),
+      vel: new THREE.Vector3(0, 0, 0),
+      speed: 0,
+      throttle: 0,
+      pitch: 0,
+      roll: 0,
+      yaw: Math.PI / 2, // +X (rumo Leste)
+      state: 'PARKED_READY',
+      stateTime: 0,
+      waitTimer: 0,
+      touchdownDone: false,
+      routeIdx: 0
+    };
+  }
+
+  // Pontos panorâmicos sobre a cidade após a decolagem (subindo de Shoreside -> Staunton -> Portland -> Horizonte)
+  const DEPARTURE_WAYPOINTS = [
+    { x: -160, y: 68, z: -260 },
+    { x: 240, y: 118, z: -380 },
+    { x: 640, y: 158, z: -520 },
+    { x: 1220, y: 210, z: -680 }
+  ];
+
+  function resetToApproach(p) {
+    p.state = 'APPROACH_HIGH';
+    p.stateTime = 0;
+    p.touchdownDone = false;
+    p.pos.set(RUNWAY.horizonWest, 148.0, RUNWAY.z);
+    p.prevPos.copy(p.pos);
+    p.speed = V_CRUISE * 0.78;
+    p.yaw = Math.PI / 2;
+    p.pitch = -0.06;
+    p.roll = 0;
+    p.throttle = 0.55;
+    p.group.visible = true;
+  }
+
+  function resetToRunwayStart(p) {
+    p.state = 'HOLDING_SHORT';
+    p.stateTime = 0;
+    p.touchdownDone = false;
+    p.pos.set(RUNWAY.xStart, RUNWAY.y + WHEEL_OFFSET_Y, RUNWAY.z);
+    p.prevPos.copy(p.pos);
+    p.speed = 0;
+    p.yaw = Math.PI / 2;
+    p.pitch = 0;
+    p.roll = 0;
+    p.throttle = 0.12;
+    p.group.visible = true;
+  }
+
+  function getOtherPlane(p) {
+    for (let i = 0; i < planes.length; i++) {
+      if (planes[i].id !== p.id) return planes[i];
+    }
+    return null;
+  }
+
+  function isRunwayClearFor(p) {
+    if (runwayOwner && runwayOwner !== p.id) return false;
+    const other = getOtherPlane(p);
+    if (!other) return true;
+    // Garante separação segura perto da pista (nunca se encontram na pista, taxi ou cabeceira)
+    if (
+      other.state === 'TAKEOFF_ROLL' ||
+      other.state === 'LANDING_ROLL' ||
+      other.state === 'FLARE_TOUCHDOWN' ||
+      other.state === 'TAXI_RETURN' ||
+      (other.state === 'HOLDING_SHORT' && p.state === 'APPROACH_HIGH')
+    ) {
+      return false;
+    }
+    if (other.state === 'CLIMB_OUT' && other.pos.x < -300) return false;
+    if (other.state === 'APPROACH_FINAL' && other.pos.x > -1280) return false;
+    const d3 = Math.hypot(p.pos.x - other.pos.x, p.pos.y - other.pos.y, p.pos.z - other.pos.z);
+    if (d3 < 140) return false;
+    return true;
+  }
+
+  function getRunwaySurfaceY(x, z) {
+    if (_getGroundHeight) {
+      const h = _getGroundHeight(x, z);
+      if (typeof h === 'number' && Number.isFinite(h) && h > -11.0 && h < -5.5) {
+        return h;
+      }
+    }
+    return RUNWAY.y;
+  }
+
+  function lerpAngle(a, b, t) {
+    let d = b - a;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    return a + d * Math.min(1, t);
+  }
+
+  function updatePlanePhysics(p, dt) {
+    p.stateTime += dt;
+    p.prevPos.copy(p.pos);
+    const other = getOtherPlane(p);
+
+    // Atualiza luz estroboscópica (pisca 2x a cada 1.4s como aeronave real)
+    if (p.navLights && p.navLights.strobe) {
+      p.navLights.timer = (p.navLights.timer + dt) % 1.4;
+      const flash = (p.navLights.timer < 0.08) || (p.navLights.timer > 0.18 && p.navLights.timer < 0.26);
+      p.navLights.strobe.visible = flash;
+    }
+
+    if (p.mixer) {
+      p.mixer.update(dt * (0.4 + p.throttle * 1.4));
+    }
+
+    switch (p.state) {
+      case 'HOLDING_SHORT': {
+        // Aguarda liberação da Torre de Controle na cabeceira Oeste
+        p.speed = 0;
+        p.throttle = 0.15;
+        p.pitch = 0;
+        p.roll = 0;
+        p.yaw = Math.PI / 2;
+        p.pos.set(RUNWAY.xStart, getRunwaySurfaceY(RUNWAY.xStart, RUNWAY.z) + WHEEL_OFFSET_Y, RUNWAY.z);
+        if (p.stateTime > 3.5 && isRunwayClearFor(p)) {
+          runwayOwner = p.id;
+          p.state = 'TAKEOFF_ROLL';
+          p.stateTime = 0;
+          p.routeIdx = 0;
+        }
+        break;
+      }
+
+      case 'TAKEOFF_ROLL': {
+        // Física real de corrida de decolagem: empuxo - arrasto aerodinâmico - atrito de rolagem
+        p.throttle = 1.0;
+        const thrustAccel = 7.4;
+        const aeroDrag = 0.00052 * p.speed * p.speed;
+        const rollingFric = 0.25;
+        p.speed = Math.min(V_ROTATE + 12, p.speed + Math.max(1.5, thrustAccel - aeroDrag - rollingFric) * dt);
+
+        p.pos.x += Math.sin(p.yaw) * p.speed * dt;
+        p.pos.z += Math.cos(p.yaw) * p.speed * dt;
+
+        const groundY = getRunwaySurfaceY(p.pos.x, p.pos.z) + WHEEL_OFFSET_Y;
+
+        if (p.speed >= V_ROTATE) {
+          // Rotação do nariz (Rotate!) e sustentação vencendo o peso
+          const liftRatio = Math.min(1.35, (p.speed * p.speed) / (V_ROTATE * V_ROTATE));
+          p.pitch = Math.min(0.22, p.pitch + 0.16 * dt);
+          const climbRate = (liftRatio - 0.96) * GRAVITY * 1.15;
+          p.pos.y = Math.max(groundY, p.pos.y + climbRate * dt);
+          if (p.pos.y > groundY + 1.8) {
+            p.state = 'CLIMB_OUT';
+            p.stateTime = 0;
+          }
+        } else {
+          p.pitch = 0;
+          p.pos.y = groundY;
+        }
+        p.roll = 0;
+        break;
+      }
+
+      case 'CLIMB_OUT': {
+        // Libera a pista assim que estiver em voo seguro sobre a cabeceira Leste
+        if (runwayOwner === p.id && p.pos.x > -340) {
+          runwayOwner = null;
+        }
+        p.throttle = 0.92;
+        const wp = DEPARTURE_WAYPOINTS[p.routeIdx] || DEPARTURE_WAYPOINTS[DEPARTURE_WAYPOINTS.length - 1];
+        const dx = wp.x - p.pos.x;
+        const dy = wp.y - p.pos.y;
+        const dz = wp.z - p.pos.z;
+        const horizDist = Math.hypot(dx, dz);
+
+        const targetSpeed = p.routeIdx === 0 ? 68.0 : V_CRUISE;
+        p.speed += (targetSpeed - p.speed) * Math.min(1, dt * 0.65);
+
+        const desiredYaw = Math.atan2(dx, dz);
+        const prevYaw = p.yaw;
+        p.yaw = lerpAngle(p.yaw, desiredYaw, dt * 0.65);
+
+        // Inclinação coordenada das asas (bank) proporcional à curva
+        let yawRate = (p.yaw - prevYaw) / Math.max(0.001, dt);
+        while (yawRate > Math.PI) yawRate -= Math.PI * 2;
+        while (yawRate < -Math.PI) yawRate += Math.PI * 2;
+        const targetRoll = Math.max(-0.42, Math.min(0.42, -Math.atan((p.speed * yawRate) / (GRAVITY * 1.8))));
+        p.roll += (targetRoll - p.roll) * Math.min(1, dt * 2.5);
+
+        const desiredPitch = Math.max(-0.08, Math.min(0.21, Math.atan2(dy, Math.max(10, horizDist))));
+        p.pitch += (desiredPitch - p.pitch) * Math.min(1, dt * 1.8);
+
+        const cosP = Math.cos(p.pitch);
+        p.pos.x += Math.sin(p.yaw) * cosP * p.speed * dt;
+        p.pos.z += Math.cos(p.yaw) * cosP * p.speed * dt;
+        p.pos.y += Math.sin(p.pitch) * p.speed * dt;
+
+        if (horizDist < 55) {
+          if (p.routeIdx < DEPARTURE_WAYPOINTS.length - 1) {
+            p.routeIdx++;
+          } else {
+            p.state = 'HORIZON_AWAY';
+            p.stateTime = 0;
+          }
+        }
+        break;
+      }
+
+      case 'HORIZON_AWAY': {
+        // Sobe suavemente e some no horizonte Leste antes de retornar pelo Oeste
+        p.throttle = 0.85;
+        p.roll += (0 - p.roll) * Math.min(1, dt * 2.0);
+        p.pitch += (0.08 - p.pitch) * Math.min(1, dt * 1.5);
+        const cosP = Math.cos(p.pitch);
+        p.pos.x += Math.sin(p.yaw) * cosP * p.speed * dt;
+        p.pos.z += Math.cos(p.yaw) * cosP * p.speed * dt;
+        p.pos.y += Math.sin(p.pitch) * p.speed * dt;
+
+        if (p.pos.x > RUNWAY.horizonEast + 220 || p.stateTime > 12) {
+          p.group.visible = false;
+          p.state = 'OFFSCREEN_CRUISE';
+          p.stateTime = 0;
+        }
+        break;
+      }
+
+      case 'OFFSCREEN_CRUISE': {
+        // Aguarda intervalo sincronizado para retornar do horizonte Oeste sem encontrar o outro avião
+        p.throttle = 0.0;
+        const canEnterApproach = p.stateTime > 5.0 && (!other || (other.state !== 'APPROACH_HIGH' && other.state !== 'APPROACH_FINAL'));
+        if (canEnterApproach) {
+          resetToApproach(p);
+        }
+        break;
+      }
+
+      case 'APPROACH_HIGH': {
+        // Vem do horizonte Oeste alinhado com o eixo Z=-322 da pista, descendo em glideslope
+        p.throttle = 0.52;
+        const targetX = -1150.0;
+        const targetY = 34.0;
+        const dx = targetX - p.pos.x;
+        const dy = targetY - p.pos.y;
+        const dz = RUNWAY.z - p.pos.z;
+        const dist = Math.hypot(dx, dz);
+
+        p.speed += (56.0 - p.speed) * Math.min(1, dt * 0.7);
+        p.yaw = lerpAngle(p.yaw, Math.atan2(dx, dz), dt * 1.5);
+        p.roll += (0 - p.roll) * Math.min(1, dt * 2.0);
+        const desiredPitch = Math.max(-0.14, Math.min(0.02, Math.atan2(dy, Math.max(20, dist))));
+        p.pitch += (desiredPitch - p.pitch) * Math.min(1, dt * 2.0);
+
+        const cosP = Math.cos(p.pitch);
+        p.pos.x += Math.sin(p.yaw) * cosP * p.speed * dt;
+        p.pos.z += Math.cos(p.yaw) * cosP * p.speed * dt;
+        p.pos.y += Math.sin(p.pitch) * p.speed * dt;
+
+        if (p.pos.x >= targetX) {
+          // Se a pista ainda estiver ocupada pelo outro avião, faz arremetida / espera em órbita alta!
+          if (!isRunwayClearFor(p)) {
+            p.state = 'GO_AROUND';
+            p.stateTime = 0;
+          } else {
+            runwayOwner = p.id;
+            p.state = 'APPROACH_FINAL';
+            p.stateTime = 0;
+          }
+        }
+        break;
+      }
+
+      case 'GO_AROUND': {
+        // Arremetida realista caso a pista esteja ocupada (nunca pousa em cima do outro!)
+        p.throttle = 0.95;
+        p.speed += (72.0 - p.speed) * Math.min(1, dt * 0.8);
+        p.pitch += (0.14 - p.pitch) * Math.min(1, dt * 1.5);
+        p.roll += (-0.18 - p.roll) * Math.min(1, dt * 1.5);
+        p.yaw += 0.14 * dt;
+        const cosP = Math.cos(p.pitch);
+        p.pos.x += Math.sin(p.yaw) * cosP * p.speed * dt;
+        p.pos.z += Math.cos(p.yaw) * cosP * p.speed * dt;
+        p.pos.y += Math.sin(p.pitch) * p.speed * dt;
+        if (p.stateTime > 8.0) {
+          p.group.visible = false;
+          p.state = 'OFFSCREEN_CRUISE';
+          p.stateTime = 0;
+        }
+        break;
+      }
+
+      case 'APPROACH_FINAL': {
+        // Rampa final até a cabeceira Oeste (X = -810, Y = -7.56 + WHEEL_OFFSET_Y)
+        p.throttle = 0.44;
+        const aimX = RUNWAY.xStart + 38.0;
+        const aimY = RUNWAY.y + WHEEL_OFFSET_Y + 0.6;
+        const dx = aimX - p.pos.x;
+        const dy = aimY - p.pos.y;
+        const dz = RUNWAY.z - p.pos.z;
+        const dist = Math.hypot(dx, dz);
+
+        p.speed += (V_APPROACH - p.speed) * Math.min(1, dt * 1.0);
+        p.yaw = lerpAngle(p.yaw, Math.atan2(dx, dz), dt * 2.2);
+        p.roll += (0 - p.roll) * Math.min(1, dt * 3.0);
+
+        const desiredPitch = Math.max(-0.12, Math.min(0.02, Math.atan2(dy, Math.max(10, dist))));
+        p.pitch += (desiredPitch - p.pitch) * Math.min(1, dt * 2.4);
+
+        const cosP = Math.cos(p.pitch);
+        p.pos.x += Math.sin(p.yaw) * cosP * p.speed * dt;
+        p.pos.z += Math.cos(p.yaw) * cosP * p.speed * dt;
+        p.pos.y += Math.sin(p.pitch) * p.speed * dt;
+
+        if (p.pos.x >= RUNWAY.xStart - 25.0 || p.pos.y <= aimY + 3.0) {
+          p.state = 'FLARE_TOUCHDOWN';
+          p.stateTime = 0;
+        }
+        break;
+      }
+
+      case 'FLARE_TOUCHDOWN': {
+        // Flare: ergue o nariz suavemente antes do toque das rodas traseiras
+        p.throttle = 0.25;
+        p.speed += ((V_APPROACH - 5) - p.speed) * Math.min(1, dt * 0.8);
+        p.yaw = lerpAngle(p.yaw, Math.PI / 2, dt * 3.0);
+        p.pitch += (0.065 - p.pitch) * Math.min(1, dt * 3.5);
+        p.roll += (0 - p.roll) * Math.min(1, dt * 4.0);
+
+        p.pos.x += Math.sin(p.yaw) * p.speed * dt;
+        p.pos.z += (RUNWAY.z - p.pos.z) * Math.min(1, dt * 2.5);
+        p.pos.y -= 2.2 * dt;
+
+        const groundY = getRunwaySurfaceY(p.pos.x, p.pos.z) + WHEEL_OFFSET_Y;
+        if (p.pos.y <= groundY) {
+          p.pos.y = groundY;
+          if (!p.touchdownDone && _spawnSmoke) {
+            p.touchdownDone = true;
+            _spawnSmoke(p.pos.x, p.pos.y - WHEEL_OFFSET_Y + 0.3, p.pos.z - 2.2, 2.2);
+            _spawnSmoke(p.pos.x, p.pos.y - WHEEL_OFFSET_Y + 0.3, p.pos.z + 2.2, 2.2);
+          }
+          p.state = 'LANDING_ROLL';
+          p.stateTime = 0;
+        }
+        break;
+      }
+
+      case 'LANDING_ROLL': {
+        // Desaceleração com reverso e freios até o fim da pista
+        p.throttle = p.speed > 14 ? 0.62 : 0.18;
+        p.pitch += (0 - p.pitch) * Math.min(1, dt * 4.0);
+        p.roll = 0;
+        p.yaw = Math.PI / 2;
+        const brakeDecel = p.speed > 18 ? 7.8 : 4.6;
+        p.speed = Math.max(8.0, p.speed - brakeDecel * dt);
+
+        p.pos.x += p.speed * dt;
+        p.pos.z += (RUNWAY.z - p.pos.z) * Math.min(1, dt * 3.0);
+        p.pos.y = getRunwaySurfaceY(p.pos.x, p.pos.z) + WHEEL_OFFSET_Y;
+
+        if (p.pos.x >= RUNWAY.xEnd - 15.0 || p.stateTime > 12.0) {
+          if (runwayOwner === p.id) runwayOwner = null;
+          p.state = 'TAXI_RETURN';
+          p.stateTime = 0;
+        }
+        break;
+      }
+
+      case 'TAXI_RETURN': {
+        // Sai pela pista lateral de taxiamento (Z=-343) voltando para a cabeceira Oeste sem bloquear a pista ativa!
+        p.throttle = 0.16;
+        p.pitch = 0;
+        p.roll = 0;
+        const targetZ = p.pos.x > RUNWAY.xStart + 35 ? RUNWAY.taxiZ : RUNWAY.z;
+        const targetX = RUNWAY.xStart;
+        const dx = targetX - p.pos.x;
+        const dz = targetZ - p.pos.z;
+        const dist = Math.hypot(dx, dz);
+
+        p.speed = 16.0;
+        p.yaw = lerpAngle(p.yaw, Math.atan2(dx, dz), dt * 2.5);
+        p.pos.x += Math.sin(p.yaw) * p.speed * dt;
+        p.pos.z += Math.cos(p.yaw) * p.speed * dt;
+        p.pos.y = getRunwaySurfaceY(p.pos.x, p.pos.z) + WHEEL_OFFSET_Y;
+
+        if (dist < 14.0) {
+          resetToRunwayStart(p);
+        }
+        break;
+      }
+    }
+
+    // Calcula vetor velocidade real para efeito Doppler no áudio 3D
+    if (dt > 0.0001) {
+      p.vel.subVectors(p.pos, p.prevPos).divideScalar(dt);
+    }
+
+    p.group.position.copy(p.pos);
+    p.group.rotation.order = 'YXZ';
+    p.group.rotation.y = p.yaw;
+    p.group.rotation.x = -p.pitch;
+    p.group.rotation.z = p.roll;
+  }
+
+  function init(opts) {
+    if (_initialized || _loadingStarted) return;
+    if (!opts || !opts.scene || !opts.loader) return;
+    _loadingStarted = true;
+    _scene = opts.scene;
+    _loader = opts.loader;
+    _getGroundHeight = opts.getGroundHeight || null;
+    _spawnSmoke = opts.spawnSmoke || null;
+
+    const loadPlane = (url) => new Promise((resolve) => {
+      _loader.load(url, (gltf) => resolve(gltf), undefined, () => resolve(null));
+    });
+
+    Promise.all([
+      loadPlane('models/vehicles/aviao_da_tam.glb'),
+      loadPlane('models/vehicles/aviao_da_gol.glb')
+    ]).then(([tamGltf, golGltf]) => {
+      if (tamGltf) {
+        const tam = setupPlaneModel(tamGltf, 'TAM', 'TAM Linhas Aéreas');
+        resetToRunwayStart(tam);
+        tam.stateTime = 2.0; // TAM decola logo nos primeiros segundos do jogo
+        planes.push(tam);
+      }
+      if (golGltf) {
+        const gol = setupPlaneModel(golGltf, 'GOL', 'GOL Linhas Aéreas');
+        // GOL já inicia em voo vindo do horizonte Oeste em aproximação sincronizada!
+        resetToApproach(gol);
+        gol.pos.x = -1480.0;
+        gol.pos.y = 128.0;
+        planes.push(gol);
+      }
+      _initialized = true;
+    });
+  }
+
+  function update(dt) {
+    if (!_initialized || planes.length === 0) return;
+    const clampedDt = Math.min(0.05, Math.max(0.001, dt || 0.016));
+    _simTime += clampedDt;
+    for (let i = 0; i < planes.length; i++) {
+      updatePlanePhysics(planes[i], clampedDt);
+    }
+  }
+
+  function getNearestAudioState(px, py, pz) {
+    if (!_initialized || planes.length === 0) return null;
+    let best = null;
+    let bestD2 = Infinity;
+    for (let i = 0; i < planes.length; i++) {
+      const p = planes[i];
+      if (!p.group.visible || p.state === 'OFFSCREEN_CRUISE') continue;
+      const dx = p.pos.x - px;
+      const dy = p.pos.y - py;
+      const dz = p.pos.z - pz;
+      const d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        const dist = Math.sqrt(d2);
+        // Efeito Doppler: velocidade relativa na direção do ouvinte
+        let doppler = 1.0;
+        if (dist > 1.0) {
+          const vApproach = -(p.vel.x * dx + p.vel.y * dy + p.vel.z * dz) / dist;
+          const cSound = 340.0;
+          doppler = cSound / Math.max(120.0, cSound - vApproach);
+        }
+        best = {
+          id: p.id,
+          dist,
+          speed: p.speed,
+          throttle: p.throttle,
+          doppler,
+          state: p.state
+        };
+      }
+    }
+    return best;
+  }
+
+  function getMinimapMarkers() {
+    const out = [];
+    for (let i = 0; i < planes.length; i++) {
+      const p = planes[i];
+      if (!p.group.visible || p.state === 'OFFSCREEN_CRUISE') continue;
+      out.push({
+        id: p.id,
+        x: p.pos.x,
+        y: p.pos.y,
+        z: p.pos.z,
+        yaw: p.yaw,
+        color: p.id === 'TAM' ? '#ef4444' : '#f97316'
+      });
+    }
+    return out;
+  }
+
+  window.BrasilAirplanes = {
+    init,
+    update,
+    getNearestAudioState,
+    getMinimapMarkers
+  };
+})();
