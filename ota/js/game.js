@@ -4725,8 +4725,9 @@
     npc.undressed = Boolean(undressed);
     npc.mesh.traverse((o) => {
       if (!o.isMesh) return;
-      const n = (o.name || '').toLowerCase();
-      if (/skirt|shirt|lace\s*arms|lacearms/.test(n)) {
+      const matNames = (Array.isArray(o.material) ? o.material : [o.material]).map((m) => (m && m.name) || '').join(' ');
+      const fullTag = `${o.name || ''} ${matNames}`.toLowerCase();
+      if (/skirt|shirt|lace[\s_]*arms|lacearms/.test(fullTag)) {
         o.visible = !npc.undressed;
       }
     });

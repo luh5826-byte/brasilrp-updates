@@ -1,16 +1,16 @@
 {
-  "otaVersion": 103,
+  "otaVersion": 104,
   "minApkCodeForOta": 44,
-  "changelog": "Garotas do Job fazem programa cobrando em R$ e removem roupa externa",
-  "totalBytes": 6923930,
+  "changelog": "Fix remover roupa da Garota do Job (verificar material.name alem de node.name)",
+  "totalBytes": 6924415,
   "files": {
     "index.html": {
-      "sha256": "c0e6ec4d323c5bfef01bee0456cb14f6b9e87cfa27d342c35350f457052f4171",
-      "size": 75927
+      "sha256": "b2d9ccb03a3b2fdb5c5d1944560115f5278165e4764b039b75d895fe1b6aabe5",
+      "size": 76260
     },
     "js/game.js": {
-      "sha256": "ba76a7c75068f37a194e2d2ed0e06a952a51788d2ff27409a6b516f3b46f5aa3",
-      "size": 494158
+      "sha256": "15cea41dd479bdbc613792451fb8c3b1148a6a07c6ceb1d93a5f31fcde10ff65",
+      "size": 494310
     },
     "js/missions.js": {
       "sha256": "55a51bb8bbdcb12576f8c6a93ea7e0556792de5090f11e6ae067621411b3d22f",
