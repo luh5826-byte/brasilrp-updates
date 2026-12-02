@@ -436,7 +436,7 @@
   const tvSafeDpr = Math.min(0.65, 1152 / Math.max(window.innerWidth || 1280, 1));
   const gfxQualities = {
     low: { dpr: isTvOrLowRam ? tvSafeDpr : 0.75, shadows: false, shadowSize: 512, far: isTvOrLowRam ? 220 : 260 },
-    medium: { dpr: Math.min(window.devicePixelRatio || 1, isTvOrLowRam ? 0.75 : 1.0), shadows: !isTvOrLowRam, shadowSize: 512, far: 360 },
+    medium: { dpr: Math.min(window.devicePixelRatio || 1, isTvOrLowRam ? 0.75 : 1.0), shadows: !isTvOrLowRam, shadowSize: 1024, far: 380 },
     high: { dpr: Math.min(window.devicePixelRatio || 1, 1.25), shadows: true, shadowSize: 1024, far: 500 },
     ultra: { dpr: Math.min(window.devicePixelRatio || 1, 1.50), shadows: true, shadowSize: 1024, far: 650 }
   };
