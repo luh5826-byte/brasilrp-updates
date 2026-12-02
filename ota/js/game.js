@@ -10335,32 +10335,35 @@
       });
     }
 
-    // Garotas do Job circulando pelas ruas de Lexus LC 500 e Ford Mustang GTD
+    // Garotas do Job circulando pelas ruas (1 Lexus + 1 Mustang com LOD para manter +60 FPS)
     const jobCarConfigs = [
-      { key: 'lexus_lc_500_wald', color: '#f472b6' },
-      { key: 'ford_mustang_gtd', color: '#e11d48' },
-      { key: 'lexus_lc_500_wald', color: '#facc15' },
-      { key: 'ford_mustang_gtd', color: '#f8fafc' }
+      { key: 'lexus_lc_500_wald' },
+      { key: 'ford_mustang_gtd' }
     ];
     for (let j = 0; j < jobCarConfigs.length; j++) {
       const cfg = jobCarConfigs[j];
       const tplMesh = vehicleTemplates[cfg.key];
       if (!tplMesh) continue;
-      const sp = pickTrafficSpawnNear(px, pz, 22 + j * 14, 95 + j * 15);
+      const sp = pickTrafficSpawnNear(px, pz, 24 + j * 18, 85 + j * 15);
       if (!sp) continue;
       const mesh = tplMesh.clone(true);
       const wheels = [];
       mesh.traverse((o) => {
-        if (o.isMesh) o.castShadow = false;
+        if (o.isMesh) {
+          o.castShadow = false;
+          o.receiveShadow = false;
+        }
         if (['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR'].includes(o.name)) wheels.push(o);
       });
-      const driverTpl = (j % 2 === 0 && npcDoaTemplate) ? npcDoaTemplate : (npcJobTemplate || npcDoaTemplate);
+      let driverMesh = null;
+      const driverTpl = (j === 0 && npcDoaTemplate) ? npcDoaTemplate : (npcJobTemplate || npcDoaTemplate);
       if (driverTpl) {
         try {
-          const drv = cloneSkinnedObject(driverTpl);
-          drv.position.set(0.36, 0.34, 0.12);
-          drv.scale.setScalar(0.86);
-          mesh.add(drv);
+          driverMesh = cloneSkinnedObject(driverTpl);
+          driverMesh.position.set(0.36, 0.34, 0.12);
+          driverMesh.scale.setScalar(0.86);
+          driverMesh.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+          mesh.add(driverMesh);
         } catch (e) {}
       }
       mesh.position.set(sp.x, sp.y, sp.z);
@@ -10369,6 +10372,7 @@
       scene.add(mesh);
       trafficCars.push({
         mesh,
+        driverMesh,
         wheels,
         type: cfg.key,
         pos: mesh.position,
@@ -10415,7 +10419,8 @@
 
     for (const tc of trafficCars) {
       const distP = Math.hypot(tc.pos.x - pFocus.x, tc.pos.z - pFocus.z);
-      tc.mesh.visible = distP < 170;
+      tc.mesh.visible = tc.isJobNpcCar ? (distP < 90) : (distP < 150);
+      if (tc.driverMesh) tc.driverMesh.visible = distP < 28;
 
       // Recicla apenas quando bem longe para circular por toda a cidade
       if (distP > 190 || isOutsideIsland(tc.pos.x, tc.pos.z)) {
