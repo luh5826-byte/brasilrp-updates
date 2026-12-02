@@ -1,12 +1,12 @@
 {
-  "otaVersion": 141,
+  "otaVersion": 142,
   "minApkCodeForOta": 44,
-  "changelog": "Fix renderizacao GTN1: frustumCulled=false (fim tela azul e muro sumindo) + flat vMatF no shader",
-  "totalBytes": 71268862,
+  "changelog": "Los Santos: otimizacao FPS + zero linhas brilhantes/serrilhado + minimapa e rotas GPS reais + loading com cache",
+  "totalBytes": 71277993,
   "files": {
     "index.html": {
-      "sha256": "efcc40a80777a2ad920a8885ec963a46b4fbe435376f1ed58e0ae315344c1841",
-      "size": 92146
+      "sha256": "f6ebefca00217b28be5a70e020dccaa67d16e009885c4d6f0c5dc3519e28a31f",
+      "size": 92512
     },
     "js/BasisTextureLoader.js": {
       "sha256": "912c6d7b4c1bc110f6e7c4f75f47902ce5e2b662ace029566d9538bd970bb34c",
@@ -53,12 +53,12 @@
       "size": 53604
     },
     "js/game.js": {
-      "sha256": "2c6a5ebef3a92a616ea6e12f21631015496d8b5c3912888e76c18a646a15bd5f",
-      "size": 557358
+      "sha256": "13c805e39430ecfcf5949630fef1f6bac72c249adbc9afc7ab39862d9153f3c8",
+      "size": 558836
     },
     "js/map_los_santos.js": {
-      "sha256": "ff528045c47a4b871c2064270e30e78ed5eefdcf85f74732ad4eff722d6b31c7",
-      "size": 46386
+      "sha256": "f4565b2ffa1914bf47323d6d0240748d30668c8ae5ebe56733551e40927e88ba",
+      "size": 53673
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",

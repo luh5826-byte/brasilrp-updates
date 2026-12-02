@@ -2049,6 +2049,9 @@
     const syRef = (startY !== null && startY !== undefined && Number.isFinite(startY))
       ? startY
       : (player.inCar ? player.inCar.pos.y : player.pos.y);
+    if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.computeGpsRoute) {
+      return window.BrasilLosSantos.computeGpsRoute(startX, startZ, endX, endZ, syRef);
+    }
     if (roadGraph3d && roadGraph3dCells && colMeta) {
       const route3d = computeGpsRoute3D(startX, startZ, endX, endZ, syRef, endY);
       if (route3d && route3d.length >= 2) return route3d;
@@ -12867,7 +12870,9 @@
     const p = player.inCar ? player.inCar.pos : player.pos;
     const scale = 0.52;
 
-    if (mapAiReady && colMeta) {
+    if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.drawMinimapBackground) {
+      window.BrasilLosSantos.drawMinimapBackground(ctx, p.x, p.z, scale, R, input.camYaw);
+    } else if (mapAiReady && colMeta) {
       const worldW = colMeta.W * colMeta.step;
       const worldH = colMeta.H * colMeta.step;
       const iw = mapAiImage.width;
@@ -13057,8 +13062,15 @@
   }
 
   function getFullMapBounds(W, H) {
-    const worldW = colMeta.W * colMeta.step;
-    const worldH = colMeta.H * colMeta.step;
+    let worldW, worldH;
+    if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.getWorldBounds) {
+      const b = window.BrasilLosSantos.getWorldBounds();
+      worldW = b.maxX - b.minX;
+      worldH = b.maxZ - b.minZ;
+    } else {
+      worldW = colMeta.W * colMeta.step;
+      worldH = colMeta.H * colMeta.step;
+    }
     const aspect = worldW / worldH;
     let mapW = W;
     let mapH = W / aspect;
@@ -13072,7 +13084,7 @@
   }
 
   function drawFullMap() {
-    if (!colMeta) return;
+    if (activeMapMode !== 'ls' && !colMeta) return;
     const fCanvas = el('fullMapCanvas');
     const rect = fCanvas.getBoundingClientRect();
     const dpr = Math.min(2.0, window.devicePixelRatio || 1);
@@ -13101,23 +13113,35 @@
     ctx.scale(fullMapZoom, fullMapZoom);
     ctx.translate(-W / 2, -H / 2);
 
-    if (mapAiReady) {
-      ctx.drawImage(mapAiImage, offX, offY, mapW, mapH);
-    }
-    if (fullMapZoom >= 1.35) {
-      const ro = getRoadOverlayCanvas();
-      if (ro) {
-        ctx.save();
-        ctx.globalAlpha = Math.min(0.65, (fullMapZoom - 1.25) * 0.25);
-        ctx.drawImage(ro, offX, offY, mapW, mapH);
-        ctx.restore();
+    if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.drawFullMapBackground) {
+      window.BrasilLosSantos.drawFullMapBackground(ctx, offX, offY, mapW, mapH);
+    } else {
+      if (mapAiReady) {
+        ctx.drawImage(mapAiImage, offX, offY, mapW, mapH);
+      }
+      if (fullMapZoom >= 1.35) {
+        const ro = getRoadOverlayCanvas();
+        if (ro) {
+          ctx.save();
+          ctx.globalAlpha = Math.min(0.65, (fullMapZoom - 1.25) * 0.25);
+          ctx.drawImage(ro, offX, offY, mapW, mapH);
+          ctx.restore();
+        }
       }
     }
 
-    const toFull = (wx, wz) => ({
-      x: offX + ((wx - colMeta.minX) / worldW) * mapW,
-      y: offY + mapH - ((-wz - colMeta.minY) / worldH) * mapH
-    });
+    const lsB = (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.getWorldBounds)
+      ? window.BrasilLosSantos.getWorldBounds()
+      : null;
+    const toFull = (wx, wz) => lsB
+      ? {
+          x: offX + ((wx - lsB.minX) / worldW) * mapW,
+          y: offY + ((wz - lsB.minZ) / worldH) * mapH
+        }
+      : {
+          x: offX + ((wx - colMeta.minX) / worldW) * mapW,
+          y: offY + mapH - ((-wz - colMeta.minY) / worldH) * mapH
+        };
 
     if (gpsRoute.active && gpsRoute.waypoints.length > 1) {
       ctx.strokeStyle = '#d500f9';
@@ -13238,8 +13262,11 @@
     const { offX, offY, mapW, mapH, worldW, worldH } = getFullMapBounds(fCanvas.width, fCanvas.height);
     const nx = Math.max(0, Math.min(1, (rawX - offX) / mapW));
     const ny = Math.max(0, Math.min(1, (rawY - offY) / mapH));
-    const wx = colMeta.minX + nx * worldW;
-    const wz = -(colMeta.minY + (1.0 - ny) * worldH);
+    const lsB = (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.getWorldBounds)
+      ? window.BrasilLosSantos.getWorldBounds()
+      : null;
+    const wx = lsB ? (lsB.minX + nx * worldW) : (colMeta.minX + nx * worldW);
+    const wz = lsB ? (lsB.minZ + ny * worldH) : (-(colMeta.minY + (1.0 - ny) * worldH));
     setGpsDestination(wx, wz, 'Destino GPS');
     drawFullMap();
     AudioFX.beep(780, 0.08, 'triangle', 0.1);
