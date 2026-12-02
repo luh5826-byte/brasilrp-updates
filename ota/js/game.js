@@ -27,6 +27,7 @@
     soundEnabled: true,
     radioStation: 1,
     antialias: null,
+    aaLevel: null,
     anisotropy: null,
     shadowMode: null,
     shadowThrottle: 3,
@@ -426,7 +427,9 @@
 
   const canvas = el('gameCanvas');
   let renderer;
-  const useAA = (typeof save.antialias === 'boolean') ? save.antialias : !isTvOrLowRam;
+  const useAA = (typeof save.aaLevel === 'number')
+    ? (save.aaLevel > 0)
+    : ((typeof save.antialias === 'boolean') ? save.antialias : !isTvOrLowRam);
   try {
     renderer = new THREE.WebGLRenderer({
       canvas,
@@ -667,11 +670,15 @@
     try {
       currentGfxQuality = gfxQualities[q] ? q : 'medium';
       const cfg = gfxQualities[currentGfxQuality];
+      const aaLv = (typeof save.aaLevel === 'number') ? save.aaLevel : (isTvOrLowRam ? 0 : 2);
+      const devDpr = window.devicePixelRatio || 1;
+      const aaMinDpr = aaLv >= 4 ? Math.min(2.25, Math.max(1.75, devDpr)) : aaLv === 3 ? Math.min(1.85, Math.max(1.45, devDpr * 0.9)) : aaLv === 2 ? Math.max(cfg.dpr, 1.1) : cfg.dpr;
+      const finalDpr = aaLv === 0 ? Math.min(cfg.dpr, 0.95) : Math.max(cfg.dpr, aaMinDpr);
       const useShadows = (typeof save.shadowMode === 'number') ? (save.shadowMode > 0) : cfg.shadows;
       const maxTex = (renderer.capabilities && renderer.capabilities.maxTextureSize) ? renderer.capabilities.maxTextureSize : 4096;
       const targetShadowSize = (typeof save.shadowMode === 'number' && save.shadowMode > 0) ? Math.min(maxTex, save.shadowMode) : cfg.shadowSize;
       const shadowsChanged = (renderer.shadowMap.enabled !== useShadows);
-      renderer.setPixelRatio(cfg.dpr);
+      renderer.setPixelRatio(finalDpr);
       renderer.setSize(window.innerWidth, window.innerHeight, false);
       renderer.shadowMap.enabled = useShadows;
       sunLight.castShadow = useShadows;
@@ -4940,9 +4947,24 @@
   document.querySelectorAll('#antialias-pills .pill-btn').forEach((btn) => {
     btn.onclick = () => {
       setActivePill('#antialias-pills', btn);
-      save.antialias = (btn.dataset.aa === 'on');
+      const lv = parseInt(btn.dataset.aa, 10) || 0;
+      const prevOn = useAA;
+      save.aaLevel = lv;
+      save.antialias = (lv > 0);
+      if (lv >= 3 && (typeof save.anisotropy !== 'number' || save.anisotropy < 8)) {
+        save.anisotropy = 8;
+        const anBtn = document.querySelector('#aniso-pills .pill-btn[data-aniso="8"]');
+        if (anBtn) setActivePill('#aniso-pills', anBtn);
+        applyAnisoSettings(8);
+      }
       persistSave();
-      showToast(`✨ MSAA ${save.antialias ? 'ON' : 'OFF'} salvo! Reabra o jogo para aplicar.`);
+      applyGfxQuality(save.gfxQuality || 'medium');
+      const labels = ['OFF', 'BAIXO', 'MÉDIO', 'ALTO', 'ULTRA'];
+      if ((lv > 0) !== prevOn) {
+        showToast(`✨ Anti-serrilhado ${labels[lv]}! Reabra o jogo para ativar/desativar MSAA.`);
+      } else {
+        showToast(`✨ Anti-serrilhado ${labels[lv]} aplicado em todo o jogo!`);
+      }
     };
   });
   document.querySelectorAll('#aniso-pills .pill-btn').forEach((btn) => {
@@ -5090,8 +5112,10 @@
     if (qBtn) setActivePill('#gfx-quality-pills', qBtn);
     applyGfxQuality(save.gfxQuality || 'medium');
 
-    const aaVal = (typeof save.antialias === 'boolean') ? save.antialias : !isTvOrLowRam;
-    const aaBtn = document.querySelector(`#antialias-pills .pill-btn[data-aa="${aaVal ? 'on' : 'off'}"]`);
+    const aaLv = (typeof save.aaLevel === 'number')
+      ? save.aaLevel
+      : ((typeof save.antialias === 'boolean') ? (save.antialias ? 2 : 0) : (isTvOrLowRam ? 0 : 2));
+    const aaBtn = document.querySelector(`#antialias-pills .pill-btn[data-aa="${aaLv}"]`);
     if (aaBtn) setActivePill('#antialias-pills', aaBtn);
 
     const anVal = (typeof save.anisotropy === 'number') ? save.anisotropy : (isTvOrLowRam ? 1 : 8);

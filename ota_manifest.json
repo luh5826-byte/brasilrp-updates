@@ -1,16 +1,16 @@
 {
-  "otaVersion": 16,
+  "otaVersion": 17,
   "minApkCodeForOta": 44,
-  "changelog": "Sombras ate 8192px e aplicacao global das configuracoes graficas em todo o jogo",
-  "totalBytes": 6910602,
+  "changelog": "Niveis de anti-serrilhado (OFF/Baixo/Medio/Alto/Ultra com supersampling DPR + MSAA + Filtro 8x)",
+  "totalBytes": 6911983,
   "files": {
     "index.html": {
-      "sha256": "c26d59815be431c7a433989029a57f843957b28e54bd76b541e256a05c3dd0ed",
-      "size": 68917
+      "sha256": "7e1872048d53bc630b90cb902407042df3e33d0f7434c3308ab39ea151edd707",
+      "size": 69079
     },
     "js/game.js": {
-      "sha256": "9a64dc1ff4f7962a883dd1f98fd0d6f2533e9cce0310e8f13dbcdc09787f39f2",
-      "size": 487840
+      "sha256": "c734bba2a0b6b651cfac8639eb3444e4c03affb86b9fa67c6d98dd5f589470f6",
+      "size": 489059
     },
     "js/missions.js": {
       "sha256": "55a51bb8bbdcb12576f8c6a93ea7e0556792de5090f11e6ae067621411b3d22f",
