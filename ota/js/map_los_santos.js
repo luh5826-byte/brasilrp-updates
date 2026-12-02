@@ -270,7 +270,7 @@
     out vec2 vUv1;
     out vec4 vC0;
     out vec4 vC1;
-    out float vMatF;
+    flat out float vMatF;
     out vec3 vNormal;
     out vec3 vWorld;
     void main() {
@@ -297,7 +297,7 @@
     in vec2 vUv1;
     in vec4 vC0;
     in vec4 vC1;
-    in float vMatF;
+    flat in float vMatF;
     in vec3 vNormal;
     in vec3 vWorld;
     out vec4 outFragColor;
@@ -447,7 +447,7 @@
       const mat = createGTNMaterial(cls.kind, atlasTex, matsTex, w, h, Math.pow(2, padLod));
       const mesh = new THREE.Mesh(geo, mat);
       mesh.renderOrder = cls.kind === 'decal' ? 1 : 0;
-      mesh.frustumCulled = true;
+      mesh.frustumCulled = false;
       mesh.matrixAutoUpdate = false;
       mesh.updateMatrix();
       grp.add(mesh);
@@ -863,7 +863,7 @@
                 if (o.isMesh) {
                   o.castShadow = false;
                   o.receiveShadow = true;
-                  o.frustumCulled = true;
+                  o.frustumCulled = false;
                   if (o.material) {
                     const isArr = Array.isArray(o.material);
                     const mats = isArr ? o.material : [o.material];
@@ -883,8 +883,8 @@
                       const outM = state.convertMaterial ? state.convertMaterial(m, o) : m;
                       if (outM && tile.level === 'slod1') {
                         outM.polygonOffset = true;
-                        outM.polygonOffsetFactor = 6;
-                        outM.polygonOffsetUnits = 6;
+                        outM.polygonOffsetFactor = 10;
+                        outM.polygonOffsetUnits = 10;
                       }
                       return outM;
                     });

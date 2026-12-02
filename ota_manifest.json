@@ -1,12 +1,12 @@
 {
-  "otaVersion": 140,
+  "otaVersion": 141,
   "minApkCodeForOta": 44,
-  "changelog": "Los Santos: texturas a0.ktx2 nitidas, fisica multi-camada (ruas/viadutos/tuneis), spawn de carro livre e trafego nas ruas",
-  "totalBytes": 71268497,
+  "changelog": "Fix renderizacao GTN1: frustumCulled=false (fim tela azul e muro sumindo) + flat vMatF no shader",
+  "totalBytes": 71268862,
   "files": {
     "index.html": {
-      "sha256": "bc20549c49018733fdc6fc1f4fd6ed0f814ed2f7d2489730b1b60d38c82463c0",
-      "size": 91795
+      "sha256": "efcc40a80777a2ad920a8885ec963a46b4fbe435376f1ed58e0ae315344c1841",
+      "size": 92146
     },
     "js/BasisTextureLoader.js": {
       "sha256": "912c6d7b4c1bc110f6e7c4f75f47902ce5e2b662ace029566d9538bd970bb34c",
@@ -57,8 +57,8 @@
       "size": 557358
     },
     "js/map_los_santos.js": {
-      "sha256": "e64841e3484bdaf1b531a0fcec1a205ad27ed43ddc8b51647461253d06b187e7",
-      "size": 46372
+      "sha256": "ff528045c47a4b871c2064270e30e78ed5eefdcf85f74732ad4eff722d6b31c7",
+      "size": 46386
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",
