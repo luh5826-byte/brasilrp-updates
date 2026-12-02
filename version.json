@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Compatibilidade Android TV Philco (minSdk 21, assinatura v1+v2+v3, microfone e OpenGL opcionais)",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.44/BrasilRP_GTA6.apk",
-  "otaVersion": 151,
+  "otaVersion": 152,
   "minApkCodeForOta": 44,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/8274486a8b88f057f07f6dbd2982a515cbc6a2d0/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/8274486a8b88f057f07f6dbd2982a515cbc6a2d0/ota_manifest.json",
-  "otaChangelog": "Los Santos: pré-carga completa da ilha SLOD1/SLOD2 em cache (81+23 tiles) + pipeline anti-stutter com initTexture e micro-etapas por frame"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/3a66fa78b83ca34d5a1daf3d23df147bafeba7eb/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/3a66fa78b83ca34d5a1daf3d23df147bafeba7eb/ota_manifest.json",
+  "otaChangelog": "Los Santos: mapa completo HD 1536x2160 com ruas de SLOD1, zoom até 18x e 32 ícones de lojas, oficinas, boates, delegacias, hospitais e casas/interiores"
 }
