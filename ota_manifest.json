@@ -2,11 +2,11 @@
   "otaVersion": 100,
   "minApkCodeForOta": 44,
   "changelog": "Menu graficos avancados compacto (4 botoes ciclicos por toque)",
-  "totalBytes": 6911387,
+  "totalBytes": 6917197,
   "files": {
     "index.html": {
-      "sha256": "9c0066b6d3d5ff42abe1b340f2db07c056de3499d0bf94e1cee0e2ed325177fd",
-      "size": 67982
+      "sha256": "c81a44f72c85ed7e48ee1bf7b506450b78d60bafeae53dd1fe460e5c44774258",
+      "size": 73792
     },
     "js/game.js": {
       "sha256": "1849b6be09cfaef1d5a53af9aaff86000e9240cdcb5dc364fa679567348bf4d7",
