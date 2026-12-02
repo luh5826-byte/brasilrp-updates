@@ -1,16 +1,16 @@
 {
-  "otaVersion": 116,
+  "otaVersion": 117,
   "minApkCodeForOta": 44,
-  "changelog": "Grafo 3D de todas as ruas do mapa (79 chunks, 26.674 nos 3D) para rotas exatas sob pontes e tuneis",
-  "totalBytes": 19397592,
+  "changelog": "Dirigibilidade aprimorada em alta velocidade: maior resposta de esterco, menor subesterco e grip lateral reforcado para curvas fechadas",
+  "totalBytes": 19398232,
   "files": {
     "index.html": {
-      "sha256": "d46bb321f7d54dac3476c74ef22147d53aaf1957ed6e4a73f7d490b76ae8a42e",
-      "size": 81150
+      "sha256": "a7c0f8680450fc3fc8d85e146fb9655e54e4246cb51623ea8083c9747a3e03ca",
+      "size": 81540
     },
     "js/game.js": {
-      "sha256": "979cd4d96ed9f8ddab8bf43844e1130a207c993e6392de92df489fc677286a23",
-      "size": 508863
+      "sha256": "fb20440f8f50d9d805ecc48312c8fe4e164225a4ce631d4e921f9bd2757ebc74",
+      "size": 509113
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",

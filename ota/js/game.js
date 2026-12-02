@@ -8906,7 +8906,8 @@
       : (save.steerMode === 'gyro'
           ? Math.max(-1, Math.min(1, input.gyroSteer + (left ? 1 : 0) - (right ? 1 : 0)))
           : ((left ? 1 : 0) - (right ? 1 : 0)));
-    car.steerAngle += (targetSteer - car.steerAngle) * Math.min(1, dt * 6.8);
+    const steerResp = Math.abs(targetSteer) < 0.05 ? 15.0 : 12.5;
+    car.steerAngle += (targetSteer - car.steerAngle) * Math.min(1, dt * steerResp);
 
     const forwardDir = new THREE.Vector3(Math.sin(car.yaw) * fSign, 0, Math.cos(car.yaw) * fSign);
     const rightDir = new THREE.Vector3(forwardDir.z, 0, -forwardDir.x);
@@ -9034,10 +9035,12 @@
       car.vel.multiplyScalar(Math.max(0, 1.0 - drag * dt));
     }
 
-    const steerSensitivity = Math.abs(forwardSpeed) < 0.25 ? 0 : Math.min(1.0, Math.abs(forwardSpeed) / (car.apexPhysics ? 4.5 : 2.8));
+    const steerSensitivity = Math.abs(forwardSpeed) < 0.25 ? 0 : Math.min(1.0, Math.abs(forwardSpeed) / (car.apexPhysics ? 3.2 : 2.2));
     const driftMultiplier = drift ? 1.42 : 1.0;
-    const speedDamp = car.apexPhysics ? 0.0052 : 0.0072;
-    const turnRate = (car.turnRate || 1.95) * 0.88 * (1.0 / (1.0 + speedKmh * speedDamp)) * driftMultiplier;
+    const speedDamp = car.apexPhysics ? 0.0024 : 0.0030;
+    const speedTurnFactor = Math.max(0.58, 1.0 / (1.0 + speedKmh * speedDamp));
+    const cornerBite = (!drift && !gas && speedKmh > 40 && Math.abs(car.steerAngle) > 0.2) ? 1.15 : 1.0;
+    const turnRate = (car.turnRate || 1.95) * 1.12 * speedTurnFactor * driftMultiplier * cornerBite;
     const dirSign = forwardSpeed >= -0.25 ? 1.0 : -1.0;
 
     const prevFwdX = forwardDir.x;
@@ -9058,7 +9061,7 @@
 
     const newForwardSpeed = car.vel.dot(forwardDir);
     const newLateralSpeed = car.vel.dot(rightDir);
-    const lateralGrip = car.apexPhysics ? (drift ? 2.4 : 8.5) : (drift ? 3.0 : 11.0);
+    const lateralGrip = car.apexPhysics ? (drift ? 2.6 : 18.5) : (drift ? 3.2 : 22.0);
     const dampedLateral = newLateralSpeed * Math.max(0, 1.0 - lateralGrip * dt);
 
     car.vel.copy(forwardDir).multiplyScalar(newForwardSpeed).addScaledVector(rightDir, dampedLateral);
