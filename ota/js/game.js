@@ -3395,15 +3395,15 @@
 
     // Determina posição exata do assento do motorista DENTRO da cabine (abaixo do teto!) e qual porta é a do motorista
     const roofY = Math.max(1.18, localBox.max.y);
-    const seatCharHeight = 1.38 * 0.76; // Proporcional às portas e estabelecimentos do mapa
-    const maxSeatOriginY = (roofY - 0.18) - seatCharHeight;
+    const seatCharHeight = 1.38; // Mesma altura adulta dentro e fora do carro (sem encolher para 0.76!)
+    const maxSeatOriginY = (roofY - 0.14) - seatCharHeight;
     if (parts.steeringWheel) {
       parts.steeringWheel.getWorldPosition(_wp);
       _wp.applyMatrix4(invRoot);
-      const idealY = Math.min(_wp.y - 1.06, maxSeatOriginY);
+      const idealY = Math.min(_wp.y - 1.12, maxSeatOriginY);
       parts.driverSeatOffset.set(_wp.x, idealY, _wp.z - 0.48);
     } else {
-      parts.driverSeatOffset.set(0.35, Math.min(-0.30, maxSeatOriginY), -0.22);
+      parts.driverSeatOffset.set(0.35, Math.min(-0.34, maxSeatOriginY), -0.22);
     }
     parts.driverIsLeftNode = true;
     if (parts.doorL && parts.doorR) {
@@ -8948,7 +8948,7 @@
             const px = standWX + (seatWX - standWX) * enterW;
             const py = standWY + (seatWY - standWY) * enterW - duck * 0.14;
             const pz = standWZ + (seatWZ - standWZ) * enterW;
-            const sc = 1.0 + (0.76 - 1.0) * enterW;
+            const sc = 1.0;
             player.mesh.scale.setScalar(sc);
             player.mesh.position.set(px, py, pz);
             const bodyYaw = lerpAngleRad(faceDoorYaw, car.yaw, smoothStep01(0.34, 0.72, u));
@@ -9006,7 +9006,7 @@
           const px = seatWX + (standWX - seatWX) * outW;
           const py = seatWY + (standWY - seatWY) * outW - duck * 0.13;
           const pz = seatWZ + (standWZ - seatWZ) * outW;
-          player.mesh.scale.setScalar(0.76 + (1.0 - 0.76) * outW);
+          player.mesh.scale.setScalar(1.0);
           player.mesh.position.set(px, py, pz);
           const outYaw = lerpAngleRad(car.yaw, faceDoorYaw + Math.PI, outW);
           player.mesh.rotation.set(0, outYaw, 0);
@@ -9041,7 +9041,7 @@
     }
     window._seatWorldPos.set(seat.x, seat.y, seat.z).applyMatrix4(bodyRef.matrixWorld);
     bodyRef.getWorldQuaternion(window._seatWorldQuat);
-    player.mesh.scale.setScalar(0.76);
+    player.mesh.scale.setScalar(1.0);
     player.mesh.position.copy(window._seatWorldPos);
     player.mesh.quaternion.copy(window._seatWorldQuat);
     applyDriverPoseBlend(1.0, 0, 0, 0, seat.x >= 0 ? 1 : -1, (!player.seat || player.seat.id === 'driver') ? car.steerAngle : 0);
@@ -11037,7 +11037,7 @@
           n.pos.copy(c.pos);
           if (n.mesh) {
             n.mesh.visible = true;
-            n.mesh.scale.setScalar(0.76);
+            n.mesh.scale.setScalar(1.0);
             n.mesh.position.copy(window._npcSeatPos);
             n.mesh.quaternion.copy(window._npcSeatQuat);
           }
@@ -11086,7 +11086,7 @@
             const ew = smoothStep01(0.25, 0.72, u);
             if (n.mesh) {
               n.mesh.position.set(doorWorld.x + (seatWX - doorWorld.x) * ew, c.pos.y + (seatWY - c.pos.y) * ew, doorWorld.z + (seatWZ - doorWorld.z) * ew);
-              n.mesh.scale.setScalar(1.0 + (0.76 - 1.0) * ew);
+              n.mesh.scale.setScalar(1.0);
               n.mesh.rotation.y = lerpAngleRad(c.yaw - s.doorSide * Math.PI * 0.5, c.yaw, ew);
             }
             applyDriverPoseBlend(ew, Math.sin(ew * Math.PI), 0, u > 0.68 ? Math.sin(((u - 0.68) / 0.3) * Math.PI) : 0, s.doorSide, 0, n);

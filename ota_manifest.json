@@ -1,12 +1,12 @@
 {
-  "otaVersion": 149,
+  "otaVersion": 150,
   "minApkCodeForOta": 44,
-  "changelog": "Cache persistente garantido no IndexedDB para Los Santos (corrige buffer detached por KTX2 Worker e solicita persistência de armazenamento)",
-  "totalBytes": 71302581,
+  "changelog": "Corrigido tamanho do personagem e NPCs dentro dos carros (removido encolhimento de 0.76x, mantendo escala adulta 1.0x alinhada ao banco e volante)",
+  "totalBytes": 71302924,
   "files": {
     "index.html": {
-      "sha256": "d0bfd4326f5f1d3972f63983a02e81b56888f512da49e6d952eef9abc6d0abe7",
-      "size": 95281
+      "sha256": "5c43f64672f2fe5bdb80c88fd38939f51806a6a081185cfcc8ba53583fef80ba",
+      "size": 95682
     },
     "js/BasisTextureLoader.js": {
       "sha256": "912c6d7b4c1bc110f6e7c4f75f47902ce5e2b662ace029566d9538bd970bb34c",
@@ -53,8 +53,8 @@
       "size": 53604
     },
     "js/game.js": {
-      "sha256": "86d919f6585fd8a0be7fabca3bbeb87ec2181c29eedc531ae9ab5f9fdc70077d",
-      "size": 562441
+      "sha256": "d5051d00f6c0d7c98999bd6ace6c8ba2d90a375735dc53ecd77525b83a1f35be",
+      "size": 562383
     },
     "js/map_los_santos.js": {
       "sha256": "79dc3e234372a66500e39585dac3b53f0994a3763885d00de8d80c6d6cfd4d51",
