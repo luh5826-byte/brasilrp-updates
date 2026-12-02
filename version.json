@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Compatibilidade Android TV Philco (minSdk 21, assinatura v1+v2+v3, microfone e OpenGL opcionais)",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.44/BrasilRP_GTA6.apk",
-  "otaVersion": 6,
+  "otaVersion": 7,
   "minApkCodeForOta": 44,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/e71413363d61f23d71a2d6e3b490318c5824aa8a/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/e71413363d61f23d71a2d6e3b490318c5824aa8a/ota_manifest.json",
-  "otaChangelog": "Entrar sempre como motorista em carro vazio + botao troca rapida de assento"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/5055c7f037ece4eba78e3e69c9bda6e171bee299/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/5055c7f037ece4eba78e3e69c9bda6e171bee299/ota_manifest.json",
+  "otaChangelog": "Correcao do iFruit (fechar com X/fora/botao, touch e scroll responsivos, sem sobrepor menu)"
 }
