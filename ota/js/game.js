@@ -7197,7 +7197,8 @@
       window.BrasilLosSantos.init({
         scene,
         gltfLoader,
-        isLowRam: isTvOrLowRam
+        isLowRam: isTvOrLowRam,
+        convertMaterial: convertToFastMapMaterial
       });
       // Oculta chunks e LSIA de Liberty City sem destruir o cache local
       for (const entry of loadedChunks.values()) {

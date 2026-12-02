@@ -1,12 +1,12 @@
 {
-  "otaVersion": 137,
+  "otaVersion": 138,
   "minApkCodeForOta": 44,
-  "changelog": "Otimização O(1) de física e renderização em Los Santos Online (zero raycast por frame, streaming leve SLOD1+SLOD2)",
-  "totalBytes": 71236954,
+  "changelog": "Spawn na rua em frente à casa do protagonista e materiais MeshLambert/anisotropy sem linhas brilhantes em Los Santos",
+  "totalBytes": 71237910,
   "files": {
     "index.html": {
-      "sha256": "95d8452fc277da4f363b7259fa8d77a4c744e99aca4d7dfdacfd9810cc4568e4",
-      "size": 90682
+      "sha256": "d84366eb8a0846ee3988afb0dc88b7cf71cfefb4f6dfad84fa83515946ec8c82",
+      "size": 91054
     },
     "js/BasisTextureLoader.js": {
       "sha256": "912c6d7b4c1bc110f6e7c4f75f47902ce5e2b662ace029566d9538bd970bb34c",
@@ -53,12 +53,12 @@
       "size": 53604
     },
     "js/game.js": {
-      "sha256": "65d9350f43f3724727332b757bc957c09da5d6c7db21a65159fab6ba2d0c5dcc",
-      "size": 552004
+      "sha256": "d2b9e6bc5c84cb18be4045e008c8a3a1b7dfc438c1df05e507f40f274888b7c5",
+      "size": 552055
     },
     "js/map_los_santos.js": {
-      "sha256": "272876ade9ec7ee5f0f46c314e6a2c71f9995125d84e8c1bca187a7e76652adc",
-      "size": 21296
+      "sha256": "c11fab1060784ceb52e207b3d487507edba83f081648d2874116add5f1233778",
+      "size": 21829
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",

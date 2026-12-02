@@ -6,9 +6,9 @@
   const IDB_NAME = 'brasilrp_ls_online_v2';
   const IDB_STORE = 'tiles';
 
-  // Spawn na Casa do Protagonista (Franklin - Forum Drive, Strawberry - GTA V)
-  // Em coordenadas Three.js: x = gta.x (-14.4), y = gta.z (31.5), z = -gta.y (1441.2)
-  const DEFAULT_SPAWN = { x: -14.4, y: 31.5, z: 1441.2 };
+  // Spawn na rua em frente à Casa do Protagonista (Franklin - Forum Drive, Strawberry - GTA V)
+  // Em coordenadas Three.js: x = gta.x (-10.5), y = gta.z (31.0), z = -gta.y (1422.0)
+  const DEFAULT_SPAWN = { x: -10.5, y: 31.0, z: 1422.0 };
 
   let idbPromise = null;
   function openDB() {
@@ -67,6 +67,7 @@
     oceanMesh: null,
     gltfLoader: null,
     scene: null,
+    convertMaterial: null,
     isLowRam: false,
     lastPx: 1e9,
     lastPz: 1e9
@@ -337,16 +338,24 @@
                   o.receiveShadow = true;
                   o.frustumCulled = true;
                   if (o.material) {
-                    const mats = Array.isArray(o.material) ? o.material : [o.material];
-                    mats.forEach((m) => {
+                    const isArr = Array.isArray(o.material);
+                    const mats = isArr ? o.material : [o.material];
+                    const nextMats = mats.map((m) => {
+                      if (!m) return m;
                       if (m.name && m.name.includes('cutout')) {
                         m.transparent = false;
                         m.alphaTest = 0.45;
                       }
-                      if (m.map && m.map.colorSpace !== undefined && THREE.SRGBColorSpace) {
-                        m.map.colorSpace = THREE.SRGBColorSpace;
+                      if (m.map) {
+                        m.map.wrapS = THREE.ClampToEdgeWrapping;
+                        m.map.wrapT = THREE.ClampToEdgeWrapping;
+                        if (m.map.colorSpace !== undefined && THREE.SRGBColorSpace) {
+                          m.map.colorSpace = THREE.SRGBColorSpace;
+                        }
                       }
+                      return state.convertMaterial ? state.convertMaterial(m, o) : m;
                     });
+                    o.material = isArr ? nextMats : nextMats[0];
                   }
                   meshes.push(o);
                 }
@@ -407,6 +416,7 @@
     if (state.initialized) return;
     state.scene = opts.scene;
     state.gltfLoader = opts.gltfLoader;
+    state.convertMaterial = opts.convertMaterial || null;
     state.isLowRam = !!opts.isLowRam;
 
     const grp = new THREE.Group();
