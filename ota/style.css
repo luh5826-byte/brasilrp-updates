@@ -617,17 +617,22 @@ html, body {
 
 /* SMARTPHONE iFRUIT MODERNO (iOS / GTA VI) */
 .phone-frame {
-  width: min(312px, 86vw);
-  max-height: 92vh;
+  width: min(334px, 90vw);
+  max-height: 94vh;
   background: radial-gradient(circle at 20% 10%, #1e2b4a 0%, #0d1324 55%, #070a12 100%);
-  border: 3.5px solid #3a465e;
-  border-radius: 36px;
-  padding: 10px 14px 10px;
+  border: 3px solid #3a465e;
+  border-radius: 30px;
+  padding: 10px 12px 6px;
   box-shadow: 0 26px 70px rgba(0, 0, 0, 0.92), inset 0 1px 1px rgba(255, 255, 255, 0.22);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   overflow: hidden;
+  touch-action: pan-y !important;
+}
+
+.phone-frame * {
+  touch-action: manipulation;
 }
 
 .ifruit-statusbar {
@@ -637,7 +642,30 @@ html, body {
   font-size: 10.5px;
   font-weight: 700;
   color: #e2e8f0;
-  padding: 2px 4px 0;
+  padding: 2px 2px 0;
+  flex-shrink: 0;
+}
+
+.ifruit-right-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ifruit-close-x {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid rgba(248, 113, 113, 0.55);
+  background: rgba(239, 68, 68, 0.28);
+  color: #fecaca;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
 }
 
 .ifruit-island {
@@ -663,9 +691,18 @@ html, body {
 .ifruit-screen {
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 9px;
+  flex: 1 1 auto;
   min-height: 0;
-  overflow: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y !important;
+  overscroll-behavior: contain;
+  padding-right: 2px;
+}
+
+.ifruit-screen * {
+  touch-action: pan-y !important;
 }
 
 .ifruit-widget {
@@ -718,8 +755,8 @@ html, body {
 .ifruit-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 11px 8px;
-  padding: 4px 2px;
+  gap: 8px 6px;
+  padding: 2px;
 }
 
 .ifruit-app-tile {
@@ -729,20 +766,20 @@ html, body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   padding: 2px;
   cursor: pointer;
 }
 
 .ifruit-app-ico {
-  width: 50px;
-  height: 50px;
-  border-radius: 14px;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 23px;
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.35);
+  font-size: 20px;
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.35);
 }
 
 .ifruit-app-tile span {
@@ -821,11 +858,14 @@ html, body {
 
 .phone-close {
   width: 100%;
-  padding: 7px 0 3px;
+  min-height: 28px;
+  padding: 6px 0 4px;
   background: transparent;
   border: none;
   display: flex;
   justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
   cursor: pointer;
 }
 
@@ -1203,6 +1243,7 @@ body.gyro-mode #carControls #btnDrift { grid-column: 1; }
 }
 
 .modal { position: fixed; inset: 0; z-index: 80; background: rgba(4, 7, 13, 0.78); display: flex; align-items: center; justify-content: center; }
+#pauseModal, #modal-overlay { z-index: 140; }
 
 .update-changelog {
   margin: 12px 0;

@@ -6209,6 +6209,7 @@
   };
 
   window.togglePauseMenu = () => {
+    if (el('phoneModal')) el('phoneModal').classList.add('hidden');
     if (gameMode === 'playing') {
       setGamePaused(!isPaused);
     } else if (gameMode === 'lobby') {
@@ -6226,9 +6227,15 @@
   }
 
   el('btnPhone').onclick = () => {
+    const pm = el('phoneModal');
+    if (!pm) return;
+    if (!pm.classList.contains('hidden')) {
+      pm.classList.add('hidden');
+      return;
+    }
     AudioFX.ring();
     openPhoneHome();
-    el('phoneModal').classList.remove('hidden');
+    pm.classList.remove('hidden');
   };
   el('btnCamMode').onclick = () => {
     if (player.inCar) {
@@ -6479,7 +6486,14 @@
       );
     };
   }
-  el('btnClosePhone').onclick = () => el('phoneModal').classList.add('hidden');
+  const closePhoneFn = () => { if (el('phoneModal')) el('phoneModal').classList.add('hidden'); };
+  if (el('btnClosePhone')) el('btnClosePhone').onclick = closePhoneFn;
+  if (el('btnClosePhoneTop')) el('btnClosePhoneTop').onclick = closePhoneFn;
+  if (el('phoneModal')) {
+    el('phoneModal').addEventListener('click', (ev) => {
+      if (ev.target === el('phoneModal')) closePhoneFn();
+    });
+  }
 
   el('phSummonNpc').onclick = () => {
     el('phoneModal').classList.add('hidden');

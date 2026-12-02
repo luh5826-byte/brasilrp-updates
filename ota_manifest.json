@@ -1,16 +1,16 @@
 {
-  "otaVersion": 6,
+  "otaVersion": 7,
   "minApkCodeForOta": 44,
-  "changelog": "Entrar sempre como motorista em carro vazio + botao troca rapida de assento",
-  "totalBytes": 6895509,
+  "changelog": "Correcao do iFruit (fechar com X/fora/botao, touch e scroll responsivos, sem sobrepor menu)",
+  "totalBytes": 6896985,
   "files": {
     "index.html": {
-      "sha256": "6c701b033c53ac067b8e36a93afd8ccb9e74fb62823fecccad867a2a5431f214",
-      "size": 67304
+      "sha256": "6d8151fe758f8e419a3422b08149d2d616dc7c5e387d2df33d207f9ee128fd7c",
+      "size": 67460
     },
     "js/game.js": {
-      "sha256": "49586bbe682db7ef63bbb95831818161bdcee55db3ea61a13e5bf27a429980e9",
-      "size": 475261
+      "sha256": "bde9586aabe4d3659cd6e3c0178a00e3c6b5fd66303e4b906a602d76518b4123",
+      "size": 475786
     },
     "js/missions.js": {
       "sha256": "55a51bb8bbdcb12576f8c6a93ea7e0556792de5090f11e6ae067621411b3d22f",
@@ -25,8 +25,8 @@
       "size": 6248276
     },
     "style.css": {
-      "sha256": "7b7252636e3fe7bce03155c5f15ca9527f6e9ed2015ab7813b45bd89880cd66d",
-      "size": 45512
+      "sha256": "ff941928c6737188886970b092a8a7beebb6e5001598607efd4fdb8c9125ee8a",
+      "size": 46307
     }
   },
   "deleted": []
