@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Compatibilidade Android TV Philco (minSdk 21, assinatura v1+v2+v3, microfone e OpenGL opcionais)",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.44/BrasilRP_GTA6.apk",
-  "otaVersion": 2,
+  "otaVersion": 3,
   "minApkCodeForOta": 44,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/263dae5c3e361e9b8caf05ffc96ff09c6534344f/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/263dae5c3e361e9b8caf05ffc96ff09c6534344f/ota_manifest.json",
-  "otaChangelog": "Rodas da Saveiro Cross Brasil na cor prata metálico"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/46aad002c4b4d662b67acfdd57f101a8aa491d5a/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/46aad002c4b4d662b67acfdd57f101a8aa491d5a/ota_manifest.json",
+  "otaChangelog": "Economia real (compra de veiculos), Oficina do Bola (tunagem/nitro/reparo), Equipamentos RP, 12 Pacotes Secretos, 6 Radares e Contratos Diarios"
 }
