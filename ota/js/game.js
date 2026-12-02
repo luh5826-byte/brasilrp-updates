@@ -425,7 +425,7 @@
   try {
     renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: false,
+      antialias: !isTvOrLowRam,
       powerPreference: isTvOrLowRam ? 'default' : 'high-performance',
       precision: isTvOrLowRam ? 'mediump' : 'highp',
       stencil: false

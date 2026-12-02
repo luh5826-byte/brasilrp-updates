@@ -1,16 +1,16 @@
 {
-  "otaVersion": 11,
+  "otaVersion": 12,
   "minApkCodeForOta": 44,
-  "changelog": "Manter sombras 1024px e distancia 380m no Medio com 120 FPS sem lag",
-  "totalBytes": 6896982,
+  "changelog": "Restaurar antialiasing MSAA (!isTvOrLowRam) para eliminar serrilhado e linhas brilhantes",
+  "totalBytes": 6896990,
   "files": {
     "index.html": {
       "sha256": "6d8151fe758f8e419a3422b08149d2d616dc7c5e387d2df33d207f9ee128fd7c",
       "size": 67460
     },
     "js/game.js": {
-      "sha256": "b926d171f3cd6625975562422cb2e3aee978d98d58f3e19c15cfb2dfbed057c5",
-      "size": 475783
+      "sha256": "a1c79708b54713531ee984e0ec06d47d9a1c1db640d62c2368835dddc040fac0",
+      "size": 475791
     },
     "js/missions.js": {
       "sha256": "55a51bb8bbdcb12576f8c6a93ea7e0556792de5090f11e6ae067621411b3d22f",
