@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Compatibilidade Android TV Philco (minSdk 21, assinatura v1+v2+v3, microfone e OpenGL opcionais)",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.44/BrasilRP_GTA6.apk",
-  "otaVersion": 145,
+  "otaVersion": 146,
   "minApkCodeForOta": 44,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/aab2da9d596cf10a76f02e8fcbb002c5b0aeef19/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/aab2da9d596cf10a76f02e8fcbb002c5b0aeef19/ota_manifest.json",
-  "otaChangelog": "Correção definitiva de FPS (fim do thrashing do localGrid em Los Santos, minimapa O(1) em offscreen canvas, shader FP16 sem sqrt + Early-Z e tráfego otimizado)"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/7f6363b0931d9233ea7ad954f2022516c4fcaa3f/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/7f6363b0931d9233ea7ad954f2022516c4fcaa3f/ota_manifest.json",
+  "otaChangelog": "Los Santos: removidos obstáculos invisíveis (rasterização exata de paredes sem AABB) + física real de malha 3D, rampas, calçadas e degraus idêntica a Liberty City"
 }
