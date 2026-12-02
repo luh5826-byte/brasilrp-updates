@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Compatibilidade Android TV Philco (minSdk 21, assinatura v1+v2+v3, microfone e OpenGL opcionais)",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.44/BrasilRP_GTA6.apk",
-  "otaVersion": 11,
+  "otaVersion": 12,
   "minApkCodeForOta": 44,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/6059aeffe1aea102a68399c59f7400e73cba5d1a/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/6059aeffe1aea102a68399c59f7400e73cba5d1a/ota_manifest.json",
-  "otaChangelog": "Manter sombras 1024px e distancia 380m no Medio com 120 FPS sem lag"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/bafcb6c0b4af72c7e6deb2787b039eb5cf6e47ec/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/bafcb6c0b4af72c7e6deb2787b039eb5cf6e47ec/ota_manifest.json",
+  "otaChangelog": "Restaurar antialiasing MSAA (!isTvOrLowRam) para eliminar serrilhado e linhas brilhantes"
 }
