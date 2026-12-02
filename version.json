@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Compatibilidade Android TV Philco (minSdk 21, assinatura v1+v2+v3, microfone e OpenGL opcionais)",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.44/BrasilRP_GTA6.apk",
-  "otaVersion": 143,
+  "otaVersion": 144,
   "minApkCodeForOta": 44,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/d95c658c9f98567bd47cb2f2ce917daddcdb2d71/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/d95c658c9f98567bd47cb2f2ce917daddcdb2d71/ota_manifest.json",
-  "otaChangelog": "Fix chao cinza SLOD1 sobrepondo rua/Saveiro + reducao de Draw Calls (370->120 DC) + minimapa preenchido"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/2826b4995c1308f1121f3bb3f0c3e8406c84126f/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/2826b4995c1308f1121f3bb3f0c3e8406c84126f/ota_manifest.json",
+  "otaChangelog": "Los Santos: textureLod (otimizacao FPS), interpolacao bilinear (fim trepidacao), minimapa top-down real sem POIs de LC"
 }
