@@ -75,68 +75,48 @@
     root.name = 'CommercialPlane_' + id;
 
     const model = gltf.scene;
-    // No GLB original: -Y = nariz, -Z = cima, +Z = rodas, ±X = asas.
-    // Rotação para Three.js: +Z = nariz, +Y = cima, ±X = asas.
-    model.rotation.order = 'YXZ';
-    model.rotation.x = Math.PI / 2;
-    model.rotation.y = Math.PI;
+    // Os nós internos do GLB já trazem matrizes convertendo para Y-up (+Y = cima, -Z = nariz, ±X = asas).
+    // Girando apenas 180° em Y, o nariz aponta exatamente para +Z (e +Y permanece para cima).
+    model.rotation.set(0, Math.PI, 0);
     model.scale.setScalar(PLANE_SCALE);
 
+    // Remove objetos de cena extras do Sketchfab (bola gigante "Esfera UV" e plano de chão "Plano")
+    const toRemove = [];
+    const gearSystem = {
+      frontNodes: [],
+      mainNodes: [],
+      coverNodes: []
+    };
+
     model.traverse((o) => {
+      const nm = (o.name || '').toLowerCase();
+      if (nm.includes('esfera') || nm.includes('sphere') || nm.includes('plano')) {
+        toRemove.push(o);
+        return;
+      }
       if (o.isMesh) {
         o.castShadow = false;
         o.receiveShadow = false;
         o.frustumCulled = true;
       }
+      if (o.name) {
+        if (o.name.startsWith('LandingGearFront')) {
+          gearSystem.frontNodes.push(o);
+        } else if (o.name.startsWith('MainLandingGearRight')) {
+          gearSystem.mainNodes.push(o);
+        } else if (o.name.startsWith('LGCover') || o.name.startsWith('CoversMainLandingGear') || o.name.startsWith('MLGCover')) {
+          gearSystem.coverNodes.push(o);
+        }
+      }
+    });
+    toRemove.forEach((o) => {
+      o.visible = false;
+      if (o.parent) o.parent.remove(o);
     });
 
     root.add(model);
     const navLights = createNavLights(root);
-
-    // Agrupamento com pivôs reais para recolher/abaixar o trem de pouso dianteiro e principal
-    const gearSystem = {
-      frontNodes: [],
-      mainNodes: [],
-      coverNodes: [],
-      frontPivot: new THREE.Group(),
-      mainPivot: new THREE.Group()
-    };
-    gearSystem.frontPivot.position.set(0, -5.90, 0.50);
-    gearSystem.mainPivot.position.set(0, -0.80, 0.45);
-    model.add(gearSystem.frontPivot);
-    model.add(gearSystem.mainPivot);
-
-    model.traverse((o) => {
-      if (!o || !o.name) return;
-      const nm = o.name;
-      if (nm.startsWith('LandingGearFront')) {
-        gearSystem.frontNodes.push(o);
-      } else if (nm.startsWith('MainLandingGearRight')) {
-        gearSystem.mainNodes.push(o);
-      } else if (nm.startsWith('LGCover') || nm.startsWith('CoversMainLandingGear') || nm.startsWith('MLGCover')) {
-        gearSystem.coverNodes.push(o);
-      }
-    });
-
-    gearSystem.frontNodes.forEach((n) => {
-      if (n.parent) n.parent.remove(n);
-      n.position.set(0, 5.90, -0.50);
-      gearSystem.frontPivot.add(n);
-    });
-    gearSystem.mainNodes.forEach((n) => {
-      if (n.parent) n.parent.remove(n);
-      n.position.set(0, 0.80, -0.45);
-      gearSystem.mainPivot.add(n);
-    });
-
-    let mixer = null;
-    if (gltf.animations && gltf.animations.length > 0) {
-      mixer = new THREE.AnimationMixer(model);
-      gltf.animations.forEach((clip) => {
-        const act = mixer.clipAction(clip);
-        act.play();
-      });
-    }
+    const mixer = null;
 
     root.visible = false;
     _scene.add(root);
@@ -276,16 +256,17 @@
     }
     if (p.gearSystem) {
       const g = p.gearDeploy;
-      const tucked = 1.0 - g;
-      // Trem dianteiro recolhe para frente/cima no nariz; principal recolhe para trás/cima na barriga
-      p.gearSystem.frontPivot.rotation.x = tucked * 1.45;
-      p.gearSystem.mainPivot.rotation.x = -tucked * 1.40;
       const vis = g > 0.04;
-      const sc = vis ? (0.15 + 0.85 * Math.min(1, g * 1.25)) : 0.001;
-      p.gearSystem.frontPivot.visible = vis;
-      p.gearSystem.mainPivot.visible = vis;
-      p.gearSystem.frontPivot.scale.set(sc, sc, sc);
-      p.gearSystem.mainPivot.scale.set(sc, sc, sc);
+      for (let i = 0; i < p.gearSystem.frontNodes.length; i++) {
+        const nd = p.gearSystem.frontNodes[i];
+        nd.visible = vis;
+        nd.position.z = (1.0 - g) * -0.95; // Recolhe para cima dentro da fuselagem (eixo local -Z = +Y)
+      }
+      for (let i = 0; i < p.gearSystem.mainNodes.length; i++) {
+        const nd = p.gearSystem.mainNodes[i];
+        nd.visible = vis;
+        nd.position.z = (1.0 - g) * -0.90;
+      }
       for (let ci = 0; ci < p.gearSystem.coverNodes.length; ci++) {
         p.gearSystem.coverNodes[ci].visible = g > 0.12;
       }

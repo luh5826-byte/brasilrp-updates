@@ -1,16 +1,16 @@
 {
-  "otaVersion": 120,
+  "otaVersion": 121,
   "minApkCodeForOta": 44,
-  "changelog": "Novos NPCs pedestres nas calcadas (fuse_woman_1.glb) com esqueleto, olhos piscando e animacao completa da NPC 1",
-  "totalBytes": 37629255,
+  "changelog": "Correcao dos avioes TAM e GOL: removida esfera UV gigante e plano extra, corrigida orientacao horizontal de voo",
+  "totalBytes": 37629019,
   "files": {
     "index.html": {
-      "sha256": "fee5d4762233014c0d267e757116faba88d7f5fdf6898e699530f327cf43cba8",
-      "size": 82731
+      "sha256": "32e1cc33b799b1933d3b2d81ca115cb7768902a4479ebee9f40eb0bbd19e53a7",
+      "size": 83097
     },
     "js/airplanes.js": {
-      "sha256": "bcb773f1b9f5e27ef25817cba6ff9ccfe2244cd5a1ce9871449aea0715db5e4d",
-      "size": 24687
+      "sha256": "bb2646a46f3a466aa747619ab5a00f8e0362ae6ded470bc11e503688d77f4e75",
+      "size": 24085
     },
     "js/audio_world.js": {
       "sha256": "c636772ac50258cc9d51f6bda680c9536fc9f7e52c2c0f22249ec074c75033fc",
