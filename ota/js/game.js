@@ -12370,6 +12370,48 @@
     }
   }
 
+  const MAP_STATIC_POIS = [
+    { type: 'airport', x: -560.6, z: -317.5, label: 'Aeroporto' },
+    { type: 'stadium', x: -52.3, z: -750.0, label: 'Estádio' }
+  ];
+
+  function drawMapPoiBadge(ctx, x, y, type, r, label) {
+    let bg = '#00e676';
+    let glyph = '•';
+    if (type === 'airport') { bg = '#0284c7'; glyph = '✈️'; }
+    else if (type === 'police_station') { bg = '#1d4ed8'; glyph = '👮'; }
+    else if (type === 'atm') { bg = '#16a34a'; glyph = '$'; }
+    else if (type === 'job') { bg = '#db2777'; glyph = '👠'; }
+    else if (type === 'mcdonalds') { bg = '#dc2626'; glyph = '🍔'; }
+    else if (type === 'safehouse') { bg = '#d97706'; glyph = '🏠'; }
+    else if (type === 'stadium') { bg = '#0891b2'; glyph = '🏁'; }
+
+    ctx.save();
+    ctx.fillStyle = bg;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = Math.max(1.1, r * 0.18);
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `bold ${Math.round(r * (glyph === '$' ? 1.35 : 1.15))}px sans-serif`;
+    ctx.fillText(glyph, x, y + r * 0.05);
+
+    if (label) {
+      ctx.font = `bold ${Math.max(8, Math.round(r * 0.92))}px sans-serif`;
+      ctx.strokeStyle = 'rgba(0,0,0,0.88)';
+      ctx.lineWidth = Math.max(2, r * 0.25);
+      ctx.strokeText(label, x, y + r * 1.55);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText(label, x, y + r * 1.55);
+    }
+    ctx.restore();
+  }
+
   function drawMinimap() {
     const ctx = ui.minimap;
     const W = 128, H = 128, R = W / 2;
@@ -12438,16 +12480,33 @@
 
     rpProps.forEach((pr) => {
       const pt = toMini(pr.pos.x, pr.pos.z);
-      if (pr.type === 'safehouse') {
-        ctx.fillStyle = '#ffd43b';
-        ctx.strokeStyle = '#000';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath(); ctx.arc(pt.x, pt.y, 4.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      } else {
-        ctx.fillStyle = pr.type === 'atm' ? '#ff1744' : '#00e676';
-        ctx.beginPath(); ctx.arc(pt.x, pt.y, 4, 0, Math.PI * 2); ctx.fill();
+      if (pt.x >= -12 && pt.x <= W + 12 && pt.y >= -12 && pt.y <= H + 12) {
+        drawMapPoiBadge(ctx, pt.x, pt.y, pr.type, 7.2, null);
       }
     });
+    MAP_STATIC_POIS.forEach((spoi) => {
+      const pt = toMini(spoi.x, spoi.z);
+      if (pt.x >= -12 && pt.x <= W + 12 && pt.y >= -12 && pt.y <= H + 12) {
+        drawMapPoiBadge(ctx, pt.x, pt.y, spoi.type, 7.2, null);
+      }
+    });
+    if (window.BrasilAirplanes && window.BrasilAirplanes.getMinimapMarkers) {
+      const airM = window.BrasilAirplanes.getMinimapMarkers();
+      for (let i = 0; i < airM.length; i++) {
+        const am = airM[i];
+        const pt = toMini(am.x, am.z);
+        if (pt.x >= -14 && pt.x <= W + 14 && pt.y >= -14 && pt.y <= H + 14) {
+          ctx.save();
+          ctx.translate(pt.x, pt.y);
+          ctx.fillStyle = am.color || '#38bdf8';
+          ctx.font = 'bold 12px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('✈️', 0, 0);
+          ctx.restore();
+        }
+      }
+    }
 
     // Jogadores reais online no Minimapa (azul/verde neon pulsante)
     if (window.BrasilMP && typeof window.BrasilMP.getRemotePlayers === 'function') {
@@ -12627,18 +12686,36 @@
       ctx.stroke();
     }
 
+    const poiLabels = {
+      police_station: 'Delegacia',
+      atm: 'Banco',
+      job: 'Boate',
+      mcdonalds: "McDonald's",
+      safehouse: 'Minha Casa'
+    };
+    const poiR = (9.2 * iconScale) / fullMapZoom;
     rpProps.forEach((pr) => {
       const pt = toFull(pr.pos.x, pr.pos.z);
-      if (pr.type === 'safehouse') {
-        ctx.fillStyle = '#ffd43b';
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.8 / fullMapZoom;
-        ctx.beginPath(); ctx.arc(pt.x, pt.y, 6.5 / fullMapZoom, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      } else {
-        ctx.fillStyle = pr.type === 'atm' ? '#ff1744' : '#00e676';
-        ctx.beginPath(); ctx.arc(pt.x, pt.y, 5 / fullMapZoom, 0, Math.PI * 2); ctx.fill();
-      }
+      const lbl = fullMapZoom >= 1.25 ? (poiLabels[pr.type] || pr.label || '') : '';
+      drawMapPoiBadge(ctx, pt.x, pt.y, pr.type, poiR, lbl);
     });
+    MAP_STATIC_POIS.forEach((spoi) => {
+      const pt = toFull(spoi.x, spoi.z);
+      drawMapPoiBadge(ctx, pt.x, pt.y, spoi.type, poiR, spoi.label);
+    });
+    if (window.BrasilAirplanes && window.BrasilAirplanes.getMinimapMarkers) {
+      const airM = window.BrasilAirplanes.getMinimapMarkers();
+      for (let i = 0; i < airM.length; i++) {
+        const am = airM[i];
+        const pt = toFull(am.x, am.z);
+        ctx.save();
+        ctx.font = `bold ${Math.round(14 * iconScale / fullMapZoom)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('✈️', pt.x, pt.y);
+        ctx.restore();
+      }
+    }
 
     vehicles.forEach((v) => {
       const pt = toFull(v.pos.x, v.pos.z);

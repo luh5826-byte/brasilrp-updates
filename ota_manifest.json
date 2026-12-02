@@ -1,12 +1,12 @@
 {
-  "otaVersion": 131,
+  "otaVersion": 132,
   "minApkCodeForOta": 44,
-  "changelog": "Cinematica de prisao pela SWAT em 5 estrelas: portas do camburao abrem, jogador e jogado dentro, portas fecham e viatura leva ate a Delegacia da cidade",
-  "totalBytes": 68061584,
+  "changelog": "Icones no minimapa e mapa completo: Aeroporto (aviao), Delegacia, Banco ($), Boate (salto), McDonald's, Casa, Estadio e avioes em voo",
+  "totalBytes": 68064716,
   "files": {
     "index.html": {
-      "sha256": "46eab55b71a0427d10fe07cb4b02241a140d016272a84b4b3757be972111c71e",
-      "size": 87733
+      "sha256": "a1343c03c284010637f9dbdfd5ebe2841fe53faa6f10d457e0fc169ed605d2c5",
+      "size": 88121
     },
     "js/airplanes.js": {
       "sha256": "3ca87ade3b76d2f33dc053c46340773b17963312334bec178088c88b4b489aea",
@@ -17,8 +17,8 @@
       "size": 33772
     },
     "js/game.js": {
-      "sha256": "c7a2efbf5d93cebc517595cef6ac622d070f329978adbe9b7c7cc4943ee15dd6",
-      "size": 537805
+      "sha256": "c485892e8eb5476a5b95144db2d3f68afa70df95a2a9504b437bf31f5b2aa772",
+      "size": 540549
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",
