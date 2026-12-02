@@ -8204,9 +8204,9 @@
     lastTime = now;
     if (oceanWarnCooldown > 0) oceanWarnCooldown -= dt;
     pollGamepad(dt);
-    if (window.BrasilAudio && window.BrasilAudio.tick) window.BrasilAudio.tick(dt);
-    if (window.BrasilMP && window.BrasilMP.tick) window.BrasilMP.tick(dt);
-    if (window.BrasilPolice && window.BrasilPolice.tick) window.BrasilPolice.tick(dt);
+    if (window.BrasilAudio && window.BrasilAudio.tick) try { window.BrasilAudio.tick(dt); } catch (e) {}
+    if (window.BrasilMP && window.BrasilMP.tick) try { window.BrasilMP.tick(dt); } catch (e) {}
+    if (window.BrasilPolice && window.BrasilPolice.tick) try { window.BrasilPolice.tick(dt); } catch (e) {}
 
     fpsCount++;
     fpsTimer += dt;
@@ -8260,10 +8260,10 @@
         player.mesh.rotation.y = 0.35;
         animateJobNpcBones(player, dt, false);
       }
-      updateNPCs(dt);
-      updateTraffic(dt);
-      updateTrafficLights(dt);
-      updateVehiclesVisuals(dt);
+      try { updateNPCs(dt); } catch (e) { console.error('lobby updateNPCs:', e); }
+      try { updateTraffic(dt); } catch (e) { console.error('lobby updateTraffic:', e); }
+      try { updateTrafficLights(dt); } catch (e) {}
+      try { updateVehiclesVisuals(dt); } catch (e) {}
       renderer.render(scene, camera);
       return;
     }
@@ -8299,20 +8299,20 @@
       player.pos.copy(player.inCar.pos);
     }
 
-    updateNPCs(dt);
-    updateTraffic(dt);
-    updateTrafficLights(dt);
-    updateCarAccessAndDriver(dt);
-    updateVehiclesVisuals(dt);
+    try { updateNPCs(dt); } catch (e) {}
+    try { updateTraffic(dt); } catch (e) {}
+    try { updateTrafficLights(dt); } catch (e) {}
+    try { updateCarAccessAndDriver(dt); } catch (e) {}
+    try { updateVehiclesVisuals(dt); } catch (e) {}
     updatePunchFx(dt);
     updateGpsRoadIndicators();
     updateSmoke(dt);
     updateWaterWaves(now * 0.001, dt);
     updateCamera(dt);
     updateDelivery(dt);
-    if (window.BrasilMissions && window.BrasilMissions.tick) window.BrasilMissions.tick(dt);
-    if (window.BrasilWorldContent && window.BrasilWorldContent.tick) window.BrasilWorldContent.tick(dt);
-    if (window.BrasilAirplanes && window.BrasilAirplanes.update) window.BrasilAirplanes.update(dt);
+    if (window.BrasilMissions && window.BrasilMissions.tick) try { window.BrasilMissions.tick(dt); } catch (e) {}
+    if (window.BrasilWorldContent && window.BrasilWorldContent.tick) try { window.BrasilWorldContent.tick(dt); } catch (e) {}
+    if (window.BrasilAirplanes && window.BrasilAirplanes.update) try { window.BrasilAirplanes.update(dt); } catch (e) {}
     updateWanted(dt);
     minimapTimer += dt;
     if (minimapTimer >= 0.16) {

@@ -1,12 +1,12 @@
 {
-  "otaVersion": 126,
+  "otaVersion": 127,
   "minApkCodeForOta": 44,
-  "changelog": "Avioes alinhados na pista principal do aeroporto com luzes acesas, taxiamento fora da rua e passagem liberada nos portoes",
-  "totalBytes": 46245011,
+  "changelog": "Blindagem do loop de renderizacao no lobby e gameplay para impedir tela preta por excecao em submodulos",
+  "totalBytes": 46245767,
   "files": {
     "index.html": {
-      "sha256": "dbbe9cb05d6cbff24737f692544b871d5ef4ee395b4ad9db1a6a8cc3e8935ddf",
-      "size": 85801
+      "sha256": "df77e1bc40b1e222e1de29344847088b28df9cd42e9aab4b2f25fec0344840dd",
+      "size": 86159
     },
     "js/airplanes.js": {
       "sha256": "7be32f8502c63cf6ac8741406e9c6f61f6b51389d849c55ac5584f5141bd59c8",
@@ -17,8 +17,8 @@
       "size": 33772
     },
     "js/game.js": {
-      "sha256": "e7ec4aa59f4aa0cac29dacbe3b6ba6c10339ee299ae2b5786b39751e75469810",
-      "size": 522336
+      "sha256": "5a44ef99cd6048e7f4d4bcc1cc239b64c75912e65d3df8381052b6c27295d4fa",
+      "size": 522734
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",
