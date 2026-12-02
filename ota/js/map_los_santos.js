@@ -313,12 +313,11 @@
       float lod = log2(max(max(length(dx * uAtlasSize), length(dy * uAtlasSize)), 1e-6));
       float farLod = uPadLod + 2.5;
       if (lod >= farLod + 2.0) return texelFetch(uMats, ivec2(i + 7, vMat), 0);
-      float s = exp2(min(0.0, uPadLod - lod));
       vec2 halfTex = 0.5 / uAtlasSize;
       vec2 uvMin = r.xy + halfTex;
       vec2 uvMax = r.xy + r.zw - halfTex;
       vec2 sampleUv = clamp(r.xy + fract(uv) * r.zw, uvMin, uvMax);
-      vec4 c = textureGrad(uAtlas, sampleUv, dx * s, dy * s);
+      vec4 c = textureLod(uAtlas, sampleUv, clamp(lod, 0.0, uPadLod));
       if (lod > farLod) {
         c = mix(c, texelFetch(uMats, ivec2(i + 7, vMat), 0), smoothstep(farLod, farLod + 2.0, lod));
       }
@@ -616,6 +615,7 @@
     if (hdEntries.length > 0) {
       for (const entry of hdEntries) {
         const gtn = entry.gtn;
+        if (!gtn._spatialBuckets) buildGTNSpatialIndex(gtn);
         const px0 = gtn.position[0], py0 = gtn.position[1], pz0 = gtn.position[2];
         const sx = gtn.scale[0] / 65535, sy = gtn.scale[1] / 65535, sz = gtn.scale[2] / 65535;
         if (gtn._spatialBuckets) {
@@ -735,10 +735,25 @@
 
   function sampleGrid(wx, wz, refY = null, maxUp = null) {
     ensureLocalGrid(wx, wz);
-    const ix = Math.floor((wx - localGrid.minX) / GRID_STEP);
-    const iz = Math.floor((wz - localGrid.minZ) / GRID_STEP);
-    const h = sampleCellLayer(ix, iz, refY, maxUp);
-    if (h !== null) return h;
+    const fx = (wx - localGrid.minX) / GRID_STEP - 0.5;
+    const fz = (wz - localGrid.minZ) / GRID_STEP - 0.5;
+    const ix = Math.floor(fx);
+    const iz = Math.floor(fz);
+    const tx = Math.max(0, Math.min(1, fx - ix));
+    const tz = Math.max(0, Math.min(1, fz - iz));
+
+    const h00 = sampleCellLayer(ix, iz, refY, maxUp);
+    if (h00 !== null) {
+      // Interpolação bilinear suave na mesma camada (elimina trepidação do boneco em rampas/ruas)
+      const h10 = sampleCellLayer(ix + 1, iz, h00, 1.1);
+      const h01 = sampleCellLayer(ix, iz + 1, h00, 1.1);
+      const h11 = sampleCellLayer(ix + 1, iz + 1, h00, 1.1);
+      const a = (h10 !== null && Math.abs(h10 - h00) <= 0.85) ? h00 + (h10 - h00) * tx : h00;
+      const b = (h01 !== null && Math.abs(h01 - h00) <= 0.85) ? h01 : h00;
+      const c = (h11 !== null && Math.abs(h11 - h00) <= 0.85) ? h11 : b;
+      const d = b + (c - b) * tx;
+      return a + (d - a) * tz;
+    }
     for (let dz = -1; dz <= 1; dz++) {
       for (let dx = -1; dx <= 1; dx++) {
         if (dx === 0 && dz === 0) continue;
@@ -885,7 +900,6 @@
             atlasTex.needsUpdate = true;
           }
           const gtn = parseGTN1(rawGeoBuf);
-          buildGTNSpatialIndex(gtn);
           const built = buildGTNGroup(gtn, atlasTex);
           if (state.rootGroup) state.rootGroup.add(built.grp);
           entry.group = built.grp;
@@ -1111,11 +1125,11 @@
     state.lastPx = px;
     state.lastPz = pz;
 
-    const hdVisR = state.isLowRam ? 155 : 185;
-    const hdUnloadR = state.isLowRam ? 270 : 320;
-    const slod1VisR = state.isLowRam ? 380 : 480;
-    const slod2VisR = state.isLowRam ? 1500 : 2100;
-    const slod1UnloadR = state.isLowRam ? 750 : 950;
+    const hdVisR = state.isLowRam ? 130 : 155;
+    const hdUnloadR = state.isLowRam ? 220 : 260;
+    const slod1VisR = state.isLowRam ? 360 : 440;
+    const slod2VisR = state.isLowRam ? 1400 : 1950;
+    const slod1UnloadR = state.isLowRam ? 700 : 880;
 
     const hdVisSq = hdVisR * hdVisR;
     const hdUnloadSq = hdUnloadR * hdUnloadR;
@@ -1195,7 +1209,7 @@
       entry.group.visible = !coveredBySlod1 && dSq <= slod2VisSq;
     }
 
-    const maxConcurrent = state.isLowRam ? 2 : 3;
+    const maxConcurrent = 1;
     if (state.activeLoads >= maxConcurrent) return;
 
     const candidates = [];
@@ -1385,7 +1399,7 @@
 
   function ensureFullMapCanvas() {
     if (lsMapCacheCanvas && lsMapCacheVer === state.tileVersion) return lsMapCacheCanvas;
-    const cw = 320, ch = 460;
+    const cw = 512, ch = 720;
     if (!lsMapCacheCanvas) {
       lsMapCacheCanvas = document.createElement('canvas');
       lsMapCacheCanvas.width = cw;
@@ -1400,20 +1414,66 @@
     const toX = (wx) => ((wx - LS_WORLD_BOUNDS.minX) / wSpan) * cw;
     const toY = (wz) => ((wz - LS_WORLD_BOUNDS.minZ) / zSpan) * ch;
 
-    // Desenha massa terrestre dos blocos slod1/hd do manifest
-    const tiles = state.levels.slod1.length ? state.levels.slod1 : state.levels.slod2;
-    ctx.fillStyle = '#25313d';
-    for (const t of tiles) {
-      const x0 = toX(t.minX), y0 = toY(t.minZ);
-      const x1 = toX(t.maxX), y1 = toY(t.maxZ);
-      ctx.fillRect(x0, y0, Math.max(2, x1 - x0), Math.max(2, y1 - y0));
+    // 1. Rasteriza todos os triângulos reais de slod2 (ilha inteira) + slod1 carregados para desenhar costa, morros, ruas e cidade fielmente
+    const paintEntry = (entry, stepTri) => {
+      for (const mesh of entry.meshes) {
+        const geo = mesh.geometry;
+        if (!geo || !geo.attributes || !geo.attributes.position) continue;
+        const m = mesh.matrixWorld.elements;
+        const m0 = m[0], m1 = m[1], m2 = m[2], m4 = m[4], m5 = m[5], m6 = m[6];
+        const m8 = m[8], m9 = m[9], m10 = m[10], m12 = m[12], m13 = m[13], m14 = m[14];
+        const posArr = geo.attributes.position.array;
+        const iArr = geo.index ? geo.index.array : null;
+        const triCount = iArr ? (iArr.length / 3) : (geo.attributes.position.count / 3);
+        for (let t = 0; t < triCount; t += stepTri) {
+          const i0 = (iArr ? iArr[t * 3] : t * 3) * 3;
+          const i1 = (iArr ? iArr[t * 3 + 1] : t * 3 + 1) * 3;
+          const i2 = (iArr ? iArr[t * 3 + 2] : t * 3 + 2) * 3;
+          const ax = m0 * posArr[i0] + m4 * posArr[i0 + 1] + m8 * posArr[i0 + 2] + m12;
+          const ay = m1 * posArr[i0] + m5 * posArr[i0 + 1] + m9 * posArr[i0 + 2] + m13;
+          const az = m2 * posArr[i0] + m6 * posArr[i0 + 1] + m10 * posArr[i0 + 2] + m14;
+          const bx = m0 * posArr[i1] + m4 * posArr[i1 + 1] + m8 * posArr[i1 + 2] + m12;
+          const by = m1 * posArr[i1] + m5 * posArr[i1 + 1] + m9 * posArr[i1 + 2] + m13;
+          const bz = m2 * posArr[i1] + m6 * posArr[i1 + 1] + m10 * posArr[i1 + 2] + m14;
+          const cx = m0 * posArr[i2] + m4 * posArr[i2 + 1] + m8 * posArr[i2 + 2] + m12;
+          const cy = m1 * posArr[i2] + m5 * posArr[i2 + 1] + m9 * posArr[i2 + 2] + m13;
+          const cz = m2 * posArr[i2] + m6 * posArr[i2 + 1] + m10 * posArr[i2 + 2] + m14;
+
+          const ux = bx - ax, uy = by - ay, uz = bz - az;
+          const vx = cx - ax, vy = cy - ay, vz = cz - az;
+          const ny = uz * vx - ux * vz;
+          const nx = uy * vz - uz * vy;
+          const nz = ux * vy - uy * vx;
+          const nLen = Math.sqrt(nx * nx + ny * ny + nz * nz);
+          if (nLen < 1e-4) continue;
+          const slope = Math.abs(ny) / nLen;
+          const avgY = (ay + by + cy) / 3;
+          if (avgY < 0.15) continue;
+
+          if (slope >= 0.94) {
+            ctx.fillStyle = avgY < 3.2 ? '#9a8b68' : (avgY < 45 ? '#525e6b' : '#3d4f3f');
+          } else if (slope >= 0.55) {
+            ctx.fillStyle = avgY < 4.0 ? '#8c7e5d' : '#324536';
+          } else {
+            ctx.fillStyle = '#202933';
+          }
+          ctx.beginPath();
+          ctx.moveTo(toX(ax), toY(az));
+          ctx.lineTo(toX(bx), toY(bz));
+          ctx.lineTo(toX(cx), toY(cz));
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+    };
+
+    for (const entry of state.loadedTiles.values()) {
+      if (entry.level === 'slod2' && entry.group && !entry.empty) paintEntry(entry, 1);
     }
-    ctx.fillStyle = '#334150';
-    for (const t of state.levels.hd) {
-      const x0 = toX(t.minX), y0 = toY(t.minZ);
-      const x1 = toX(t.maxX), y1 = toY(t.maxZ);
-      ctx.fillRect(x0, y0, Math.max(1.5, x1 - x0), Math.max(1.5, y1 - y0));
+    for (const entry of state.loadedTiles.values()) {
+      if (entry.level === 'slod1' && entry.group && !entry.empty) paintEntry(entry, 2);
     }
+
     lsMapCacheVer = state.tileVersion;
     return lsMapCacheCanvas;
   }

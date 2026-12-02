@@ -12928,18 +12928,25 @@
       ctx.fillRect(pt.x - 1, pt.y - 1, 2, 2);
     });
 
-    rpProps.forEach((pr) => {
-      const pt = toMini(pr.pos.x, pr.pos.z);
-      if (pt.x >= -12 && pt.x <= W + 12 && pt.y >= -12 && pt.y <= H + 12) {
-        drawMapPoiBadge(ctx, pt.x, pt.y, pr.type, 7.2, null);
+    if (activeMapMode !== 'ls') {
+      rpProps.forEach((pr) => {
+        const pt = toMini(pr.pos.x, pr.pos.z);
+        if (pt.x >= -12 && pt.x <= W + 12 && pt.y >= -12 && pt.y <= H + 12) {
+          drawMapPoiBadge(ctx, pt.x, pt.y, pr.type, 7.2, null);
+        }
+      });
+      MAP_STATIC_POIS.forEach((spoi) => {
+        const pt = toMini(spoi.x, spoi.z);
+        if (pt.x >= -12 && pt.x <= W + 12 && pt.y >= -12 && pt.y <= H + 12) {
+          drawMapPoiBadge(ctx, pt.x, pt.y, spoi.type, 7.2, null);
+        }
+      });
+    } else {
+      const hPt = toMini(SAFEHOUSE_POS.x, SAFEHOUSE_POS.z);
+      if (hPt.x >= -12 && hPt.x <= W + 12 && hPt.y >= -12 && hPt.y <= H + 12) {
+        drawMapPoiBadge(ctx, hPt.x, hPt.y, 'safehouse', 7.2, null);
       }
-    });
-    MAP_STATIC_POIS.forEach((spoi) => {
-      const pt = toMini(spoi.x, spoi.z);
-      if (pt.x >= -12 && pt.x <= W + 12 && pt.y >= -12 && pt.y <= H + 12) {
-        drawMapPoiBadge(ctx, pt.x, pt.y, spoi.type, 7.2, null);
-      }
-    });
+    }
     if (window.BrasilAirplanes && window.BrasilAirplanes.getMinimapMarkers) {
       const airM = window.BrasilAirplanes.getMinimapMarkers();
       for (let i = 0; i < airM.length; i++) {
@@ -13163,15 +13170,20 @@
       safehouse: 'Minha Casa'
     };
     const poiR = (9.2 * iconScale) / fullMapZoom;
-    rpProps.forEach((pr) => {
-      const pt = toFull(pr.pos.x, pr.pos.z);
-      const lbl = fullMapZoom >= 1.25 ? (poiLabels[pr.type] || pr.label || '') : '';
-      drawMapPoiBadge(ctx, pt.x, pt.y, pr.type, poiR, lbl);
-    });
-    MAP_STATIC_POIS.forEach((spoi) => {
-      const pt = toFull(spoi.x, spoi.z);
-      drawMapPoiBadge(ctx, pt.x, pt.y, spoi.type, poiR, spoi.label);
-    });
+    if (activeMapMode !== 'ls') {
+      rpProps.forEach((pr) => {
+        const pt = toFull(pr.pos.x, pr.pos.z);
+        const lbl = fullMapZoom >= 1.25 ? (poiLabels[pr.type] || pr.label || '') : '';
+        drawMapPoiBadge(ctx, pt.x, pt.y, pr.type, poiR, lbl);
+      });
+      MAP_STATIC_POIS.forEach((spoi) => {
+        const pt = toFull(spoi.x, spoi.z);
+        drawMapPoiBadge(ctx, pt.x, pt.y, spoi.type, poiR, spoi.label);
+      });
+    } else {
+      const hPt = toFull(SAFEHOUSE_POS.x, SAFEHOUSE_POS.z);
+      drawMapPoiBadge(ctx, hPt.x, hPt.y, 'safehouse', poiR, 'Minha Casa');
+    }
     if (window.BrasilAirplanes && window.BrasilAirplanes.getMinimapMarkers) {
       const airM = window.BrasilAirplanes.getMinimapMarkers();
       for (let i = 0; i < airM.length; i++) {
