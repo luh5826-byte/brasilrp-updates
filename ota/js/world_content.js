@@ -1,0 +1,531 @@
+(() => {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+  function B() { return window.BrasilRPBridge; }
+
+  // =========================================================================
+  // 1. GARAGEM & CONCESSIONÁRIA (DESBLOQUEIO POR DINHEIRO)
+  // =========================================================================
+  const GARAGE_BUTTONS = [
+    { id: 'phCallSaveiroBrasil', key: 'saveiro_brasil', desc: 'FRW4A84 • Bandeira no Capô' },
+    { id: 'phCallGol',           key: 'car_gol',        desc: 'Clássico BR • Turbo' },
+    { id: 'phCallMustang',       key: 'ford_mustang_gtd', desc: 'Supercharged • 296 km/h' },
+    { id: 'phCallLexus',         key: 'lexus_lc_500_wald', desc: 'V8 477cv • 270 km/h' },
+    { id: 'phCallGt300',         key: 'toyota_gr_supra_gt300', desc: 'Apex Circuit • 296 km/h' },
+    { id: 'phCallHeli',          key: 'helicopter',     desc: 'Voo Livre • 205 km/h' }
+  ];
+
+  function renderPhoneGarage() {
+    const b = B();
+    if (!b || !b.save) return;
+    const owned = Array.isArray(b.save.ownedVehicles) ? b.save.ownedVehicles : ['saveiro_brasil', 'car_gol'];
+    const prices = b.VEHICLE_PRICES || {};
+    for (const item of GARAGE_BUTTONS) {
+      const btn = $(item.id);
+      if (!btn) continue;
+      const small = btn.querySelector('small');
+      if (!small) continue;
+      const price = prices[item.key] || 0;
+      if (owned.includes(item.key) || price === 0) {
+        small.innerHTML = `${item.desc} • <b style="color:#4ade80">✔ NA GARAGEM</b>`;
+        btn.style.opacity = '1';
+      } else {
+        small.innerHTML = `${item.desc} • <b style="color:#fbbf24">🔒 R$ ${price.toLocaleString('pt-BR')}</b>`;
+        btn.style.opacity = '0.92';
+      }
+    }
+  }
+
+  // =========================================================================
+  // 2. OFICINA DO MECÂNICO BOLA (REPARO, MOTOR/TURBO, NITRO, PINTURA)
+  // =========================================================================
+  const ENGINE_COSTS = [0, 2500, 6000, 12000];
+  const TUNING_PAINTS = [
+    { name: 'Azul BR', hex: '#0b4fe0' },
+    { name: 'Vermelho', hex: '#e11d48' },
+    { name: 'Ouro', hex: '#f59e0b' },
+    { name: 'Branco', hex: '#f8fafc' },
+    { name: 'Preto', hex: '#18181b' },
+    { name: 'Verde', hex: '#10b981' },
+    { name: 'Roxo', hex: '#8b5cf6' }
+  ];
+
+  function getTargetCarForTuning() {
+    const b = B();
+    if (!b) return null;
+    if (b.player && b.player.inCar) return b.player.inCar;
+    if (b.vehicles && b.vehicles.length) {
+      const p = b.player.pos;
+      let best = null, bestD = 18;
+      for (const v of b.vehicles) {
+        if (!v || !v.pos) continue;
+        const d = Math.hypot(v.pos.x - p.x, v.pos.z - p.z);
+        if (d < bestD) { bestD = d; best = v; }
+      }
+      return best;
+    }
+    return null;
+  }
+
+  function renderTuningUI() {
+    const b = B();
+    if (!b || !b.save) return;
+    const box = $('phTuningBody');
+    if (!box) return;
+    const car = getTargetCarForTuning();
+    if (!car) {
+      box.innerHTML = `
+        <div class="m-story-card" style="text-align:center">
+          <div class="m-card-title">🔧 Oficina do Mecânico Bola</div>
+          <div class="m-card-desc">Entre em um veículo ou fique ao lado dele (até 18m) para tunar, reparar ou pintar.</div>
+        </div>`;
+      return;
+    }
+
+    if (!b.save.tuning) b.save.tuning = {};
+    const t = b.save.tuning[car.type] || { engineLv: 0, nitroMax: 100 };
+    const engLv = Math.max(0, Math.min(3, t.engineLv || 0));
+    const nextEngLv = engLv + 1;
+    const nextEngCost = nextEngLv <= 3 ? ENGINE_COSTS[nextEngLv] : 0;
+    const hpPct = Math.round(car.hp || 100);
+    const nitroMax = t.nitroMax || 100;
+
+    let swatches = TUNING_PAINTS.map(p =>
+      `<button class="tun-swatch" data-paint="${p.hex}" title="${p.name}" style="background:${p.hex}"></button>`
+    ).join('');
+
+    box.innerHTML = `
+      <div class="m-story-card">
+        <div class="m-card-head">
+          <span class="m-badge story">🔧 ${car.name || car.type}</span>
+          <span class="m-reward">Motor Nv ${engLv}/3 • HP ${hpPct}%</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+          <button class="m-btn gold" id="btnTunRepair">🛠️ Reparar Lataria (${hpPct}%) — R$ 250</button>
+          <button class="m-btn gold" id="btnTunEngine" ${engLv >= 3 ? 'disabled style="opacity:0.5"' : ''}>
+            ${engLv >= 3 ? '⚡ Motor & Turbo NO MÁXIMO (Nv 3)' : `⚡ Upgrade Motor Nv ${nextEngLv} (+Vel/Acel) — R$ ${nextEngCost.toLocaleString('pt-BR')}`}
+          </button>
+          <button class="m-btn gold" id="btnTunNitro">🔥 Recarregar & Ampliar Nitro (${nitroMax}) — R$ 1.800</button>
+        </div>
+        <div style="margin-top:10px;font-size:11px;color:#cbd5e1;font-weight:700">🎨 PINTURA RÁPIDA (R$ 800):</div>
+        <div class="tun-swatch-row">${swatches}</div>
+      </div>`;
+
+    const btnRep = $('btnTunRepair');
+    if (btnRep) btnRep.onclick = () => {
+      if (car.hp >= 99 && !car.broken) { b.showToast('✨ Veículo já está 100% intacto!'); return; }
+      if (!b.spendMoney(250)) { b.showToast('💰 Precisa de R$ 250!'); return; }
+      car.hp = 100;
+      car.broken = false;
+      b.AudioFX.coin();
+      b.showToast('🛠️ Veículo reparado pelo Mecânico Bola!');
+      renderTuningUI();
+    };
+
+    const btnEng = $('btnTunEngine');
+    if (btnEng && engLv < 3) btnEng.onclick = () => {
+      if (!b.spendMoney(nextEngCost)) { b.showToast(`💰 Faltam R$ ${(nextEngCost - ((b.save.cash||0)+(b.save.bank||0))).toLocaleString('pt-BR')}!`); return; }
+      if (!b.save.tuning[car.type]) b.save.tuning[car.type] = {};
+      b.save.tuning[car.type].engineLv = nextEngLv;
+      b.persistSave();
+      b.applyVehicleTuning(car);
+      b.AudioFX.coin();
+      b.showToast(`⚡ Motor Nv ${nextEngLv} instalado em ${car.name}!`);
+      renderTuningUI();
+    };
+
+    const btnNit = $('btnTunNitro');
+    if (btnNit) btnNit.onclick = () => {
+      if (!b.spendMoney(1800)) { b.showToast('💰 Precisa de R$ 1.800!'); return; }
+      if (!b.save.tuning[car.type]) b.save.tuning[car.type] = {};
+      b.save.tuning[car.type].nitroMax = 150;
+      car.nitro = 150;
+      b.persistSave();
+      b.AudioFX.coin();
+      b.showToast('🔥 Nitro ampliado e carregado (150%)!');
+      renderTuningUI();
+    };
+
+    box.querySelectorAll('[data-paint]').forEach((sw) => {
+      sw.onclick = () => {
+        const hex = sw.getAttribute('data-paint');
+        if (!b.spendMoney(800)) { b.showToast('💰 Pintura custa R$ 800!'); return; }
+        if (!b.save.tuning[car.type]) b.save.tuning[car.type] = {};
+        b.save.tuning[car.type].paint = hex;
+        b.persistSave();
+        b.paintVehicle(car, hex);
+        b.AudioFX.coin();
+        b.showToast('🎨 Nova pintura aplicada!');
+      };
+    });
+  }
+
+  // =========================================================================
+  // 3. EQUIPAMENTOS & LOJA RÁPIDA (btnWeaponHud)
+  // =========================================================================
+  let lastTaserTime = 0;
+
+  function updatePlayerBars() {
+    const b = B();
+    if (!b || !b.player) return;
+    const hpEl = $('hpFill');
+    const stEl = $('stamFill');
+    if (hpEl) hpEl.style.width = Math.max(0, Math.min(100, b.player.hp)) + '%';
+    if (stEl) stEl.style.width = Math.max(0, Math.min(100, b.player.stamina)) + '%';
+  }
+
+  function renderEquipModal() {
+    const b = B();
+    if (!b || !b.save) return;
+    if (!b.save.items) b.save.items = { medkit: 1, energy: 1, armor: 0, taser: 0 };
+    const it = b.save.items;
+    const armorVal = Math.round(b.player.armor || 0);
+    const body = $('equipModalBody');
+    if (!body) return;
+
+    body.innerHTML = `
+      <div class="eq-row">
+        <div><b>🩹 Kit Médico</b> <small>(${it.medkit || 0}x) • +60 HP</small></div>
+        <div class="eq-btns">
+          <button class="pill-btn active" id="eqUseMed">Usar</button>
+          <button class="pill-btn" id="eqBuyMed">R$ 150</button>
+        </div>
+      </div>
+      <div class="eq-row">
+        <div><b>⚡ Energético</b> <small>(${it.energy || 0}x) • 100% Stamina</small></div>
+        <div class="eq-btns">
+          <button class="pill-btn active" id="eqUseEng">Usar</button>
+          <button class="pill-btn" id="eqBuyEng">R$ 80</button>
+        </div>
+      </div>
+      <div class="eq-row">
+        <div><b>🦺 Colete Balístico</b> <small>(${armorVal}% ativo)</small></div>
+        <div class="eq-btns">
+          <button class="pill-btn" id="eqBuyArm">R$ 600</button>
+        </div>
+      </div>
+      <div class="eq-row">
+        <div><b>🔫 Taser Tático RP</b> <small>${it.taser ? '✔ Equipado' : '🔒 Bloqueado'}</small></div>
+        <div class="eq-btns">
+          ${it.taser ? '<button class="pill-btn active" id="eqFireTaser">Disparar</button>' : '<button class="pill-btn" id="eqBuyTaser">R$ 1.200</button>'}
+        </div>
+      </div>`;
+
+    const bind = (id, fn) => { const e = $(id); if (e) e.onclick = fn; };
+
+    bind('eqBuyMed', () => {
+      if (!b.spendMoney(150)) { b.showToast('💰 Precisa de R$ 150!'); return; }
+      it.medkit = (it.medkit || 0) + 1;
+      b.persistSave(); b.AudioFX.coin(); renderEquipModal();
+    });
+    bind('eqUseMed', () => {
+      if ((it.medkit || 0) <= 0) { b.showToast('Sem Kit Médico! Compre por R$ 150.'); return; }
+      if (b.player.hp >= 99) { b.showToast('Sua vida já está cheia!'); return; }
+      it.medkit--; b.player.hp = Math.min(100, b.player.hp + 60);
+      b.persistSave(); updatePlayerBars(); b.AudioFX.beep(720, 0.1);
+      b.showToast('🩹 +60 HP recuperado!'); renderEquipModal();
+    });
+
+    bind('eqBuyEng', () => {
+      if (!b.spendMoney(80)) { b.showToast('💰 Precisa de R$ 80!'); return; }
+      it.energy = (it.energy || 0) + 1;
+      b.persistSave(); b.AudioFX.coin(); renderEquipModal();
+    });
+    bind('eqUseEng', () => {
+      if ((it.energy || 0) <= 0) { b.showToast('Sem Energético! Compre por R$ 80.'); return; }
+      it.energy--; b.player.stamina = 100;
+      b.persistSave(); updatePlayerBars(); b.AudioFX.beep(860, 0.1);
+      b.showToast('⚡ Stamina 100% restaurada!'); renderEquipModal();
+    });
+
+    bind('eqBuyArm', () => {
+      if ((b.player.armor || 0) >= 95) { b.showToast('Colete já está 100%!'); return; }
+      if (!b.spendMoney(600)) { b.showToast('💰 Precisa de R$ 600!'); return; }
+      b.player.armor = 100;
+      b.AudioFX.coin(); b.showToast('🦺 Colete Balístico equipado (100%)!');
+      renderEquipModal();
+    });
+
+    bind('eqBuyTaser', () => {
+      if (!b.spendMoney(1200)) { b.showToast('💰 Taser Tático custa R$ 1.200!'); return; }
+      it.taser = 1;
+      b.persistSave(); b.AudioFX.coin();
+      b.showToast('🔫 Taser Tático RP adquirido!');
+      renderEquipModal();
+    });
+
+    bind('eqFireTaser', () => {
+      const now = performance.now();
+      if (now - lastTaserTime < 3500) { b.showToast('⏳ Recarregando Taser...'); return; }
+      lastTaserTime = now;
+      $('equipModal').classList.add('hidden');
+      const p = b.player.pos;
+      let hit = null, bestD = 9.5;
+      for (const n of (b.npcs || [])) {
+        if (!n || n.dead || !n.pos) continue;
+        const d = Math.hypot(n.pos.x - p.x, n.pos.z - p.z);
+        if (d < bestD) { bestD = d; hit = n; }
+      }
+      b.AudioFX.beep(1250, 0.16, 'sawtooth', 0.12);
+      if (hit) {
+        hit.hp = Math.max(0, (hit.hp || 100) - 45);
+        hit.fleeTimer = 0;
+        hit.stunTimer = 4.0;
+        if (hit.hp <= 0) hit.dead = true;
+        b.vibrate(45);
+        b.showToast('⚡ Taser acertou o alvo! (-45 HP / Imobilizado)');
+      } else {
+        b.showToast('⚡ Taser disparado (nenhum NPC a menos de 9m)');
+      }
+    });
+  }
+
+  function openEquipModal() {
+    const m = $('equipModal');
+    if (!m) return;
+    renderEquipModal();
+    m.classList.remove('hidden');
+  }
+
+  // =========================================================================
+  // 4. PACOTES SECRETOS (12) + RADARES DE VELOCIDADE (6)
+  // =========================================================================
+  const PACKAGES_DATA = [
+    { id: 'pkg_01', x: -165.0, z: -158.0, label: 'Beco Central' },
+    { id: 'pkg_02', x: -35.0,  z: 22.0,   label: 'Atrás do McDonald\'s' },
+    { id: 'pkg_03', x: -135.0, z: -195.0, label: 'Quintal da Safehouse' },
+    { id: 'pkg_04', x: -52.0,  z: -750.0, label: 'Entrada Estádio Memorial' },
+    { id: 'pkg_05', x: -190.0, z: -750.0, label: 'Arquibancada Oeste' },
+    { id: 'pkg_06', x: 139.6,  z: -498.7, label: 'Ponte Callahan' },
+    { id: 'pkg_07', x: 540.2,  z: -256.8, label: 'Docas de Portland' },
+    { id: 'pkg_08', x: 435.8,  z: -449.7, label: 'Centro de Portland' },
+    { id: 'pkg_09', x: 459.4,  z: -750.0, label: 'Portland Norte' },
+    { id: 'pkg_10', x: -397.3, z: -593.5, label: 'Ponte Levadiça' },
+    { id: 'pkg_11', x: -560.6, z: -359.6, label: 'Terminal Aeroporto' },
+    { id: 'pkg_12', x: -28.0,  z: -118.0, label: 'Avenida Leste VIP' }
+  ];
+
+  const RADARS_DATA = [
+    { id: 'rad_01', x: -47.2,  z: -346.9, targetKmh: 130, label: 'Radar Av. Norte' },
+    { id: 'rad_02', x: -50.6,  z: -536.6, targetKmh: 165, label: 'Radar Reta Staunton' },
+    { id: 'rad_03', x: 139.6,  z: -498.7, targetKmh: 155, label: 'Radar Ponte Callahan' },
+    { id: 'rad_04', x: 445.0,  z: -590.0, targetKmh: 145, label: 'Radar Via Portland' },
+    { id: 'rad_05', x: -397.3, z: -593.5, targetKmh: 150, label: 'Radar Ponte Levadiça' },
+    { id: 'rad_06', x: -100.0, z: -175.0, targetKmh: 120, label: 'Radar Centro Staunton' }
+  ];
+
+  let worldPropsBuilt = false;
+  const packageMeshes = [];
+  const radarCooldown = {};
+  let prevHpForArmor = 100;
+
+  function buildWorldProps() {
+    const b = B();
+    if (!b || !b.scene || worldPropsBuilt || typeof THREE === 'undefined') return;
+    worldPropsBuilt = true;
+    const collected = Array.isArray(b.save.collectedPackages) ? b.save.collectedPackages : [];
+
+    const pkgGeo = new THREE.BoxGeometry(0.95, 0.65, 0.95);
+    const pkgMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.75, metalness: 0.7, roughness: 0.2 });
+    const haloGeo = new THREE.RingGeometry(0.8, 1.15, 24);
+    const haloMat = new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide, transparent: true, opacity: 0.55 });
+
+    for (const p of PACKAGES_DATA) {
+      if (collected.includes(p.id)) continue;
+      const gy = b.getSafeGroundForSpawn(p.x, p.z, 2.0);
+      const grp = new THREE.Group();
+      grp.position.set(p.x, gy + 1.15, p.z);
+      const box = new THREE.Mesh(pkgGeo, pkgMat);
+      const ring = new THREE.Mesh(haloGeo, haloMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = -0.95;
+      grp.add(box, ring);
+      b.scene.add(grp);
+      packageMeshes.push({ def: p, grp, box, baseY: gy + 1.15 });
+    }
+
+    // Postes visuais discretos nos radares
+    const poleGeo = new THREE.CylinderGeometry(0.14, 0.18, 4.5, 8);
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.4 });
+    const camGeo = new THREE.BoxGeometry(0.65, 0.5, 0.75);
+    const camMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0284c7, emissiveIntensity: 0.8 });
+    for (const r of RADARS_DATA) {
+      const gy = b.getSafeGroundForSpawn(r.x, r.z, 2.0);
+      const grp = new THREE.Group();
+      grp.position.set(r.x + 6.5, gy, r.z);
+      const pole = new THREE.Mesh(poleGeo, poleMat);
+      pole.position.y = 2.25;
+      const cam = new THREE.Mesh(camGeo, camMat);
+      cam.position.y = 4.5;
+      grp.add(pole, cam);
+      b.scene.add(grp);
+    }
+  }
+
+  // =========================================================================
+  // 5. CONTRATOS DIÁRIOS (3 METAS POR DIA)
+  // =========================================================================
+  function getTodayKey() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function ensureDailyContracts() {
+    const b = B();
+    if (!b || !b.save) return null;
+    const today = getTodayKey();
+    if (!b.save.dailyContracts || b.save.dailyContracts.date !== today) {
+      b.save.dailyContracts = {
+        date: today,
+        baseSide: b.save.sideDone || 0,
+        basePkg: (b.save.collectedPackages || []).length,
+        radarsHit: 0,
+        claimed: { c1: false, c2: false, c3: false }
+      };
+      b.persistSave();
+    }
+    return b.save.dailyContracts;
+  }
+
+  function rewardPlayer(cash, xp, msg) {
+    const b = B();
+    if (!b || !b.save) return;
+    b.save.cash = (b.save.cash || 0) + cash;
+    b.save.xp = (b.save.xp || 0) + xp;
+    b.persistSave();
+    b.refreshMoneyUI();
+    b.AudioFX.coin();
+    b.showToast(msg, 3600);
+  }
+
+  function renderDailyUI() {
+    const b = B();
+    const dc = ensureDailyContracts();
+    const box = $('phDailyList');
+    if (!dc || !box || !b) return;
+
+    const sideProg = Math.min(2, Math.max(0, (b.save.sideDone || 0) - (dc.baseSide || 0)));
+    const radProg = Math.min(2, dc.radarsHit || 0);
+    const pkgProg = Math.min(3, Math.max(0, (b.save.collectedPackages || []).length - (dc.basePkg || 0)));
+
+    const rows = [
+      { title: '🚕 Trabalhador da Cidade', desc: 'Conclua 2 missões secundárias hoje', prog: sideProg, max: 2, reward: 'R$ 1.500', done: dc.claimed.c1 },
+      { title: '📸 Pé Pesado nos Radares', desc: 'Bata a meta em 2 radares hoje', prog: radProg, max: 2, reward: 'R$ 1.800', done: dc.claimed.c2 },
+      { title: '💼 Caçador de Pacotes', desc: 'Colete 3 pacotes secretos hoje', prog: pkgProg, max: 3, reward: 'R$ 2.000', done: dc.claimed.c3 }
+    ];
+
+    box.innerHTML = rows.map(r => `
+      <div class="daily-item ${r.done ? 'done' : ''}">
+        <div><b>${r.title}</b><small>${r.desc} (${r.prog}/${r.max})</small></div>
+        <span class="daily-rew">${r.done ? '✔ PAGO' : r.reward}</span>
+      </div>`).join('');
+  }
+
+  // =========================================================================
+  // 6. TICK PRINCIPAL DO CONTEÚDO DE MUNDO
+  // =========================================================================
+  let uiCheckTimer = 0;
+
+  function tick(dt) {
+    const b = B();
+    if (!b || !b.save || !b.player) return;
+    if (b.getGameMode && b.getGameMode() !== 'playing') return;
+
+    if (!worldPropsBuilt) buildWorldProps();
+
+    // Colete Balístico: absorve metade do dano recebido
+    if ((b.player.armor || 0) > 0 && b.player.hp < prevHpForArmor) {
+      const dmg = prevHpForArmor - b.player.hp;
+      const absorb = Math.min(b.player.armor, dmg * 0.5);
+      b.player.hp = Math.min(100, b.player.hp + absorb);
+      b.player.armor = Math.max(0, b.player.armor - absorb);
+      updatePlayerBars();
+    }
+    prevHpForArmor = b.player.hp;
+
+    const p = b.player.inCar ? b.player.inCar.pos : b.player.pos;
+    const now = performance.now();
+
+    // Pacotes Secretos
+    for (let i = packageMeshes.length - 1; i >= 0; i--) {
+      const pm = packageMeshes[i];
+      pm.box.rotation.y += dt * 1.8;
+      pm.grp.position.y = pm.baseY + Math.sin(now * 0.003 + i) * 0.18;
+      const dist = Math.hypot(p.x - pm.def.x, p.z - pm.def.z);
+      if (dist < 3.4) {
+        b.scene.remove(pm.grp);
+        packageMeshes.splice(i, 1);
+        if (!b.save.collectedPackages.includes(pm.def.id)) {
+          b.save.collectedPackages.push(pm.def.id);
+          const count = b.save.collectedPackages.length;
+          rewardPlayer(750, 80, `💼 Pacote Secreto (${count}/${PACKAGES_DATA.length}): +R$ 750 • +80 XP!`);
+          if (count === PACKAGES_DATA.length) {
+            rewardPlayer(10000, 1000, '🏆 TODOS OS 12 PACOTES COLETADOS! Super Bônus +R$ 10.000!');
+          }
+        }
+      }
+    }
+
+    // Radares de Velocidade (quando dirigindo)
+    if (b.player.inCar && !b.player.inCar.isHelicopter) {
+      const car = b.player.inCar;
+      const kmh = Math.round(Math.abs(car.speed || 0) * 3.6);
+      for (const r of RADARS_DATA) {
+        const dist = Math.hypot(p.x - r.x, p.z - r.z);
+        if (dist < 14 && kmh >= r.targetKmh && (!radarCooldown[r.id] || now - radarCooldown[r.id] > 12000)) {
+          radarCooldown[r.id] = now;
+          const prevRec = b.save.radarRecords[r.id] || 0;
+          const firstTime = prevRec < r.targetKmh;
+          if (kmh > prevRec) b.save.radarRecords[r.id] = kmh;
+          const dc = ensureDailyContracts();
+          if (dc) dc.radarsHit = (dc.radarsHit || 0) + 1;
+          b.persistSave();
+          if (firstTime) {
+            rewardPlayer(600, 60, `📸 ${r.label}: ${kmh} km/h! Meta batida (+R$ 600 • +60 XP)`);
+          } else {
+            b.AudioFX.beep(980, 0.08);
+            b.showToast(`📸 ${r.label}: ${kmh} km/h (Recorde: ${b.save.radarRecords[r.id]} km/h)`);
+          }
+        }
+      }
+    }
+
+    // Verifica Contratos Diários a cada 1s
+    uiCheckTimer += dt;
+    if (uiCheckTimer >= 1.0) {
+      uiCheckTimer = 0;
+      const dc = ensureDailyContracts();
+      if (dc) {
+        const sideProg = (b.save.sideDone || 0) - (dc.baseSide || 0);
+        const pkgProg = (b.save.collectedPackages || []).length - (dc.basePkg || 0);
+        if (!dc.claimed.c1 && sideProg >= 2) {
+          dc.claimed.c1 = true;
+          rewardPlayer(1500, 150, '✅ Contrato Diário: Trabalhador da Cidade (+R$ 1.500)!');
+        }
+        if (!dc.claimed.c2 && (dc.radarsHit || 0) >= 2) {
+          dc.claimed.c2 = true;
+          rewardPlayer(1800, 180, '✅ Contrato Diário: Pé Pesado (+R$ 1.800)!');
+        }
+        if (!dc.claimed.c3 && pkgProg >= 3) {
+          dc.claimed.c3 = true;
+          rewardPlayer(2000, 200, '✅ Contrato Diário: Caçador de Pacotes (+R$ 2.000)!');
+        }
+      }
+    }
+  }
+
+  // Bind botão fechar modal equipamentos
+  document.addEventListener('DOMContentLoaded', () => {
+    const closeEq = $('btnCloseEquip');
+    if (closeEq) closeEq.onclick = () => { if ($('equipModal')) $('equipModal').classList.add('hidden'); };
+    renderPhoneGarage();
+  });
+
+  window.BrasilWorldContent = {
+    tick,
+    renderPhoneGarage,
+    renderTuningUI,
+    renderDailyUI,
+    openEquipModal
+  };
+})();

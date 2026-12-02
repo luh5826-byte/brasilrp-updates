@@ -1,16 +1,32 @@
 {
-  "otaVersion": 2,
+  "otaVersion": 3,
   "minApkCodeForOta": 44,
-  "changelog": "Rodas da Saveiro Cross Brasil na cor prata metálico",
-  "totalBytes": 6714345,
+  "changelog": "Economia real (compra de veiculos), Oficina do Bola (tunagem/nitro/reparo), Equipamentos RP, 12 Pacotes Secretos, 6 Radares e Contratos Diarios",
+  "totalBytes": 6889316,
   "files": {
+    "index.html": {
+      "sha256": "7a1b50b63dcd9c769e8e4466ba1855eff6e06156c6b25869c5cf67744b8c3f44",
+      "size": 67001
+    },
     "js/game.js": {
-      "sha256": "8baf1042a411e1ae25476b79d9e9be6eb913e6f8b56ec0fa2e1da34e2cfc1fa5",
-      "size": 466069
+      "sha256": "1f6e703c6b064082e5d697dbc7eaa24a42cedb7e1e873f73aa8fc84aa6dc6578",
+      "size": 469802
+    },
+    "js/missions.js": {
+      "sha256": "55a51bb8bbdcb12576f8c6a93ea7e0556792de5090f11e6ae067621411b3d22f",
+      "size": 36805
+    },
+    "js/world_content.js": {
+      "sha256": "8d98cbb920302b645da5ae3d21d266662b43935a357e24134fc5be971360b942",
+      "size": 22069
     },
     "models/vehicles/saveiro_brasil.glb": {
       "sha256": "dac84049cf059168bb17a7b98eea54bdacc5418931e7f060f93df830296333c0",
       "size": 6248276
+    },
+    "style.css": {
+      "sha256": "4b3814c56c50c04a1435126287949cd144b630df2c428bdb0b06895a7521244a",
+      "size": 45363
     }
   },
   "deleted": []

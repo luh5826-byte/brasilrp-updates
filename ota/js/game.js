@@ -25,12 +25,25 @@
     targetFps: 90,
     dist: 1,
     soundEnabled: true,
-    radioStation: 1
+    radioStation: 1,
+    ownedVehicles: ['saveiro_brasil', 'car_gol'],
+    tuning: {},
+    items: { medkit: 1, energy: 1, armor: 0, taser: 0 },
+    collectedPackages: [],
+    radarRecords: {},
+    dailyContracts: null
   };
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (raw) save = Object.assign(save, JSON.parse(raw));
   } catch (e) {}
+  if (!Array.isArray(save.ownedVehicles)) save.ownedVehicles = ['saveiro_brasil', 'car_gol'];
+  if (!save.ownedVehicles.includes('saveiro_brasil')) save.ownedVehicles.push('saveiro_brasil');
+  if (!save.ownedVehicles.includes('car_gol')) save.ownedVehicles.push('car_gol');
+  if (!save.tuning || typeof save.tuning !== 'object') save.tuning = {};
+  if (!save.items || typeof save.items !== 'object') save.items = { medkit: 1, energy: 1, armor: 0, taser: 0 };
+  if (!Array.isArray(save.collectedPackages)) save.collectedPackages = [];
+  if (!save.radarRecords || typeof save.radarRecords !== 'object') save.radarRecords = {};
   if (save.playerChar !== 'cool_man') save.playerChar = 'cool_man';
   if (!save.starterCar || save.starterCar === 'volkswagen_saveiro' || save.starterCar === 'car_pm') save.starterCar = 'saveiro_brasil';
   function persistSave() {
@@ -3538,13 +3551,27 @@
       // GT300 usa física, aceleração, esterçamento e drift fiéis ao Apex Circuit!
       maxTopSpeedMs: isGt300 ? (296 / 3.6) : isMustang ? (190 / 3.6) : isLexusSpec ? (175 / 3.6) : (145 / 3.6),
       accelPower: isGt300 ? 34.0 : isMustang ? 19.0 : isLexusSpec ? 17.5 : 14.5,
+      baseTopSpeedMs: isGt300 ? (296 / 3.6) : isMustang ? (190 / 3.6) : isLexusSpec ? (175 / 3.6) : (145 / 3.6),
+      baseAccelPower: isGt300 ? 34.0 : isMustang ? 19.0 : isLexusSpec ? 17.5 : 14.5,
       turnRate: isGt300 ? 2.15 : isLexusSpec ? 1.92 : 1.98,
       wheelSteerMax: isGt300 ? 0.44 : 0.34,
       soundProfile: (isGt300 || isLexusSpec) ? 'v8_muscle' : null
     };
     if (isMustang) paintVehicle(v, save.paint);
+    applyVehicleTuning(v);
     vehicles.push(v);
     return v;
+  }
+
+  function applyVehicleTuning(v) {
+    if (!v || !save.tuning) return;
+    const t = save.tuning[v.type];
+    if (!t) return;
+    const eng = Math.max(0, Math.min(3, t.engineLv || 0));
+    if (v.baseTopSpeedMs) v.maxTopSpeedMs = v.baseTopSpeedMs * (1 + eng * 0.08);
+    if (v.baseAccelPower) v.accelPower = v.baseAccelPower * (1 + eng * 0.12);
+    if (t.nitroMax && v.nitro < t.nitroMax) v.nitro = t.nitroMax;
+    if (t.paint) paintVehicle(v, t.paint);
   }
 
   function cloneSkinnedObject(source) {
@@ -6316,7 +6343,11 @@
   if (el('btnWeaponHud')) {
     el('btnWeaponHud').onclick = () => {
       AudioFX.beep(520, 0.06, 'sine', 0.08);
-      showToast('🔫 Slot de Equipamento RP');
+      if (window.BrasilWorldContent && window.BrasilWorldContent.openEquipModal) {
+        window.BrasilWorldContent.openEquipModal();
+      } else {
+        showToast('🔫 Slot de Equipamento RP');
+      }
     };
   }
   function ensureThirdPersonFoot() {
@@ -6429,7 +6460,50 @@
 
   const SAFEHOUSE_POS = { x: -135.0, y: 0.02, z: -182.0, carX: -129.2, carZ: -182.0 };
 
+  const VEHICLE_PRICES = {
+    saveiro_brasil: 0,
+    car_gol: 0,
+    ford_mustang_gtd: 18000,
+    lexus_lc_500_wald: 32000,
+    toyota_gr_supra_gt300: 55000,
+    helicopter: 95000
+  };
+
+  function spendMoney(amount) {
+    const total = (save.cash || 0) + (save.bank || 0);
+    if (total < amount) return false;
+    let rem = amount;
+    if ((save.cash || 0) >= rem) {
+      save.cash -= rem;
+    } else {
+      rem -= (save.cash || 0);
+      save.cash = 0;
+      save.bank = Math.max(0, (save.bank || 0) - rem);
+    }
+    persistSave();
+    refreshMoneyUI();
+    return true;
+  }
+
   function deliverPhoneCar(typeKey, label) {
+    const owned = Array.isArray(save.ownedVehicles) ? save.ownedVehicles : ['saveiro_brasil', 'car_gol'];
+    const price = VEHICLE_PRICES[typeKey] || 0;
+    if (!owned.includes(typeKey) && price > 0) {
+      if (!spendMoney(price)) {
+        const falta = Math.max(0, price - ((save.cash || 0) + (save.bank || 0)));
+        AudioFX.beep(220, 0.14);
+        showToast(`🔒 ${label} custa R$ ${price.toLocaleString('pt-BR')} (faltam R$ ${falta.toLocaleString('pt-BR')})!`, 3200);
+        return;
+      }
+      owned.push(typeKey);
+      save.ownedVehicles = owned;
+      persistSave();
+      AudioFX.coin();
+      showToast(`🎉 Parabéns! ${label} comprado por R$ ${price.toLocaleString('pt-BR')}!`, 3200);
+      if (window.BrasilWorldContent && window.BrasilWorldContent.renderPhoneGarage) {
+        window.BrasilWorldContent.renderPhoneGarage();
+      }
+    }
     el('phoneModal').classList.add('hidden');
     const refP = player.inCar ? player.inCar.pos : player.pos;
     // Busca ponto asfaltado mais próximo para o carro nunca nascer em parede/escadaria/flutuando
@@ -6457,6 +6531,11 @@
       document.querySelectorAll('#phoneModal .ifruit-screen').forEach((s) => s.classList.add('hidden'));
       if (el(targetId)) el(targetId).classList.remove('hidden');
       if (targetId === 'phScreenMissions' && window.BrasilMissions) window.BrasilMissions.renderPhoneUI();
+      if (window.BrasilWorldContent) {
+        if (targetId === 'phScreenCars' && window.BrasilWorldContent.renderPhoneGarage) window.BrasilWorldContent.renderPhoneGarage();
+        if (targetId === 'phScreenTuning' && window.BrasilWorldContent.renderTuningUI) window.BrasilWorldContent.renderTuningUI();
+        if (targetId === 'phScreenMissions' && window.BrasilWorldContent.renderDailyUI) window.BrasilWorldContent.renderDailyUI();
+      }
       AudioFX.beep(680, 0.05, 'sine', 0.07);
     };
   });
@@ -6964,6 +7043,9 @@
         vibrate,
         spawnVehicle,
         paintVehicle,
+        applyVehicleTuning,
+        spendMoney,
+        VEHICLE_PRICES,
         spawnNPC,
         getSafeGroundForSpawn,
         getRoadCellAt,
@@ -7221,6 +7303,7 @@
     updateCamera(dt);
     updateDelivery(dt);
     if (window.BrasilMissions && window.BrasilMissions.tick) window.BrasilMissions.tick(dt);
+    if (window.BrasilWorldContent && window.BrasilWorldContent.tick) window.BrasilWorldContent.tick(dt);
     updateWanted(dt);
     minimapTimer += dt;
     if (minimapTimer >= 0.16) {
