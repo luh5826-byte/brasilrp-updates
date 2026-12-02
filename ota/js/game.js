@@ -4944,55 +4944,88 @@
       showToast(`🎨 Qualidade: ${btn.textContent}`);
     };
   });
-  document.querySelectorAll('#antialias-pills .pill-btn').forEach((btn) => {
-    btn.onclick = () => {
-      setActivePill('#antialias-pills', btn);
-      const lv = parseInt(btn.dataset.aa, 10) || 0;
+  const AA_LABELS = ['OFF', 'BAIXO', 'MÉDIO', 'ALTO', 'ULTRA'];
+  const ANISO_STEPS = [1, 4, 8];
+  const SHADOW_STEPS = [0, 512, 1024, 2048, 4096, 8192];
+
+  function updateAdvancedGfxLabels() {
+    const aaLv = (typeof save.aaLevel === 'number')
+      ? save.aaLevel
+      : ((typeof save.antialias === 'boolean') ? (save.antialias ? 2 : 0) : (isTvOrLowRam ? 0 : 2));
+    if (el('btnCycleAA')) {
+      el('btnCycleAA').textContent = `ANTI-SERRILHADO: ${AA_LABELS[aaLv] || 'MÉDIO'}`;
+      el('btnCycleAA').classList.toggle('active', aaLv > 0);
+    }
+    const anVal = (typeof save.anisotropy === 'number') ? save.anisotropy : (isTvOrLowRam ? 1 : 8);
+    if (el('btnCycleAniso')) {
+      el('btnCycleAniso').textContent = `FILTRO: ${anVal}X`;
+      el('btnCycleAniso').classList.toggle('active', anVal > 1);
+    }
+    const shVal = (typeof save.shadowMode === 'number') ? save.shadowMode : (isTvOrLowRam ? 0 : 1024);
+    if (el('btnCycleShadow')) {
+      el('btnCycleShadow').textContent = shVal > 0 ? `SOMBRAS: ${shVal}PX` : 'SOMBRAS: OFF';
+      el('btnCycleShadow').classList.toggle('active', shVal > 0);
+    }
+    const srVal = save.shadowThrottle || 3;
+    if (el('btnCycleShadowRate')) {
+      el('btnCycleShadowRate').textContent = srVal > 1 ? 'ATUALIZ. SOMBRA: 1/3' : 'ATUALIZ. SOMBRA: FULL';
+      el('btnCycleShadowRate').classList.toggle('active', srVal > 1);
+    }
+  }
+
+  if (el('btnCycleAA')) {
+    el('btnCycleAA').onclick = () => {
+      const cur = (typeof save.aaLevel === 'number') ? save.aaLevel : (isTvOrLowRam ? 0 : 2);
+      const lv = (cur + 1) % 5;
       const prevOn = useAA;
       save.aaLevel = lv;
       save.antialias = (lv > 0);
       if (lv >= 3 && (typeof save.anisotropy !== 'number' || save.anisotropy < 8)) {
         save.anisotropy = 8;
-        const anBtn = document.querySelector('#aniso-pills .pill-btn[data-aniso="8"]');
-        if (anBtn) setActivePill('#aniso-pills', anBtn);
         applyAnisoSettings(8);
       }
       persistSave();
       applyGfxQuality(save.gfxQuality || 'medium');
-      const labels = ['OFF', 'BAIXO', 'MÉDIO', 'ALTO', 'ULTRA'];
+      updateAdvancedGfxLabels();
       if ((lv > 0) !== prevOn) {
-        showToast(`✨ Anti-serrilhado ${labels[lv]}! Reabra o jogo para ativar/desativar MSAA.`);
+        showToast(`✨ Anti-serrilhado ${AA_LABELS[lv]}! Reabra o jogo para ativar/desativar MSAA.`);
       } else {
-        showToast(`✨ Anti-serrilhado ${labels[lv]} aplicado em todo o jogo!`);
+        showToast(`✨ Anti-serrilhado ${AA_LABELS[lv]} aplicado!`);
       }
     };
-  });
-  document.querySelectorAll('#aniso-pills .pill-btn').forEach((btn) => {
-    btn.onclick = () => {
-      setActivePill('#aniso-pills', btn);
-      save.anisotropy = parseInt(btn.dataset.aniso, 10) || 4;
+  }
+  if (el('btnCycleAniso')) {
+    el('btnCycleAniso').onclick = () => {
+      const cur = (typeof save.anisotropy === 'number') ? save.anisotropy : (isTvOrLowRam ? 1 : 8);
+      const next = ANISO_STEPS[(ANISO_STEPS.indexOf(cur) + 1) % ANISO_STEPS.length];
+      save.anisotropy = next;
       persistSave();
-      applyAnisoSettings(save.anisotropy);
-      showToast(`🔍 Filtro de Textura ${save.anisotropy}x aplicado!`);
+      applyAnisoSettings(next);
+      updateAdvancedGfxLabels();
+      showToast(`🔍 Filtro de Textura ${next}x aplicado!`);
     };
-  });
-  document.querySelectorAll('#shadow-pills .pill-btn').forEach((btn) => {
-    btn.onclick = () => {
-      setActivePill('#shadow-pills', btn);
-      save.shadowMode = parseInt(btn.dataset.shadow, 10) || 0;
+  }
+  if (el('btnCycleShadow')) {
+    el('btnCycleShadow').onclick = () => {
+      const cur = (typeof save.shadowMode === 'number') ? save.shadowMode : (isTvOrLowRam ? 0 : 1024);
+      const idx = SHADOW_STEPS.indexOf(cur);
+      const next = SHADOW_STEPS[(idx + 1) % SHADOW_STEPS.length];
+      save.shadowMode = next;
       persistSave();
       const applied = applyShadowSettings();
-      showToast(save.shadowMode > 0 ? `🌤️ Sombras ${applied}px aplicadas em todo o jogo!` : '🚫 Sombras desligadas');
+      updateAdvancedGfxLabels();
+      showToast(next > 0 ? `🌤️ Sombras ${applied}px aplicadas em todo o jogo!` : '🚫 Sombras desligadas');
     };
-  });
-  document.querySelectorAll('#shadow-rate-pills .pill-btn').forEach((btn) => {
-    btn.onclick = () => {
-      setActivePill('#shadow-rate-pills', btn);
-      save.shadowThrottle = parseInt(btn.dataset.srate, 10) || 3;
+  }
+  if (el('btnCycleShadowRate')) {
+    el('btnCycleShadowRate').onclick = () => {
+      const cur = save.shadowThrottle || 3;
+      save.shadowThrottle = cur > 1 ? 1 : 3;
       persistSave();
+      updateAdvancedGfxLabels();
       showToast(save.shadowThrottle > 1 ? '⚡ Sombras otimizadas (1/3 frames)' : '🔥 Sombras em todo frame');
     };
-  });
+  }
   document.querySelectorAll('#fps-pills .pill-btn').forEach((btn) => {
     btn.onclick = () => {
       setActivePill('#fps-pills', btn);
@@ -5112,25 +5145,10 @@
     if (qBtn) setActivePill('#gfx-quality-pills', qBtn);
     applyGfxQuality(save.gfxQuality || 'medium');
 
-    const aaLv = (typeof save.aaLevel === 'number')
-      ? save.aaLevel
-      : ((typeof save.antialias === 'boolean') ? (save.antialias ? 2 : 0) : (isTvOrLowRam ? 0 : 2));
-    const aaBtn = document.querySelector(`#antialias-pills .pill-btn[data-aa="${aaLv}"]`);
-    if (aaBtn) setActivePill('#antialias-pills', aaBtn);
-
     const anVal = (typeof save.anisotropy === 'number') ? save.anisotropy : (isTvOrLowRam ? 1 : 8);
-    const anBtn = document.querySelector(`#aniso-pills .pill-btn[data-aniso="${anVal}"]`);
-    if (anBtn) setActivePill('#aniso-pills', anBtn);
     if (typeof save.anisotropy === 'number') applyAnisoSettings(anVal);
-
-    const shVal = (typeof save.shadowMode === 'number') ? save.shadowMode : (isTvOrLowRam ? 0 : 1024);
-    const shBtn = document.querySelector(`#shadow-pills .pill-btn[data-shadow="${shVal}"]`);
-    if (shBtn) setActivePill('#shadow-pills', shBtn);
     if (typeof save.shadowMode === 'number') applyShadowSettings();
-
-    const srVal = save.shadowThrottle || 3;
-    const srBtn = document.querySelector(`#shadow-rate-pills .pill-btn[data-srate="${srVal}"]`);
-    if (srBtn) setActivePill('#shadow-rate-pills', srBtn);
+    updateAdvancedGfxLabels();
     applySteerMode(save.steerMode || 'buttons', false);
 
     const fpsBtn = document.querySelector(`#fps-pills .pill-btn[data-fps="${save.targetFps || 120}"]`);

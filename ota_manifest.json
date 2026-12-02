@@ -1,16 +1,16 @@
 {
-  "otaVersion": 17,
+  "otaVersion": 18,
   "minApkCodeForOta": 44,
-  "changelog": "Niveis de anti-serrilhado (OFF/Baixo/Medio/Alto/Ultra com supersampling DPR + MSAA + Filtro 8x)",
-  "totalBytes": 6911983,
+  "changelog": "Menu graficos avancados compacto (4 botoes ciclicos por toque)",
+  "totalBytes": 6911387,
   "files": {
     "index.html": {
-      "sha256": "7e1872048d53bc630b90cb902407042df3e33d0f7434c3308ab39ea151edd707",
-      "size": 69079
+      "sha256": "9c0066b6d3d5ff42abe1b340f2db07c056de3499d0bf94e1cee0e2ed325177fd",
+      "size": 67982
     },
     "js/game.js": {
-      "sha256": "c734bba2a0b6b651cfac8639eb3444e4c03affb86b9fa67c6d98dd5f589470f6",
-      "size": 489059
+      "sha256": "1849b6be09cfaef1d5a53af9aaff86000e9240cdcb5dc364fa679567348bf4d7",
+      "size": 489560
     },
     "js/missions.js": {
       "sha256": "55a51bb8bbdcb12576f8c6a93ea7e0556792de5090f11e6ae067621411b3d22f",
