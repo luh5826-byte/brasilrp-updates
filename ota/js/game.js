@@ -22,7 +22,7 @@
     gfxQuality: 'medium',
     steerMode: 'buttons',
     burnoutEnabled: true,
-    targetFps: 90,
+    targetFps: 120,
     dist: 1,
     soundEnabled: true,
     radioStation: 1,
@@ -425,7 +425,7 @@
   try {
     renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: !isTvOrLowRam,
+      antialias: false,
       powerPreference: isTvOrLowRam ? 'default' : 'high-performance',
       precision: isTvOrLowRam ? 'mediump' : 'highp',
       stencil: false
@@ -435,19 +435,21 @@
   }
   const tvSafeDpr = Math.min(0.65, 1152 / Math.max(window.innerWidth || 1280, 1));
   const gfxQualities = {
-    low: { dpr: isTvOrLowRam ? tvSafeDpr : 0.70, shadows: false, shadowSize: 512, far: isTvOrLowRam ? 220 : 260 },
-    medium: { dpr: Math.min(window.devicePixelRatio || 1, isTvOrLowRam ? 0.75 : 0.95), shadows: !isTvOrLowRam, shadowSize: 1024, far: 380 },
+    low: { dpr: isTvOrLowRam ? tvSafeDpr : 0.75, shadows: false, shadowSize: 512, far: isTvOrLowRam ? 220 : 260 },
+    medium: { dpr: Math.min(window.devicePixelRatio || 1, isTvOrLowRam ? 0.75 : 1.0), shadows: !isTvOrLowRam, shadowSize: 512, far: 360 },
     high: { dpr: Math.min(window.devicePixelRatio || 1, 1.25), shadows: true, shadowSize: 1024, far: 500 },
     ultra: { dpr: Math.min(window.devicePixelRatio || 1, 1.50), shadows: true, shadowSize: 1024, far: 650 }
   };
   let currentGfxQuality = isTvOrLowRam ? 'low' : 'medium';
-  let targetFps = isTvOrLowRam ? 30 : 90;
-  let targetFrameMs = 1000 / targetFps;
+  let targetFps = isTvOrLowRam ? 30 : 120;
+  let targetFrameMs = targetFps >= 120 ? 0 : (1000 / targetFps);
   renderer.setPixelRatio(gfxQualities[currentGfxQuality].dpr);
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.shadowMap.enabled = gfxQualities[currentGfxQuality].shadows;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
 
@@ -4966,9 +4968,9 @@
     applyGfxQuality(save.gfxQuality || 'medium');
     applySteerMode(save.steerMode || 'buttons', false);
 
-    const fpsBtn = document.querySelector(`#fps-pills .pill-btn[data-fps="${save.targetFps || 90}"]`);
+    const fpsBtn = document.querySelector(`#fps-pills .pill-btn[data-fps="${save.targetFps || 120}"]`);
     if (fpsBtn) setActivePill('#fps-pills', fpsBtn);
-    applyTargetFps(save.targetFps || 90);
+    applyTargetFps(save.targetFps || 120);
 
     const distVal = typeof save.dist === 'number' ? save.dist : 1;
     qualityIdx = Math.max(0, Math.min(2, distVal));
@@ -7274,10 +7276,15 @@
   let lobbyAngle = 0;
 
   let minimapTimer = 0;
+  let shadowFrameSkip = 0;
   function loop(now) {
     requestAnimationFrame(loop);
     const rawElapsed = now - lastTime;
     if (targetFrameMs > 0 && rawElapsed < Math.max(0, targetFrameMs - 2.0)) return;
+    if (renderer.shadowMap.enabled) {
+      shadowFrameSkip = (shadowFrameSkip + 1) % 3;
+      if (shadowFrameSkip === 0) renderer.shadowMap.needsUpdate = true;
+    }
     const dt = Math.min(0.05, rawElapsed / 1000);
     lastTime = now;
     if (oceanWarnCooldown > 0) oceanWarnCooldown -= dt;
@@ -10287,7 +10294,7 @@
     const lightPool = trafficTemplates.filter((t) => !t.isHeavy);
     const heavyPool = trafficTemplates.filter((t) => t.isHeavy);
     const pool = lightPool.length >= 4 ? lightPool : trafficTemplates;
-    const TARGET_TRAFFIC = 10;
+    const TARGET_TRAFFIC = 8;
     for (let i = 0; i < TARGET_TRAFFIC; i++) {
       const sp = pickTrafficSpawnNear(px, pz, i < 8 ? 18 : 38, i < 8 ? 65 : 125);
       if (!sp) continue;
@@ -10356,16 +10363,6 @@
         if (['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR'].includes(o.name)) wheels.push(o);
       });
       let driverMesh = null;
-      const driverTpl = (j === 0 && npcDoaTemplate) ? npcDoaTemplate : (npcJobTemplate || npcDoaTemplate);
-      if (driverTpl) {
-        try {
-          driverMesh = cloneSkinnedObject(driverTpl);
-          driverMesh.position.set(0.36, 0.34, 0.12);
-          driverMesh.scale.setScalar(0.86);
-          driverMesh.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
-          mesh.add(driverMesh);
-        } catch (e) {}
-      }
       mesh.position.set(sp.x, sp.y, sp.z);
       mesh.rotation.order = 'YXZ';
       mesh.rotation.y = sp.yaw;
@@ -10419,7 +10416,7 @@
 
     for (const tc of trafficCars) {
       const distP = Math.hypot(tc.pos.x - pFocus.x, tc.pos.z - pFocus.z);
-      tc.mesh.visible = tc.isJobNpcCar ? (distP < 90) : (distP < 150);
+      tc.mesh.visible = tc.isJobNpcCar ? (distP < 55) : (distP < 140);
       if (tc.driverMesh) tc.driverMesh.visible = distP < 28;
 
       // Recicla apenas quando bem longe para circular por toda a cidade
