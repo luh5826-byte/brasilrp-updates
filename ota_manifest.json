@@ -1,16 +1,16 @@
 {
-  "otaVersion": 109,
+  "otaVersion": 110,
   "minApkCodeForOta": 44,
-  "changelog": "Suporte a recebimento e resgate de bonus (R$ e XP) enviados pelo painel admin",
-  "totalBytes": 17807776,
+  "changelog": "Fix NPC desaparecendo ao remover roupa (filtrar apenas por material.name, nao pelo prefixo LaceArms do node)",
+  "totalBytes": 17808026,
   "files": {
     "index.html": {
-      "sha256": "00877fc680dbedaf18de73dc0510c4b4192e0723e6d28bbead071aa08b394843",
-      "size": 77946
+      "sha256": "c97a0fa61663ec291170fa9a8ce9a39c9e4364dd93561dd5e95ec2b05779ea8c",
+      "size": 78309
     },
     "js/game.js": {
-      "sha256": "11a4d3c494b3bccc2e3e8952b131af2461a4d4487c15c5ee718a32d5751e3802",
-      "size": 498020
+      "sha256": "2ed2f00003954f2a476239a4e6f6fb3d6cb97916a7b31056c055751242a82693",
+      "size": 497907
     },
     "js/missions.js": {
       "sha256": "55a51bb8bbdcb12576f8c6a93ea7e0556792de5090f11e6ae067621411b3d22f",

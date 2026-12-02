@@ -3799,7 +3799,7 @@
     doaScene.traverse((o) => {
       if (!o.isMesh) return;
       const matNames = (Array.isArray(o.material) ? o.material : [o.material]).map((m) => (m && m.name) || '').join(' ');
-      if (/kokolowerlegsbare|24_kokobarelegs/i.test(`${o.name || ''} ${matNames}`)) {
+      if (/24_kokobarelegs/i.test(matNames)) {
         o.visible = false;
       }
     });
@@ -4732,11 +4732,10 @@
     npc.undressed = Boolean(undressed);
     npc.mesh.traverse((o) => {
       if (!o.isMesh) return;
-      const matNames = (Array.isArray(o.material) ? o.material : [o.material]).map((m) => (m && m.name) || '').join(' ');
-      const fullTag = `${o.name || ''} ${matNames}`.toLowerCase();
-      if (/kokolowerlegsbare|24_kokobarelegs/.test(fullTag)) {
+      const matNames = (Array.isArray(o.material) ? o.material : [o.material]).map((m) => (m && m.name) || '').join(' ').toLowerCase();
+      if (/24_kokobarelegs/.test(matNames)) {
         o.visible = npc.undressed;
-      } else if (/skirt|shirt|lace[\s_]*arms|lacearms|braceles|necklace|boots|panty|hairband/.test(fullTag)) {
+      } else if (/skirt|shirt|lace_arms|lacearms|braceles|necklace|boots|panty|hairband/.test(matNames)) {
         o.visible = !npc.undressed;
       }
     });
