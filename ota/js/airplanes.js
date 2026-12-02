@@ -11,14 +11,25 @@
   //   encontram na pista nem colidem no espaço aéreo.
   // =========================================================================
 
+  // Pista 1: Aeroporto Internacional de Liberty City (LC)
   const RUNWAY = {
-    y: -7.56,          // Altura exata do asfalto da pista em Shoreside Vale
-    z: -317.5,         // Eixo central da pista principal com luzes (longe da rua do terminal em Z=-360)
-    taxiZ: -338.0,     // Faixa lateral de taxiamento interna (fora da rua dos carros)
+    y: -7.56,          // Altura exata do asfalto da pista em LC (Shoreside Vale)
+    z: -317.5,         // Eixo central da pista principal com luzes
+    taxiZ: -338.0,     // Faixa lateral de taxiamento interna
     xStart: -820.0,    // Cabeceira Oeste (09)
     xEnd: -455.0,      // Fim útil da pista antes da cabeceira Leste (27)
     horizonEast: 1180.0,
     horizonWest: -1580.0
+  };
+
+  // Pista 2: Novo Aeroporto UHD de Los Santos (LSIA - Runway 06R/24L)
+  const LSIA_RUNWAY = {
+    y: 13.94,
+    xStart: 2290.0,    // Cabeceira Sudoeste (06R)
+    zStart: -285.0,
+    xEnd: 2905.0,      // Cabeceira Nordeste (24L)
+    zEnd: 70.0,
+    yaw: Math.atan2(2905.0 - 2290.0, 70.0 - (-285.0)) // ~60° (Leste-Sudeste)
   };
 
   // Escala realista (modelo bruto ~14.2m -> ~32m de comprimento / ~31m de envergadura)
@@ -147,16 +158,18 @@
     };
   }
 
-  // Pontos panorâmicos bem altos acima de qualquer prédio da cidade (Ida: Oeste -> Leste)
+  // Pontos panorâmicos bem altos acima de qualquer prédio da cidade (Ida: LC -> LSIA)
   const DEPARTURE_WAYPOINTS = [
     { x: -220, y: 125, z: -260 },
-    { x: 180, y: 185, z: -360 },
-    { x: 640, y: 235, z: -500 },
-    { x: 1280, y: 280, z: -660 }
+    { x: 240, y: 185, z: -340 },
+    { x: 960, y: 220, z: -480 },
+    { x: 1750, y: 140, z: -560 },
+    { x: 2040, y: 65, z: -430 }
   ];
 
-  // Pontos panorâmicos de retorno pelo céu da cidade (Volta: Leste -> Oeste em corredor paralelo Sul -> Curva pro mar -> Pista)
+  // Pontos panorâmicos de retorno pelo céu da cidade (Volta: LSIA -> LC)
   const RETURN_WAYPOINTS = [
+    { x: 1650, y: 210, z: 160 },
     { x: 680, y: 230, z: 60 },
     { x: 120, y: 185, z: 20 },
     { x: -420, y: 140, z: -40 },
@@ -165,19 +178,19 @@
   ];
 
   function resetToApproach(p) {
-    p.state = 'RETURN_CITY';
+    p.state = 'LSIA_APPROACH';
     p.stateTime = 0;
     p.routeIdx = 0;
     p.touchdownDone = false;
     p.gearDeploy = 0.0;
-    p.targetGear = 0.0;
-    p.pos.set(1260.0, 260.0, 90.0);
+    p.targetGear = 1.0;
+    p.pos.set(2060.0, 62.0, -418.0);
     p.prevPos.copy(p.pos);
-    p.speed = V_CRUISE;
-    p.yaw = -Math.PI / 2; // Rumo Oeste (-X) cruzando a cidade de volta!
-    p.pitch = -0.04;
+    p.speed = 54.0;
+    p.yaw = LSIA_RUNWAY.yaw;
+    p.pitch = -0.06;
     p.roll = 0;
-    p.throttle = 0.72;
+    p.throttle = 0.50;
     p.group.visible = true;
   }
 
@@ -373,10 +386,110 @@
           if (p.routeIdx < DEPARTURE_WAYPOINTS.length - 1) {
             p.routeIdx++;
           } else {
-            p.state = 'HORIZON_AWAY';
+            // Chegou na aproximação final do Aeroporto UHD de Los Santos (LSIA)!
+            p.state = 'LSIA_APPROACH';
             p.stateTime = 0;
+            p.targetGear = 1.0;
           }
         }
+        break;
+      }
+
+      case 'LSIA_APPROACH': {
+        // Alinha e desce suavemente até a cabeceira da pista principal do LSIA (Y=13.94)
+        p.targetGear = 1.0;
+        p.throttle = 0.44;
+        const aimX = LSIA_RUNWAY.xStart + 42.0;
+        const aimZ = LSIA_RUNWAY.zStart + 24.0;
+        const aimY = LSIA_RUNWAY.y + WHEEL_OFFSET_Y + 0.5;
+        const dx = aimX - p.pos.x;
+        const dy = aimY - p.pos.y;
+        const dz = aimZ - p.pos.z;
+        const dist = Math.hypot(dx, dz);
+
+        p.speed += (V_APPROACH - p.speed) * Math.min(1, dt * 1.1);
+        p.yaw = lerpAngle(p.yaw, Math.atan2(dx, dz), dt * 2.2);
+        p.roll += (0 - p.roll) * Math.min(1, dt * 3.0);
+        const desiredPitch = Math.max(-0.14, Math.min(0.04, Math.atan2(dy, Math.max(10, dist))));
+        p.pitch += (desiredPitch - p.pitch) * Math.min(1, dt * 2.4);
+
+        const cosP = Math.cos(p.pitch);
+        p.pos.x += Math.sin(p.yaw) * cosP * p.speed * dt;
+        p.pos.z += Math.cos(p.yaw) * cosP * p.speed * dt;
+        p.pos.y += Math.sin(p.pitch) * p.speed * dt;
+
+        const groundY = LSIA_RUNWAY.y + WHEEL_OFFSET_Y;
+        if (p.pos.y <= groundY + 0.35 || dist < 30.0) {
+          p.pos.y = groundY;
+          if (!p.touchdownDone) {
+            p.touchdownDone = true;
+            p.smokeTrailTimer = 1.3;
+            if (_spawnSmoke) {
+              const sy = LSIA_RUNWAY.y + 0.28;
+              for (let k = 0; k < 6; k++) {
+                _spawnSmoke(p.pos.x + (Math.random() - 0.5) * 2.0, sy, p.pos.z + (Math.random() - 0.5) * 2.0, 2.4);
+              }
+            }
+            if (window.BrasilAudio && window.BrasilAudio.playAirplaneTouchdown) {
+              window.BrasilAudio.playAirplaneTouchdown(p.pos.x, p.pos.y, p.pos.z);
+            }
+          }
+          p.state = 'LSIA_LANDING_ROLL';
+          p.stateTime = 0;
+        }
+        break;
+      }
+
+      case 'LSIA_LANDING_ROLL': {
+        // Rola e freia com reverso ao longo da pista principal do LSIA
+        p.targetGear = 1.0;
+        p.throttle = p.speed > 16 ? 0.60 : 0.18;
+        p.pitch += (0 - p.pitch) * Math.min(1, dt * 4.0);
+        p.roll = 0;
+        p.yaw = LSIA_RUNWAY.yaw;
+        p.speed = Math.max(10.0, p.speed - 6.8 * dt);
+        p.pos.x += Math.sin(p.yaw) * p.speed * dt;
+        p.pos.z += Math.cos(p.yaw) * p.speed * dt;
+        p.pos.y = LSIA_RUNWAY.y + WHEEL_OFFSET_Y;
+
+        if (p.smokeTrailTimer > 0 && _spawnSmoke) {
+          p.smokeTrailTimer -= dt;
+          if (Math.random() < 0.6) _spawnSmoke(p.pos.x, LSIA_RUNWAY.y + 0.25, p.pos.z, 1.8);
+        }
+
+        const distToEnd = Math.hypot(LSIA_RUNWAY.xEnd - p.pos.x, LSIA_RUNWAY.zEnd - p.pos.z);
+        if (distToEnd < 40.0 || p.stateTime > 12.0) {
+          // Prepara retorno: alinha na pista do LSIA rumo a LC!
+          p.state = 'LSIA_TAKEOFF_ROLL';
+          p.stateTime = 0;
+          p.touchdownDone = false;
+          p.yaw = LSIA_RUNWAY.yaw + Math.PI; // Volta no sentido oposto da pista do LSIA rumo a LC!
+        }
+        break;
+      }
+
+      case 'LSIA_TAKEOFF_ROLL': {
+        // Decola da pista do LSIA de volta para Liberty City (LC)!
+        p.targetGear = 1.0;
+        p.throttle = 1.0;
+        p.speed = Math.min(V_ROTATE + 14, p.speed + 7.2 * dt);
+        p.pos.x += Math.sin(p.yaw) * p.speed * dt;
+        p.pos.z += Math.cos(p.yaw) * p.speed * dt;
+        const groundY = LSIA_RUNWAY.y + WHEEL_OFFSET_Y;
+        if (p.speed >= V_ROTATE) {
+          p.pitch = Math.min(0.24, p.pitch + 0.18 * dt);
+          p.pos.y = Math.max(groundY, p.pos.y + 11.5 * dt);
+          if (p.pos.y > groundY + 4.5) {
+            p.targetGear = 0.0;
+            p.state = 'RETURN_CITY';
+            p.stateTime = 0;
+            p.routeIdx = 0;
+          }
+        } else {
+          p.pitch = 0;
+          p.pos.y = groundY;
+        }
+        p.roll = 0;
         break;
       }
 

@@ -1,24 +1,60 @@
 {
-  "otaVersion": 132,
+  "otaVersion": 133,
   "minApkCodeForOta": 44,
-  "changelog": "Icones no minimapa e mapa completo: Aeroporto (aviao), Delegacia, Banco ($), Boate (salto), McDonald's, Casa, Estadio e avioes em voo",
-  "totalBytes": 68064716,
+  "changelog": "Aeroporto UHD de Los Santos (LSIA) com voos comerciais LC <-> LSIA e botao de teletransporte direto no HUD",
+  "totalBytes": 71207435,
   "files": {
     "index.html": {
-      "sha256": "a1343c03c284010637f9dbdfd5ebe2841fe53faa6f10d457e0fc169ed605d2c5",
-      "size": 88121
+      "sha256": "60a8e52b365312d95cd27d5c81c7795b8db19111d6ddf410ab735e766a9bd84f",
+      "size": 88815
+    },
+    "js/BasisTextureLoader.js": {
+      "sha256": "912c6d7b4c1bc110f6e7c4f75f47902ce5e2b662ace029566d9538bd970bb34c",
+      "size": 19593
+    },
+    "js/DRACOLoader.js": {
+      "sha256": "bbd4a1bb08f05d9c8df1b411644a1fc31a32fdcd36489e5bcdfe6c4fa2b8e4e9",
+      "size": 13453
+    },
+    "js/KTX2Loader.js": {
+      "sha256": "c76c337ca81b18308d81723bc1fb4d9e103ddd954acedc38596f56f6c215b326",
+      "size": 5426
     },
     "js/airplanes.js": {
-      "sha256": "3ca87ade3b76d2f33dc053c46340773b17963312334bec178088c88b4b489aea",
-      "size": 28127
+      "sha256": "6c8a3dc8f19774087cc597e15c825cea5ed5b9ee0fd1304c0dd89650b68ad939",
+      "size": 32365
     },
     "js/audio_world.js": {
       "sha256": "c636772ac50258cc9d51f6bda680c9536fc9f7e52c2c0f22249ec074c75033fc",
       "size": 33772
     },
+    "js/basis/basis_transcoder.js": {
+      "sha256": "b352d4fb1b2b5f66877a37c418d061693cee99245bdaf38e6b6ba17c9f34a964",
+      "size": 62997
+    },
+    "js/basis/basis_transcoder.wasm": {
+      "sha256": "e7dcac729b9e38208a1382f17da3d64a3108a8390e95c912d24bd95b7bc2fb5b",
+      "size": 440267
+    },
+    "js/basis/ktx-parse.js": {
+      "sha256": "fa0c2ac21abfb616ed438c6e7d656fc25678b5ab2cc9f23d4a0cb77bfe971484",
+      "size": 9091
+    },
+    "js/basis/zstddec.js": {
+      "sha256": "d08c64ff4657da28ec0fb5076aa2c1ed4d0835ea80d8c825305988fedde5ef56",
+      "size": 42878
+    },
+    "js/draco/draco_decoder.wasm": {
+      "sha256": "32b19d590ca48d4478f74788170c7b713e0addf1f8dbab5cb07e3b2ad5f6e32e",
+      "size": 194983
+    },
+    "js/draco/draco_wasm_wrapper.js": {
+      "sha256": "fc724571efc24138ffb7e430fb1c5c59a9760e64c1c3fdb98cc2503d110a3846",
+      "size": 53604
+    },
     "js/game.js": {
-      "sha256": "c485892e8eb5476a5b95144db2d3f68afa70df95a2a9504b437bf31f5b2aa772",
-      "size": 540549
+      "sha256": "e4a7a9ba9d05aaa6270f49ab646ddee55636b390a1d3938ea975e8a2c50b9cec",
+      "size": 546876
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",
@@ -55,6 +91,22 @@
     "models/map/road_graph_3d.json": {
       "sha256": "9eb8af880d0e25dca8ba334bcd616e5cee61a01dfe391a9fc1706aaa12ecb5f3",
       "size": 1554016
+    },
+    "models/map_lsia/lsia_6_4.glb": {
+      "sha256": "b1f3506343b938e6bda97717cf0b305ed7a518b1537ddb2d495cb3bdea2a2971",
+      "size": 306308
+    },
+    "models/map_lsia/lsia_6_5.glb": {
+      "sha256": "a28c0ffb6c28541faebbef6f824d63897c7926565742cd6fec5f446d66fda61c",
+      "size": 811280
+    },
+    "models/map_lsia/lsia_7_4.glb": {
+      "sha256": "de250acc2e57b2f75c28d1c14908194de144e99490447ac067e1ea897845aeb1",
+      "size": 162712
+    },
+    "models/map_lsia/lsia_7_5.glb": {
+      "sha256": "858f14c1ea3c8e23f6d761f255a28e47c9cd1eebf7ed996840202a06b5f579c8",
+      "size": 1008868
     },
     "models/vehicles/aviao_da_gol.glb": {
       "sha256": "e7ad048e5633aa63c465c9ece87d7ccb17ce758583afbac0b79833964d6ba10d",

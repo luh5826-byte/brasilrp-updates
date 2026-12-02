@@ -200,6 +200,12 @@
           <div class="config-title">LOG DE ATUALIZAÇÕES</div>
           <div class="changelog-list">
             <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #133</span></div>
+              <ul class="changelog-items">
+                <li>Aeroporto UHD de Los Santos (LSIA) com voos comerciais LC &lt;-&gt; LSIA e botao de teletransporte direto no HUD</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
               <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #132</span></div>
               <ul class="changelog-items">
                 <li>Icones no minimapa e mapa completo: Aeroporto (aviao), Delegacia, Banco ($), Boate (salto), McDonald's, Casa, Estadio e avioes em voo</li>
@@ -967,6 +973,7 @@
         <button id="btnCamMode" class="hud-mini-btn" title="Câmera">👁️</button>
         <button id="btnFrontCam" class="hud-mini-btn" title="Frente">👤</button>
         <button id="btnSpinPlayer" class="hud-mini-btn" title="Girar 360°">🔄</button>
+        <button id="btnTpLsia" class="hud-mini-btn" title="Aeroporto UHD (LSIA)">🛫</button>
         <button id="btnMenu" class="hud-mini-btn" title="Lobby 3D">☰</button>
       </div>
       <div class="gta-top-right-group">
@@ -1430,6 +1437,11 @@
   </div>
 
   <script src="js/three.min.js"></script>
+  <script src="js/DRACOLoader.js"></script>
+  <script src="js/BasisTextureLoader.js"></script>
+  <script src="js/basis/ktx-parse.js"></script>
+  <script src="js/basis/zstddec.js"></script>
+  <script src="js/KTX2Loader.js"></script>
   <script src="js/GLTFLoader.js"></script>
   <script src="js/telemetry_crash.js"></script>
   <script src="js/game.js"></script>

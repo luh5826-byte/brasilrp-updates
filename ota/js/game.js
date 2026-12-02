@@ -385,6 +385,7 @@
     btnCarCam: el('btnCarCam'),
     btnFrontCam: el('btnFrontCam'),
     btnSpinPlayer: el('btnSpinPlayer'),
+    btnTpLsia: el('btnTpLsia'),
     screenFx: el('screen-fx'),
     minimap: el('minimapCanvas').getContext('2d')
   };
@@ -851,6 +852,17 @@
   })();
 
   const gltfLoader = new THREE.GLTFLoader();
+  if (THREE.DRACOLoader) {
+    const dracoLoader = new THREE.DRACOLoader();
+    dracoLoader.setDecoderPath('js/draco/');
+    gltfLoader.setDRACOLoader(dracoLoader);
+  }
+  if (THREE.KTX2Loader) {
+    const ktx2Loader = new THREE.KTX2Loader();
+    ktx2Loader.setTranscoderPath('js/basis/');
+    ktx2Loader.detectSupport(renderer);
+    gltfLoader.setKTX2Loader(ktx2Loader);
+  }
   function convertToFastMapMaterial(m, obj) {
     if (!m) return m;
     if (m.isMeshLambertMaterial) return m;
@@ -1373,7 +1385,69 @@
   const driveThrus = [];
   const extraSolidBoxes = [];
 
+  const LSIA_OFFSET = { x: 3950, y: 0, z: -3270 };
+  const lsiaGroup = new THREE.Group();
+  lsiaGroup.name = 'LsiaUhdAirport';
+  lsiaGroup.position.set(LSIA_OFFSET.x, LSIA_OFFSET.y, LSIA_OFFSET.z);
+  lsiaGroup.visible = false;
+  scene.add(lsiaGroup);
+  const lsiaMeshes = [];
+  let lsiaLoadingPromise = null;
+  let lsiaLoaded = false;
+  const _lsiaRay = new THREE.Raycaster();
+  const _lsiaRayOrig = new THREE.Vector3();
+  const _lsiaRayDir = new THREE.Vector3(0, -1, 0);
+
+  function isInLsiaArea(x, z) {
+    return x >= 1800 && x <= 3550 && z >= -1350 && z <= 450;
+  }
+
+  function ensureLsiaLoaded() {
+    if (lsiaLoaded) return Promise.resolve(true);
+    if (lsiaLoadingPromise) return lsiaLoadingPromise;
+    const files = [
+      'models/map_lsia/lsia_6_4.glb',
+      'models/map_lsia/lsia_6_5.glb',
+      'models/map_lsia/lsia_7_4.glb',
+      'models/map_lsia/lsia_7_5.glb'
+    ];
+    lsiaLoadingPromise = Promise.all(files.map((u) => new Promise((res) => {
+      gltfLoader.load(u, (g) => res(g), undefined, () => res(null));
+    }))).then((results) => {
+      results.forEach((g) => {
+        if (!g || !g.scene) return;
+        g.scene.traverse((o) => {
+          if (o.isMesh) {
+            o.castShadow = false;
+            o.receiveShadow = true;
+            o.frustumCulled = true;
+            lsiaMeshes.push(o);
+          }
+        });
+        lsiaGroup.add(g.scene);
+      });
+      lsiaGroup.updateMatrixWorld(true);
+      lsiaLoaded = true;
+      return true;
+    }).catch(() => false);
+    return lsiaLoadingPromise;
+  }
+
+  function getLsiaGroundY(x, z, refY = 20) {
+    if (!isInLsiaArea(x, z)) return null;
+    if (lsiaMeshes.length > 0) {
+      lsiaGroup.updateMatrixWorld(true);
+      _lsiaRayOrig.set(x, Math.max(refY + 6.0, 48.0), z);
+      _lsiaRay.set(_lsiaRayOrig, _lsiaRayDir);
+      _lsiaRay.far = 90.0;
+      const hits = _lsiaRay.intersectObjects(lsiaMeshes, false);
+      if (hits && hits.length > 0) return hits[0].point.y;
+    }
+    return 13.94;
+  }
+
   function isOutsideIsland(x, z) {
+    if (isInLsiaArea(x, z)) return false;
     return x < -924 || x > 788 || z < -1416 || z > 190;
   }
 
@@ -2316,6 +2390,7 @@
   }
 
   function getGroundHeight(x, z) {
+    if (isInLsiaArea(x, z)) return getLsiaGroundY(x, z, 25);
     if (!colMeta || !colGrid) return null;
     const by = -z;
     const ix = Math.floor((x - colMeta.minX) / colMeta.step);
@@ -2581,6 +2656,7 @@
   }
 
   function getWalkableGround(x, z, curY, maxStep = 1.25) {
+    if (isInLsiaArea(x, z)) return getLsiaGroundY(x, z, curY);
     if (!colMeta || !colGrid) return null;
     const fx = (x - colMeta.minX) / colMeta.step - 0.5;
     const fy = (-z - colMeta.minY) / colMeta.step - 0.5;
@@ -4434,7 +4510,58 @@
 
   function setSpin360Mode(enabled) {
     player.spin360Mode = Boolean(enabled);
-    if (ui.btnSpinPlayer) {
+    let tpLsiaBusy = false;
+  if (ui.btnTpLsia) {
+    ui.btnTpLsia.onclick = async () => {
+      if (tpLsiaBusy || gameMode !== 'playing') return;
+      const atLsia = isInLsiaArea(player.pos.x, player.pos.z);
+      if (!atLsia) {
+        tpLsiaBusy = true;
+        showToast('🛫 Carregando Aeroporto UHD (LSIA)...', 3000);
+        await ensureLsiaLoaded();
+        lsiaGroup.visible = true;
+        const tx = 2595.0, tz = -110.0;
+        const ty = getLsiaGroundY(tx, tz, 22) ?? 13.94;
+        if (player.inCar) {
+          player.inCar.pos.set(tx, ty + 0.15, tz);
+          player.inCar.vel.set(0, 0, 0);
+          player.inCar.speed = 0;
+          player.pos.copy(player.inCar.pos);
+        } else {
+          player.pos.set(tx, ty + 0.12, tz);
+          player.vel.set(0, 0, 0);
+          player.velY = 0;
+        }
+        camFollowInit = false;
+        ui.btnTpLsia.textContent = '🏙️';
+        ui.btnTpLsia.title = 'Voltar para Liberty City (LC)';
+        AudioFX.beep(880, 0.1, 'triangle', 0.09);
+        showToast('✈️ Bem-vindo ao Aeroporto UHD de Los Santos (LSIA)!', 3500);
+        tpLsiaBusy = false;
+      } else {
+        lsiaGroup.visible = false;
+        const lx = -180.0, lz = -179.0;
+        const ly = getSafeGroundForSpawn(lx, lz, 1.0);
+        if (player.inCar) {
+          player.inCar.pos.set(lx, ly + 0.15, lz);
+          player.inCar.vel.set(0, 0, 0);
+          player.inCar.speed = 0;
+          player.pos.copy(player.inCar.pos);
+        } else {
+          player.pos.set(lx, ly + 0.12, lz);
+          player.vel.set(0, 0, 0);
+          player.velY = 0;
+        }
+        camFollowInit = false;
+        ui.btnTpLsia.textContent = '🛫';
+        ui.btnTpLsia.title = 'Teletransportar para Aeroporto UHD (LSIA)';
+        AudioFX.beep(720, 0.1, 'triangle', 0.09);
+        showToast('🏙️ De volta a Liberty City (LC)!', 3000);
+      }
+    };
+  }
+
+  if (ui.btnSpinPlayer) {
       ui.btnSpinPlayer.classList.toggle('active', player.spin360Mode);
       ui.btnSpinPlayer.textContent = player.spin360Mode ? '🔒 CENÁRIO' : '🔄 360°';
     }
@@ -7272,6 +7399,57 @@
       }
     };
   }
+  let tpLsiaBusy = false;
+  if (ui.btnTpLsia) {
+    ui.btnTpLsia.onclick = async () => {
+      if (tpLsiaBusy || gameMode !== 'playing') return;
+      const atLsia = isInLsiaArea(player.pos.x, player.pos.z);
+      if (!atLsia) {
+        tpLsiaBusy = true;
+        showToast('🛫 Carregando Aeroporto UHD (LSIA)...', 3000);
+        await ensureLsiaLoaded();
+        lsiaGroup.visible = true;
+        const tx = 2595.0, tz = -110.0;
+        const ty = getLsiaGroundY(tx, tz, 22) ?? 13.94;
+        if (player.inCar) {
+          player.inCar.pos.set(tx, ty + 0.15, tz);
+          player.inCar.vel.set(0, 0, 0);
+          player.inCar.speed = 0;
+          player.pos.copy(player.inCar.pos);
+        } else {
+          player.pos.set(tx, ty + 0.12, tz);
+          player.vel.set(0, 0, 0);
+          player.velY = 0;
+        }
+        camFollowInit = false;
+        ui.btnTpLsia.textContent = '🏙️';
+        ui.btnTpLsia.title = 'Voltar para Liberty City (LC)';
+        AudioFX.beep(880, 0.1, 'triangle', 0.09);
+        showToast('✈️ Bem-vindo ao Aeroporto UHD de Los Santos (LSIA)!', 3500);
+        tpLsiaBusy = false;
+      } else {
+        lsiaGroup.visible = false;
+        const lx = -180.0, lz = -179.0;
+        const ly = getSafeGroundForSpawn(lx, lz, 1.0);
+        if (player.inCar) {
+          player.inCar.pos.set(lx, ly + 0.15, lz);
+          player.inCar.vel.set(0, 0, 0);
+          player.inCar.speed = 0;
+          player.pos.copy(player.inCar.pos);
+        } else {
+          player.pos.set(lx, ly + 0.12, lz);
+          player.vel.set(0, 0, 0);
+          player.velY = 0;
+        }
+        camFollowInit = false;
+        ui.btnTpLsia.textContent = '🛫';
+        ui.btnTpLsia.title = 'Teletransportar para Aeroporto UHD (LSIA)';
+        AudioFX.beep(720, 0.1, 'triangle', 0.09);
+        showToast('🏙️ De volta a Liberty City (LC)!', 3000);
+      }
+    };
+  }
+
   if (ui.btnSpinPlayer) {
     ui.btnSpinPlayer.onclick = () => {
       if (player.inCar) {
