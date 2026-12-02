@@ -1,12 +1,12 @@
 {
-  "otaVersion": 108,
+  "otaVersion": 109,
   "minApkCodeForOta": 44,
-  "changelog": "Pelve fechada/detalhada no Blender + troca da NPC 1 para NPC 2 na mesma posicao",
-  "totalBytes": 17772743,
+  "changelog": "Suporte a recebimento e resgate de bonus (R$ e XP) enviados pelo painel admin",
+  "totalBytes": 17807776,
   "files": {
     "index.html": {
-      "sha256": "bdf05a002d51b275d480c8ba9067c2f5e0b996584981fc06fc66d2000f1d1d44",
-      "size": 77614
+      "sha256": "00877fc680dbedaf18de73dc0510c4b4192e0723e6d28bbead071aa08b394843",
+      "size": 77946
     },
     "js/game.js": {
       "sha256": "11a4d3c494b3bccc2e3e8952b131af2461a4d4487c15c5ee718a32d5751e3802",
@@ -15,6 +15,10 @@
     "js/missions.js": {
       "sha256": "55a51bb8bbdcb12576f8c6a93ea7e0556792de5090f11e6ae067621411b3d22f",
       "size": 36805
+    },
+    "js/multiplayer.js": {
+      "sha256": "867bcb0c917bf967ec05c1c8d3e2a765e20956bf77ae100c4d4c93caf452fae4",
+      "size": 34701
     },
     "js/world_content.js": {
       "sha256": "46889def2946aeadde46cadc5bc10724908313a4e59691810904ef2bc355be7a",
