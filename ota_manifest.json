@@ -1,16 +1,16 @@
 {
-  "otaVersion": 4,
+  "otaVersion": 5,
   "minApkCodeForOta": 44,
-  "changelog": "Impedir spawn duplicado de veiculos + botao Guardar/Estacionar ao descer",
-  "totalBytes": 6891084,
+  "changelog": "Veiculos trancados para terceiros + Garotas do Job circulando de Lexus e Mustang",
+  "totalBytes": 6894242,
   "files": {
     "index.html": {
       "sha256": "ec1acbce462408b736516ac885d86ee308469a0d76962fc8cd45b23f79eb6416",
       "size": 67232
     },
     "js/game.js": {
-      "sha256": "40b360478e5b254696b43939fbd6f25c133852310392054826b04e0ae342d6ea",
-      "size": 470908
+      "sha256": "6a7f4e5d32abaa1f05c2260a9970a8400b6c71ee6410b3bad079f3a590191ff1",
+      "size": 474066
     },
     "js/missions.js": {
       "sha256": "55a51bb8bbdcb12576f8c6a93ea7e0556792de5090f11e6ae067621411b3d22f",

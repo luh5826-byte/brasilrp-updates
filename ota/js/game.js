@@ -4536,7 +4536,14 @@
   }
 
   function enterVehicle(car) {
-    if (carAccessAnim.active || player.inCar) return;
+    if (!car || carAccessAnim.active || player.inCar) return;
+    const owned = Array.isArray(save.ownedVehicles) ? save.ownedVehicles : ['saveiro_brasil', 'car_gol'];
+    if (car.isTraffic || car.isJobNpcCar || !owned.includes(car.type)) {
+      AudioFX.beep(200, 0.12);
+      vibrate(30);
+      showToast('🔒 Veículo trancado! Este carro não pertence a você.', 2800);
+      return;
+    }
     if (carWalkApproach.active && carWalkApproach.car === car) {
       carWalkApproach.active = false;
       showToast('Entrada cancelada');
@@ -7940,16 +7947,29 @@
       const d = v.pos.distanceTo(player.pos);
       if (d < maxD && d < bestCDist) { bestCDist = d; nearestCar = v; }
     }
+    if (!nearestCar && !player.inCar) {
+      let bestTDist = 4.5;
+      for (const tc of trafficCars) {
+        if (!tc || !tc.pos) continue;
+        const d = tc.pos.distanceTo(player.pos);
+        if (d < bestTDist) { bestTDist = d; nearestCar = tc; }
+      }
+    }
     ui.btnEnterCar.classList.toggle('hidden', !nearestCar);
-    if (ui.btnParkCar) ui.btnParkCar.classList.toggle('hidden', !nearestCar || !!player.inCar);
+    if (ui.btnParkCar) ui.btnParkCar.classList.toggle('hidden', !nearestCar || !!player.inCar || !!nearestCar.isTraffic);
     if (nearestCar) {
-      const previewSeat = chooseSeatForPlayer(nearestCar);
       const span = ui.btnEnterCar.querySelector('span');
-      if (span) {
-        if (!previewSeat) span.textContent = 'LOTADO';
-        else if (previewSeat.id === 'driver') span.textContent = 'ENTRAR';
-        else if (previewSeat.id === 'front_pass') span.textContent = 'CARONA';
-        else span.textContent = 'TRÁS';
+      const owned = Array.isArray(save.ownedVehicles) ? save.ownedVehicles : ['saveiro_brasil', 'car_gol'];
+      if (nearestCar.isTraffic || nearestCar.isJobNpcCar || !owned.includes(nearestCar.type)) {
+        if (span) span.textContent = 'TRANCADO';
+      } else {
+        const previewSeat = chooseSeatForPlayer(nearestCar);
+        if (span) {
+          if (!previewSeat) span.textContent = 'LOTADO';
+          else if (previewSeat.id === 'driver') span.textContent = 'ENTRAR';
+          else if (previewSeat.id === 'front_pass') span.textContent = 'CARONA';
+          else span.textContent = 'TRÁS';
+        }
       }
     }
 
@@ -10262,7 +10282,77 @@
         impactPitch: 0,
         impactRoll: 0,
         slopePitch: 0,
-        hornCooldown: 0
+        hornCooldown: 0,
+        isTraffic: true
+      });
+    }
+
+    // Garotas do Job circulando pelas ruas de Lexus LC 500 e Ford Mustang GTD
+    const jobCarConfigs = [
+      { key: 'lexus_lc_500_wald', color: '#f472b6' },
+      { key: 'ford_mustang_gtd', color: '#e11d48' },
+      { key: 'lexus_lc_500_wald', color: '#facc15' },
+      { key: 'ford_mustang_gtd', color: '#f8fafc' }
+    ];
+    for (let j = 0; j < jobCarConfigs.length; j++) {
+      const cfg = jobCarConfigs[j];
+      const tplMesh = vehicleTemplates[cfg.key];
+      if (!tplMesh) continue;
+      const sp = pickTrafficSpawnNear(px, pz, 22 + j * 14, 95 + j * 15);
+      if (!sp) continue;
+      const mesh = tplMesh.clone(true);
+      const wheels = [];
+      mesh.traverse((o) => {
+        if (o.isMesh) o.castShadow = false;
+        if (['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR'].includes(o.name)) wheels.push(o);
+      });
+      paintVehicle({ mesh }, cfg.color);
+      const driverTpl = (j % 2 === 0 && npcDoaTemplate) ? npcDoaTemplate : (npcJobTemplate || npcDoaTemplate);
+      if (driverTpl) {
+        try {
+          const drv = cloneSkinnedObject(driverTpl);
+          drv.position.set(0.36, 0.34, 0.12);
+          drv.scale.setScalar(0.86);
+          mesh.add(drv);
+        } catch (e) {}
+      }
+      mesh.position.set(sp.x, sp.y, sp.z);
+      mesh.rotation.order = 'YXZ';
+      mesh.rotation.y = sp.yaw;
+      scene.add(mesh);
+      trafficCars.push({
+        mesh,
+        wheels,
+        type: cfg.key,
+        pos: mesh.position,
+        radius: 1.75,
+        mass: 1.35,
+        yaw: sp.yaw,
+        speed: 7.5 + Math.random() * 2.5,
+        maxSpeed: 11.2 + Math.random() * 2.5,
+        gx: sp.gx,
+        gy: sp.gy,
+        nextGx: sp.nextGx,
+        nextGy: sp.nextGy,
+        dirIdx: sp.dirIdx,
+        segStartX: sp.segStartX,
+        segStartZ: sp.segStartZ,
+        segEndX: sp.segEndX,
+        segEndZ: sp.segEndZ,
+        segLen: sp.segLen,
+        segProgress: 0,
+        turning: false,
+        waitTimer: 0,
+        physVel: new THREE.Vector3(),
+        physVelY: 0,
+        angVel: 0,
+        knockTimer: 0,
+        impactPitch: 0,
+        impactRoll: 0,
+        slopePitch: 0,
+        hornCooldown: 0,
+        isTraffic: true,
+        isJobNpcCar: true
       });
     }
   }
