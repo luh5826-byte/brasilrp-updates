@@ -4842,7 +4842,18 @@
       const npc = activeJobGirlNpc || jobNpcRef;
       if (!npc) return;
       if (!npc.isDoa && jobNpcSwapFn) {
+        const oldPos = npc.pos.clone();
+        const oldYaw = npc.yaw;
         jobNpcSwapFn(2);
+        if (jobNpcRef) {
+          jobNpcRef.pos.copy(oldPos);
+          jobNpcRef.yaw = oldYaw;
+          if (jobNpcRef.mesh) {
+            jobNpcRef.mesh.position.copy(oldPos);
+            jobNpcRef.mesh.rotation.y = oldYaw;
+          }
+          activeJobGirlNpc = jobNpcRef;
+        }
       }
       const target = jobNpcRef || npc;
       if (target.undressed) {
@@ -4865,7 +4876,20 @@
   if (el('btnJobVip')) {
     el('btnJobVip').onclick = () => {
       if (!spendMoney(1500)) { showToast('💰 Programa Completo VIP custa R$ 1.500!'); return; }
-      if (jobNpcRef && !jobNpcRef.isDoa && jobNpcSwapFn) jobNpcSwapFn(2);
+      if (jobNpcRef && !jobNpcRef.isDoa && jobNpcSwapFn) {
+        const oldPos = jobNpcRef.pos.clone();
+        const oldYaw = jobNpcRef.yaw;
+        jobNpcSwapFn(2);
+        if (jobNpcRef) {
+          jobNpcRef.pos.copy(oldPos);
+          jobNpcRef.yaw = oldYaw;
+          if (jobNpcRef.mesh) {
+            jobNpcRef.mesh.position.copy(oldPos);
+            jobNpcRef.mesh.rotation.y = oldYaw;
+          }
+          activeJobGirlNpc = jobNpcRef;
+        }
+      }
       const target = activeJobGirlNpc || jobNpcRef;
       if (target) {
         target.stripPaid = true;
