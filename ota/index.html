@@ -185,6 +185,12 @@
           <div class="config-title">LOG DE ATUALIZAÇÕES</div>
           <div class="changelog-list">
             <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #103</span></div>
+              <ul class="changelog-items">
+                <li>Garotas do Job fazem programa cobrando em R$ e removem roupa externa</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
               <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #102</span></div>
               <ul class="changelog-items">
                 <li>Garotas do Job sentadas dirigindo dentro do Lexus e Mustang no trafego</li>
@@ -1121,6 +1127,21 @@
     <button id="btnPolPutCar" class="pol-act-btn">🚔 Viatura</button>
     <button id="btnPolInterrogate" class="pol-act-btn">🗣️ Interrogar</button>
     <button id="btnPolArrest" class="pol-act-btn danger">🔒 Prender</button>
+  </div>
+
+  <!-- MODAL GAROTA DO JOB (PROGRAMA & ROUPA) -->
+  <div id="jobGirlModal" class="modal hidden" style="z-index:99990">
+    <div class="modal-card small-modal">
+      <div class="game-title" style="font-size:19px">💃 GAROTA DO JOB</div>
+      <div class="game-subtitle" style="margin-bottom:10px">SERVIÇO VIP &amp; ACOMPANHANTE</div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px">
+        <button id="btnJobQuick" class="btn-primary" style="width:100%">💋 Programa Rápido (+100% HP/Stam) — R$ 500</button>
+        <button id="btnJobStrip" class="btn-secondary" style="width:100%">👙 Remover Roupa (Lingerie) — R$ 800</button>
+        <button id="btnJobVip" class="btn-primary" style="width:100%;background:linear-gradient(135deg,#ec4899,#be185d)">🔥 Programa Completo VIP (Sem Roupa + Bônus) — R$ 1.500</button>
+        <button id="btnJobFollow" class="btn-secondary" style="width:100%">🚗 Acompanhar / Entrar no Carro</button>
+      </div>
+      <button id="btnCloseJobGirl" class="btn-secondary" style="width:100%">FECHAR</button>
+    </div>
   </div>
 
   <!-- MODAL EQUIPAMENTOS & LOJA RÁPIDA RP -->

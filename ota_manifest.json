@@ -1,16 +1,16 @@
 {
-  "otaVersion": 102,
+  "otaVersion": 103,
   "minApkCodeForOta": 44,
-  "changelog": "Garotas do Job sentadas dirigindo dentro do Lexus e Mustang no trafego",
-  "totalBytes": 6918888,
+  "changelog": "Garotas do Job fazem programa cobrando em R$ e removem roupa externa",
+  "totalBytes": 6923930,
   "files": {
     "index.html": {
-      "sha256": "e02f8eaabbd8c13148b0fa630087b93dcf77f1108a28c0418d19b7be049ad3eb",
-      "size": 74497
+      "sha256": "c0e6ec4d323c5bfef01bee0456cb14f6b9e87cfa27d342c35350f457052f4171",
+      "size": 75927
     },
     "js/game.js": {
-      "sha256": "e01d7088aae67a83191b5c1020629428ed70a145831c7167c94017a009e42625",
-      "size": 490546
+      "sha256": "ba76a7c75068f37a194e2d2ed0e06a952a51788d2ff27409a6b516f3b46f5aa3",
+      "size": 494158
     },
     "js/missions.js": {
       "sha256": "55a51bb8bbdcb12576f8c6a93ea7e0556792de5090f11e6ae067621411b3d22f",

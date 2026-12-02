@@ -4720,14 +4720,120 @@
   if (el('btnParkCar')) el('btnParkCar').onclick = () => { if (nearestCar && !player.inCar) parkVehicle(nearestCar); };
   el('btnExitCar').onclick = exitVehicle;
 
+  function setJobNpcUndressed(npc, undressed) {
+    if (!npc || !npc.mesh) return;
+    npc.undressed = Boolean(undressed);
+    npc.mesh.traverse((o) => {
+      if (!o.isMesh) return;
+      const n = (o.name || '').toLowerCase();
+      if (/skirt|shirt|lace\s*arms|lacearms/.test(n)) {
+        o.visible = !npc.undressed;
+      }
+    });
+  }
+
+  let activeJobGirlNpc = null;
+  function openJobGirlModal(npc) {
+    activeJobGirlNpc = npc || jobNpcRef;
+    const stripBtn = el('btnJobStrip');
+    if (stripBtn && activeJobGirlNpc) {
+      if (activeJobGirlNpc.undressed) {
+        stripBtn.textContent = '👗 Colocar Roupa de Volta (Grátis)';
+      } else if (activeJobGirlNpc.stripPaid) {
+        stripBtn.textContent = '👙 Remover Roupa (Já Pago)';
+      } else {
+        stripBtn.textContent = '👙 Remover Roupa (Lingerie) — R$ 800';
+      }
+    }
+    if (el('jobGirlModal')) el('jobGirlModal').classList.remove('hidden');
+  }
+
+  if (el('btnCloseJobGirl')) el('btnCloseJobGirl').onclick = () => el('jobGirlModal').classList.add('hidden');
+  if (el('btnJobQuick')) {
+    el('btnJobQuick').onclick = () => {
+      if (!spendMoney(500)) { showToast('💰 Precisa de R$ 500 para o programa!'); return; }
+      player.hp = 100;
+      player.stamina = 100;
+      ui.hpFill.style.width = '100%';
+      ui.stamFill.style.width = '100%';
+      save.xp = (save.xp || 0) + 80;
+      persistSave();
+      el('jobGirlModal').classList.add('hidden');
+      AudioFX.coin();
+      vibrate(40);
+      showToast('💋 Programa concluído! +100% Vida & Stamina • +80 XP', 3200);
+    };
+  }
+  if (el('btnJobStrip')) {
+    el('btnJobStrip').onclick = () => {
+      const npc = activeJobGirlNpc || jobNpcRef;
+      if (!npc) return;
+      if (!npc.isDoa && jobNpcSwapFn) {
+        jobNpcSwapFn(2);
+      }
+      const target = jobNpcRef || npc;
+      if (target.undressed) {
+        setJobNpcUndressed(target, false);
+        showToast('👗 Ela vestiu a roupa novamente.');
+        openJobGirlModal(target);
+        return;
+      }
+      if (!target.stripPaid) {
+        if (!spendMoney(800)) { showToast('💰 Precisa de R$ 800 para remover a roupa!'); return; }
+        target.stripPaid = true;
+      }
+      setJobNpcUndressed(target, true);
+      AudioFX.coin();
+      vibrate(35);
+      showToast('👙 Roupa removida!', 2800);
+      openJobGirlModal(target);
+    };
+  }
+  if (el('btnJobVip')) {
+    el('btnJobVip').onclick = () => {
+      if (!spendMoney(1500)) { showToast('💰 Programa Completo VIP custa R$ 1.500!'); return; }
+      if (jobNpcRef && !jobNpcRef.isDoa && jobNpcSwapFn) jobNpcSwapFn(2);
+      const target = activeJobGirlNpc || jobNpcRef;
+      if (target) {
+        target.stripPaid = true;
+        setJobNpcUndressed(target, true);
+        target.followingPlayer = true;
+      }
+      player.hp = 100;
+      player.stamina = 100;
+      player.wanted = Math.max(0, (player.wanted || 0) - 1);
+      ui.hpFill.style.width = '100%';
+      ui.stamFill.style.width = '100%';
+      save.xp = (save.xp || 0) + 200;
+      persistSave();
+      el('jobGirlModal').classList.add('hidden');
+      AudioFX.coin();
+      vibrate(60);
+      showToast('🔥 Programa VIP completo! +100% HP/Stam • +200 XP!', 3600);
+    };
+  }
+  if (el('btnJobFollow')) {
+    el('btnJobFollow').onclick = () => {
+      const target = activeJobGirlNpc || jobNpcRef;
+      if (target) {
+        target.followingPlayer = true;
+        target.summoned = true;
+      }
+      el('jobGirlModal').classList.add('hidden');
+      AudioFX.beep(720, 0.08);
+      showToast('💃 Ela está te seguindo! Entre no carro que ela vai junto.');
+    };
+  }
+
   el('btnInteract').onclick = () => {
     if (nearestProp && nearestProp.type === 'job_npc') {
       const n = nearestProp.npc;
       if (n.velY === 0 && (n.crouchTimer || 0) <= 0) {
-        n.crouchTimer = 0.18; // flexiona joelhos antes de pular!
+        n.crouchTimer = 0.18;
       }
       n.hairVel += 2.6;
       AudioFX.beep(720, 0.08, 'sine', 0.08);
+      openJobGirlModal(n);
       return;
     }
     if (!nearestProp) return;
