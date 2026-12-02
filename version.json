@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Compatibilidade Android TV Philco (minSdk 21, assinatura v1+v2+v3, microfone e OpenGL opcionais)",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.44/BrasilRP_GTA6.apk",
-  "otaVersion": 9,
+  "otaVersion": 10,
   "minApkCodeForOta": 44,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/f1a81987d1fa85057ab182f7016c89127d8f6b95/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/f1a81987d1fa85057ab182f7016c89127d8f6b95/ota_manifest.json",
-  "otaChangelog": "Otimizacao de FPS no trafego VIP (LOD e reducao de triangulos do Lexus/Mustang)"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/0a4393ef2e417b4e40e5557ddbad5fa0bf57a86e/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/0a4393ef2e417b4e40e5557ddbad5fa0bf57a86e/ota_manifest.json",
+  "otaChangelog": "Otimizacao pesada de FPS (120 FPS padrao, MSAA off, ShadowMap 1/3 frames, LOD trafego VIP)"
 }
