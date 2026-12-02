@@ -632,7 +632,7 @@
     pmrem.dispose();
   })();
 
-  const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.14, 280);
+  const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.30, 280);
 
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -843,8 +843,8 @@
     if (m.map) {
       m.map.encoding = THREE.sRGBEncoding;
       m.map.generateMipmaps = true;
-      m.map.minFilter = isAtlas ? THREE.LinearMipmapLinearFilter : (lowOrMed ? THREE.LinearMipmapNearestFilter : THREE.LinearMipmapLinearFilter);
-      m.map.anisotropy = isAtlas ? 1 : (lowOrMed ? 1 : Math.min(4, maxAniso));
+      m.map.minFilter = isTvOrLowRam ? THREE.LinearMipmapNearestFilter : THREE.LinearMipmapLinearFilter;
+      m.map.anisotropy = isTvOrLowRam ? 1 : (isAtlas ? Math.min(4, maxAniso) : Math.min(8, maxAniso));
       if (isAtlas) {
         m.map.wrapS = THREE.ClampToEdgeWrapping;
         m.map.wrapT = THREE.ClampToEdgeWrapping;
