@@ -4270,12 +4270,12 @@
       customRig = buildCustomRigMap(bones, { armDownZ: 0.62 }, []);
       if (!customRig.eyeL && !customRig.eyeR && customRig.head && bones[customRig.head]) {
         const lidMat = new THREE.MeshStandardMaterial({ color: 0xd9a17c, roughness: 0.72, metalness: 0.0 });
-        const lidGeo = new THREE.BoxGeometry(2.8, 1.55, 1.2);
+        const lidGeo = new THREE.BoxGeometry(1.85, 0.95, 0.65);
         const eyelidL = new THREE.Mesh(lidGeo, lidMat);
         const eyelidR = new THREE.Mesh(lidGeo, lidMat);
-        // Posição aproximada dos olhos no espaço local do osso Head_06 (escala cm)
-        eyelidL.position.set(3.2, 10.6, 9.6);
-        eyelidR.position.set(-3.2, 10.6, 9.6);
+        // Posição anatômica exata dos olhos no espaço local do osso Head_06 (escala cm)
+        eyelidL.position.set(3.1, 5.5, 10.8);
+        eyelidR.position.set(-3.1, 5.5, 10.8);
         eyelidL.scale.y = 0.04;
         eyelidR.scale.y = 0.04;
         eyelidL.visible = false;
@@ -5812,6 +5812,8 @@
       const foreR  = findBoneByPatterns(bMap, ['cc_base_r_forearm_', 'cc_base_r_forearm', 'rightforearm_0', 'rightforearm', 'r_forearm', 'forearm_r', 'bip001 r forearm']);
       const handL  = findBoneByPatterns(bMap, ['cc_base_l_hand', 'lefthand_0', 'lefthand', 'l_hand', 'hand_l', 'bip001 l hand']);
       const handR  = findBoneByPatterns(bMap, ['cc_base_r_hand', 'righthand_0', 'righthand', 'r_hand', 'hand_r', 'bip001 r hand']);
+      const clavL  = findBoneByPatterns(bMap, ['cc_base_l_clavicle', 'leftshoulder', 'l_clavicle', 'clavicle_l']);
+      const clavR  = findBoneByPatterns(bMap, ['cc_base_r_clavicle', 'rightshoulder', 'r_clavicle', 'clavicle_r']);
 
       function alignFootLevel(boneName, childName) {
         if (!boneName || !childName) return;
@@ -5838,6 +5840,10 @@
       alignBoneToDir(thighR, calfR, 0.0, -1.0, 0.0);
       alignBoneToDir(calfR,  footR, 0.0, -1.0, 0.0);
       alignFootLevel(footR, toeR);
+
+      // Inclina suavemente as clavículas para baixo antes dos braços para evitar pinçamento/deformação nos ombros da T-pose
+      if (clavL && armL) alignBoneToDir(clavL, armL, 0.94, -0.34, 0.0);
+      if (clavR && armR) alignBoneToDir(clavR, armR, -0.94, -0.34, 0.0);
 
       // Braços relaxados naturalmente ao lado do corpo (~10° afastados do quadril) e antebraços neutros
       alignBoneToDir(armL,  foreL,  0.18, -0.984, 0.0);

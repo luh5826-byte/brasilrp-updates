@@ -1,12 +1,12 @@
 {
-  "otaVersion": 121,
+  "otaVersion": 122,
   "minApkCodeForOta": 44,
-  "changelog": "Correcao dos avioes TAM e GOL: removida esfera UV gigante e plano extra, corrigida orientacao horizontal de voo",
-  "totalBytes": 37629019,
+  "changelog": "Correcao de ombros/claviculas na T-pose e alinhamento das palpebras da NPC fuse_woman_1",
+  "totalBytes": 37629876,
   "files": {
     "index.html": {
-      "sha256": "32e1cc33b799b1933d3b2d81ca115cb7768902a4479ebee9f40eb0bbd19e53a7",
-      "size": 83097
+      "sha256": "68f8efe4f4e2f4213f2e73f8246fcc0d4e13c38fd76a6b7ddfa8431558585e93",
+      "size": 83439
     },
     "js/airplanes.js": {
       "sha256": "bb2646a46f3a466aa747619ab5a00f8e0362ae6ded470bc11e503688d77f4e75",
@@ -17,8 +17,8 @@
       "size": 33772
     },
     "js/game.js": {
-      "sha256": "5bc08ddfc04cf46746f337fdfbb33c85e8129c00359d04d1e81655c888d12b13",
-      "size": 512394
+      "sha256": "96deb7d547862f33eb0306ead68ed7c5a706c4112bcec54aeac2598935541025",
+      "size": 512909
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",
