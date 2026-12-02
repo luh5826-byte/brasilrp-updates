@@ -3158,7 +3158,7 @@
   }
 
   function paintVehicle(car, hexColor) {
-    if (!car || !car.parts.paintMats) return;
+    if (!car || !car.parts || !car.parts.paintMats) return;
     car.parts.paintMats.forEach((m) => {
       if (m.color) { m.color.set(hexColor); m.needsUpdate = true; }
     });
@@ -10354,7 +10354,6 @@
         if (o.isMesh) o.castShadow = false;
         if (['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR'].includes(o.name)) wheels.push(o);
       });
-      paintVehicle({ mesh }, cfg.color);
       const driverTpl = (j % 2 === 0 && npcDoaTemplate) ? npcDoaTemplate : (npcJobTemplate || npcDoaTemplate);
       if (driverTpl) {
         try {

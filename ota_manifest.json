@@ -1,16 +1,16 @@
 {
-  "otaVersion": 7,
+  "otaVersion": 8,
   "minApkCodeForOta": 44,
-  "changelog": "Correcao do iFruit (fechar com X/fora/botao, touch e scroll responsivos, sem sobrepor menu)",
-  "totalBytes": 6896985,
+  "changelog": "Fix Cannot read properties of undefined (paintMats) ao spawnar trafego",
+  "totalBytes": 6896958,
   "files": {
     "index.html": {
       "sha256": "6d8151fe758f8e419a3422b08149d2d616dc7c5e387d2df33d207f9ee128fd7c",
       "size": 67460
     },
     "js/game.js": {
-      "sha256": "bde9586aabe4d3659cd6e3c0178a00e3c6b5fd66303e4b906a602d76518b4123",
-      "size": 475786
+      "sha256": "56564aad63d0faab2224290e3235d8a3814ff6b5f3a6e5650467ac7a47fca42e",
+      "size": 475759
     },
     "js/missions.js": {
       "sha256": "55a51bb8bbdcb12576f8c6a93ea7e0556792de5090f11e6ae067621411b3d22f",
