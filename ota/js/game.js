@@ -6207,6 +6207,7 @@
     player.charId = charId;
     player.isDoa = (info.kind === 'npc2');
     player.isCustomChar = (info.kind === 'custom' || info.kind === 'gta5_pack');
+    player.isMaleNpc = (charId === 'cool_man' || info.kind === 'gta5_pack');
     player.armRestZ = (info.armRestZ !== undefined) ? info.armRestZ : 0.38;
     player.customRoot = meshObj.userData && meshObj.userData.customRoot ? meshObj.userData.customRoot : null;
     player.customBaseY = (meshObj.userData && meshObj.userData.customBaseY !== undefined) ? meshObj.userData.customBaseY : 0;
@@ -6671,6 +6672,11 @@
       outGroup.add(skMesh);
     }
 
+    // Abaixa os braços da T-pose para a pose neutra idêntica ao Cool Man (após bind na geometria T-pose!)
+    bArmL.rotation.z = -1.18;
+    bArmR.rotation.z = 1.18;
+    bForeL.rotation.y = 0.14;
+    bForeR.rotation.y = -0.14;
     outGroup.updateMatrixWorld(true);
     return outGroup;
   }
@@ -6705,11 +6711,16 @@
         const _b = new THREE.Box3();
         const _c = new THREE.Vector3();
         gta5PackRawCache.traverse((o) => {
-          if (o.isMesh) {
+          if (o.isMesh && o.geometry) {
             _b.setFromObject(o);
             _b.getCenter(_c);
             if (_c.x >= info.minX && _c.x < info.maxX) {
-              sub.add(o.clone());
+              const g = o.geometry.clone();
+              g.applyMatrix4(o.matrixWorld);
+              const cm = new THREE.Mesh(g, o.material);
+              cm.castShadow = o.castShadow;
+              cm.receiveShadow = o.receiveShadow;
+              sub.add(cm);
             }
           }
         });
