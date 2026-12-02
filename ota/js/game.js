@@ -12894,11 +12894,19 @@
     let glyph = '•';
     if (type === 'airport') { bg = '#0284c7'; glyph = '✈️'; }
     else if (type === 'police_station') { bg = '#1d4ed8'; glyph = '👮'; }
+    else if (type === 'hospital') { bg = '#dc2626'; glyph = '🏥'; }
+    else if (type === 'workshop') { bg = '#ea580c'; glyph = '🔧'; }
+    else if (type === 'shop') { bg = '#059669'; glyph = '🛒'; }
+    else if (type === 'gunshop') { bg = '#334155'; glyph = '🔫'; }
+    else if (type === 'clothes') { bg = '#7c3aed'; glyph = '👕'; }
+    else if (type === 'barber') { bg = '#0891b2'; glyph = '💈'; }
+    else if (type === 'nightclub') { bg = '#9333ea'; glyph = '🍸'; }
+    else if (type === 'casino') { bg = '#ca8a04'; glyph = '🎰'; }
     else if (type === 'atm') { bg = '#16a34a'; glyph = '$'; }
     else if (type === 'job') { bg = '#db2777'; glyph = '👠'; }
     else if (type === 'mcdonalds') { bg = '#dc2626'; glyph = '🍔'; }
     else if (type === 'safehouse') { bg = '#d97706'; glyph = '🏠'; }
-    else if (type === 'stadium') { bg = '#0891b2'; glyph = '🏁'; }
+    else if (type === 'stadium') { bg = '#0891b2'; glyph = '🎡'; }
 
     ctx.save();
     ctx.fillStyle = bg;
@@ -13008,9 +13016,13 @@
         }
       });
     } else {
-      const hPt = toMini(SAFEHOUSE_POS.x, SAFEHOUSE_POS.z);
-      if (hPt.x >= -12 && hPt.x <= W + 12 && hPt.y >= -12 && hPt.y <= H + 12) {
-        drawMapPoiBadge(ctx, hPt.x, hPt.y, 'safehouse', 7.2, null);
+      const lsPois = (window.BrasilLosSantos && window.BrasilLosSantos.getPois) ? window.BrasilLosSantos.getPois() : [];
+      for (let i = 0; i < lsPois.length; i++) {
+        const spoi = lsPois[i];
+        const pt = toMini(spoi.x, spoi.z);
+        if (pt.x >= -12 && pt.x <= W + 12 && pt.y >= -12 && pt.y <= H + 12) {
+          drawMapPoiBadge(ctx, pt.x, pt.y, spoi.type, 7.2, null);
+        }
       }
     }
     if (window.BrasilAirplanes && window.BrasilAirplanes.getMinimapMarkers) {
@@ -13247,8 +13259,13 @@
         drawMapPoiBadge(ctx, pt.x, pt.y, spoi.type, poiR, spoi.label);
       });
     } else {
-      const hPt = toFull(SAFEHOUSE_POS.x, SAFEHOUSE_POS.z);
-      drawMapPoiBadge(ctx, hPt.x, hPt.y, 'safehouse', poiR, 'Minha Casa');
+      const lsPois = (window.BrasilLosSantos && window.BrasilLosSantos.getPois) ? window.BrasilLosSantos.getPois() : [];
+      for (let i = 0; i < lsPois.length; i++) {
+        const spoi = lsPois[i];
+        const pt = toFull(spoi.x, spoi.z);
+        const showLbl = fullMapZoom >= 2.2 ? spoi.label : '';
+        drawMapPoiBadge(ctx, pt.x, pt.y, spoi.type, poiR, showLbl);
+      }
     }
     if (window.BrasilAirplanes && window.BrasilAirplanes.getMinimapMarkers) {
       const airM = window.BrasilAirplanes.getMinimapMarkers();
@@ -13326,11 +13343,18 @@
   };
   el('btnCloseFullMap').onclick = () => el('fullMapModal').classList.add('hidden');
   el('btnClearRoute').onclick = () => { clearGpsDestination(); drawFullMap(); };
-  el('btnMapZoomIn').onclick = () => { fullMapZoom = Math.min(6.0, fullMapZoom + 0.6); drawFullMap(); };
-  el('btnMapZoomOut').onclick = () => { fullMapZoom = Math.max(1.0, fullMapZoom - 0.6); drawFullMap(); };
+  el('btnMapZoomIn').onclick = () => {
+    const maxZ = activeMapMode === 'ls' ? 18.0 : 6.0;
+    fullMapZoom = Math.min(maxZ, activeMapMode === 'ls' ? fullMapZoom * 1.45 : fullMapZoom + 0.6);
+    drawFullMap();
+  };
+  el('btnMapZoomOut').onclick = () => {
+    fullMapZoom = Math.max(1.0, activeMapMode === 'ls' ? fullMapZoom / 1.45 : fullMapZoom - 0.6);
+    drawFullMap();
+  };
 
   function markMapPointFromClient(clientX, clientY) {
-    if (!colMeta) return;
+    if (activeMapMode !== 'ls' && !colMeta) return;
     const fCanvas = el('fullMapCanvas');
     const rect = fCanvas.getBoundingClientRect();
     const cx = ((clientX - rect.left) / rect.width) * fCanvas.width;
@@ -13391,7 +13415,8 @@
         moved = true;
         const t1 = e.touches[0], t2 = e.touches[1];
         const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
-        const newZoom = Math.max(1.0, Math.min(6.0, pinchStartZoom * (dist / pinchStartDist)));
+        const maxZ = activeMapMode === 'ls' ? 18.0 : 6.0;
+        const newZoom = Math.max(1.0, Math.min(maxZ, pinchStartZoom * (dist / pinchStartDist)));
         const midX = ((t1.clientX + t2.clientX) * 0.5 - rect.left) / rect.width * fCanvas.width;
         const midY = ((t1.clientY + t2.clientY) * 0.5 - rect.top) / rect.height * fCanvas.height;
         const scaleRatio = newZoom / fullMapZoom;
@@ -13431,8 +13456,10 @@
 
     fCanvas.addEventListener('wheel', (e) => {
       e.preventDefault();
+      const maxZ = activeMapMode === 'ls' ? 18.0 : 6.0;
+      const factor = activeMapMode === 'ls' ? (e.deltaY < 0 ? 1.25 : 0.8) : 1.0;
       const delta = e.deltaY < 0 ? 0.35 : -0.35;
-      fullMapZoom = Math.max(1.0, Math.min(6.0, fullMapZoom + delta));
+      fullMapZoom = Math.max(1.0, Math.min(maxZ, activeMapMode === 'ls' ? fullMapZoom * factor : fullMapZoom + delta));
       drawFullMap();
     }, { passive: false });
   })();

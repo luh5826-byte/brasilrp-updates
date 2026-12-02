@@ -1592,6 +1592,47 @@
   }
 
   const LS_WORLD_BOUNDS = { minX: -4100, maxX: 4400, minZ: -8100, maxZ: 4100 };
+  const LS_POIS = [
+    // Casas / Interiores acessíveis
+    { type: 'safehouse', x: -14.5, z: 1441.5, label: 'Casa Franklin (Forum Dr)' },
+    { type: 'safehouse', x: 7.5, z: -536.0, label: 'Mansão Vinewood Hills' },
+    { type: 'safehouse', x: -812.0, z: -179.0, label: 'Casa Michael (Rockford)' },
+    { type: 'safehouse', x: 1972.0, z: -3816.0, label: 'Trailer Trevor' },
+    // Delegacias
+    { type: 'police_station', x: 428.0, z: 981.0, label: 'Delegacia LSPD' },
+    { type: 'police_station', x: -1096.0, z: 814.0, label: 'Delegacia Vespucci' },
+    { type: 'police_station', x: 1854.0, z: -3686.0, label: 'Delegacia Sandy Shores' },
+    { type: 'police_station', x: -447.0, z: -6012.0, label: 'Delegacia Paleto Bay' },
+    // Hospitais
+    { type: 'hospital', x: 307.0, z: 595.0, label: 'Hospital Pillbox' },
+    { type: 'hospital', x: 340.0, z: 1395.0, label: 'Hospital Central LS' },
+    { type: 'hospital', x: -450.0, z: 340.0, label: 'Hospital Mount Zonah' },
+    { type: 'hospital', x: 1839.0, z: -3672.0, label: 'Hospital Sandy Shores' },
+    // Oficinas
+    { type: 'workshop', x: -356.0, z: 134.0, label: 'LS Customs Centro' },
+    { type: 'workshop', x: -1155.0, z: 2002.0, label: 'LS Customs Aeroporto' },
+    { type: 'workshop', x: 731.0, z: 1088.0, label: 'LS Customs La Mesa' },
+    { type: 'workshop', x: -205.0, z: 1313.0, label: "Benny's Oficina" },
+    { type: 'workshop', x: 1175.0, z: -2640.0, label: 'LS Customs Harmony' },
+    // Boates
+    { type: 'job', x: 129.0, z: 1298.0, label: 'Boate Vanilla Unicorn' },
+    { type: 'nightclub', x: -564.0, z: -275.0, label: 'Boate Tequi-la-la' },
+    { type: 'nightclub', x: -1388.0, z: 588.0, label: 'Bahama Mamas' },
+    // Lojas (24/7, Armas, Roupas, Barbearia)
+    { type: 'shop', x: 26.0, z: 1347.0, label: 'Loja 24/7 Strawberry' },
+    { type: 'shop', x: 374.0, z: -326.0, label: 'Loja 24/7 Vinewood' },
+    { type: 'shop', x: -707.0, z: 914.0, label: 'Loja 24/7 Vespucci' },
+    { type: 'gunshop', x: 22.0, z: 1106.0, label: 'Loja de Armas' },
+    { type: 'gunshop', x: 810.0, z: 2157.0, label: 'Loja de Armas Porto' },
+    { type: 'clothes', x: -1193.0, z: 768.0, label: 'Loja de Roupas' },
+    { type: 'clothes', x: -710.0, z: 152.0, label: 'Ponsonbys Roupas' },
+    { type: 'barber', x: -32.0, z: 152.0, label: 'Barbearia' },
+    // Bancos, Aeroporto, Cassino, Pier
+    { type: 'atm', x: 235.0, z: -216.0, label: 'Banco Pacific' },
+    { type: 'airport', x: -1037.0, z: 2738.0, label: 'Aeroporto LSIA' },
+    { type: 'casino', x: 925.0, z: -47.0, label: 'Cassino Diamond' },
+    { type: 'stadium', x: -1668.0, z: 1122.0, label: 'Pier Del Perro' }
+  ];
   let lsMapCacheCanvas = null;
   let lsMapCacheVer = -1;
 
@@ -1599,13 +1640,21 @@
     return LS_WORLD_BOUNDS;
   }
 
+  function getPois() {
+    return LS_POIS;
+  }
+
   function ensureFullMapCanvas() {
     let slod2Count = 0;
+    let slod1Count = 0;
     for (const entry of state.loadedTiles.values()) {
-      if (entry.level === 'slod2' && entry.group && !entry.empty) slod2Count++;
+      if (!entry.group || entry.empty) continue;
+      if (entry.level === 'slod2') slod2Count++;
+      else if (entry.level === 'slod1') slod1Count++;
     }
-    if (lsMapCacheCanvas && lsMapCacheVer === slod2Count && slod2Count > 0) return lsMapCacheCanvas;
-    const cw = 512, ch = 720;
+    const cacheKey = slod2Count * 1000 + slod1Count;
+    if (lsMapCacheCanvas && lsMapCacheVer === cacheKey && cacheKey > 0) return lsMapCacheCanvas;
+    const cw = 1536, ch = 2160;
     if (!lsMapCacheCanvas) {
       lsMapCacheCanvas = document.createElement('canvas');
       lsMapCacheCanvas.width = cw;
@@ -1620,8 +1669,8 @@
     const toX = (wx) => ((wx - LS_WORLD_BOUNDS.minX) / wSpan) * cw;
     const toY = (wz) => ((wz - LS_WORLD_BOUNDS.minZ) / zSpan) * ch;
 
-    // 1. Rasteriza todos os triângulos reais de slod2 (ilha inteira) + slod1 carregados para desenhar costa, morros, ruas e cidade fielmente
-    const paintEntry = (entry, stepTri) => {
+    // 1. Rasteriza slod2 (ilha inteira) + slod1 (ruas, avenidas, calçadas e prédios com alta definição)
+    const paintEntry = (entry, isSlod1) => {
       for (const mesh of entry.meshes) {
         const geo = mesh.geometry;
         if (!geo || !geo.attributes || !geo.attributes.position) continue;
@@ -1631,6 +1680,7 @@
         const posArr = geo.attributes.position.array;
         const iArr = geo.index ? geo.index.array : null;
         const triCount = iArr ? (iArr.length / 3) : (geo.attributes.position.count / 3);
+        const stepTri = isSlod1 ? 2 : 1;
         for (let t = 0; t < triCount; t += stepTri) {
           const i0 = (iArr ? iArr[t * 3] : t * 3) * 3;
           const i1 = (iArr ? iArr[t * 3 + 1] : t * 3 + 1) * 3;
@@ -1656,12 +1706,22 @@
           const avgY = (ay + by + cy) / 3;
           if (avgY < 0.15) continue;
 
-          if (slope >= 0.94) {
-            ctx.fillStyle = avgY < 3.2 ? '#9a8b68' : (avgY < 45 ? '#525e6b' : '#3d4f3f');
-          } else if (slope >= 0.55) {
-            ctx.fillStyle = avgY < 4.0 ? '#8c7e5d' : '#324536';
+          if (isSlod1) {
+            if (slope >= 0.96) {
+              ctx.fillStyle = avgY < 3.0 ? '#9c8d6a' : (avgY < 55 ? '#64748b' : '#475569');
+            } else if (slope >= 0.60) {
+              ctx.fillStyle = avgY < 4.0 ? '#8c7e5d' : '#3a4b3f';
+            } else {
+              ctx.fillStyle = '#1e293b';
+            }
           } else {
-            ctx.fillStyle = '#202933';
+            if (slope >= 0.94) {
+              ctx.fillStyle = avgY < 3.2 ? '#9a8b68' : (avgY < 45 ? '#525e6b' : '#3d4f3f');
+            } else if (slope >= 0.55) {
+              ctx.fillStyle = avgY < 4.0 ? '#8c7e5d' : '#324536';
+            } else {
+              ctx.fillStyle = '#202933';
+            }
           }
           ctx.beginPath();
           ctx.moveTo(toX(ax), toY(az));
@@ -1674,16 +1734,33 @@
     };
 
     for (const entry of state.loadedTiles.values()) {
-      if (entry.level === 'slod2' && entry.group && !entry.empty) paintEntry(entry, 1);
+      if (entry.level === 'slod2' && entry.group && !entry.empty) paintEntry(entry, false);
+    }
+    for (const entry of state.loadedTiles.values()) {
+      if (entry.level === 'slod1' && entry.group && !entry.empty) paintEntry(entry, true);
     }
 
-    lsMapCacheVer = slod2Count;
+    lsMapCacheVer = cacheKey;
     return lsMapCacheCanvas;
   }
 
   function drawFullMapBackground(ctx, offX, offY, mapW, mapH) {
     const c = ensureFullMapCanvas();
     ctx.drawImage(c, offX, offY, mapW, mapH);
+    if (localGridCanvas && localGrid.cx < 1e8) {
+      const wSpan = LS_WORLD_BOUNDS.maxX - LS_WORLD_BOUNDS.minX;
+      const zSpan = LS_WORLD_BOUNDS.maxZ - LS_WORLD_BOUNDS.minZ;
+      const gridWorldSize = GRID_N * GRID_STEP;
+      const gx = offX + ((localGrid.minX - LS_WORLD_BOUNDS.minX) / wSpan) * mapW;
+      const gy = offY + ((localGrid.minZ - LS_WORLD_BOUNDS.minZ) / zSpan) * mapH;
+      const gw = (gridWorldSize / wSpan) * mapW;
+      const gh = (gridWorldSize / zSpan) * mapH;
+      ctx.save();
+      ctx.globalAlpha = 0.72;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(localGridCanvas, gx, gy, gw, gh);
+      ctx.restore();
+    }
   }
 
   function drawMinimapBackground(ctx, pX, pZ, scale, R, camYaw) {
@@ -1873,6 +1950,7 @@
     findDriveablePointNear,
     pickTrafficSpawn,
     getWorldBounds,
+    getPois,
     drawFullMapBackground,
     drawMinimapBackground,
     computeGpsRoute,
