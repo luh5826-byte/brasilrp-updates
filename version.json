@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Compatibilidade Android TV Philco (minSdk 21, assinatura v1+v2+v3, microfone e OpenGL opcionais)",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.44/BrasilRP_GTA6.apk",
-  "otaVersion": 120,
+  "otaVersion": 121,
   "minApkCodeForOta": 44,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/10d15f3d079fa11ceb6e150da91a5e028591f85a/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/10d15f3d079fa11ceb6e150da91a5e028591f85a/ota_manifest.json",
-  "otaChangelog": "Novos NPCs pedestres nas calcadas (fuse_woman_1.glb) com esqueleto, olhos piscando e animacao completa da NPC 1"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/f0180aaa17575970129e26a4431b0a4c7cdd7d9d/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/f0180aaa17575970129e26a4431b0a4c7cdd7d9d/ota_manifest.json",
+  "otaChangelog": "Correcao dos avioes TAM e GOL: removida esfera UV gigante e plano extra, corrigida orientacao horizontal de voo"
 }
