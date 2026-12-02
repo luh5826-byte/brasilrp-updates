@@ -77,6 +77,7 @@
     oceanMesh: null,
     gltfLoader: null,
     ktx2Loader: null,
+    renderer: null,
     scene: null,
     convertMaterial: null,
     isLowRam: false,
@@ -403,6 +404,7 @@
 
     return new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3,
+      customProgramCacheKey: () => 'ls_gtn_v2_' + kind,
       defines,
       vertexShader: GTN_VERT,
       fragmentShader: GTN_FRAG,
@@ -769,6 +771,15 @@
   }
 
   // Ancora o localGrid exclusivamente na posição do jogador (evita thrashing por NPCs/carros distantes!)
+  function tileOverlapsLocalGrid(tile) {
+    if (!tile || localGrid.cx > 1e8) return true;
+    const minX = localGrid.minX;
+    const minZ = localGrid.minZ;
+    const maxX = minX + GRID_N * GRID_STEP;
+    const maxZ = minZ + GRID_N * GRID_STEP;
+    return !(tile.maxX < minX || tile.minX > maxX || tile.maxZ < minZ || tile.minZ > maxZ);
+  }
+
   function setPlayerAnchor(px, pz, force = false) {
     if (!Number.isFinite(px) || !Number.isFinite(pz)) return;
     const dx = px - localGrid.cx;
@@ -957,6 +968,8 @@
     });
   }
 
+  const nextFrame = () => new Promise((r) => requestAnimationFrame(r));
+
   function loadTile(tile) {
     if (state.loadedTiles.has(tile.key)) {
       return Promise.resolve(state.loadedTiles.get(tile.key));
@@ -978,15 +991,25 @@
         fetchRangeCached(tile.file, tile.offset, tile.length).then(gunzipIfNeeded),
         fetchRangeCached(atlasRel, 0, 0).then(decodeKTX2Buffer)
       ])
-        .then(([rawGeoBuf, atlasTex]) => {
+        .then(async ([rawGeoBuf, atlasTex]) => {
           if (atlasTex) {
             atlasTex.anisotropy = 1;
             atlasTex.minFilter = THREE.LinearMipmapNearestFilter;
             atlasTex.magFilter = THREE.LinearFilter;
             atlasTex.needsUpdate = true;
+            if (state.renderer && state.renderer.initTexture) {
+              try { state.renderer.initTexture(atlasTex); } catch (e) {}
+            }
           }
+          if (state.active) await nextFrame();
           const gtn = parseGTN1(rawGeoBuf);
+          if (state.active) await nextFrame();
           const built = buildGTNGroup(gtn, atlasTex);
+          if (state.renderer && state.renderer.initTexture && built.matsTex) {
+            try { state.renderer.initTexture(built.matsTex); } catch (e) {}
+          }
+          if (state.active) await nextFrame();
+          buildGTNSpatialIndex(gtn);
           if (state.rootGroup) state.rootGroup.add(built.grp);
           entry.group = built.grp;
           entry.meshes = built.meshes;
@@ -994,7 +1017,7 @@
           entry.matsTex = built.matsTex;
           entry.atlasTex = atlasTex;
           entry.loading = false;
-          state.tileVersion++;
+          if (tileOverlapsLocalGrid(tile)) state.tileVersion++;
           return entry;
         })
         .catch((err) => {
@@ -1131,6 +1154,7 @@
     state.scene = opts.scene;
     state.gltfLoader = opts.gltfLoader;
     state.ktx2Loader = opts.ktx2Loader || (opts.gltfLoader && opts.gltfLoader.ktx2Loader) || null;
+    state.renderer = opts.renderer || null;
     state.convertMaterial = opts.convertMaterial || null;
     state.isLowRam = !!opts.isLowRam;
     state.maxAnisotropy = Math.min(16, Math.max(4, opts.maxAnisotropy || 8));
@@ -1180,9 +1204,10 @@
       const sx = DEFAULT_SPAWN.x;
       const sz = DEFAULT_SPAWN.z;
 
-      // Carrega sequencialmente com yield entre tiles para não travar a UI/lobby e salvar tudo no IndexedDB
-      const hdInitSq = 185 * 185;
-      const slod1InitSq = 460 * 460;
+      // Carrega em lotes paralelos (3 por vez) e salva tudo no IndexedDB:
+      // Todos os 23 SLOD2 + todos os 81 SLOD1 (em smartphones) + HD ao redor do spawn!
+      const hdInitSq = 200 * 200;
+      const slod1InitSq = state.isLowRam ? (460 * 460) : 1e12;
       const initialHd = state.levels.hd
         .filter((t) => distToTileSq(t, sx, sz) <= hdInitSq)
         .sort((a, b) => distToTileSq(a, sx, sz) - distToTileSq(b, sx, sz));
@@ -1196,12 +1221,15 @@
       const total = Math.max(1, queue.length);
       let done = 0;
 
-      for (let i = 0; i < queue.length; i++) {
-        await loadTile(queue[i]);
-        done++;
-        const pct = 18 + Math.round((done / total) * 78);
-        notify('Carregando e cacheando Los Santos (' + done + '/' + total + ')...', pct);
-        await new Promise((r) => setTimeout(r, state.active ? 0 : 12));
+      const batchSize = state.isLowRam ? 1 : 3;
+      for (let i = 0; i < queue.length; i += batchSize) {
+        const batch = queue.slice(i, i + batchSize);
+        await Promise.all(batch.map((t) => loadTile(t).then(() => {
+          done++;
+          const pct = 18 + Math.round((done / total) * 78);
+          notify('Carregando e cacheando Los Santos (' + done + '/' + total + ')...', pct);
+        })));
+        await new Promise((r) => setTimeout(r, state.active ? 0 : 8));
       }
 
       if (state.active) updateStreaming(sx, sz, true);
@@ -1251,7 +1279,7 @@
     const hdUnloadR = hdVisR + 95;
     const slod1VisR = state.isLowRam ? 340 : (q === 'low' ? 360 : 430);
     const slod2VisR = state.isLowRam ? 1300 : 1850;
-    const slod1UnloadR = slod1VisR + 340;
+    const slod1UnloadR = state.isLowRam ? (slod1VisR + 340) : 99999;
 
     const hdVisSq = hdVisR * hdVisR;
     const hdUnloadSq = hdUnloadR * hdUnloadR;

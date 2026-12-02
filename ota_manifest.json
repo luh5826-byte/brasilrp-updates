@@ -1,12 +1,12 @@
 {
-  "otaVersion": 150,
+  "otaVersion": 151,
   "minApkCodeForOta": 44,
-  "changelog": "Corrigido tamanho do personagem e NPCs dentro dos carros (removido encolhimento de 0.76x, mantendo escala adulta 1.0x alinhada ao banco e volante)",
-  "totalBytes": 71302924,
+  "changelog": "Los Santos: pré-carga completa da ilha SLOD1/SLOD2 em cache (81+23 tiles) + pipeline anti-stutter com initTexture e micro-etapas por frame",
+  "totalBytes": 71304695,
   "files": {
     "index.html": {
-      "sha256": "5c43f64672f2fe5bdb80c88fd38939f51806a6a081185cfcc8ba53583fef80ba",
-      "size": 95682
+      "sha256": "0669193f3bccb5d480675174265a67413714034fc3b684f7e289ea833c4b686d",
+      "size": 96076
     },
     "js/BasisTextureLoader.js": {
       "sha256": "912c6d7b4c1bc110f6e7c4f75f47902ce5e2b662ace029566d9538bd970bb34c",
@@ -53,12 +53,12 @@
       "size": 53604
     },
     "js/game.js": {
-      "sha256": "d5051d00f6c0d7c98999bd6ace6c8ba2d90a375735dc53ecd77525b83a1f35be",
-      "size": 562383
+      "sha256": "2ad582b21c541c8e82ce312cd7328ca24a81c64c7b4bc5f6f07db2883244df33",
+      "size": 562419
     },
     "js/map_los_santos.js": {
-      "sha256": "79dc3e234372a66500e39585dac3b53f0994a3763885d00de8d80c6d6cfd4d51",
-      "size": 71917
+      "sha256": "f3b77a8794861ec71f500e4e3a90d5750fa50e6abbb270a12353c9a48f8c17c1",
+      "size": 73258
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",

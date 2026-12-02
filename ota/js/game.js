@@ -7252,6 +7252,7 @@
       window.BrasilLosSantos.init({
         scene,
         gltfLoader,
+        renderer,
         isLowRam: isTvOrLowRam,
         maxAnisotropy: Math.min(16, (renderer.capabilities && renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 8) || 8),
         convertMaterial: convertToFastMapMaterial
@@ -7278,6 +7279,7 @@
       window.BrasilLosSantos.init({
         scene,
         gltfLoader,
+        renderer,
         isLowRam: isTvOrLowRam,
         maxAnisotropy: Math.min(16, (renderer.capabilities && renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 8) || 8),
         convertMaterial: convertToFastMapMaterial
