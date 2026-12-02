@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Compatibilidade Android TV Philco (minSdk 21, assinatura v1+v2+v3, microfone e OpenGL opcionais)",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.44/BrasilRP_GTA6.apk",
-  "otaVersion": 129,
+  "otaVersion": 130,
   "minApkCodeForOta": 44,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/265b114bb8710aafd5c254ff9f2926ec0dc4dde6/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/265b114bb8710aafd5c254ff9f2926ec0dc4dde6/ota_manifest.json",
-  "otaChangelog": "Correcao de altura e gravidade do NPC Claude e pedestres clonados (customRoot preservado em cloneSkinnedObject)"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/4dd351f2a4996a8c5854d52c86d029879e3a27a3/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/4dd351f2a4996a8c5854d52c86d029879e3a27a3/ota_manifest.json",
+  "otaChangelog": "Removido policial SWAT parado em T na delegacia e adicionado patrulhamento SWAT em swat_vehicle.glb acionado em 5 estrelas de procurado"
 }
