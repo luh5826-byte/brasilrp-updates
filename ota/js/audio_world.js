@@ -644,9 +644,9 @@
     if (playing) {
       cityEventTimer -= dt;
       if (cityEventTimer <= 0) {
-        cityEventTimer = 14 + Math.random() * 18;
-        if (Math.random() < 0.72) {
-          playHornBurst(0.18 + Math.random() * 0.16, 0.028, 0.85 + Math.random() * 0.35);
+        cityEventTimer = 28 + Math.random() * 24;
+        if (Math.random() < 0.35) {
+          playHornBurst(0.16 + Math.random() * 0.14, 0.014, 0.85 + Math.random() * 0.35);
         } else {
           playDistantSiren();
         }

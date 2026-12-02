@@ -1,12 +1,12 @@
 {
-  "otaVersion": 139,
+  "otaVersion": 140,
   "minApkCodeForOta": 44,
-  "changelog": "Implementado decoder GTN1 HD + texturas KTX2 + shader GLSL3 nítido sem linhas brilhantes em Los Santos Online",
-  "totalBytes": 71255040,
+  "changelog": "Los Santos: texturas a0.ktx2 nitidas, fisica multi-camada (ruas/viadutos/tuneis), spawn de carro livre e trafego nas ruas",
+  "totalBytes": 71268497,
   "files": {
     "index.html": {
-      "sha256": "02f9e937c7f368993f5c667a08e8045337e775475583d3135ea2647998e44123",
-      "size": 91419
+      "sha256": "bc20549c49018733fdc6fc1f4fd6ed0f814ed2f7d2489730b1b60d38c82463c0",
+      "size": 91795
     },
     "js/BasisTextureLoader.js": {
       "sha256": "912c6d7b4c1bc110f6e7c4f75f47902ce5e2b662ace029566d9538bd970bb34c",
@@ -25,7 +25,7 @@
       "size": 32365
     },
     "js/audio_world.js": {
-      "sha256": "c636772ac50258cc9d51f6bda680c9536fc9f7e52c2c0f22249ec074c75033fc",
+      "sha256": "5a6fb394bd10988ec80133e80f8c744880d0de1b965786f13bcb26601af5ea6f",
       "size": 33772
     },
     "js/basis/basis_transcoder.js": {
@@ -53,12 +53,12 @@
       "size": 53604
     },
     "js/game.js": {
-      "sha256": "d2b9e6bc5c84cb18be4045e008c8a3a1b7dfc438c1df05e507f40f274888b7c5",
-      "size": 552055
+      "sha256": "2c6a5ebef3a92a616ea6e12f21631015496d8b5c3912888e76c18a646a15bd5f",
+      "size": 557358
     },
     "js/map_los_santos.js": {
-      "sha256": "47305999a355e0050dede05c4bdf51ab90401a1262b6b03d5e3176ca327891fd",
-      "size": 38594
+      "sha256": "e64841e3484bdaf1b531a0fcec1a205ad27ed43ddc8b51647461253d06b187e7",
+      "size": 46372
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",

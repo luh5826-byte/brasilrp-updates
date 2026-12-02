@@ -70,6 +70,7 @@
     scene: null,
     convertMaterial: null,
     isLowRam: false,
+    maxAnisotropy: 8,
     lastPx: 1e9,
     lastPz: 1e9
   };
@@ -309,11 +310,12 @@
       vec2 dx = dFdx(uv) * r.zw;
       vec2 dy = dFdy(uv) * r.zw;
       float lod = log2(max(max(length(dx * uAtlasSize), length(dy * uAtlasSize)), 1e-6));
-      if (lod >= uPadLod + 2.0) return texelFetch(uMats, ivec2(i + 7, vMat), 0);
+      float farLod = uPadLod + 2.5;
+      if (lod >= farLod + 2.0) return texelFetch(uMats, ivec2(i + 7, vMat), 0);
       float s = exp2(min(0.0, uPadLod - lod));
       vec4 c = textureGrad(uAtlas, r.xy + fract(uv) * r.zw, dx * s, dy * s);
-      if (lod > uPadLod) {
-        c = mix(c, texelFetch(uMats, ivec2(i + 7, vMat), 0), smoothstep(uPadLod, uPadLod + 2.0, lod));
+      if (lod > farLod) {
+        c = mix(c, texelFetch(uMats, ivec2(i + 7, vMat), 0), smoothstep(farLod, farLod + 2.0, lod));
       }
       return c;
     }
@@ -439,9 +441,12 @@
       geo.setAttribute('aC1', new THREE.BufferAttribute(cls.c1 || cls.c0, 4, true));
       geo.setAttribute('aMat', new THREE.BufferAttribute(cls.mat, 1, false));
       geo.setIndex(new THREE.BufferAttribute(cls.idx, 1));
+      geo.computeBoundingBox();
+      geo.computeBoundingSphere();
 
       const mat = createGTNMaterial(cls.kind, atlasTex, matsTex, w, h, Math.pow(2, padLod));
       const mesh = new THREE.Mesh(geo, mat);
+      mesh.renderOrder = cls.kind === 'decal' ? 1 : 0;
       mesh.frustumCulled = true;
       mesh.matrixAutoUpdate = false;
       mesh.updateMatrix();
@@ -455,34 +460,100 @@
     return { grp, meshes, matsTex };
   }
 
-  // --- Grid Local O(1) de Altura & Colisão (64m x 64m, passo 1.0m) ---
+  // --- Grid Local Multi-Camada O(1) (Ruas, Viadutos e Subterrâneos: 64m x 64m, passo 1.0m) ---
   const GRID_N = 64;
   const GRID_STEP = 1.0;
   const GRID_HALF = (GRID_N * GRID_STEP) * 0.5;
   const EMPTY_H = -9999.0;
+  const MAX_LAYERS = 4;
+  const MAX_WALLS = 4;
   const localGrid = {
     cx: 1e9,
     cz: 1e9,
     minX: 0,
     minZ: 0,
     tileVersion: -1,
-    heights: new Float32Array(GRID_N * GRID_N)
+    layers: new Float32Array(GRID_N * GRID_N * MAX_LAYERS),
+    layerCounts: new Uint8Array(GRID_N * GRID_N),
+    wallMin: new Float32Array(GRID_N * GRID_N * MAX_WALLS),
+    wallMax: new Float32Array(GRID_N * GRID_N * MAX_WALLS),
+    wallCounts: new Uint8Array(GRID_N * GRID_N)
   };
-  localGrid.heights.fill(EMPTY_H);
+  localGrid.layers.fill(EMPTY_H);
 
-  function rasterTriangle(heights, minX, minZ, ax, ay, az, bx, by, bz, cx, cy, cz) {
+  function addFloorSample(cellIdx, hy) {
+    const cnt = localGrid.layerCounts[cellIdx];
+    const base = cellIdx * MAX_LAYERS;
+    for (let i = 0; i < cnt; i++) {
+      const existing = localGrid.layers[base + i];
+      if (Math.abs(hy - existing) < 1.85) {
+        if (hy > existing) localGrid.layers[base + i] = hy;
+        return;
+      }
+    }
+    if (cnt < MAX_LAYERS) {
+      localGrid.layers[base + cnt] = hy;
+      localGrid.layerCounts[cellIdx] = cnt + 1;
+    } else {
+      // Substitui a menor camada se a nova for maior
+      let minIdx = 0;
+      for (let i = 1; i < MAX_LAYERS; i++) {
+        if (localGrid.layers[base + i] < localGrid.layers[base + minIdx]) minIdx = i;
+      }
+      if (hy > localGrid.layers[base + minIdx]) {
+        localGrid.layers[base + minIdx] = hy;
+      }
+    }
+  }
+
+  function addWallSample(cellIdx, wMin, wMax) {
+    if (wMax - wMin < 0.25) return;
+    const cnt = localGrid.wallCounts[cellIdx];
+    const base = cellIdx * MAX_WALLS;
+    for (let i = 0; i < cnt; i++) {
+      const eMin = localGrid.wallMin[base + i];
+      const eMax = localGrid.wallMax[base + i];
+      if (wMin <= eMax + 0.6 && wMax >= eMin - 0.6) {
+        if (wMin < eMin) localGrid.wallMin[base + i] = wMin;
+        if (wMax > eMax) localGrid.wallMax[base + i] = wMax;
+        return;
+      }
+    }
+    if (cnt < MAX_WALLS) {
+      localGrid.wallMin[base + cnt] = wMin;
+      localGrid.wallMax[base + cnt] = wMax;
+      localGrid.wallCounts[cellIdx] = cnt + 1;
+    }
+  }
+
+  function rasterTriangle(minX, minZ, ax, ay, az, bx, by, bz, cx, cy, cz) {
     const ux = bx - ax, uy = by - ay, uz = bz - az;
     const vx = cx - ax, vy = cy - ay, vz = cz - az;
     const ny = uz * vx - ux * vz;
     const nx = uy * vz - uz * vy;
     const nz = ux * vy - uy * vx;
     const nLenSq = nx * nx + ny * ny + nz * nz;
-    if (nLenSq < 1e-8 || (ny * ny) / nLenSq < 0.08) return;
+    if (nLenSq < 1e-8) return;
 
     const tMinX = Math.max(0, Math.floor(Math.min(ax, bx, cx) - minX));
     const tMaxX = Math.min(GRID_N - 1, Math.floor(Math.max(ax, bx, cx) - minX));
     const tMinZ = Math.max(0, Math.floor(Math.min(az, bz, cz) - minZ));
     const tMaxZ = Math.min(GRID_N - 1, Math.floor(Math.max(az, bz, cz) - minZ));
+
+    const slopeRatio = (ny * ny) / nLenSq;
+    if (slopeRatio < 0.25) {
+      // Parede / muro / pilar vertical real
+      const wMin = Math.min(ay, by, cy);
+      const wMax = Math.max(ay, by, cy);
+      if (wMax - wMin < 0.35) return;
+      for (let iz = tMinZ; iz <= tMaxZ; iz++) {
+        const row = iz * GRID_N;
+        for (let ix = tMinX; ix <= tMaxX; ix++) {
+          addWallSample(row + ix, wMin, wMax);
+        }
+      }
+      return;
+    }
 
     const avgY = (ay + by + cy) / 3;
     const denom = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
@@ -490,7 +561,7 @@
       for (let iz = tMinZ; iz <= tMaxZ; iz++) {
         const row = iz * GRID_N;
         for (let ix = tMinX; ix <= tMaxX; ix++) {
-          if (avgY > heights[row + ix]) heights[row + ix] = avgY;
+          addFloorSample(row + ix, avgY);
         }
       }
       return;
@@ -506,7 +577,7 @@
         const w2 = 1.0 - w0 - w1;
         if (w0 >= -0.05 && w1 >= -0.05 && w2 >= -0.05) {
           const hy = w0 * ay + w1 * by + w2 * cy;
-          if (hy > heights[row + ix]) heights[row + ix] = hy;
+          addFloorSample(row + ix, hy);
         }
       }
     }
@@ -523,7 +594,8 @@
     localGrid.minX = minX;
     localGrid.minZ = minZ;
     localGrid.tileVersion = state.tileVersion;
-    localGrid.heights.fill(EMPTY_H);
+    localGrid.layerCounts.fill(0);
+    localGrid.wallCounts.fill(0);
 
     const hdEntries = [];
     const fallbackEntries = [];
@@ -535,7 +607,6 @@
       else if (entry.level === 'slod1') fallbackEntries.push(entry);
     }
 
-    const heights = localGrid.heights;
     if (hdEntries.length > 0) {
       for (const entry of hdEntries) {
         const gtn = entry.gtn;
@@ -552,7 +623,7 @@
             const az = pz0 + p[i0 + 2] * sz, bz = pz0 + p[i1 + 2] * sz, cz = pz0 + p[i2 + 2] * sz;
             if ((az < minZ && bz < minZ && cz < minZ) || (az > maxZ && bz > maxZ && cz > maxZ)) continue;
             const ay = py0 + p[i0 + 1] * sy, by = py0 + p[i1 + 1] * sy, cy = py0 + p[i2 + 1] * sy;
-            rasterTriangle(heights, minX, minZ, ax, ay, az, bx, by, bz, cx, cy, cz);
+            rasterTriangle(minX, minZ, ax, ay, az, bx, by, bz, cx, cy, cz);
           }
         }
       }
@@ -586,7 +657,7 @@
           const ay = m1 * posArr[i0] + m5 * posArr[i0 + 1] + m9 * posArr[i0 + 2] + m13;
           const by = m1 * posArr[i1] + m5 * posArr[i1 + 1] + m9 * posArr[i1 + 2] + m13;
           const cy = m1 * posArr[i2] + m5 * posArr[i2 + 1] + m9 * posArr[i2 + 2] + m13;
-          rasterTriangle(heights, minX, minZ, ax, ay, az, bx, by, bz, cx, cy, cz);
+          rasterTriangle(minX, minZ, ax, ay, az, bx, by, bz, cx, cy, cz);
         }
       }
     }
@@ -596,28 +667,52 @@
     if (!Number.isFinite(wx) || !Number.isFinite(wz)) return;
     const dx = wx - localGrid.cx;
     const dz = wz - localGrid.cz;
-    if (dx * dx + dz * dz < 324.0 && localGrid.tileVersion === state.tileVersion) return;
+    if (dx * dx + dz * dz < 256.0 && localGrid.tileVersion === state.tileVersion) return;
     rebuildLocalGrid(wx, wz);
   }
 
-  function sampleGrid(wx, wz) {
+  function sampleCellLayer(ix, iz, refY, maxUp) {
+    if (ix < 0 || iz < 0 || ix >= GRID_N || iz >= GRID_N) return null;
+    const cellIdx = iz * GRID_N + ix;
+    const cnt = localGrid.layerCounts[cellIdx];
+    if (cnt === 0) return null;
+    const base = cellIdx * MAX_LAYERS;
+    if (!Number.isFinite(refY)) {
+      let top = localGrid.layers[base];
+      for (let i = 1; i < cnt; i++) {
+        if (localGrid.layers[base + i] > top) top = localGrid.layers[base + i];
+      }
+      return top;
+    }
+    let best = null;
+    let bestDiff = 1e9;
+    const upLimit = Number.isFinite(maxUp) ? refY + maxUp : 1e9;
+    for (let i = 0; i < cnt; i++) {
+      const h = localGrid.layers[base + i];
+      if (h > upLimit) continue;
+      const d = Math.abs(h - refY);
+      if (d < bestDiff) {
+        bestDiff = d;
+        best = h;
+      }
+    }
+    return best;
+  }
+
+  function sampleGrid(wx, wz, refY = null, maxUp = null) {
     ensureLocalGrid(wx, wz);
     const ix = Math.floor((wx - localGrid.minX) / GRID_STEP);
     const iz = Math.floor((wz - localGrid.minZ) / GRID_STEP);
-    if (ix < 0 || iz < 0 || ix >= GRID_N || iz >= GRID_N) return null;
-    const h = localGrid.heights[iz * GRID_N + ix];
-    if (h <= EMPTY_H + 1) {
-      for (let dz = -1; dz <= 1; dz++) {
-        for (let dx = -1; dx <= 1; dx++) {
-          const nx = ix + dx, nz = iz + dz;
-          if (nx < 0 || nz < 0 || nx >= GRID_N || nz >= GRID_N) continue;
-          const nh = localGrid.heights[nz * GRID_N + nx];
-          if (nh > EMPTY_H + 1) return nh;
-        }
+    const h = sampleCellLayer(ix, iz, refY, maxUp);
+    if (h !== null) return h;
+    for (let dz = -1; dz <= 1; dz++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (dx === 0 && dz === 0) continue;
+        const nh = sampleCellLayer(ix + dx, iz + dz, refY, maxUp);
+        if (nh !== null) return nh;
       }
-      return null;
     }
-    return h;
+    return null;
   }
 
   function normalizeTile(raw, levelName) {
@@ -708,7 +803,7 @@
     state.activeLoads++;
 
     if (tile.level === 'hd') {
-      const atlasRel = tile.atlases && (tile.atlases[1] || tile.atlases[0]);
+      const atlasRel = tile.atlases && (tile.atlases[0] || tile.atlases[1]);
       if (!atlasRel) {
         entry.empty = true;
         entry.loading = false;
@@ -722,7 +817,9 @@
       ])
         .then(([rawGeoBuf, atlasTex]) => {
           if (atlasTex) {
-            atlasTex.anisotropy = 4;
+            atlasTex.anisotropy = state.maxAnisotropy || 8;
+            atlasTex.minFilter = THREE.LinearMipmapLinearFilter;
+            atlasTex.magFilter = THREE.LinearFilter;
             atlasTex.needsUpdate = true;
           }
           const gtn = parseGTN1(rawGeoBuf);
@@ -786,13 +883,15 @@
                       const outM = state.convertMaterial ? state.convertMaterial(m, o) : m;
                       if (outM && tile.level === 'slod1') {
                         outM.polygonOffset = true;
-                        outM.polygonOffsetFactor = 2;
-                        outM.polygonOffsetUnits = 2;
+                        outM.polygonOffsetFactor = 6;
+                        outM.polygonOffsetUnits = 6;
                       }
                       return outM;
                     });
                     o.material = isArr ? nextMats : nextMats[0];
                   }
+                  if (tile.level === 'slod1') o.renderOrder = -1;
+                  else if (tile.level === 'slod2') o.renderOrder = -2;
                   meshes.push(o);
                 }
               });
@@ -858,6 +957,7 @@
     state.ktx2Loader = opts.ktx2Loader || (opts.gltfLoader && opts.gltfLoader.ktx2Loader) || null;
     state.convertMaterial = opts.convertMaterial || null;
     state.isLowRam = !!opts.isLowRam;
+    state.maxAnisotropy = Math.min(16, Math.max(4, opts.maxAnisotropy || 8));
 
     const grp = new THREE.Group();
     grp.name = 'LosSantosOnlineRoot';
@@ -945,12 +1045,23 @@
     const slod2VisSq = slod2VisR * slod2VisR;
     const slod1UnloadSq = slod1UnloadR * slod1UnloadR;
 
+    const fogColor = (state.scene && state.scene.fog) ? state.scene.fog.color : null;
+    const fogDensity = (state.scene && state.scene.fog && state.scene.fog.density) ? state.scene.fog.density : 0.0007;
+
     const loadedHd = [];
     for (const entry of state.loadedTiles.values()) {
       if (entry.level === 'hd' && entry.group && !entry.empty) {
         const dSq = distToTileSq(entry.tile, px, pz);
         if (dSq <= hdVisSq) {
           entry.group.visible = true;
+          if (fogColor) {
+            for (const m of entry.meshes) {
+              if (m.material && m.material.uniforms && m.material.uniforms.uFogColor) {
+                m.material.uniforms.uFogColor.value.copy(fogColor);
+                m.material.uniforms.uFogDensity.value = fogDensity;
+              }
+            }
+          }
           loadedHd.push(entry.tile);
         } else if (dSq > hdUnloadSq) {
           disposeEntry(entry);
@@ -966,7 +1077,6 @@
       if (entry.level === 'slod1' && entry.group && !entry.empty) {
         const dSq = distToTileSq(entry.tile, px, pz);
         if (dSq <= slod1VisSq) {
-          // Mantém slod1 visível se ainda não houver HD cobrindo o centro ou como fundo distante
           entry.group.visible = true;
           loadedSlod1.push(entry.tile);
         } else if (dSq > slod1UnloadSq) {
@@ -991,7 +1101,8 @@
       entry.group.visible = !coveredBySlod1 && dSq <= slod2VisSq;
     }
 
-    if (state.activeLoads >= 1) return;
+    const maxConcurrent = state.isLowRam ? 2 : 3;
+    if (state.activeLoads >= maxConcurrent) return;
 
     const candidates = [];
     for (const t of state.levels.hd) {
@@ -1011,22 +1122,45 @@
     }
 
     candidates.sort((a, b) => a.prio - b.prio || a.dSq - b.dSq);
-    if (candidates.length > 0) {
-      loadTile(candidates[0].tile);
+    const toStart = Math.min(candidates.length, maxConcurrent - state.activeLoads);
+    for (let i = 0; i < toStart; i++) {
+      loadTile(candidates[i].tile);
     }
   }
 
-  function getGroundHeight(x, z) {
-    return sampleGrid(x, z);
+  function getGroundHeight(x, z, refY = null) {
+    return sampleGrid(x, z, refY, refY !== null ? 2.5 : null);
   }
 
   function getWalkableGround(x, z, curY, maxStep = 1.25) {
-    const h = sampleGrid(x, z);
+    const h = sampleGrid(x, z, curY, maxStep + 1.5);
     if (h === null) return Number.isFinite(curY) ? curY : DEFAULT_SPAWN.y;
     if (Number.isFinite(curY) && h - curY > maxStep + 1.5) {
       return curY;
     }
     return h;
+  }
+
+  function hasWallAtCell(cellIdx, yLow, yHigh) {
+    const wCnt = localGrid.wallCounts[cellIdx];
+    if (wCnt > 0) {
+      const base = cellIdx * MAX_WALLS;
+      for (let i = 0; i < wCnt; i++) {
+        if (localGrid.wallMax[base + i] > yLow && localGrid.wallMin[base + i] < yHigh) {
+          return true;
+        }
+      }
+    }
+    const fCnt = localGrid.layerCounts[cellIdx];
+    if (fCnt > 0) {
+      const fBase = cellIdx * MAX_LAYERS;
+      for (let i = 0; i < fCnt; i++) {
+        const fh = localGrid.layers[fBase + i];
+        // Apenas degrau na altura do corpo (não bloqueia teto de túnel/viaduto >= yHigh)
+        if (fh > yLow && fh < yHigh) return true;
+      }
+    }
+    return false;
   }
 
   function resolveMapWallCollision(pos, radius, vel = null, maxStep = 1.15) {
@@ -1036,6 +1170,9 @@
     const minIz = Math.floor((pos.z - radius - localGrid.minZ) / GRID_STEP);
     const maxIz = Math.floor((pos.z + radius - localGrid.minZ) / GRID_STEP);
 
+    const yLow = pos.y + maxStep;
+    const yHigh = pos.y + 1.95;
+
     let hitWall = false;
     for (let iz = minIz; iz <= maxIz; iz++) {
       if (iz < 0 || iz >= GRID_N) continue;
@@ -1044,9 +1181,7 @@
       const cMaxZ = cMinZ + GRID_STEP;
       for (let ix = minIx; ix <= maxIx; ix++) {
         if (ix < 0 || ix >= GRID_N) continue;
-        const h = localGrid.heights[row + ix];
-        if (h <= EMPTY_H + 1) continue;
-        if (h - pos.y <= maxStep) continue;
+        if (!hasWallAtCell(row + ix, yLow, yHigh)) continue;
 
         const cMinX = localGrid.minX + ix * GRID_STEP;
         const cMaxX = cMinX + GRID_STEP;
@@ -1076,6 +1211,76 @@
     return hitWall;
   }
 
+  function isClearDriveable(wx, wz, refY) {
+    ensureLocalGrid(wx, wz);
+    const h = sampleGrid(wx, wz, refY, 2.5);
+    if (h === null || h < -40 || h > 220) return null;
+    // Verifica se há parede no raio de 2.1m ao redor
+    const ix0 = Math.floor((wx - localGrid.minX) / GRID_STEP);
+    const iz0 = Math.floor((wz - localGrid.minZ) / GRID_STEP);
+    for (let dz = -2; dz <= 2; dz++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        const ix = ix0 + dx, iz = iz0 + dz;
+        if (ix < 0 || iz < 0 || ix >= GRID_N || iz >= GRID_N) return null;
+        if (hasWallAtCell(iz * GRID_N + ix, h + 0.55, h + 2.1)) return null;
+      }
+    }
+    // Verifica inclinação suave da pista
+    const hx1 = sampleCellLayer(ix0 + 1, iz0, h, 1.5);
+    const hx2 = sampleCellLayer(ix0 - 1, iz0, h, 1.5);
+    const hz1 = sampleCellLayer(ix0, iz0 + 1, h, 1.5);
+    const hz2 = sampleCellLayer(ix0, iz0 - 1, h, 1.5);
+    if (hx1 === null || hx2 === null || hz1 === null || hz2 === null) return null;
+    if (Math.abs(hx1 - hx2) > 0.75 || Math.abs(hz1 - hz2) > 0.75) return null;
+    return h;
+  }
+
+  function findDriveablePointNear(wx, wz, refY = null, maxR = 26) {
+    ensureLocalGrid(wx, wz);
+    const h0 = isClearDriveable(wx, wz, refY);
+    if (h0 !== null) return { x: wx, y: h0, z: wz };
+    for (let r = 3; r <= maxR; r += 3) {
+      for (let a = 0; a < 12; a++) {
+        const ang = (a / 12) * Math.PI * 2;
+        const tx = wx + Math.cos(ang) * r;
+        const tz = wz + Math.sin(ang) * r;
+        const th = isClearDriveable(tx, tz, refY);
+        if (th !== null) return { x: tx, y: th, z: tz };
+      }
+    }
+    const fallbackH = sampleGrid(wx, wz, refY, 3.0);
+    return { x: wx, y: fallbackH !== null ? fallbackH : (refY ?? DEFAULT_SPAWN.y), z: wz };
+  }
+
+  function pickTrafficSpawn(px, pz, minDist = 26, maxDist = 115) {
+    ensureLocalGrid(px, pz);
+    const halfSpan = Math.min(GRID_HALF - 4, maxDist);
+    for (let t = 0; t < 48; t++) {
+      const ang = Math.random() * Math.PI * 2;
+      const dist = Math.min(halfSpan, minDist + Math.random() * Math.max(8, halfSpan - minDist));
+      const tx = px + Math.cos(ang) * dist;
+      const tz = pz + Math.sin(ang) * dist;
+      const h = isClearDriveable(tx, tz, null);
+      if (h === null) continue;
+      // Escolhe direção com corredor livre de pelo menos 12m (ruas, viadutos ou túneis)
+      let bestYaw = null;
+      for (let d = 0; d < 8; d++) {
+        const yaw = (d / 8) * Math.PI * 2;
+        const fx = Math.sin(yaw), fz = Math.cos(yaw);
+        let ok = true;
+        let curH = h;
+        for (let step = 4; step <= 12; step += 4) {
+          const sh = isClearDriveable(tx + fx * step, tz + fz * step, curH);
+          if (sh === null || Math.abs(sh - curH) > 1.4) { ok = false; break; }
+          curH = sh;
+        }
+        if (ok) { bestYaw = yaw; break; }
+      }
+      if (bestYaw !== null) return { x: tx, y: h, z: tz, yaw: bestYaw };
+    }
+    return null;
+  }
+
   function isOutsideIsland(x, z) {
     return x < -4200 || x > 4500 || z < -8200 || z > 4200;
   }
@@ -1096,6 +1301,9 @@
     getGroundHeight,
     getWalkableGround,
     resolveMapWallCollision,
+    isClearDriveable,
+    findDriveablePointNear,
+    pickTrafficSpawn,
     isOutsideIsland,
     getLoadedCount,
     DEFAULT_SPAWN

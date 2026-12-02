@@ -2402,9 +2402,9 @@
     return colGrid[iy * colMeta.W + ix];
   }
 
-  function getGroundHeight(x, z) {
+  function getGroundHeight(x, z, refY = null) {
     if (activeMapMode === 'ls' && window.BrasilLosSantos) {
-      return window.BrasilLosSantos.getGroundHeight(x, z);
+      return window.BrasilLosSantos.getGroundHeight(x, z, refY);
     }
     if (isInLsiaArea(x, z)) return getLsiaGroundY(x, z, 25);
     if (!colMeta || !colGrid) return null;
@@ -2746,6 +2746,9 @@
   // Escolhe o piso real ao spawnar carros/NPCs respeitando a elevação local da região (-28m a +75m)
   function getSafeGroundForSpawn(x, z, fallbackY = 0.05) {
     const refY = Number.isFinite(fallbackY) ? fallbackY : 0.05;
+    if (activeMapMode === 'ls' && window.BrasilLosSantos) {
+      return window.BrasilLosSantos.getWalkableGround(x, z, refY, 3.0);
+    }
     const top = getGroundHeight(x, z);
     const uf = getUnderFloorWorld(x, z, refY, 65.0, 2.0);
     if (top !== null && uf !== null) {
@@ -7141,11 +7144,7 @@
       setGamePaused(false);
       if (player.inCar) exitVehicle();
       if (activeMapMode === 'ls') {
-        if (window.BrasilLosSantos) window.BrasilLosSantos.setActive(false);
-        activeMapMode = 'lc';
-        const sp = mapManifest ? mapManifest.spawn : { x: -180, y: 1, z: -179 };
-        repositionPlayerAndVehiclesAt(sp);
-        updateChunkStreaming(sp.x, sp.z);
+        activateLibertyCityMode();
       }
       gameMode = 'lobby';
       ui.hud.classList.add('hidden');
@@ -7163,24 +7162,71 @@
     });
   });
 
+  function findClearRoadPointNear(wx, wz, refY = null) {
+    if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.findDriveablePointNear) {
+      return window.BrasilLosSantos.findDriveablePointNear(wx, wz, refY, 28);
+    }
+    let sx = wx;
+    let sz = wz;
+    if (colMeta && roadGrid) {
+      const N = roadGridN;
+      const worldW = colMeta.W * colMeta.step, worldH = colMeta.H * colMeta.step;
+      const gx0 = Math.max(0, Math.min(N - 1, Math.floor(((sx - colMeta.minX) / worldW) * N)));
+      const gy0 = Math.max(0, Math.min(N - 1, Math.floor((1.0 - (-sz - colMeta.minY) / worldH) * N)));
+      const [rx, ry] = snapNodeToNearestRoad(gx0, gy0, N, 28);
+      sx = colMeta.minX + ((rx + 0.5) / N) * worldW;
+      sz = -(colMeta.minY + (1.0 - (ry + 0.5) / N) * worldH);
+    }
+    const gy = getSafeGroundForSpawn(sx, sz, refY ?? 0.05);
+    return { x: sx, y: gy, z: sz };
+  }
+
   function repositionPlayerAndVehiclesAt(sp) {
-    const gy = getGroundHeight(sp.x, sp.z) ?? sp.y;
+    const gy = getGroundHeight(sp.x, sp.z, sp.y) ?? sp.y;
     player.pos.set(sp.x, gy + 0.25, sp.z);
     player.velY = 0;
     player.grounded = false;
     if (player.mesh) player.mesh.position.copy(player.pos);
     vehicles.forEach((v, idx) => {
       if (!v) return;
-      const vx = sp.x + 3.2 + (idx % 3) * 4.2;
-      const vz = sp.z + 6.0 + Math.floor(idx / 3) * 6.0;
-      const vgy = getGroundHeight(vx, vz) ?? gy;
-      v.pos.set(vx, vgy + 0.15, vz);
+      const rawX = sp.x + 3.2 + (idx % 3) * 4.2;
+      const rawZ = sp.z + 6.0 + Math.floor(idx / 3) * 6.0;
+      const pt = findClearRoadPointNear(rawX, rawZ, gy);
+      v.pos.set(pt.x, pt.y + 0.15, pt.z);
       v.vel.set(0, 0, 0);
       v.velY = 0;
       v.speed = 0;
       v.lastSafePos = v.pos.clone();
       if (v.mesh) v.mesh.position.copy(v.pos);
     });
+  }
+
+  function reseedLosSantosTraffic(px, pz) {
+    for (const tc of trafficCars) {
+      const sp = pickTrafficSpawnNear(px, pz, 28, 110);
+      if (sp) {
+        tc.pos.set(sp.x, sp.y + 0.08, sp.z);
+        tc.yaw = sp.yaw;
+        tc.lsMode = true;
+        tc.speed = tc.maxSpeed * 0.65;
+        tc.segStartX = sp.x;
+        tc.segStartZ = sp.z;
+        tc.segEndX = sp.segEndX;
+        tc.segEndZ = sp.segEndZ;
+        tc.segLen = sp.segLen;
+        tc.segProgress = 0;
+        tc.waitTimer = 0;
+        tc.knockTimer = 0;
+        tc.physVel.set(0, 0, 0);
+        tc.physVelY = 0;
+        tc.angVel = 0;
+        if (tc.mesh) {
+          tc.mesh.position.copy(tc.pos);
+          tc.mesh.rotation.y = tc.yaw;
+          tc.mesh.visible = true;
+        }
+      }
+    }
   }
 
   async function activateLosSantosMode() {
@@ -7198,6 +7244,7 @@
         scene,
         gltfLoader,
         isLowRam: isTvOrLowRam,
+        maxAnisotropy: Math.min(16, (renderer.capabilities && renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 8) || 8),
         convertMaterial: convertToFastMapMaterial
       });
       // Oculta chunks e LSIA de Liberty City sem destruir o cache local
@@ -7213,7 +7260,14 @@
         if (ui.loadStatus) ui.loadStatus.textContent = msg;
         if (ui.loadFill) ui.loadFill.style.width = pct + '%';
       });
+      const carPt = findClearRoadPointNear(sp.x - 4.0, sp.z - 4.0, sp.y);
+      SAFEHOUSE_POS.x = sp.x;
+      SAFEHOUSE_POS.y = sp.y;
+      SAFEHOUSE_POS.z = sp.z;
+      SAFEHOUSE_POS.carX = carPt.x;
+      SAFEHOUSE_POS.carZ = carPt.z;
       repositionPlayerAndVehiclesAt(sp);
+      reseedLosSantosTraffic(sp.x, sp.z);
       return true;
     } catch (err) {
       console.error('Erro ao carregar Los Santos Online:', err);
@@ -7232,9 +7286,15 @@
   function activateLibertyCityMode() {
     if (window.BrasilLosSantos) window.BrasilLosSantos.setActive(false);
     activeMapMode = 'lc';
+    SAFEHOUSE_POS.x = -135.0;
+    SAFEHOUSE_POS.y = 0.02;
+    SAFEHOUSE_POS.z = -182.0;
+    SAFEHOUSE_POS.carX = -129.2;
+    SAFEHOUSE_POS.carZ = -182.0;
     const sp = mapManifest ? mapManifest.spawn : { x: -180, y: 1, z: -179 };
     repositionPlayerAndVehiclesAt(sp);
     updateChunkStreaming(sp.x, sp.z);
+    for (const tc of trafficCars) tc.lsMode = false;
   }
 
   let startingGameLock = false;
@@ -7720,19 +7780,10 @@
     el('phoneModal').classList.add('hidden');
     const refP = player.inCar ? player.inCar.pos : player.pos;
     // Busca ponto asfaltado mais próximo para o carro nunca nascer em parede/escadaria/flutuando
-    let sx = refP.x - Math.sin(input.camYaw) * 5.2;
-    let sz = refP.z - Math.cos(input.camYaw) * 5.2;
-    if (colMeta && roadGrid) {
-      const N = roadGridN;
-      const worldW = colMeta.W * colMeta.step, worldH = colMeta.H * colMeta.step;
-      const gx0 = Math.max(0, Math.min(N - 1, Math.floor(((sx - colMeta.minX) / worldW) * N)));
-      const gy0 = Math.max(0, Math.min(N - 1, Math.floor((1.0 - (-sz - colMeta.minY) / worldH) * N)));
-      const [rx, ry] = snapNodeToNearestRoad(gx0, gy0, N, 28);
-      sx = colMeta.minX + ((rx + 0.5) / N) * worldW;
-      sz = -(colMeta.minY + (1.0 - (ry + 0.5) / N) * worldH);
-    }
-    const gy = getSafeGroundForSpawn(sx, sz, refP.y);
-    spawnVehicle(typeKey, sx, gy + 0.04, sz, input.camYaw + Math.PI);
+    const rawX = refP.x - Math.sin(input.camYaw) * 5.2;
+    const rawZ = refP.z - Math.cos(input.camYaw) * 5.2;
+    const roadPt = findClearRoadPointNear(rawX, rawZ, refP.y);
+    spawnVehicle(typeKey, roadPt.x, roadPt.y + 0.04, roadPt.z, input.camYaw + Math.PI);
     AudioFX.beep(540, 0.12);
     showToast(`${label} entregue na via!`);
   }
@@ -7886,17 +7937,28 @@
     el('btnHouseSpawnCar').onclick = () => {
       const key = save.starterCar || 'saveiro_brasil';
       const existing = vehicles.find((v) => v && v.type === key);
+      const roadPt = findClearRoadPointNear(SAFEHOUSE_POS.carX, SAFEHOUSE_POS.carZ, SAFEHOUSE_POS.y);
       if (existing) {
+        if (player.inCar === existing) {
+          showToast('🚫 Saia do veículo primeiro para reposicioná-lo!');
+          return;
+        }
+        existing.pos.set(roadPt.x, roadPt.y + 0.08, roadPt.z);
+        existing.vel.set(0, 0, 0);
+        existing.velY = 0;
+        existing.speed = 0;
+        existing.lastSafePos = existing.pos.clone();
+        if (existing.mesh) existing.mesh.position.copy(existing.pos);
         el('safehouseModal').classList.add('hidden');
         setGpsDestination(existing.pos.x, existing.pos.z, `📍 ${existing.name || key}`);
-        showToast('🚫 Seu veículo já está na rua! Estacione ele antes de pedir outro.');
+        AudioFX.beep(580, 0.12);
+        showToast('🚗 Veículo trazido para a rua livre em frente à casa!');
         return;
       }
-      const gy = getSafeGroundForSpawn(SAFEHOUSE_POS.carX, SAFEHOUSE_POS.carZ, SAFEHOUSE_POS.y);
-      spawnVehicle(key, SAFEHOUSE_POS.carX, gy + 0.04, SAFEHOUSE_POS.carZ, 0);
+      spawnVehicle(key, roadPt.x, roadPt.y + 0.04, roadPt.z, 0);
       el('safehouseModal').classList.add('hidden');
       AudioFX.beep(580, 0.12);
-      showToast('🚗 Seu veículo foi estacionado na porta de casa!');
+      showToast('🚗 Seu veículo foi estacionado na rua em frente à casa!');
     };
   }
   if (el('btnHouseBank')) {
@@ -11582,6 +11644,27 @@
   }
 
   function pickTrafficSpawnNear(px, pz, minDist, maxDist) {
+    if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.pickTrafficSpawn) {
+      const lsSp = window.BrasilLosSantos.pickTrafficSpawn(px, pz, minDist, maxDist);
+      if (!lsSp) return null;
+      for (const tc of trafficCars) {
+        if (Math.hypot(tc.pos.x - lsSp.x, tc.pos.z - lsSp.z) < 16.0) return null;
+      }
+      for (const v of vehicles) {
+        if (Math.hypot(v.pos.x - lsSp.x, v.pos.z - lsSp.z) < 11.0) return null;
+      }
+      const fx = Math.sin(lsSp.yaw), fz = Math.cos(lsSp.yaw);
+      return {
+        lsMode: true,
+        gx: 0, gy: 0,
+        nextGx: 0, nextGy: 0,
+        dirIdx: 0,
+        segStartX: lsSp.x, segStartZ: lsSp.z,
+        segEndX: lsSp.x + fx * 12, segEndZ: lsSp.z + fz * 12,
+        segLen: 12,
+        x: lsSp.x, y: lsSp.y, z: lsSp.z, yaw: lsSp.yaw
+      };
+    }
     if (roadCells.length === 0) return null;
     const stepCells = roadGridN >= 512 ? 4 : 1;
     for (let t = 0; t < 110; t++) {
@@ -11786,11 +11869,12 @@
       tc.mesh.visible = tc.isJobNpcCar ? (distP < 65) : (distP < 140);
       if (tc.driverMesh) tc.driverMesh.visible = distP < 50;
 
-      // Recicla apenas quando bem longe para circular por toda a cidade
-      if (distP > 190 || isOutsideIsland(tc.pos.x, tc.pos.z)) {
-        const sp = pickTrafficSpawnNear(pFocus.x, pFocus.z, 45, 165);
+      // Recicla apenas quando bem longe para circular por toda a cidade (ou ao trocar de cidade)
+      if (distP > 190 || isOutsideIsland(tc.pos.x, tc.pos.z) || (activeMapMode === 'ls' && !tc.lsMode)) {
+        const sp = pickTrafficSpawnNear(pFocus.x, pFocus.z, activeMapMode === 'ls' ? 28 : 45, activeMapMode === 'ls' ? 115 : 165);
         if (sp) {
-          tc.pos.set(sp.x, sp.y, sp.z);
+          tc.pos.set(sp.x, sp.y + 0.08, sp.z);
+          tc.lsMode = Boolean(sp.lsMode);
           tc.gx = sp.gx; tc.gy = sp.gy;
           tc.nextGx = sp.nextGx; tc.nextGy = sp.nextGy;
           tc.dirIdx = sp.dirIdx;
@@ -12025,108 +12109,148 @@
         tc.speed += (targetSpd - tc.speed) * Math.min(1, dt * (shouldBrake ? 10.0 : 2.8));
       }
 
-      const stepCells = roadGridN >= 512 ? 3 : 1;
-      tc.segProgress += tc.speed * dt;
-      if (tc.segProgress >= tc.segLen) {
-        tc.gx = tc.nextGx;
-        tc.gy = tc.nextGy;
-        const straight = tc.dirIdx;
-        const diagR = (tc.dirIdx + 1) % 8;
-        const diagL = (tc.dirIdx + 7) % 8;
-        const right = (tc.dirIdx + 2) % 8;
-        const left = (tc.dirIdx + 6) % 8;
-
-        const chooseNextDir = (requireCore) => {
-          const canS = canStepTraffic(tc.gx, tc.gy, tc.pos.y, straight, stepCells, requireCore);
-          // Só permite virar no cruzamento real (rua transversal com >= 9 células ~15m livres!) após rodar reto
-          const crossCheck = stepCells * 3;
-          if (canS) {
-            tc.straightSteps = (tc.straightSteps || 0) + 1;
-            if (tc.straightSteps >= 5) {
-              const crossDirs = [];
-              if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, right, crossCheck, requireCore)) crossDirs.push(right);
-              if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, left, crossCheck, requireCore)) crossDirs.push(left);
-              if (crossDirs.length > 0 && Math.random() < 0.32) {
-                tc.straightSteps = 0;
-                return crossDirs[Math.floor(Math.random() * crossDirs.length)];
-              }
-            }
-            return straight;
-          }
-          // Quando a rua à frente termina ou curva, exige pista longa (>= 2 passos) na nova direção
-          tc.straightSteps = 0;
-          const longTurn = stepCells * 2;
-          const sharp = [];
-          if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, right, longTurn, requireCore)) sharp.push(right);
-          if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, left, longTurn, requireCore)) sharp.push(left);
-          if (sharp.length > 0) return sharp[Math.floor(Math.random() * sharp.length)];
-          const soft = [];
-          if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, diagR, stepCells, requireCore)) soft.push(diagR);
-          if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, diagL, stepCells, requireCore)) soft.push(diagL);
-          if (soft.length > 0) return soft[0];
-          if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, right, stepCells, requireCore)) return right;
-          if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, left, stepCells, requireCore)) return left;
-          return -1;
-        };
-
-        let chosenDir = chooseNextDir(true);
-        if (chosenDir < 0) chosenDir = chooseNextDir(false);
-        if (chosenDir < 0) {
-          // Nunca para à toa: se chegou num beco/fim de pista, faz retorno para manter movimento contínuo
-          const uTurn = (tc.dirIdx + 4) % 8;
-          if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, uTurn, stepCells, false)) {
-            chosenDir = uTurn;
-          } else {
-            for (let dTry = 0; dTry < 8; dTry++) {
-              if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, dTry, 1, false)) { chosenDir = dTry; break; }
-            }
-          }
-        }
-        if (chosenDir < 0) {
-          if (distP > 115) tc.pos.x = 99999;
-          else tc.dirIdx = (tc.dirIdx + 4) % 8;
-          continue;
-        }
-
-        tc.turning = (chosenDir !== tc.dirIdx);
-        tc.dirIdx = chosenDir;
-        const nd = TRAFFIC_DIRS[chosenDir];
-        tc.nextGx = tc.gx + nd.dx * stepCells;
-        tc.nextGy = tc.gy + nd.dy * stepCells;
-        tc.segStartX = tc.pos.x;
-        tc.segStartZ = tc.pos.z;
-        const nextLane = getLaneTargetPos(tc.nextGx, tc.nextGy, tc.pos.y, chosenDir);
-        tc.segEndX = nextLane.x;
-        tc.segEndZ = nextLane.z;
-        tc.segLen = Math.max(0.5, Math.hypot(tc.segEndX - tc.segStartX, tc.segEndZ - tc.segStartZ));
-        tc.segProgress = 0;
-      }
-
-      const prevTx = tc.pos.x, prevTz = tc.pos.z;
-      const u = Math.min(1, tc.segProgress / tc.segLen);
-      const nextTx = tc.segStartX + (tc.segEndX - tc.segStartX) * u;
-      const nextTz = tc.segStartZ + (tc.segEndZ - tc.segStartZ) * u;
-      if (getRoadCellAt(nextTx, nextTz) === 1) {
-        tc.pos.x = nextTx;
-        tc.pos.z = nextTz;
-      } else {
-        tc.pos.x = prevTx;
-        tc.pos.z = prevTz;
-        tc.segProgress = tc.segLen;
-        tc.speed *= 0.3;
-      }
-      if (distP < 70) {
-        if (resolveMapWallCollision(tc.pos, tc.radius * 0.78, null, 0.42)) {
-          // Não puxa o carro de volta contra a mureta; realinha o segmento a partir da posição limpa
+      if (activeMapMode === 'ls' && window.BrasilLosSantos) {
+        const stepDist = tc.speed * dt;
+        const fx = Math.sin(tc.yaw), fz = Math.cos(tc.yaw);
+        const nx = tc.pos.x + fx * stepDist;
+        const nz = tc.pos.z + fz * stepDist;
+        const aheadH = window.BrasilLosSantos.isClearDriveable(tc.pos.x + fx * 5.0, tc.pos.z + fz * 5.0, tc.pos.y);
+        if (aheadH !== null && Math.abs(aheadH - tc.pos.y) <= 2.2) {
+          tc.pos.x = nx;
+          tc.pos.z = nz;
           tc.segStartX = tc.pos.x;
           tc.segStartZ = tc.pos.z;
-          tc.segProgress = tc.segLen;
-          tc.speed *= 0.35;
+          tc.segEndX = tc.pos.x + fx * 10;
+          tc.segEndZ = tc.pos.z + fz * 10;
+        } else {
+          // Procura desvio livre (curva de rua, rampa de viaduto ou retorno)
+          const candOffsets = [Math.PI * 0.25, -Math.PI * 0.25, Math.PI * 0.5, -Math.PI * 0.5, Math.PI];
+          let turned = false;
+          for (const off of candOffsets) {
+            const tryYaw = tc.yaw + off;
+            const tx = Math.sin(tryYaw), tz = Math.cos(tryYaw);
+            const th = window.BrasilLosSantos.isClearDriveable(tc.pos.x + tx * 6.0, tc.pos.z + tz * 6.0, tc.pos.y);
+            if (th !== null && Math.abs(th - tc.pos.y) <= 2.2) {
+              tc.yaw = tryYaw;
+              tc.segStartX = tc.pos.x;
+              tc.segStartZ = tc.pos.z;
+              tc.segEndX = tc.pos.x + tx * 10;
+              tc.segEndZ = tc.pos.z + tz * 10;
+              turned = true;
+              break;
+            }
+          }
+          if (!turned) tc.pos.x = 99999; // força reciclagem em via limpa
         }
-      }
-      const gy = getTrafficGroundY(tc.pos.x, tc.pos.z, tc.pos.y);
-      if (gy !== null) {
-        tc.pos.y += ((gy + 0.08) - tc.pos.y) * Math.min(1, dt * 14);
+        resolveMapWallCollision(tc.pos, tc.radius * 0.8, null, 0.55);
+        const lsGy = window.BrasilLosSantos.getWalkableGround(tc.pos.x, tc.pos.z, tc.pos.y, 1.35);
+        if (Number.isFinite(lsGy)) {
+          tc.pos.y += ((lsGy + 0.08) - tc.pos.y) * Math.min(1, dt * 14);
+        }
+      } else {
+        const stepCells = roadGridN >= 512 ? 3 : 1;
+        tc.segProgress += tc.speed * dt;
+        if (tc.segProgress >= tc.segLen) {
+          tc.gx = tc.nextGx;
+          tc.gy = tc.nextGy;
+          const straight = tc.dirIdx;
+          const diagR = (tc.dirIdx + 1) % 8;
+          const diagL = (tc.dirIdx + 7) % 8;
+          const right = (tc.dirIdx + 2) % 8;
+          const left = (tc.dirIdx + 6) % 8;
+
+          const chooseNextDir = (requireCore) => {
+            const canS = canStepTraffic(tc.gx, tc.gy, tc.pos.y, straight, stepCells, requireCore);
+            // Só permite virar no cruzamento real (rua transversal com >= 9 células ~15m livres!) após rodar reto
+            const crossCheck = stepCells * 3;
+            if (canS) {
+              tc.straightSteps = (tc.straightSteps || 0) + 1;
+              if (tc.straightSteps >= 5) {
+                const crossDirs = [];
+                if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, right, crossCheck, requireCore)) crossDirs.push(right);
+                if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, left, crossCheck, requireCore)) crossDirs.push(left);
+                if (crossDirs.length > 0 && Math.random() < 0.32) {
+                  tc.straightSteps = 0;
+                  return crossDirs[Math.floor(Math.random() * crossDirs.length)];
+                }
+              }
+              return straight;
+            }
+            // Quando a rua à frente termina ou curva, exige pista longa (>= 2 passos) na nova direção
+            tc.straightSteps = 0;
+            const longTurn = stepCells * 2;
+            const sharp = [];
+            if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, right, longTurn, requireCore)) sharp.push(right);
+            if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, left, longTurn, requireCore)) sharp.push(left);
+            if (sharp.length > 0) return sharp[Math.floor(Math.random() * sharp.length)];
+            const soft = [];
+            if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, diagR, stepCells, requireCore)) soft.push(diagR);
+            if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, diagL, stepCells, requireCore)) soft.push(diagL);
+            if (soft.length > 0) return soft[0];
+            if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, right, stepCells, requireCore)) return right;
+            if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, left, stepCells, requireCore)) return left;
+            return -1;
+          };
+
+          let chosenDir = chooseNextDir(true);
+          if (chosenDir < 0) chosenDir = chooseNextDir(false);
+          if (chosenDir < 0) {
+            // Nunca para à toa: se chegou num beco/fim de pista, faz retorno para manter movimento contínuo
+            const uTurn = (tc.dirIdx + 4) % 8;
+            if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, uTurn, stepCells, false)) {
+              chosenDir = uTurn;
+            } else {
+              for (let dTry = 0; dTry < 8; dTry++) {
+                if (canStepTraffic(tc.gx, tc.gy, tc.pos.y, dTry, 1, false)) { chosenDir = dTry; break; }
+              }
+            }
+          }
+          if (chosenDir < 0) {
+            if (distP > 115) tc.pos.x = 99999;
+            else tc.dirIdx = (tc.dirIdx + 4) % 8;
+            continue;
+          }
+
+          tc.turning = (chosenDir !== tc.dirIdx);
+          tc.dirIdx = chosenDir;
+          const nd = TRAFFIC_DIRS[chosenDir];
+          tc.nextGx = tc.gx + nd.dx * stepCells;
+          tc.nextGy = tc.gy + nd.dy * stepCells;
+          tc.segStartX = tc.pos.x;
+          tc.segStartZ = tc.pos.z;
+          const nextLane = getLaneTargetPos(tc.nextGx, tc.nextGy, tc.pos.y, chosenDir);
+          tc.segEndX = nextLane.x;
+          tc.segEndZ = nextLane.z;
+          tc.segLen = Math.max(0.5, Math.hypot(tc.segEndX - tc.segStartX, tc.segEndZ - tc.segStartZ));
+          tc.segProgress = 0;
+        }
+
+        const prevTx = tc.pos.x, prevTz = tc.pos.z;
+        const u = Math.min(1, tc.segProgress / tc.segLen);
+        const nextTx = tc.segStartX + (tc.segEndX - tc.segStartX) * u;
+        const nextTz = tc.segStartZ + (tc.segEndZ - tc.segStartZ) * u;
+        if (getRoadCellAt(nextTx, nextTz) === 1) {
+          tc.pos.x = nextTx;
+          tc.pos.z = nextTz;
+        } else {
+          tc.pos.x = prevTx;
+          tc.pos.z = prevTz;
+          tc.segProgress = tc.segLen;
+          tc.speed *= 0.3;
+        }
+        if (distP < 70) {
+          if (resolveMapWallCollision(tc.pos, tc.radius * 0.78, null, 0.42)) {
+            // Não puxa o carro de volta contra a mureta; realinha o segmento a partir da posição limpa
+            tc.segStartX = tc.pos.x;
+            tc.segStartZ = tc.pos.z;
+            tc.segProgress = tc.segLen;
+            tc.speed *= 0.35;
+          }
+        }
+        const gy = getTrafficGroundY(tc.pos.x, tc.pos.z, tc.pos.y);
+        if (gy !== null) {
+          tc.pos.y += ((gy + 0.08) - tc.pos.y) * Math.min(1, dt * 14);
+        }
       }
 
       const segDx = tc.segEndX - tc.segStartX;
