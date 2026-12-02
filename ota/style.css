@@ -1841,6 +1841,8 @@ body.gamepad-mode .weapon-phone-col {
   font-size: 11px;
 }
 
+.fullmap-canvas-wrap { touch-action: none !important; }
+#fullMapCanvas { touch-action: none !important; }
 /* --- OFICINA DO BOLA, EQUIPAMENTOS RP & CONTRATOS DIARIOS --- */
 .tun-swatch-row { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 6px; }
 .tun-swatch { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.45); cursor: pointer; }

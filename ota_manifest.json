@@ -1,16 +1,16 @@
 {
-  "otaVersion": 13,
+  "otaVersion": 14,
   "minApkCodeForOta": 44,
-  "changelog": "Filtro trilinear + anisotropia 4x/8x e precisao Z-buffer para eliminar linhas brilhantes a distancia",
-  "totalBytes": 6896973,
+  "changelog": "Configuracoes graficas avancadas (MSAA/Filtro/Sombras), GPS com altura de tuneis, setas 100% na rua e Mapa com zoom pinca 2 dedos + alta definicao",
+  "totalBytes": 6909094,
   "files": {
     "index.html": {
-      "sha256": "6d8151fe758f8e419a3422b08149d2d616dc7c5e387d2df33d207f9ee128fd7c",
-      "size": 67460
+      "sha256": "cdcbad581a2db294b86775527004a167d551f8f1b2ca13aa6c7d0f8ed5a9497a",
+      "size": 68719
     },
     "js/game.js": {
-      "sha256": "2a64a3aef42f5ebc939b8a16204dfb4e4075262ab0723ad8d4bf8c2767bcc92a",
-      "size": 475774
+      "sha256": "baa24f7cc8a354625fd9ee970f6cc9bc6e5339c6b06a09ed92fa2b2f7b5decc3",
+      "size": 486530
     },
     "js/missions.js": {
       "sha256": "55a51bb8bbdcb12576f8c6a93ea7e0556792de5090f11e6ae067621411b3d22f",
@@ -25,8 +25,8 @@
       "size": 6248276
     },
     "style.css": {
-      "sha256": "ff941928c6737188886970b092a8a7beebb6e5001598607efd4fdb8c9125ee8a",
-      "size": 46307
+      "sha256": "624e99e9aacb6ac074b71f3da1332ed9e1baeb2a3db7436797844ed89db406c3",
+      "size": 46413
     }
   },
   "deleted": []

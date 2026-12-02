@@ -26,6 +26,10 @@
     dist: 1,
     soundEnabled: true,
     radioStation: 1,
+    antialias: null,
+    anisotropy: null,
+    shadowMode: null,
+    shadowThrottle: 3,
     ownedVehicles: ['saveiro_brasil', 'car_gol'],
     tuning: {},
     items: { medkit: 1, energy: 1, armor: 0, taser: 0 },
@@ -422,10 +426,11 @@
 
   const canvas = el('gameCanvas');
   let renderer;
+  const useAA = (typeof save.antialias === 'boolean') ? save.antialias : !isTvOrLowRam;
   try {
     renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: !isTvOrLowRam,
+      antialias: useAA,
       powerPreference: isTvOrLowRam ? 'default' : 'high-performance',
       precision: isTvOrLowRam ? 'mediump' : 'highp',
       stencil: false
@@ -841,10 +846,13 @@
     const isAtlas = Boolean(obj && obj.geometry && obj.geometry.attributes && obj.geometry.attributes._atlas_rect);
     const lowOrMed = (currentGfxQuality === 'low' || currentGfxQuality === 'medium');
     if (m.map) {
+      const targetAniso = (typeof save.anisotropy === 'number')
+        ? Math.min(maxAniso, Math.max(1, save.anisotropy))
+        : (isTvOrLowRam ? 1 : (isAtlas ? Math.min(4, maxAniso) : Math.min(8, maxAniso)));
       m.map.encoding = THREE.sRGBEncoding;
       m.map.generateMipmaps = true;
-      m.map.minFilter = isTvOrLowRam ? THREE.LinearMipmapNearestFilter : THREE.LinearMipmapLinearFilter;
-      m.map.anisotropy = isTvOrLowRam ? 1 : (isAtlas ? Math.min(4, maxAniso) : Math.min(8, maxAniso));
+      m.map.minFilter = targetAniso <= 1 ? THREE.LinearMipmapNearestFilter : THREE.LinearMipmapLinearFilter;
+      m.map.anisotropy = targetAniso;
       if (isAtlas) {
         m.map.wrapS = THREE.ClampToEdgeWrapping;
         m.map.wrapT = THREE.ClampToEdgeWrapping;
@@ -1757,6 +1765,18 @@
     if (startIdx === targetIdx) return [{ x: startX, z: startZ }, { x: endX, z: endZ }];
 
     const total = N * N;
+    const nodeHeightCache = new Float32Array(total).fill(NaN);
+    const getNodeHeight = (gx, gy) => {
+      const idx = gy * N + gx;
+      let h = nodeHeightCache[idx];
+      if (!Number.isNaN(h)) return h;
+      const w = toWorld(gx, gy);
+      const gh = getGroundHeight(w.x, w.z);
+      h = (gh !== null && Number.isFinite(gh)) ? gh : -999;
+      nodeHeightCache[idx] = h;
+      return h;
+    };
+
     const gScore = new Float32Array(total).fill(1e9);
     const prev = new Int32Array(total).fill(-1);
     const closed = new Uint8Array(total);
@@ -1809,6 +1829,7 @@
       closed[cur] = 1;
       const cx = cur % N;
       const cy = (cur / N) | 0;
+      const curH = getNodeHeight(cx, cy);
       for (let i = 0; i < 8; i++) {
         const nx = cx + dxs[i];
         const ny = cy + dys[i];
@@ -1819,6 +1840,11 @@
         const isAsphalt = (cell === 1 || cell === 3);
         if (!isAsphalt && nxt !== targetIdx) {
           if (cell !== 2) continue;
+        }
+        // Impede virar de dentro de túnel para rua superior (ou vice-versa) sem rampa contínua
+        const nxtH = getNodeHeight(nx, ny);
+        if (curH > -900 && nxtH > -900 && Math.abs(nxtH - curH) > 2.4 && nxt !== targetIdx) {
+          continue;
         }
         // Prioriza estritamente o miolo asfaltado das ruas (driveableGrid===2 -> custo 1.0, borda rua -> 1.8, calçada -> 28)
         const isCore = driveableGrid && driveableGrid[nxt] === 2;
@@ -1842,15 +1868,21 @@
     }
     rawNodes.reverse();
 
-    // Suavização estrita dentro do asfalto (jamais atravessa quarteirão ou calçada)
+    // Suavização estrita dentro do miolo do asfalto (jamais atravessa quarteirão/esquina ou muda de nível de túnel)
     const hasRoadLOS = (a, b) => {
-      const steps = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])) * 2;
+      const steps = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])) * 3;
       if (steps <= 1) return true;
+      let prevH = getNodeHeight(a[0], a[1]);
       for (let s = 1; s < steps; s++) {
         const x = Math.round(a[0] + ((b[0] - a[0]) * s) / steps);
         const y = Math.round(a[1] + ((b[1] - a[1]) * s) / steps);
-        const rc = roadGrid[y * N + x];
+        const idx = y * N + x;
+        const rc = roadGrid[idx];
         if (rc !== 1 && rc !== 3) return false;
+        if (driveableGrid && driveableGrid[idx] !== 2) return false;
+        const h = getNodeHeight(x, y);
+        if (prevH > -900 && h > -900 && Math.abs(h - prevH) > 2.4) return false;
+        if (h > -900) prevH = h;
       }
       return true;
     };
@@ -1858,22 +1890,18 @@
     const smoothed = [rawNodes[0]];
     let anchor = 0;
     while (anchor < rawNodes.length - 1) {
-      let far = Math.min(rawNodes.length - 1, anchor + 10);
+      let far = Math.min(rawNodes.length - 1, anchor + 4);
       while (far > anchor + 1 && !hasRoadLOS(rawNodes[anchor], rawNodes[far])) far--;
       smoothed.push(rawNodes[far]);
       anchor = far;
     }
 
     const pts = [];
-    const firstRoad = toWorld(smoothed[0][0], smoothed[0][1]);
-    if (Math.hypot(firstRoad.x - startX, firstRoad.z - startZ) > 3.0) {
-      pts.push({ x: startX, z: startZ });
-    }
     for (let i = 0; i < smoothed.length; i++) {
       pts.push(toWorld(smoothed[i][0], smoothed[i][1]));
     }
     const lastPt = pts[pts.length - 1];
-    if (!lastPt || Math.hypot(lastPt.x - endX, lastPt.z - endZ) > 2.5) {
+    if (lastPt && Math.hypot(lastPt.x - endX, lastPt.z - endZ) <= 8.0 && getRoadCellAt(endX, endZ) >= 1) {
       pts.push({ x: endX, z: endZ });
     }
     return pts;
@@ -1990,9 +2018,19 @@
         const r = stepNeeded / segRem;
         segX += dx * r;
         segZ += dz * r;
-        const gy = getWalkableGround(segX, segZ, refPos.y, 3.5) ?? refPos.y;
+        let cx = segX, cz = segZ;
+        if (colMeta && roadGrid && getRoadCellAt(cx, cz) !== 1 && getRoadCellAt(cx, cz) !== 3) {
+          const N = roadGridN;
+          const worldW = colMeta.W * colMeta.step, worldH = colMeta.H * colMeta.step;
+          const gx0 = Math.max(0, Math.min(N - 1, Math.floor(((cx - colMeta.minX) / worldW) * N)));
+          const gy0 = Math.max(0, Math.min(N - 1, Math.floor((1.0 - (-cz - colMeta.minY) / worldH) * N)));
+          const [rx, ry] = snapNodeToNearestRoad(gx0, gy0, N, 6);
+          cx = colMeta.minX + ((rx + 0.5) / N) * worldW;
+          cz = -(colMeta.minY + (1.0 - (ry + 0.5) / N) * worldH);
+        }
+        const gy = getWalkableGround(cx, cz, refPos.y, 3.5) ?? refPos.y;
         const yaw = Math.atan2(dx, dz);
-        dummy.position.set(segX, gy + 0.11, segZ);
+        dummy.position.set(cx, gy + 0.11, cz);
         dummy.rotation.set(0, yaw, 0);
         const sc = player.inCar ? 1.15 : 0.82;
         dummy.scale.set(sc, 1, sc);
@@ -4839,13 +4877,77 @@
       applyEnv(save.env);
     };
   });
+  function applyShadowSettings() {
+    const sMode = (typeof save.shadowMode === 'number') ? save.shadowMode : (gfxQualities[currentGfxQuality].shadows ? gfxQualities[currentGfxQuality].shadowSize : 0);
+    const enabled = sMode > 0;
+    const size = sMode >= 1024 ? 1024 : 512;
+    renderer.shadowMap.enabled = enabled;
+    sunLight.castShadow = enabled;
+    if (enabled && sunLight.shadow.mapSize.width !== size) {
+      sunLight.shadow.mapSize.set(size, size);
+      if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
+    }
+    renderer.shadowMap.needsUpdate = true;
+  }
+
+  function applyAnisoSettings(val) {
+    const an = Math.min(maxAniso, Math.max(1, parseInt(val, 10) || 4));
+    const mf = an <= 1 ? THREE.LinearMipmapNearestFilter : THREE.LinearMipmapLinearFilter;
+    scene.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      mats.forEach((m) => {
+        if (m && m.map) {
+          m.map.anisotropy = an;
+          m.map.minFilter = mf;
+          m.map.needsUpdate = true;
+        }
+      });
+    });
+  }
+
   document.querySelectorAll('#gfx-quality-pills .pill-btn').forEach((btn) => {
     btn.onclick = () => {
       setActivePill('#gfx-quality-pills', btn);
       save.gfxQuality = btn.dataset.quality;
       persistSave();
       applyGfxQuality(save.gfxQuality);
+      if (typeof save.shadowMode === 'number') applyShadowSettings();
       showToast(`🎨 Qualidade: ${btn.textContent}`);
+    };
+  });
+  document.querySelectorAll('#antialias-pills .pill-btn').forEach((btn) => {
+    btn.onclick = () => {
+      setActivePill('#antialias-pills', btn);
+      save.antialias = (btn.dataset.aa === 'on');
+      persistSave();
+      showToast(`✨ MSAA ${save.antialias ? 'ON' : 'OFF'} salvo! Reabra o jogo para aplicar.`);
+    };
+  });
+  document.querySelectorAll('#aniso-pills .pill-btn').forEach((btn) => {
+    btn.onclick = () => {
+      setActivePill('#aniso-pills', btn);
+      save.anisotropy = parseInt(btn.dataset.aniso, 10) || 4;
+      persistSave();
+      applyAnisoSettings(save.anisotropy);
+      showToast(`🔍 Filtro de Textura ${save.anisotropy}x aplicado!`);
+    };
+  });
+  document.querySelectorAll('#shadow-pills .pill-btn').forEach((btn) => {
+    btn.onclick = () => {
+      setActivePill('#shadow-pills', btn);
+      save.shadowMode = parseInt(btn.dataset.shadow, 10) || 0;
+      persistSave();
+      applyShadowSettings();
+      showToast(save.shadowMode > 0 ? `🌤️ Sombras ${save.shadowMode}px` : '🚫 Sombras desligadas');
+    };
+  });
+  document.querySelectorAll('#shadow-rate-pills .pill-btn').forEach((btn) => {
+    btn.onclick = () => {
+      setActivePill('#shadow-rate-pills', btn);
+      save.shadowThrottle = parseInt(btn.dataset.srate, 10) || 3;
+      persistSave();
+      showToast(save.shadowThrottle > 1 ? '⚡ Sombras otimizadas (1/3 frames)' : '🔥 Sombras em todo frame');
     };
   });
   document.querySelectorAll('#fps-pills .pill-btn').forEach((btn) => {
@@ -4966,6 +5068,23 @@
     const qBtn = document.querySelector(`#gfx-quality-pills .pill-btn[data-quality="${save.gfxQuality || 'medium'}"]`);
     if (qBtn) setActivePill('#gfx-quality-pills', qBtn);
     applyGfxQuality(save.gfxQuality || 'medium');
+
+    const aaVal = (typeof save.antialias === 'boolean') ? save.antialias : !isTvOrLowRam;
+    const aaBtn = document.querySelector(`#antialias-pills .pill-btn[data-aa="${aaVal ? 'on' : 'off'}"]`);
+    if (aaBtn) setActivePill('#antialias-pills', aaBtn);
+
+    const anVal = (typeof save.anisotropy === 'number') ? save.anisotropy : (isTvOrLowRam ? 1 : 8);
+    const anBtn = document.querySelector(`#aniso-pills .pill-btn[data-aniso="${anVal}"]`);
+    if (anBtn) setActivePill('#aniso-pills', anBtn);
+
+    const shVal = (typeof save.shadowMode === 'number') ? save.shadowMode : (isTvOrLowRam ? 0 : 1024);
+    const shBtn = document.querySelector(`#shadow-pills .pill-btn[data-shadow="${shVal}"]`);
+    if (shBtn) setActivePill('#shadow-pills', shBtn);
+    if (typeof save.shadowMode === 'number') applyShadowSettings();
+
+    const srVal = save.shadowThrottle || 3;
+    const srBtn = document.querySelector(`#shadow-rate-pills .pill-btn[data-srate="${srVal}"]`);
+    if (srBtn) setActivePill('#shadow-rate-pills', srBtn);
     applySteerMode(save.steerMode || 'buttons', false);
 
     const fpsBtn = document.querySelector(`#fps-pills .pill-btn[data-fps="${save.targetFps || 120}"]`);
@@ -7282,7 +7401,8 @@
     const rawElapsed = now - lastTime;
     if (targetFrameMs > 0 && rawElapsed < Math.max(0, targetFrameMs - 2.0)) return;
     if (renderer.shadowMap.enabled) {
-      shadowFrameSkip = (shadowFrameSkip + 1) % 3;
+      const rate = Math.max(1, save.shadowThrottle || 3);
+      shadowFrameSkip = (shadowFrameSkip + 1) % rate;
       if (shadowFrameSkip === 0) renderer.shadowMap.needsUpdate = true;
     }
     const dt = Math.min(0.05, rawElapsed / 1000);
@@ -11154,15 +11274,67 @@
   }
 
   // --- Mapa em Tela Cheia com Zoom & GPS ---
+  let roadOverlayCanvas = null;
+  function getRoadOverlayCanvas() {
+    if (roadOverlayCanvas || !roadGrid || !roadGridN) return roadOverlayCanvas;
+    const c = document.createElement('canvas');
+    c.width = roadGridN;
+    c.height = roadGridN;
+    const rctx = c.getContext('2d');
+    const img = rctx.createImageData(roadGridN, roadGridN);
+    const d = img.data;
+    for (let i = 0; i < roadGridN * roadGridN; i++) {
+      const cell = roadGrid[i];
+      const o = i * 4;
+      if (cell === 1 || cell === 3) {
+        const isCore = driveableGrid && driveableGrid[i] === 2;
+        d[o] = isCore ? 56 : 38;
+        d[o + 1] = isCore ? 189 : 99;
+        d[o + 2] = isCore ? 248 : 165;
+        d[o + 3] = isCore ? 140 : 85;
+      } else {
+        d[o + 3] = 0;
+      }
+    }
+    rctx.putImageData(img, 0, 0);
+    roadOverlayCanvas = c;
+    return roadOverlayCanvas;
+  }
+
+  function clampFullMapPan(W, H) {
+    if (fullMapZoom <= 1.0) {
+      fullMapZoom = 1.0;
+      fullMapPanX = 0;
+      fullMapPanY = 0;
+      return;
+    }
+    const maxPanX = (W * (fullMapZoom - 1)) * 0.55;
+    const maxPanY = (H * (fullMapZoom - 1)) * 0.55;
+    fullMapPanX = Math.max(-maxPanX, Math.min(maxPanX, fullMapPanX));
+    fullMapPanY = Math.max(-maxPanY, Math.min(maxPanY, fullMapPanY));
+  }
+
   function drawFullMap() {
     if (!colMeta) return;
     const fCanvas = el('fullMapCanvas');
+    const rect = fCanvas.getBoundingClientRect();
+    const dpr = Math.min(2.0, window.devicePixelRatio || 1);
+    const targetW = Math.max(720, Math.round((rect.width || 720) * dpr));
+    const targetH = Math.max(440, Math.round((rect.height || 440) * dpr));
+    if (fCanvas.width !== targetW || fCanvas.height !== targetH) {
+      fCanvas.width = targetW;
+      fCanvas.height = targetH;
+    }
     const ctx = fCanvas.getContext('2d');
     const W = fCanvas.width;
     const H = fCanvas.height;
+    clampFullMapPan(W, H);
+
     ctx.clearRect(0, 0, W, H);
     ctx.fillStyle = '#0b1c30';
     ctx.fillRect(0, 0, W, H);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
 
     ctx.save();
     ctx.translate(W / 2 + fullMapPanX, H / 2 + fullMapPanY);
@@ -11171,6 +11343,15 @@
 
     if (mapAiReady) {
       ctx.drawImage(mapAiImage, 0, 0, W, H);
+    }
+    if (fullMapZoom >= 1.35) {
+      const ro = getRoadOverlayCanvas();
+      if (ro) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(0.65, (fullMapZoom - 1.25) * 0.25);
+        ctx.drawImage(ro, 0, 0, W, H);
+        ctx.restore();
+      }
     }
 
     const worldW = colMeta.W * colMeta.step;
@@ -11267,21 +11448,19 @@
   };
   el('btnCloseFullMap').onclick = () => el('fullMapModal').classList.add('hidden');
   el('btnClearRoute').onclick = () => { clearGpsDestination(); drawFullMap(); };
-  el('btnMapZoomIn').onclick = () => { fullMapZoom = Math.min(4.0, fullMapZoom + 0.5); drawFullMap(); };
-  el('btnMapZoomOut').onclick = () => { fullMapZoom = Math.max(1.0, fullMapZoom - 0.5); if (fullMapZoom === 1) { fullMapPanX = 0; fullMapPanY = 0; } drawFullMap(); };
+  el('btnMapZoomIn').onclick = () => { fullMapZoom = Math.min(6.0, fullMapZoom + 0.6); drawFullMap(); };
+  el('btnMapZoomOut').onclick = () => { fullMapZoom = Math.max(1.0, fullMapZoom - 0.6); drawFullMap(); };
 
-  el('fullMapCanvas').addEventListener('click', (e) => {
+  function markMapPointFromClient(clientX, clientY) {
     if (!colMeta) return;
     const fCanvas = el('fullMapCanvas');
     const rect = fCanvas.getBoundingClientRect();
-    const cx = ((e.clientX - rect.left) / rect.width) * fCanvas.width;
-    const cy = ((e.clientY - rect.top) / rect.height) * fCanvas.height;
-    // Desfaz zoom/pan para achar coordenada normalizada 0..1
+    const cx = ((clientX - rect.left) / rect.width) * fCanvas.width;
+    const cy = ((clientY - rect.top) / rect.height) * fCanvas.height;
     const rawX = (cx - fCanvas.width / 2 - fullMapPanX) / fullMapZoom + fCanvas.width / 2;
     const rawY = (cy - fCanvas.height / 2 - fullMapPanY) / fullMapZoom + fCanvas.height / 2;
     const nx = Math.max(0, Math.min(1, rawX / fCanvas.width));
     const ny = Math.max(0, Math.min(1, rawY / fCanvas.height));
-
     const worldW = colMeta.W * colMeta.step;
     const worldH = colMeta.H * colMeta.step;
     const wx = colMeta.minX + nx * worldW;
@@ -11289,7 +11468,94 @@
     setGpsDestination(wx, wz, 'Destino GPS');
     drawFullMap();
     AudioFX.beep(780, 0.08, 'triangle', 0.1);
-  });
+  }
+
+  (function bindFullMapGestures() {
+    const fCanvas = el('fullMapCanvas');
+    if (!fCanvas) return;
+    let pinchStartDist = 0;
+    let pinchStartZoom = 1.0;
+    let panStartX = 0, panStartY = 0;
+    let startPanX = 0, startPanY = 0;
+    let tapStartX = 0, tapStartY = 0;
+    let moved = false;
+    let isDragging = false;
+    let touchUsed = false;
+
+    fCanvas.addEventListener('touchstart', (e) => {
+      touchUsed = true;
+      e.preventDefault();
+      if (e.touches.length === 2) {
+        isDragging = false;
+        moved = true;
+        const t1 = e.touches[0], t2 = e.touches[1];
+        pinchStartDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY) || 1;
+        pinchStartZoom = fullMapZoom;
+      } else if (e.touches.length === 1) {
+        const t = e.touches[0];
+        isDragging = true;
+        moved = false;
+        tapStartX = t.clientX;
+        tapStartY = t.clientY;
+        panStartX = t.clientX;
+        panStartY = t.clientY;
+        startPanX = fullMapPanX;
+        startPanY = fullMapPanY;
+      }
+    }, { passive: false });
+
+    fCanvas.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      const rect = fCanvas.getBoundingClientRect();
+      if (e.touches.length === 2 && pinchStartDist > 0) {
+        moved = true;
+        const t1 = e.touches[0], t2 = e.touches[1];
+        const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+        const newZoom = Math.max(1.0, Math.min(6.0, pinchStartZoom * (dist / pinchStartDist)));
+        const midX = ((t1.clientX + t2.clientX) * 0.5 - rect.left) / rect.width * fCanvas.width;
+        const midY = ((t1.clientY + t2.clientY) * 0.5 - rect.top) / rect.height * fCanvas.height;
+        const scaleRatio = newZoom / fullMapZoom;
+        fullMapPanX = midX - fCanvas.width / 2 - (midX - fCanvas.width / 2 - fullMapPanX) * scaleRatio;
+        fullMapPanY = midY - fCanvas.height / 2 - (midY - fCanvas.height / 2 - fullMapPanY) * scaleRatio;
+        fullMapZoom = newZoom;
+        drawFullMap();
+      } else if (e.touches.length === 1 && isDragging) {
+        const t = e.touches[0];
+        const dx = t.clientX - tapStartX;
+        const dy = t.clientY - tapStartY;
+        if (Math.hypot(dx, dy) > 10) moved = true;
+        if (fullMapZoom > 1.0 && moved) {
+          const sx = fCanvas.width / (rect.width || 1);
+          const sy = fCanvas.height / (rect.height || 1);
+          fullMapPanX = startPanX + (t.clientX - panStartX) * sx;
+          fullMapPanY = startPanY + (t.clientY - panStartY) * sy;
+          drawFullMap();
+        }
+      }
+    }, { passive: false });
+
+    fCanvas.addEventListener('touchend', (e) => {
+      if (e.touches.length === 0) {
+        if (isDragging && !moved) {
+          markMapPointFromClient(tapStartX, tapStartY);
+        }
+        isDragging = false;
+        pinchStartDist = 0;
+      }
+    });
+
+    fCanvas.addEventListener('click', (e) => {
+      if (touchUsed) { touchUsed = false; return; }
+      markMapPointFromClient(e.clientX, e.clientY);
+    });
+
+    fCanvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.35 : -0.35;
+      fullMapZoom = Math.max(1.0, Math.min(6.0, fullMapZoom + delta));
+      drawFullMap();
+    }, { passive: false });
+  })();
 
   initGame();
 })();
