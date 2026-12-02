@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Compatibilidade Android TV Philco (minSdk 21, assinatura v1+v2+v3, microfone e OpenGL opcionais)",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.44/BrasilRP_GTA6.apk",
-  "otaVersion": 154,
+  "otaVersion": 155,
   "minApkCodeForOta": 44,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/5cdd6ed39e11910043ee54671d81d15d1d8a85a5/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/5cdd6ed39e11910043ee54671d81d15d1d8a85a5/ota_manifest.json",
-  "otaChangelog": "Mapa completo: nomes e ícones diminuem ao dar zoom (fim dos textos gigantes), zoom ampliado até 45x em Los Santos e GPS A* multi-camada distinguindo ruas, pontes, viadutos e túneis"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/b25e9b67ad65ddd5ae411957bd72da873a80c0ac/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/b25e9b67ad65ddd5ae411957bd72da873a80c0ac/ota_manifest.json",
+  "otaChangelog": "Protagonistas 1-3: corrigida orientação matrixWorld do Sketchfab_model e pose neutra com braços abaixados idêntica ao Cool Man (regra permanente)"
 }
