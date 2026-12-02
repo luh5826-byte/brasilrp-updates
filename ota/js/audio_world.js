@@ -47,6 +47,9 @@
   let hornOsc1 = null;
   let hornOsc2 = null;
   let hornGain = null;
+  let lastListenerX = -180;
+  let lastListenerY = 1;
+  let lastListenerZ = -179;
 
   // --- Banco de Samples Reais do Apex Circuit (Lexus LC 500 V8 Muscle + Shift Pop + Tire Screech) ---
   const apexBank = {
@@ -608,7 +611,11 @@
     const p = b.player;
     const inCar = !!p.inCar;
     const px = inCar ? p.inCar.pos.x : p.pos.x;
+    const pyL = inCar ? p.inCar.pos.y : p.pos.y;
     const pz = inCar ? p.inCar.pos.z : p.pos.z;
+    lastListenerX = px;
+    lastListenerY = pyL;
+    lastListenerZ = pz;
 
     // Som de porta ao entrar/sair do carro
     if (playing && inCar !== wasInCar) {
@@ -891,5 +898,48 @@
     }
   }
 
-  window.BrasilAudio = { tick, playHornBurst, playDoorSlam, playFootstep, playWaterSplash, setPaused };
+  function playAirplaneTouchdown(ax, ay, az) {
+    if (!ctx || !masterGain || !isAudioOn()) return;
+    const dist = Math.hypot(ax - lastListenerX, ay - lastListenerY, az - lastListenerZ);
+    if (dist > 450) return;
+    const prox = Math.max(0, 1 - dist / 450);
+    const vol = Math.min(0.62, prox * prox * 0.62);
+    if (vol < 0.01) return;
+    const now = ctx.currentTime;
+
+    // 1. Cantada realista dos pneus no asfalto (sample tire_screech.wav)
+    if (apexBank.tireScreech) {
+      const sSrc = ctx.createBufferSource();
+      sSrc.buffer = apexBank.tireScreech;
+      sSrc.playbackRate.value = 1.12;
+      const sFilt = ctx.createBiquadFilter();
+      sFilt.type = 'bandpass';
+      sFilt.frequency.setValueAtTime(1350, now);
+      sFilt.Q.value = 1.2;
+      const sGain = ctx.createGain();
+      sGain.gain.setValueAtTime(0.01, now);
+      sGain.gain.linearRampToValueAtTime(vol * 0.9, now + 0.03);
+      sGain.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+      sSrc.connect(sFilt);
+      sFilt.connect(sGain);
+      sGain.connect(masterGain);
+      sSrc.start(now);
+      sSrc.stop(now + 0.65);
+    }
+
+    // 2. Impacto grave do trem de pouso tocando a pista
+    const thump = ctx.createOscillator();
+    const tGain = ctx.createGain();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(92, now);
+    thump.frequency.exponentialRampToValueAtTime(30, now + 0.18);
+    tGain.gain.setValueAtTime(vol * 0.65, now);
+    tGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    thump.connect(tGain);
+    tGain.connect(masterGain);
+    thump.start(now);
+    thump.stop(now + 0.24);
+  }
+
+  window.BrasilAudio = { tick, playHornBurst, playDoorSlam, playFootstep, playWaterSplash, playAirplaneTouchdown, setPaused };
 })();

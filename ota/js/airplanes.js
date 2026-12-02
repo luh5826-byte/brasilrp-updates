@@ -93,6 +93,42 @@
     root.add(model);
     const navLights = createNavLights(root);
 
+    // Agrupamento com pivôs reais para recolher/abaixar o trem de pouso dianteiro e principal
+    const gearSystem = {
+      frontNodes: [],
+      mainNodes: [],
+      coverNodes: [],
+      frontPivot: new THREE.Group(),
+      mainPivot: new THREE.Group()
+    };
+    gearSystem.frontPivot.position.set(0, -5.90, 0.50);
+    gearSystem.mainPivot.position.set(0, -0.80, 0.45);
+    model.add(gearSystem.frontPivot);
+    model.add(gearSystem.mainPivot);
+
+    model.traverse((o) => {
+      if (!o || !o.name) return;
+      const nm = o.name;
+      if (nm.startsWith('LandingGearFront')) {
+        gearSystem.frontNodes.push(o);
+      } else if (nm.startsWith('MainLandingGearRight')) {
+        gearSystem.mainNodes.push(o);
+      } else if (nm.startsWith('LGCover') || nm.startsWith('CoversMainLandingGear') || nm.startsWith('MLGCover')) {
+        gearSystem.coverNodes.push(o);
+      }
+    });
+
+    gearSystem.frontNodes.forEach((n) => {
+      if (n.parent) n.parent.remove(n);
+      n.position.set(0, 5.90, -0.50);
+      gearSystem.frontPivot.add(n);
+    });
+    gearSystem.mainNodes.forEach((n) => {
+      if (n.parent) n.parent.remove(n);
+      n.position.set(0, 0.80, -0.45);
+      gearSystem.mainPivot.add(n);
+    });
+
     let mixer = null;
     if (gltf.animations && gltf.animations.length > 0) {
       mixer = new THREE.AnimationMixer(model);
@@ -111,6 +147,10 @@
       group: root,
       mixer,
       navLights,
+      gearSystem,
+      gearDeploy: 1.0,
+      targetGear: 1.0,
+      smokeTrailTimer: 0,
       pos: new THREE.Vector3(RUNWAY.xStart, RUNWAY.y + WHEEL_OFFSET_Y, RUNWAY.z),
       prevPos: new THREE.Vector3(RUNWAY.xStart, RUNWAY.y + WHEEL_OFFSET_Y, RUNWAY.z),
       vel: new THREE.Vector3(0, 0, 0),
@@ -139,6 +179,8 @@
     p.state = 'APPROACH_HIGH';
     p.stateTime = 0;
     p.touchdownDone = false;
+    p.gearDeploy = 0.0;
+    p.targetGear = 0.0;
     p.pos.set(RUNWAY.horizonWest, 148.0, RUNWAY.z);
     p.prevPos.copy(p.pos);
     p.speed = V_CRUISE * 0.78;
@@ -153,6 +195,8 @@
     p.state = 'HOLDING_SHORT';
     p.stateTime = 0;
     p.touchdownDone = false;
+    p.gearDeploy = 1.0;
+    p.targetGear = 1.0;
     p.pos.set(RUNWAY.xStart, RUNWAY.y + WHEEL_OFFSET_Y, RUNWAY.z);
     p.prevPos.copy(p.pos);
     p.speed = 0;
@@ -224,6 +268,29 @@
       p.mixer.update(dt * (0.4 + p.throttle * 1.4));
     }
 
+    // Animação suave de recolher / abaixar o trem de pouso (1 = baixado, 0 = guardado)
+    if (p.gearDeploy !== p.targetGear) {
+      const rate = 0.30; // ~3.3s para ciclo completo
+      if (p.gearDeploy < p.targetGear) p.gearDeploy = Math.min(p.targetGear, p.gearDeploy + rate * dt);
+      else p.gearDeploy = Math.max(p.targetGear, p.gearDeploy - rate * dt);
+    }
+    if (p.gearSystem) {
+      const g = p.gearDeploy;
+      const tucked = 1.0 - g;
+      // Trem dianteiro recolhe para frente/cima no nariz; principal recolhe para trás/cima na barriga
+      p.gearSystem.frontPivot.rotation.x = tucked * 1.45;
+      p.gearSystem.mainPivot.rotation.x = -tucked * 1.40;
+      const vis = g > 0.04;
+      const sc = vis ? (0.15 + 0.85 * Math.min(1, g * 1.25)) : 0.001;
+      p.gearSystem.frontPivot.visible = vis;
+      p.gearSystem.mainPivot.visible = vis;
+      p.gearSystem.frontPivot.scale.set(sc, sc, sc);
+      p.gearSystem.mainPivot.scale.set(sc, sc, sc);
+      for (let ci = 0; ci < p.gearSystem.coverNodes.length; ci++) {
+        p.gearSystem.coverNodes[ci].visible = g > 0.12;
+      }
+    }
+
     switch (p.state) {
       case 'HOLDING_SHORT': {
         // Aguarda liberação da Torre de Controle na cabeceira Oeste
@@ -277,6 +344,10 @@
         // Libera a pista assim que estiver em voo seguro sobre a cabeceira Leste
         if (runwayOwner === p.id && p.pos.x > -340) {
           runwayOwner = null;
+        }
+        // Recolhe o trem de pouso logo após ganhar altura segura na decolagem
+        if (p.pos.y > RUNWAY.y + WHEEL_OFFSET_Y + 6.5) {
+          p.targetGear = 0.0;
         }
         p.throttle = 0.92;
         const wp = DEPARTURE_WAYPOINTS[p.routeIdx] || DEPARTURE_WAYPOINTS[DEPARTURE_WAYPOINTS.length - 1];
@@ -348,6 +419,9 @@
 
       case 'APPROACH_HIGH': {
         // Vem do horizonte Oeste alinhado com o eixo Z=-322 da pista, descendo em glideslope
+        if (p.pos.x > -1420.0) {
+          p.targetGear = 1.0; // Abaixa o trem de pouso na aproximação
+        }
         p.throttle = 0.52;
         const targetX = -1150.0;
         const targetY = 34.0;
@@ -382,7 +456,8 @@
       }
 
       case 'GO_AROUND': {
-        // Arremetida realista caso a pista esteja ocupada (nunca pousa em cima do outro!)
+        // Arremetida realista caso a pista esteja ocupada (recolhe trem de pouso e sobe)
+        p.targetGear = 0.0;
         p.throttle = 0.95;
         p.speed += (72.0 - p.speed) * Math.min(1, dt * 0.8);
         p.pitch += (0.14 - p.pitch) * Math.min(1, dt * 1.5);
@@ -444,10 +519,20 @@
         const groundY = getRunwaySurfaceY(p.pos.x, p.pos.z) + WHEEL_OFFSET_Y;
         if (p.pos.y <= groundY) {
           p.pos.y = groundY;
-          if (!p.touchdownDone && _spawnSmoke) {
+          if (!p.touchdownDone) {
             p.touchdownDone = true;
-            _spawnSmoke(p.pos.x, p.pos.y - WHEEL_OFFSET_Y + 0.3, p.pos.z - 2.2, 2.2);
-            _spawnSmoke(p.pos.x, p.pos.y - WHEEL_OFFSET_Y + 0.3, p.pos.z + 2.2, 2.2);
+            p.smokeTrailTimer = 1.35;
+            if (_spawnSmoke) {
+              const sy = p.pos.y - WHEEL_OFFSET_Y + 0.28;
+              for (let k = 0; k < 6; k++) {
+                const ox = (Math.random() - 0.5) * 1.6;
+                _spawnSmoke(p.pos.x - 1.5 + ox, sy, p.pos.z - 2.1, 2.4);
+                _spawnSmoke(p.pos.x - 1.5 + ox, sy, p.pos.z + 2.1, 2.4);
+              }
+            }
+            if (window.BrasilAudio && window.BrasilAudio.playAirplaneTouchdown) {
+              window.BrasilAudio.playAirplaneTouchdown(p.pos.x, p.pos.y, p.pos.z);
+            }
           }
           p.state = 'LANDING_ROLL';
           p.stateTime = 0;
@@ -457,6 +542,7 @@
 
       case 'LANDING_ROLL': {
         // Desaceleração com reverso e freios até o fim da pista
+        p.targetGear = 1.0;
         p.throttle = p.speed > 14 ? 0.62 : 0.18;
         p.pitch += (0 - p.pitch) * Math.min(1, dt * 4.0);
         p.roll = 0;
@@ -467,6 +553,15 @@
         p.pos.x += p.speed * dt;
         p.pos.z += (RUNWAY.z - p.pos.z) * Math.min(1, dt * 3.0);
         p.pos.y = getRunwaySurfaceY(p.pos.x, p.pos.z) + WHEEL_OFFSET_Y;
+
+        if (p.smokeTrailTimer > 0 && _spawnSmoke) {
+          p.smokeTrailTimer -= dt;
+          if (Math.random() < 0.65) {
+            const sy = p.pos.y - WHEEL_OFFSET_Y + 0.25;
+            _spawnSmoke(p.pos.x - 1.8, sy, p.pos.z - 2.1, 1.8);
+            _spawnSmoke(p.pos.x - 1.8, sy, p.pos.z + 2.1, 1.8);
+          }
+        }
 
         if (p.pos.x >= RUNWAY.xEnd - 15.0 || p.stateTime > 12.0) {
           if (runwayOwner === p.id) runwayOwner = null;
