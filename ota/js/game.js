@@ -443,7 +443,7 @@
     low: { dpr: isTvOrLowRam ? tvSafeDpr : 0.75, shadows: false, shadowSize: 512, far: isTvOrLowRam ? 220 : 260 },
     medium: { dpr: Math.min(window.devicePixelRatio || 1, isTvOrLowRam ? 0.75 : 1.0), shadows: !isTvOrLowRam, shadowSize: 1024, far: 380 },
     high: { dpr: Math.min(window.devicePixelRatio || 1, 1.25), shadows: true, shadowSize: 1024, far: 500 },
-    ultra: { dpr: Math.min(window.devicePixelRatio || 1, 1.50), shadows: true, shadowSize: 1024, far: 650 }
+    ultra: { dpr: Math.min(window.devicePixelRatio || 1, 1.50), shadows: true, shadowSize: 2048, far: 650 }
   };
   let currentGfxQuality = isTvOrLowRam ? 'low' : 'medium';
   let targetFps = isTvOrLowRam ? 30 : 120;
@@ -4880,7 +4880,9 @@
   function applyShadowSettings() {
     const sMode = (typeof save.shadowMode === 'number') ? save.shadowMode : (gfxQualities[currentGfxQuality].shadows ? gfxQualities[currentGfxQuality].shadowSize : 0);
     const enabled = sMode > 0;
-    const size = sMode >= 1024 ? 1024 : 512;
+    const maxTex = (renderer.capabilities && renderer.capabilities.maxTextureSize) ? renderer.capabilities.maxTextureSize : 2048;
+    const rawSize = sMode >= 4096 ? 4096 : sMode >= 2048 ? 2048 : sMode >= 1024 ? 1024 : 512;
+    const size = Math.min(maxTex, rawSize);
     renderer.shadowMap.enabled = enabled;
     sunLight.castShadow = enabled;
     if (enabled && sunLight.shadow.mapSize.width !== size) {

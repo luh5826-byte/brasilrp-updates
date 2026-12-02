@@ -1,16 +1,16 @@
 {
-  "otaVersion": 14,
+  "otaVersion": 15,
   "minApkCodeForOta": 44,
-  "changelog": "Configuracoes graficas avancadas (MSAA/Filtro/Sombras), GPS com altura de tuneis, setas 100% na rua e Mapa com zoom pinca 2 dedos + alta definicao",
-  "totalBytes": 6909094,
+  "changelog": "Sombras 2048px e 4096px no Ultra e no menu de configuracoes",
+  "totalBytes": 6909449,
   "files": {
     "index.html": {
-      "sha256": "cdcbad581a2db294b86775527004a167d551f8f1b2ca13aa6c7d0f8ed5a9497a",
-      "size": 68719
+      "sha256": "e187279077434be67f79ca56883d5773aaf561155351ca40aafb719f8e4f020e",
+      "size": 68851
     },
     "js/game.js": {
-      "sha256": "baa24f7cc8a354625fd9ee970f6cc9bc6e5339c6b06a09ed92fa2b2f7b5decc3",
-      "size": 486530
+      "sha256": "25449e1527157f340c4d49f44499e254f35c467215b75eca19e8ced67d57d5c4",
+      "size": 486753
     },
     "js/missions.js": {
       "sha256": "55a51bb8bbdcb12576f8c6a93ea7e0556792de5090f11e6ae067621411b3d22f",
