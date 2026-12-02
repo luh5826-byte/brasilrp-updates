@@ -1,12 +1,12 @@
 {
-  "otaVersion": 138,
+  "otaVersion": 139,
   "minApkCodeForOta": 44,
-  "changelog": "Spawn na rua em frente à casa do protagonista e materiais MeshLambert/anisotropy sem linhas brilhantes em Los Santos",
-  "totalBytes": 71237910,
+  "changelog": "Implementado decoder GTN1 HD + texturas KTX2 + shader GLSL3 nítido sem linhas brilhantes em Los Santos Online",
+  "totalBytes": 71255040,
   "files": {
     "index.html": {
-      "sha256": "d84366eb8a0846ee3988afb0dc88b7cf71cfefb4f6dfad84fa83515946ec8c82",
-      "size": 91054
+      "sha256": "02f9e937c7f368993f5c667a08e8045337e775475583d3135ea2647998e44123",
+      "size": 91419
     },
     "js/BasisTextureLoader.js": {
       "sha256": "912c6d7b4c1bc110f6e7c4f75f47902ce5e2b662ace029566d9538bd970bb34c",
@@ -57,8 +57,8 @@
       "size": 552055
     },
     "js/map_los_santos.js": {
-      "sha256": "c11fab1060784ceb52e207b3d487507edba83f081648d2874116add5f1233778",
-      "size": 21829
+      "sha256": "47305999a355e0050dede05c4bdf51ab90401a1262b6b03d5e3176ca327891fd",
+      "size": 38594
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",
