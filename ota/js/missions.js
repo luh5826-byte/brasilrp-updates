@@ -157,6 +157,97 @@
         { type: 'reach', x: -560.6, z: -359.6, radius: 13, requireCar: true, keepTimer: true, label: 'CP 7/8 — Aeroporto Internacional', gpsName: '🏁 CP 7/8 Aeroporto', color: 0x00e5ff },
         { type: 'reach', x: -171.8, z: -173.1, radius: 13, requireCar: true, keepTimer: true, label: 'CHEGADA FINAL 8/8 — Centro!', gpsName: '👑 Chegada Final', color: 0xffd41f }
       ]
+    },
+    {
+      id: 'm7_banco',
+      num: 7,
+      title: '07. Assalto ao Banco 24h',
+      contact: 'bola',
+      desc: 'Invasão ao Caixa Central! Derrote o segurança armado no Banco 24h, pegue o malote e fuja com 3 estrelas até a garagem.',
+      rewardCash: 8500,
+      rewardXp: 800,
+      intro: [
+        { who: 'bola', text: 'Capítulo 2 começa pesado! Chegou a hora de dar o maior golpe no Banco 24h Central.' },
+        { who: 'bola', text: 'Derruba o segurança na calçada, recolhe o malote e foge da PM até sua casa!' }
+      ],
+      outro: [
+        { who: 'bola', text: 'R$ 8.500 limpo na mão e viaturas na poeira! Agora o submundo do Porto quer te conhecer.' }
+      ],
+      steps: [
+        { type: 'reach', x: -171.8, z: -173.1, radius: 14, label: 'Vá até o Banco 24h Central', gpsName: '🏧 Banco 24h Central', color: 0xff1744, onDoneDialogue: [{ who: 'bola', text: 'O segurança bloqueou o caixa! Derruba ele rápido!' }] },
+        { type: 'defeat_enemy', x: -173.5, z: -174.5, enemyHp: 165, label: 'Derrote o Segurança do Banco', gpsName: '🥊 Segurança', color: 0xff1744, triggerWanted: 3, onDoneDialogue: [{ who: 'bola', text: 'MALOTE NA MÃO! ★★★ PM acionada! Entra no carro e corre pra sua casa!' }] },
+        { type: 'enter_car', label: 'Entre no veículo de fuga', color: 0xff1744 },
+        { type: 'reach', x: -134.7, z: -185.7, radius: 12, requireCar: true, timer: 140, clearWantedOnDone: true, label: 'Fuja até a Safehouse', gpsName: '🏠 Garagem Segura', color: 0x00e676 }
+      ]
+    },
+    {
+      id: 'm8_clube_luta',
+      num: 8,
+      title: '08. Clube da Luta no Porto',
+      contact: 'ruan',
+      desc: 'Luta clandestina nas docas de Portland! Atravesse a Ponte Callahan e vença o campeão peso-pesado no mano a mano.',
+      rewardCash: 10000,
+      rewardXp: 950,
+      intro: [
+        { who: 'ruan', text: 'Salve chefe! Montaram um ringue clandestino lá nas docas de Portland valendo R$ 10.000!' },
+        { who: 'ruan', text: 'Cola no Porto e mostra quem manda na porrada!' }
+      ],
+      outro: [
+        { who: 'ruan', text: 'NOCAUTE BRUTAL! Todo mundo no Porto tá apostando em você agora. A Nina te chamou pro próximo corre!' }
+      ],
+      steps: [
+        { type: 'enter_car', label: 'Entre em um carro para ir ao Porto', color: 0xffd41f },
+        { type: 'reach', x: 540.2, z: -256.8, radius: 16, label: 'Vá até as Docas de Portland', gpsName: '⚓ Clube da Luta', color: 0xff1744, onDoneDialogue: [{ who: 'ruan', text: 'O campeão entrou no ringue! Desce do carro e derruba ele!' }] },
+        { type: 'defeat_enemy', x: 542.0, z: -255.0, enemyHp: 195, label: 'Vença o Campeão Clandestino', gpsName: '🥊 Campeão do Porto', color: 0xff1744 }
+      ]
+    },
+    {
+      id: 'm9_extracao',
+      num: 9,
+      title: '09. Extração VIP em Shoreside',
+      contact: 'nina',
+      desc: 'Resgate urgente em Shoreside Vale! Busque Nina no Aeroporto Internacional e leve-a até a esplanada do Estádio.',
+      rewardCash: 14000,
+      rewardXp: 1200,
+      intro: [
+        { who: 'nina', text: 'Piloto, preciso de extração rápida no Aeroporto! Tem gente atrás de mim.' },
+        { who: 'nina', text: 'Vem de carro esportivo ou helicóptero e me tira de Shoreside Vale agora!' }
+      ],
+      outro: [
+        { who: 'nina', text: 'Você salvou minha pele de novo! R$ 14.000 na conta. Falta só a última cartada para dominar Liberty BR!' }
+      ],
+      steps: [
+        { type: 'enter_car', label: 'Entre em um veículo rápido ou helicóptero', color: 0xf472b6 },
+        { type: 'reach', x: -560.6, z: -359.6, radius: 15, requireCar: true, timer: 200, keepTimer: true, label: 'Resgate Nina no Aeroporto', gpsName: '✈️ Aeroporto (Nina)', color: 0xf472b6, onDoneDialogue: [{ who: 'nina', text: 'Tô dentro! Acelera pra esplanada do Estádio Memorial!' }] },
+        { type: 'reach', x: -114.5, z: -658.3, radius: 14, requireCar: true, keepTimer: true, label: 'Leve Nina ao Estádio Memorial', gpsName: '🏟️ Estádio Memorial', color: 0x00e676 }
+      ]
+    },
+    {
+      id: 'm10_imperio',
+      num: 10,
+      title: '10. Império em Liberty BR (Final Cap. 2)',
+      contact: 'bola',
+      desc: 'Grande Operação Final pelas 3 ilhas! Conclua o circuito máximo sob pressão e conquiste o Toyota GR Supra GT300 + R$ 25.000.',
+      rewardCash: 25000,
+      rewardXp: 2000,
+      setEnvOnStart: 'sunset',
+      grantSupraOnWin: true,
+      intro: [
+        { who: 'bola', text: 'CHEGAMOS NO TOPO! Se fechar essa rota pelas 3 ilhas no tempo, o Império é nosso!' },
+        { who: 'bola', text: 'Prêmio máximo: R$ 25.000 e um Toyota GR Supra GT300 liberado na sua garagem!' }
+      ],
+      outro: [
+        { who: 'bola', text: 'LENDA DE LIBERTY BR!! Você zerou os dois capítulos e agora é dono das ruas!' }
+      ],
+      steps: [
+        { type: 'enter_car', label: 'Entre no seu melhor carro', color: 0xffd41f },
+        { type: 'reach', x: 139.6, z: -498.7, radius: 14, requireCar: true, timer: 320, keepTimer: true, label: 'CP 1/6 — Ponte Callahan', gpsName: '🏁 CP 1/6 Ponte', color: 0x00e5ff },
+        { type: 'reach', x: 459.4, z: -750.0, radius: 14, requireCar: true, keepTimer: true, label: 'CP 2/6 — Periferia Portland', gpsName: '🏁 CP 2/6 Portland', color: 0x00e5ff },
+        { type: 'reach', x: -52.3, z: -750.0, radius: 14, requireCar: true, keepTimer: true, label: 'CP 3/6 — Estádio Memorial', gpsName: '🏁 CP 3/6 Estádio', color: 0x00e5ff },
+        { type: 'reach', x: -397.3, z: -593.5, radius: 14, requireCar: true, keepTimer: true, label: 'CP 4/6 — Ponte Levadiça', gpsName: '🏁 CP 4/6 Levadiça', color: 0x00e5ff },
+        { type: 'reach', x: -560.6, z: -359.6, radius: 14, requireCar: true, keepTimer: true, label: 'CP 5/6 — Aeroporto Internacional', gpsName: '🏁 CP 5/6 Aeroporto', color: 0x00e5ff },
+        { type: 'reach', x: -134.7, z: -185.7, radius: 14, requireCar: true, keepTimer: true, label: 'CHEGADA FINAL 6/6 — Minha Casa!', gpsName: '👑 Garagem Império', color: 0xffd41f }
+      ]
     }
   ];
 
@@ -492,6 +583,19 @@
         if (lex) b.paintVehicle(lex, '#ffd41f');
         extraNote = ' • 🏁 Lexus LC 500 Wald Entregue!';
       }
+      if (done.def.grantSupraOnWin) {
+        if (!Array.isArray(b.save.ownedVehicles)) b.save.ownedVehicles = ['saveiro_brasil', 'car_gol'];
+        if (!b.save.ownedVehicles.includes('toyota_gr_supra_gt300')) {
+          b.save.ownedVehicles.push('toyota_gr_supra_gt300');
+          b.persistSave();
+        }
+        const p = b.player.inCar ? b.player.inCar.pos : b.player.pos;
+        const gx = p.x + 5.5, gz = p.z + 3.0;
+        const gy = b.getSafeGroundForSpawn(gx, gz, p.y);
+        const sup = b.spawnVehicle('toyota_gr_supra_gt300', gx, gy + 0.05, gz, 0);
+        if (sup) b.paintVehicle(sup, '#00e5ff');
+        extraNote = ' • 🏆 Toyota GR Supra GT300 Liberado!';
+      }
     } else {
       b.save.sideDone += 1;
     }
@@ -503,7 +607,7 @@
     b.vibrate(110);
 
     showResultBanner(
-      done.kind === 'story' && done.def.num === STORY_MISSIONS.length ? '👑 CAPÍTULO 1 CONCLUÍDO!' : 'MISSÃO CONCLUÍDA!',
+      done.kind === 'story' && done.def.num === STORY_MISSIONS.length ? '👑 HISTÓRIA COMPLETA!' : 'MISSÃO CONCLUÍDA!',
       done.def.title,
       `+R$ ${cash.toLocaleString('pt-BR')}  •  +${xp} XP${extraNote}`,
       false
@@ -768,7 +872,7 @@
     const xpTxt = $('phMissionXpText');
     const need = xpNeededFor(b.save.level);
     if (lvTxt) lvTxt.textContent = `Nível RP ${b.save.level}`;
-    if (xpTxt) xpTxt.textContent = `${b.save.xp} / ${need} XP • Cap. 1 (${Math.min(STORY_MISSIONS.length, b.save.storyIdx)}/${STORY_MISSIONS.length})`;
+    if (xpTxt) xpTxt.textContent = `${b.save.xp} / ${need} XP • História (${Math.min(STORY_MISSIONS.length, b.save.storyIdx)}/${STORY_MISSIONS.length})`;
     if (xpFill) xpFill.style.width = Math.min(100, Math.round((b.save.xp / need) * 100)) + '%';
 
     const storyBox = $('phStoryCard');
@@ -792,12 +896,12 @@
       } else if (finishedAll) {
         storyBox.innerHTML = `
           <div class="m-card-head">
-            <span class="m-badge done">👑 CAPÍTULO 1 COMPLETO</span>
-            <span class="m-reward">6/6</span>
+            <span class="m-badge done">👑 CAP. 1 &amp; 2 COMPLETOS</span>
+            <span class="m-reward">10/10</span>
           </div>
-          <div class="m-card-title">Rei do Asfalto de Liberty BR</div>
-          <div class="m-card-desc">Você concluiu toda a história do Capítulo 1! Rejogue o Circuito Final ou faça missões secundárias abaixo.</div>
-          <button class="m-btn gold" id="phBtnReplayFinal">▶ REJOGAR FINAL (CAP. 1)</button>
+          <div class="m-card-title">Lenda de Liberty BR</div>
+          <div class="m-card-desc">Você concluiu toda a história dos Capítulos 1 e 2! Rejogue a Operação Final ou faça missões secundárias abaixo.</div>
+          <button class="m-btn gold" id="phBtnReplayFinal">▶ REJOGAR FINAL (CAP. 2)</button>
         `;
         const rb = $('phBtnReplayFinal');
         if (rb) rb.onclick = () => startStoryMission(STORY_MISSIONS.length - 1);

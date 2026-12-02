@@ -1,28 +1,28 @@
 {
-  "otaVersion": 111,
+  "otaVersion": 112,
   "minApkCodeForOta": 44,
-  "changelog": "Sistema de afinidade progressiva para programa do Job + ponto movido para a periferia (somente as de carro circulam)",
-  "totalBytes": 17811852,
+  "changelog": "Fase 2 completa: Capitulo 2 (Missoes 7 a 10), 8 Rampas de Saltos Unicos e Perseguicao Policial Real",
+  "totalBytes": 17824806,
   "files": {
     "index.html": {
-      "sha256": "0a5d22426ef14da8e7ba2b3da2c45832643f39d303b006d83bce4488206d64d2",
-      "size": 79184
+      "sha256": "dd01599ca82517b30d039c42bdc8ea51330858959e484f4e5ef2896fd53ad639",
+      "size": 79538
     },
     "js/game.js": {
       "sha256": "6d6714b7879612e47dc7d9596165fd7db4443e8cedbc3d0f425153bb71fac5df",
       "size": 500858
     },
     "js/missions.js": {
-      "sha256": "55a51bb8bbdcb12576f8c6a93ea7e0556792de5090f11e6ae067621411b3d22f",
-      "size": 36805
+      "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",
+      "size": 43569
     },
     "js/multiplayer.js": {
       "sha256": "867bcb0c917bf967ec05c1c8d3e2a765e20956bf77ae100c4d4c93caf452fae4",
       "size": 34701
     },
     "js/world_content.js": {
-      "sha256": "46889def2946aeadde46cadc5bc10724908313a4e59691810904ef2bc355be7a",
-      "size": 22351
+      "sha256": "a186a22a3d31ddb5f2fc3277651e8daf5dee60b6ccab2bee941b7a0bad5e0f19",
+      "size": 28187
     },
     "models/chars/doa_npc_fighter.glb": {
       "sha256": "8dfe7ea4f9ab704fe0abae1c5e0a25ea6e569dbedd33e72446430aac8dff55ff",

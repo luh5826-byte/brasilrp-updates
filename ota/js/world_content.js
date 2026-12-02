@@ -319,10 +319,23 @@
     { id: 'rad_06', x: -100.0, z: -175.0, targetKmh: 120, label: 'Radar Centro Staunton' }
   ];
 
+  const JUMPS_DATA = [
+    { id: 'jmp_01', x: -50.6,  z: -440.0, yaw: 0,           label: 'Rampa Reta Staunton' },
+    { id: 'jmp_02', x: -114.5, z: -680.0, yaw: Math.PI / 2, label: 'Rampa Estádio Memorial' },
+    { id: 'jmp_03', x: 110.0,  z: -498.7, yaw: Math.PI / 2, label: 'Rampa Ponte Callahan' },
+    { id: 'jmp_04', x: 435.8,  z: -520.0, yaw: 0,           label: 'Rampa Centro Portland' },
+    { id: 'jmp_05', x: 510.0,  z: -256.8, yaw: Math.PI / 2, label: 'Rampa Docas do Porto' },
+    { id: 'jmp_06', x: -350.0, z: -593.5, yaw: Math.PI / 2, label: 'Rampa Ponte Levadiça' },
+    { id: 'jmp_07', x: -560.6, z: -410.0, yaw: 0,           label: 'Rampa Pista Aeroporto' },
+    { id: 'jmp_08', x: -155.0, z: -173.0, yaw: Math.PI / 2, label: 'Rampa Avenida Central' }
+  ];
+
   let worldPropsBuilt = false;
   const packageMeshes = [];
   const radarCooldown = {};
+  const jumpCooldown = {};
   let prevHpForArmor = 100;
+  let chaserPolice = null; // { grp, lightB, lightR, pos, yaw, bustTimer }
 
   function buildWorldProps() {
     const b = B();
@@ -365,6 +378,54 @@
       grp.add(pole, cam);
       b.scene.add(grp);
     }
+
+    // 8 Rampas de Saltos Unicos
+    const rampGeo = new THREE.BoxGeometry(4.2, 0.35, 6.2);
+    const rampMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0x78350f, emissiveIntensity: 0.45, metalness: 0.5, roughness: 0.35 });
+    for (const jp of JUMPS_DATA) {
+      const gy = b.getSafeGroundForSpawn(jp.x, jp.z, 2.0);
+      const rGrp = new THREE.Group();
+      rGrp.position.set(jp.x, gy + 0.65, jp.z);
+      rGrp.rotation.y = jp.yaw;
+      const ramp = new THREE.Mesh(rampGeo, rampMat);
+      ramp.rotation.x = -0.32;
+      rGrp.add(ramp);
+      b.scene.add(rGrp);
+    }
+  }
+
+  function spawnChaserPolice(b, p) {
+    if (chaserPolice || typeof THREE === 'undefined' || !b.scene) return;
+    const grp = new THREE.Group();
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(1.95, 0.85, 4.3),
+      new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.5, roughness: 0.35 })
+    );
+    body.position.y = 0.65;
+    const roof = new THREE.Mesh(
+      new THREE.BoxGeometry(1.65, 0.55, 2.0),
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.3, roughness: 0.4 })
+    );
+    roof.position.y = 1.32;
+    const lightB = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.16, 0.25), new THREE.MeshBasicMaterial({ color: 0x3b82f6 }));
+    lightB.position.set(0.35, 1.66, 0);
+    const lightR = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.16, 0.25), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+    lightR.position.set(-0.35, 1.66, 0);
+    grp.add(body, roof, lightB, lightR);
+    const ang = Math.random() * Math.PI * 2;
+    const sx = p.x + Math.cos(ang) * 38;
+    const sz = p.z + Math.sin(ang) * 38;
+    const sy = b.getSafeGroundForSpawn(sx, sz, p.y);
+    grp.position.set(sx, sy, sz);
+    b.scene.add(grp);
+    chaserPolice = { grp, lightB, lightR, pos: grp.position, yaw: 0, bustTimer: 0 };
+    b.showToast('🚨 Viatura PM-BR em perseguição!', 2600);
+  }
+
+  function removeChaserPolice(b) {
+    if (!chaserPolice) return;
+    if (b && b.scene && chaserPolice.grp) b.scene.remove(chaserPolice.grp);
+    chaserPolice = null;
   }
 
   // =========================================================================
@@ -492,6 +553,72 @@
           }
         }
       }
+
+      // 8 Rampas de Saltos Unicos
+      if (!Array.isArray(b.save.completedJumps)) b.save.completedJumps = [];
+      for (const jp of JUMPS_DATA) {
+        const dist = Math.hypot(p.x - jp.x, p.z - jp.z);
+        if (dist < 4.5 && kmh >= 65 && (!jumpCooldown[jp.id] || now - jumpCooldown[jp.id] > 5000)) {
+          jumpCooldown[jp.id] = now;
+          car.velY = Math.max(car.velY || 0, Math.min(13.5, kmh * 0.085));
+          car.grounded = false;
+          b.vibrate(45);
+          b.AudioFX.beep(660, 0.14);
+          if (!b.save.completedJumps.includes(jp.id)) {
+            b.save.completedJumps.push(jp.id);
+            const cnt = b.save.completedJumps.length;
+            rewardPlayer(900, 90, `🦅 SALTO ÚNICO (${cnt}/${JUMPS_DATA.length}): ${jp.label} (+R$ 900 • +90 XP)!`);
+            if (cnt === JUMPS_DATA.length) {
+              rewardPlayer(8000, 800, '🏆 TODOS OS 8 SALTOS ÚNICOS COMPLETOS! +R$ 8.000!');
+            }
+          } else {
+            b.showToast(`🦅 ${jp.label} (${kmh} km/h)!`);
+          }
+        }
+      }
+    }
+
+    // Perseguicao Policial Real quando player.wanted >= 1
+    const wanted = b.player.wanted || 0;
+    if (wanted >= 1) {
+      if (!chaserPolice) spawnChaserPolice(b, p);
+      if (chaserPolice) {
+        const dx = p.x - chaserPolice.pos.x;
+        const dz = p.z - chaserPolice.pos.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 145) {
+          removeChaserPolice(b);
+        } else {
+          const flash = Math.floor(now / 160) % 2 === 0;
+          chaserPolice.lightB.visible = flash;
+          chaserPolice.lightR.visible = !flash;
+          if (dist > 5.8) {
+            const spd = Math.min(20, 11 + wanted * 1.8) * dt;
+            chaserPolice.pos.x += (dx / dist) * spd;
+            chaserPolice.pos.z += (dz / dist) * spd;
+            chaserPolice.pos.y = b.getSafeGroundForSpawn(chaserPolice.pos.x, chaserPolice.pos.z, p.y);
+            chaserPolice.yaw = Math.atan2(dx, dz);
+            chaserPolice.grp.rotation.y = chaserPolice.yaw;
+          }
+          const playerKmh = b.player.inCar ? Math.abs(b.player.inCar.speed || 0) * 3.6 : 0;
+          if (dist < 7.5 && playerKmh < 10) {
+            chaserPolice.bustTimer += dt;
+            if (chaserPolice.bustTimer >= 3.2) {
+              const fine = 300 * wanted;
+              b.spendMoney(Math.min((b.save.cash || 0) + (b.save.bank || 0), fine));
+              b.player.wanted = 0;
+              b.player.wantedTimer = 0;
+              b.AudioFX.beep(220, 0.2);
+              b.showToast(`🚓 Abordado pela PM-BR! Multa de R$ ${fine.toLocaleString('pt-BR')} aplicada.`, 3500);
+              removeChaserPolice(b);
+            }
+          } else {
+            chaserPolice.bustTimer = Math.max(0, chaserPolice.bustTimer - dt * 0.5);
+          }
+        }
+      }
+    } else if (chaserPolice) {
+      removeChaserPolice(b);
     }
 
     // Verifica Contratos Diários a cada 1s
