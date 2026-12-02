@@ -13,8 +13,8 @@
 
   const RUNWAY = {
     y: -7.56,          // Altura exata do asfalto da pista em Shoreside Vale
-    z: -322.0,         // Eixo central Leste-Oeste da pista 09/27
-    taxiZ: -362.0,     // Faixa lateral de taxiamento (40m ao sul da pista, livre de colisão de asas)
+    z: -317.5,         // Eixo central da pista principal com luzes (longe da rua do terminal em Z=-360)
+    taxiZ: -338.0,     // Faixa lateral de taxiamento interna (fora da rua dos carros)
     xStart: -820.0,    // Cabeceira Oeste (09)
     xEnd: -455.0,      // Fim útil da pista antes da cabeceira Leste (27)
     horizonEast: 1180.0,
@@ -161,7 +161,7 @@
     { x: 120, y: 185, z: 20 },
     { x: -420, y: 140, z: -40 },
     { x: -1180, y: 95, z: -180 },
-    { x: -1360, y: 68, z: -322 }
+    { x: -1360, y: 68, z: -317.5 }
   ];
 
   function resetToApproach(p) {
@@ -641,6 +641,51 @@
     p.group.rotation.z = p.roll;
   }
 
+  function createRunwayLights() {
+    if (!_scene) return;
+    const grp = new THREE.Group();
+    grp.name = 'AirportRunwayLights';
+    const bulbGeo = new THREE.SphereGeometry(0.28, 6, 6);
+    const edgeMat = new THREE.MeshBasicMaterial({ color: 0xfff3c4, fog: false });
+    const amberMat = new THREE.MeshBasicMaterial({ color: 0xffb300, fog: false });
+    const greenMat = new THREE.MeshBasicMaterial({ color: 0x00e676, fog: false });
+    const redMat = new THREE.MeshBasicMaterial({ color: 0xff1744, fog: false });
+    const centerMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, fog: false });
+
+    const yEdge = RUNWAY.y + 0.18;
+    const zTop = RUNWAY.z - 9.0;
+    const zBot = RUNWAY.z + 9.0;
+
+    // Luzes laterais ao longo de toda a pista (sempre acesas)
+    for (let x = -830; x <= -450; x += 22) {
+      const m = x > -530 ? amberMat : edgeMat;
+      const b1 = new THREE.Mesh(bulbGeo, m);
+      b1.position.set(x, yEdge, zTop);
+      const b2 = new THREE.Mesh(bulbGeo, m);
+      b2.position.set(x, yEdge, zBot);
+      grp.add(b1, b2);
+    }
+
+    // Luzes de eixo central da pista
+    for (let x = -815; x <= -465; x += 28) {
+      const bc = new THREE.Mesh(bulbGeo, centerMat);
+      bc.scale.setScalar(0.75);
+      bc.position.set(x, RUNWAY.y + 0.08, RUNWAY.z);
+      grp.add(bc);
+    }
+
+    // Cabeceira Oeste (verde - início) e Leste (vermelha - fim)
+    for (let dz = -8; dz <= 8; dz += 4) {
+      const gBulb = new THREE.Mesh(bulbGeo, greenMat);
+      gBulb.position.set(-834, yEdge, RUNWAY.z + dz);
+      const rBulb = new THREE.Mesh(bulbGeo, redMat);
+      rBulb.position.set(-446, yEdge, RUNWAY.z + dz);
+      grp.add(gBulb, rBulb);
+    }
+
+    _scene.add(grp);
+  }
+
   function init(opts) {
     if (_initialized || _loadingStarted) return;
     if (!opts || !opts.scene || !opts.loader) return;
@@ -649,6 +694,7 @@
     _loader = opts.loader;
     _getGroundHeight = opts.getGroundHeight || null;
     _spawnSmoke = opts.spawnSmoke || null;
+    createRunwayLights();
 
     const loadPlane = (url) => new Promise((resolve) => {
       _loader.load(url, (gltf) => resolve(gltf), undefined, () => resolve(null));

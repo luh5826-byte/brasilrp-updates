@@ -2403,9 +2403,29 @@
       return false;
     }
 
-    // Arco de ponte, pórtico, poste ou árvore isolada sobre piso/ponte transitável
+    // Arco de ponte, pórtico, portão fino/diagonal ou poste sobre piso transitável
     if (walkableNeighbors >= 2 && highNeighbors <= 2) return false;
     if (raw >= 29500 && highNeighbors < 2) return false;
+
+    // Portões com trave/arco acima da altura livre (>2.05m) ou cancela diagonal entre duas áreas transitáveis
+    if (seaNeighbors === 0 && raw < 29500 && (cellH - posY) > 2.05) {
+      const diagDirs = [[1, 1], [-1, -1], [1, -1], [-1, 1]];
+      let diagWalk = 0;
+      for (let i = 0; i < 4; i++) {
+        const dr = getCellRaw(ix + diagDirs[i][0], iy + diagDirs[i][1]);
+        if (dr !== -32768 && dr < 29500 && ((dr * 0.01) - posY) <= maxStep + 0.85) diagWalk++;
+      }
+      if ((walkableNeighbors + diagWalk) >= 3 && highNeighbors <= 3) return false;
+    }
+
+    // Cancela / Portão de entrada do Aeroporto Internacional (Shoreside Vale)
+    if (
+      cellCenterX >= -512 && cellCenterX <= -445 &&
+      cellCenterZ >= -412 && cellCenterZ <= -350 &&
+      raw < 29500 && (walkableNeighbors >= 1 || (cellH - posY) <= 2.8)
+    ) {
+      return false;
+    }
 
     return true;
   }

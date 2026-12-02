@@ -1,24 +1,24 @@
 {
-  "otaVersion": 125,
+  "otaVersion": 126,
   "minApkCodeForOta": 44,
-  "changelog": "Rota de retorno visivel dos avioes TAM e GOL sobrevoando o ceu da cidade de volta para o aeroporto",
-  "totalBytes": 46242022,
+  "changelog": "Avioes alinhados na pista principal do aeroporto com luzes acesas, taxiamento fora da rua e passagem liberada nos portoes",
+  "totalBytes": 46245011,
   "files": {
     "index.html": {
-      "sha256": "a3fdb41d6b21cbb33ec254f9cc0e5a679dee60ab8a4358e57f2ff637a9841608",
-      "size": 85425
+      "sha256": "dbbe9cb05d6cbff24737f692544b871d5ef4ee395b4ad9db1a6a8cc3e8935ddf",
+      "size": 85801
     },
     "js/airplanes.js": {
-      "sha256": "ea0a94327bc41867099608b7230d85ba674a4c8d1046ca049066d906bff84a77",
-      "size": 26256
+      "sha256": "7be32f8502c63cf6ac8741406e9c6f61f6b51389d849c55ac5584f5141bd59c8",
+      "size": 27999
     },
     "js/audio_world.js": {
       "sha256": "c636772ac50258cc9d51f6bda680c9536fc9f7e52c2c0f22249ec074c75033fc",
       "size": 33772
     },
     "js/game.js": {
-      "sha256": "a6036bfc02b70bbc9edda7e48cd4e5d487995c4e4ff154a0c4537da50c4f21ff",
-      "size": 521466
+      "sha256": "e7ec4aa59f4aa0cac29dacbe3b6ba6c10339ee299ae2b5786b39751e75469810",
+      "size": 522336
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",
