@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Compatibilidade Android TV Philco (minSdk 21, assinatura v1+v2+v3, microfone e OpenGL opcionais)",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.44/BrasilRP_GTA6.apk",
-  "otaVersion": 8,
+  "otaVersion": 9,
   "minApkCodeForOta": 44,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/f3004f98fc26cacdb9fd1a8c12be87e857a3c135/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/f3004f98fc26cacdb9fd1a8c12be87e857a3c135/ota_manifest.json",
-  "otaChangelog": "Fix Cannot read properties of undefined (paintMats) ao spawnar trafego"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/f1a81987d1fa85057ab182f7016c89127d8f6b95/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/f1a81987d1fa85057ab182f7016c89127d8f6b95/ota_manifest.json",
+  "otaChangelog": "Otimizacao de FPS no trafego VIP (LOD e reducao de triangulos do Lexus/Mustang)"
 }
