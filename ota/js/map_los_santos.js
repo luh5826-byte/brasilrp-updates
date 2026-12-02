@@ -72,7 +72,8 @@
     isLowRam: false,
     maxAnisotropy: 8,
     lastPx: 1e9,
-    lastPz: 1e9
+    lastPz: 1e9,
+    hdBoxUniform: null
   };
 
   // --- Decoder GTN1 (blocos HD detalhados do GTA V) ---
@@ -878,7 +879,7 @@
       ])
         .then(([rawGeoBuf, atlasTex]) => {
           if (atlasTex) {
-            atlasTex.anisotropy = Math.min(2, state.maxAnisotropy || 2);
+            atlasTex.anisotropy = 1;
             atlasTex.minFilter = THREE.LinearMipmapLinearFilter;
             atlasTex.magFilter = THREE.LinearFilter;
             atlasTex.needsUpdate = true;
@@ -944,9 +945,22 @@
                       }
                       const outM = state.convertMaterial ? state.convertMaterial(m, o) : m;
                       if (outM && tile.level === 'slod1') {
-                        outM.polygonOffset = true;
-                        outM.polygonOffsetFactor = 10;
-                        outM.polygonOffsetUnits = 10;
+                        if (!state.hdBoxUniform) {
+                          state.hdBoxUniform = { value: new THREE.Vector4(1e9, 1e9, -1e9, -1e9) };
+                        }
+                        const boxU = state.hdBoxUniform;
+                        outM.customProgramCacheKey = () => 'ls_slod1_clip_v1';
+                        outM.onBeforeCompile = (shader) => {
+                          shader.uniforms.uHdBox = boxU;
+                          shader.vertexShader = 'varying vec3 vLsWorld;\n' + shader.vertexShader.replace(
+                            '#include <worldpos_vertex>',
+                            '#include <worldpos_vertex>\nvLsWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;'
+                          );
+                          shader.fragmentShader = 'uniform vec4 uHdBox;\nvarying vec3 vLsWorld;\n' + shader.fragmentShader.replace(
+                            'void main() {',
+                            'void main() {\nif (vLsWorld.x > uHdBox.x && vLsWorld.z > uHdBox.y && vLsWorld.x < uHdBox.z && vLsWorld.z < uHdBox.w) discard;'
+                          );
+                        };
                       }
                       return outM;
                     });
@@ -1097,11 +1111,11 @@
     state.lastPx = px;
     state.lastPz = pz;
 
-    const hdVisR = state.isLowRam ? 170 : 210;
-    const hdUnloadR = state.isLowRam ? 300 : 360;
-    const slod1VisR = state.isLowRam ? 650 : 850;
-    const slod2VisR = state.isLowRam ? 1500 : 2200;
-    const slod1UnloadR = state.isLowRam ? 1200 : 1650;
+    const hdVisR = state.isLowRam ? 155 : 185;
+    const hdUnloadR = state.isLowRam ? 270 : 320;
+    const slod1VisR = state.isLowRam ? 380 : 480;
+    const slod2VisR = state.isLowRam ? 1500 : 2100;
+    const slod1UnloadR = state.isLowRam ? 750 : 950;
 
     const hdVisSq = hdVisR * hdVisR;
     const hdUnloadSq = hdUnloadR * hdUnloadR;
@@ -1133,6 +1147,22 @@
         } else {
           entry.group.visible = false;
         }
+      }
+    }
+
+    // Calcula a caixa interna contínua coberta pelos tiles HD próximos para recortar o SLOD1 (evita asfalto cinza atravessando a rua/carro)
+    if (state.hdBoxUniform) {
+      if (loadedHd.length >= 4) {
+        let minX = -1e9, minZ = -1e9, maxX = 1e9, maxZ = 1e9;
+        // Usa caixa segura ao redor do jogador coberta pelos tiles HD carregados
+        const safeR = Math.max(90, hdVisR - 45);
+        minX = px - safeR;
+        maxX = px + safeR;
+        minZ = pz - safeR;
+        maxZ = pz + safeR;
+        state.hdBoxUniform.value.set(minX, minZ, maxX, maxZ);
+      } else {
+        state.hdBoxUniform.value.set(1e9, 1e9, -1e9, -1e9);
       }
     }
 
@@ -1394,15 +1424,27 @@
   }
 
   function drawMinimapBackground(ctx, pX, pZ, scale, R, camYaw) {
-    ensureLocalGrid(pX, pZ);
-    const rotCos = Math.cos(camYaw);
-    const rotSin = Math.sin(camYaw);
+    const fullC = ensureFullMapCanvas();
+    const wSpan = LS_WORLD_BOUNDS.maxX - LS_WORLD_BOUNDS.minX;
+    const zSpan = LS_WORLD_BOUNDS.maxZ - LS_WORLD_BOUNDS.minZ;
+    const pxPerMeter = fullC.width / wSpan;
+    const drawScale = scale / pxPerMeter;
+    const pImgX = ((pX - LS_WORLD_BOUNDS.minX) / wSpan) * fullC.width;
+    const pImgY = ((pZ - LS_WORLD_BOUNDS.minZ) / zSpan) * fullC.height;
 
     ctx.save();
     ctx.translate(R, R);
     ctx.rotate(camYaw);
+    ctx.scale(drawScale, drawScale);
+    ctx.drawImage(fullC, -pImgX, -pImgY);
+    ctx.restore();
 
-    // Base da ilha + grid local em tempo real (vias planas vs paredes/prédios)
+    ensureLocalGrid(pX, pZ);
+    ctx.save();
+    ctx.translate(R, R);
+    ctx.rotate(camYaw);
+
+    // Detalhe das vias e prédios ao redor (64m x 64m) por cima do mapa regional
     const stepPx = Math.max(2, Math.ceil(GRID_STEP * scale) + 0.5);
     const refY = sampleGrid(pX, pZ, null, null);
     for (let iz = 0; iz < GRID_N; iz++) {
@@ -1415,11 +1457,7 @@
         const wx = localGrid.minX + ix * GRID_STEP;
         const dx = (wx - pX) * scale;
         const hasWall = localGrid.wallCounts[cellIdx] > 0 && hasWallAtCell(cellIdx, (refY ?? 0) + 0.6, (refY ?? 0) + 2.2);
-        if (hasWall) {
-          ctx.fillStyle = '#1b2430';
-        } else {
-          ctx.fillStyle = cnt > 1 ? '#64748b' : '#475569';
-        }
+        ctx.fillStyle = hasWall ? '#1b2430' : (cnt > 1 ? '#64748b' : '#475569');
         ctx.fillRect(dx, dy, stepPx, stepPx);
       }
     }

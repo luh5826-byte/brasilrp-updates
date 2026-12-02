@@ -1,12 +1,12 @@
 {
-  "otaVersion": 142,
+  "otaVersion": 143,
   "minApkCodeForOta": 44,
-  "changelog": "Los Santos: otimizacao FPS + zero linhas brilhantes/serrilhado + minimapa e rotas GPS reais + loading com cache",
-  "totalBytes": 71277993,
+  "changelog": "Fix chao cinza SLOD1 sobrepondo rua/Saveiro + reducao de Draw Calls (370->120 DC) + minimapa preenchido",
+  "totalBytes": 71280387,
   "files": {
     "index.html": {
-      "sha256": "f6ebefca00217b28be5a70e020dccaa67d16e009885c4d6f0c5dc3519e28a31f",
-      "size": 92512
+      "sha256": "4c796cabe233333d9662e5657d35cb00bd96fbd7c010ff69c97bd2bb01f23520",
+      "size": 92873
     },
     "js/BasisTextureLoader.js": {
       "sha256": "912c6d7b4c1bc110f6e7c4f75f47902ce5e2b662ace029566d9538bd970bb34c",
@@ -57,8 +57,8 @@
       "size": 558836
     },
     "js/map_los_santos.js": {
-      "sha256": "f4565b2ffa1914bf47323d6d0240748d30668c8ae5ebe56733551e40927e88ba",
-      "size": 53673
+      "sha256": "044c06d6dc08b3e1fe0e9d74584cb8716b6573f674f7e4a18ae2075df3775b98",
+      "size": 55706
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",
