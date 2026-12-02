@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Compatibilidade Android TV Philco (minSdk 21, assinatura v1+v2+v3, microfone e OpenGL opcionais)",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.44/BrasilRP_GTA6.apk",
-  "otaVersion": 135,
+  "otaVersion": 136,
   "minApkCodeForOta": 44,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/3acccc46b5af99fbccef7541f010bf77ff069165/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/3acccc46b5af99fbccef7541f010bf77ff069165/ota_manifest.json",
-  "otaChangelog": "Corrigido spawn no Hospital de Los Santos (Pillbox Hill), limites do mapa online, lobby 3D ao voltar e carregamento GLB SLOD1+SLOD2"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/f8dfdb42f48a368a882e47476b86b07b4ba16f33/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/f8dfdb42f48a368a882e47476b86b07b4ba16f33/ota_manifest.json",
+  "otaChangelog": "Alterado spawn de Los Santos Online para a Casa do Protagonista (Forum Drive - GTA V)"
 }
