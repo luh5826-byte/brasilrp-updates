@@ -1,12 +1,12 @@
 {
-  "otaVersion": 134,
+  "otaVersion": 135,
   "minApkCodeForOta": 44,
-  "changelog": "Adicionado seletor de cidade no Lobby (Liberty City + Los Santos Online com streaming e física 3D completa)",
-  "totalBytes": 71231062,
+  "changelog": "Corrigido spawn no Hospital de Los Santos (Pillbox Hill), limites do mapa online, lobby 3D ao voltar e carregamento GLB SLOD1+SLOD2",
+  "totalBytes": 71230919,
   "files": {
     "index.html": {
-      "sha256": "97858e9bddd375b08bf17bcaf4d9d32cb8d304537f69c59465edc2ff7f0faeba",
-      "size": 89582
+      "sha256": "7130d7349be45991b9630e9a0341b22f1a8573ce9a7de9d28d51423983f1d8e2",
+      "size": 89968
     },
     "js/BasisTextureLoader.js": {
       "sha256": "912c6d7b4c1bc110f6e7c4f75f47902ce5e2b662ace029566d9538bd970bb34c",
@@ -53,12 +53,12 @@
       "size": 53604
     },
     "js/game.js": {
-      "sha256": "a2823478a2cff36c177cc5784e28d21d5490744d7a211ede2bab90cc36ca69cb",
-      "size": 551558
+      "sha256": "65d9350f43f3724727332b757bc957c09da5d6c7db21a65159fab6ba2d0c5dcc",
+      "size": 552004
     },
     "js/map_los_santos.js": {
-      "sha256": "c53dcce76ed4c15367ee1de06efb8cd3e75a2a2b259d36c9dd8625bb75d78292",
-      "size": 16950
+      "sha256": "a8b2500c91a67c4d9e1458f1477c734b781db0fe4ce97e3d5605132567527663",
+      "size": 15975
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",

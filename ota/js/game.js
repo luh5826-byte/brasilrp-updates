@@ -813,7 +813,11 @@
 
   let oceanWarnCooldown = 0;
   function clampOceanBounds(pos, vel = null) {
-    const minX = -1120, maxX = 980, minZ = -1620, maxZ = 380;
+    const isLS = activeMapMode === 'ls';
+    const minX = isLS ? -4200 : -1120;
+    const maxX = isLS ? 4500 : 980;
+    const minZ = isLS ? -8200 : -1620;
+    const maxZ = isLS ? 4200 : 380;
     let clamped = false;
     if (pos.x < minX) { pos.x = minX; clamped = true; }
     if (pos.x > maxX) { pos.x = maxX; clamped = true; }
@@ -7136,6 +7140,13 @@
     el('btnPauseLobby').onclick = () => {
       setGamePaused(false);
       if (player.inCar) exitVehicle();
+      if (activeMapMode === 'ls') {
+        if (window.BrasilLosSantos) window.BrasilLosSantos.setActive(false);
+        activeMapMode = 'lc';
+        const sp = mapManifest ? mapManifest.spawn : { x: -180, y: 1, z: -179 };
+        repositionPlayerAndVehiclesAt(sp);
+        updateChunkStreaming(sp.x, sp.z);
+      }
       gameMode = 'lobby';
       ui.hud.classList.add('hidden');
       ui.lobby3d.classList.remove('hidden');

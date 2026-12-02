@@ -1,14 +1,14 @@
-// Streaming online e física 3D do mapa de Los Santos (GTA V v5) para BrasilRP
+// Streaming online e física 3D do mapa de Los Santos (GTA V v5 - SLOD1 + SLOD2 GLB) para BrasilRP
 (function () {
   'use strict';
 
   const BASE_URL = 'https://static.electron-services.com/gtav/map/v5/';
-  const IDB_NAME = 'brasilrp_ls_online_v1';
+  const IDB_NAME = 'brasilrp_ls_online_v2';
   const IDB_STORE = 'tiles';
 
-  // Spawn inicial em Los Santos (Pillbox Hill / Legion Square - rua central plana)
-  // Em coordenadas Three.js: x = gta.x, y = gta.z, z = -gta.y
-  const DEFAULT_SPAWN = { x: 195.0, y: 31.5, z: 935.0 };
+  // Spawn no Hospital de Los Santos (Pillbox Hill Medical Center - GTA V)
+  // Em coordenadas Three.js: x = gta.x (298.0), y = gta.z (43.5), z = -gta.y (584.5)
+  const DEFAULT_SPAWN = { x: 298.0, y: 43.5, z: 584.5 };
 
   let idbPromise = null;
   function openDB() {
@@ -59,7 +59,7 @@
     initialized: false,
     active: false,
     manifest: null,
-    levels: { hd: [], near: [], slod1: [], slod2: [] },
+    levels: { slod1: [], slod2: [] },
     loadedTiles: new Map(), // key -> { tile, level, group, meshes, loading, empty }
     activeLoads: 0,
     rootGroup: null,
@@ -82,7 +82,7 @@
     const threeMinZ = -mx[1];
     const threeMaxZ = -mn[1];
     const parts = raw.parts || {};
-    const glbRange = parts.glb || parts.near || parts.hd || [0, raw.bytes || 0];
+    const glbRange = parts.glb || [0, raw.bytes || 0];
     return {
       key: levelName + ':' + raw.id,
       id: raw.id,
@@ -116,17 +116,19 @@
     state.manifest = data;
     for (const lv of data.levels || []) {
       const name = lv.name;
-      if (!state.levels[name]) state.levels[name] = [];
-      state.levels[name] = (lv.tiles || []).map((t) => normalizeTile(t, name));
+      if (name !== 'slod1' && name !== 'slod2') continue;
+      state.levels[name] = (lv.tiles || [])
+        .filter((t) => t.parts && t.parts.glb && t.parts.glb[1] >= 128)
+        .map((t) => normalizeTile(t, name));
     }
     return data;
   }
 
   async function fetchTileGLBBuffer(tile) {
-    if (!tile.length || tile.length < 32) return null;
+    if (!tile.length || tile.length < 128) return null;
     const cacheKey = tile.file + ':' + tile.offset + ':' + tile.length;
     const cached = await idbGet(cacheKey);
-    if (cached && cached.byteLength >= 32) return cached;
+    if (cached && cached.byteLength >= 128) return cached;
 
     const endByte = tile.offset + tile.length - 1;
     const res = await fetch(BASE_URL + tile.file, {
@@ -134,11 +136,10 @@
     });
     if (!res.ok) throw new Error('HTTP ' + res.status + ' em ' + tile.file);
     let buf = await res.arrayBuffer();
-    // Caso algum proxy/CDN ignore Range e retorne o arquivo inteiro (200)
     if (res.status === 200 && buf.byteLength > tile.length) {
       buf = buf.slice(tile.offset, tile.offset + tile.length);
     }
-    if (buf.byteLength < 32) return null;
+    if (buf.byteLength < 128) return null;
     idbPut(cacheKey, buf);
     return buf;
   }
@@ -173,6 +174,7 @@
                   if (o.material) {
                     const mats = Array.isArray(o.material) ? o.material : [o.material];
                     mats.forEach((m) => {
+                      m.side = THREE.DoubleSide;
                       if (m.map && m.map.colorSpace !== undefined && THREE.SRGBColorSpace) {
                         m.map.colorSpace = THREE.SRGBColorSpace;
                       }
@@ -244,7 +246,6 @@
     state.scene.add(grp);
     state.rootGroup = grp;
 
-    // Oceano amplo para toda a costa de San Andreas (y = -0.25)
     const oceanGeo = new THREE.PlaneGeometry(18000, 18000, 1, 1);
     oceanGeo.rotateX(-Math.PI / 2);
     const oceanMat = new THREE.MeshStandardMaterial({
@@ -253,7 +254,7 @@
       metalness: 0.35
     });
     const ocean = new THREE.Mesh(oceanGeo, oceanMat);
-    ocean.position.set(0, -0.25, 0);
+    ocean.position.set(0, -0.35, 0);
     ocean.receiveShadow = true;
     ocean.visible = false;
     state.scene.add(ocean);
@@ -267,12 +268,12 @@
     const sx = DEFAULT_SPAWN.x;
     const sz = DEFAULT_SPAWN.z;
 
-    const hdRadiusSq = 280 * 280;
+    const slod1RadiusSq = 1200 * 1200;
     const slod2RadiusSq = 4500 * 4500;
 
-    const initialHd = state.levels.hd.filter((t) => distToTileSq(t, sx, sz) <= hdRadiusSq);
+    const initialSlod1 = state.levels.slod1.filter((t) => distToTileSq(t, sx, sz) <= slod1RadiusSq);
     const initialSlod2 = state.levels.slod2.filter((t) => distToTileSq(t, sx, sz) <= slod2RadiusSq);
-    const queue = [...initialHd, ...initialSlod2];
+    const queue = [...initialSlod1, ...initialSlod2];
     const total = Math.max(1, queue.length);
     let done = 0;
 
@@ -284,7 +285,7 @@
             done++;
             if (onProgress) {
               const pct = 20 + Math.round((done / total) * 75);
-              onProgress('Carregando Los Santos Online (' + done + '/' + total + ')...', pct);
+              onProgress('Carregando Hospital de Los Santos (' + done + '/' + total + ')...', pct);
             }
           })
         )
@@ -308,28 +309,25 @@
 
   function updateStreaming(px, pz, force) {
     if (!state.active || !state.manifest) return;
-    if (!force && (px - state.lastPx) ** 2 + (pz - state.lastPz) ** 2 < 25) return;
+    if (!force && (px - state.lastPx) ** 2 + (pz - state.lastPz) ** 2 < 100) return;
     state.lastPx = px;
     state.lastPz = pz;
 
-    const hdVisR = state.isLowRam ? 260 : 380;
-    const nearVisR = state.isLowRam ? 580 : 850;
-    const slod2VisR = state.isLowRam ? 2800 : 4800;
-    const unloadR = state.isLowRam ? 520 : 950;
+    const slod1VisR = state.isLowRam ? 1300 : 2000;
+    const slod2VisR = state.isLowRam ? 3200 : 5200;
+    const unloadR = state.isLowRam ? 2400 : 3400;
 
-    const hdVisSq = hdVisR * hdVisR;
-    const nearVisSq = nearVisR * nearVisR;
+    const slod1VisSq = slod1VisR * slod1VisR;
     const slod2VisSq = slod2VisR * slod2VisR;
     const unloadSq = unloadR * unloadR;
 
-    // 1. Atualiza visibilidade e descarrega tiles muito distantes (exceto slod2)
-    const hdLoadedPositions = [];
+    const loadedSlod1 = [];
     for (const entry of state.loadedTiles.values()) {
-      if (entry.level === 'hd' && entry.group && !entry.empty) {
+      if (entry.level === 'slod1' && entry.group && !entry.empty) {
         const dSq = distToTileSq(entry.tile, px, pz);
-        if (dSq <= hdVisSq) {
+        if (dSq <= slod1VisSq) {
           entry.group.visible = true;
-          hdLoadedPositions.push(entry.tile);
+          loadedSlod1.push(entry.tile);
         } else if (dSq > unloadSq) {
           disposeEntry(entry);
           state.loadedTiles.delete(entry.tile.key);
@@ -340,48 +338,31 @@
     }
 
     for (const entry of state.loadedTiles.values()) {
-      if (!entry.group || entry.empty) continue;
-      if (entry.level === 'near') {
-        const dSq = distToTileSq(entry.tile, px, pz);
-        if (dSq > unloadSq * 2.2) {
-          disposeEntry(entry);
-          state.loadedTiles.delete(entry.tile.key);
-        } else {
-          // Oculta 'near' se já estiver coberto por tiles 'hd' visíveis no centro
-          const coveredByHd = hdLoadedPositions.some(
-            (ht) =>
-              entry.tile.cx >= ht.minX &&
-              entry.tile.cx <= ht.maxX &&
-              entry.tile.cz >= ht.minZ &&
-              entry.tile.cz <= ht.maxZ
-          );
-          entry.group.visible = !coveredByHd && dSq <= nearVisSq;
-        }
-      } else if (entry.level === 'slod2') {
-        const dSq = distToTileSq(entry.tile, px, pz);
-        entry.group.visible = dSq <= slod2VisSq;
-      }
+      if (entry.level !== 'slod2' || !entry.group || entry.empty) continue;
+      const dSq = distToTileSq(entry.tile, px, pz);
+      const coveredBySlod1 = loadedSlod1.some(
+        (st) =>
+          entry.tile.cx >= st.minX &&
+          entry.tile.cx <= st.maxX &&
+          entry.tile.cz >= st.minZ &&
+          entry.tile.cz <= st.maxZ
+      );
+      entry.group.visible = !coveredBySlod1 && dSq <= slod2VisSq;
     }
 
-    // 2. Dispara novos downloads por prioridade: HD perto -> NEAR médio -> SLOD2 longe
     const maxConcurrent = state.isLowRam ? 2 : 4;
     if (state.activeLoads >= maxConcurrent) return;
 
     const candidates = [];
-    for (const t of state.levels.hd) {
+    for (const t of state.levels.slod1) {
       if (state.loadedTiles.has(t.key)) continue;
       const dSq = distToTileSq(t, px, pz);
-      if (dSq <= hdVisSq) candidates.push({ tile: t, dSq, prio: 0 });
-    }
-    for (const t of state.levels.near) {
-      if (state.loadedTiles.has(t.key)) continue;
-      const dSq = distToTileSq(t, px, pz);
-      if (dSq <= nearVisSq && dSq > hdVisSq * 0.5) candidates.push({ tile: t, dSq, prio: 1 });
+      if (dSq <= slod1VisSq) candidates.push({ tile: t, dSq, prio: 0 });
     }
     for (const t of state.levels.slod2) {
       if (state.loadedTiles.has(t.key)) continue;
       const dSq = distToTileSq(t, px, pz);
-      if (dSq <= slod2VisSq) candidates.push({ tile: t, dSq, prio: 2 });
+      if (dSq <= slod2VisSq) candidates.push({ tile: t, dSq, prio: 1 });
     }
 
     candidates.sort((a, b) => a.prio - b.prio || a.dSq - b.dSq);
@@ -399,46 +380,52 @@
   const _normalMatrix = new THREE.Matrix3();
   const _hitNormal = new THREE.Vector3();
 
-  function getMeshesAt(x, z, pad = 2.0) {
-    const hdMeshes = [];
-    const fallbackMeshes = [];
+  function getMeshesAt(x, z, pad = 6.0) {
+    const slod1Meshes = [];
+    const slod2Meshes = [];
     for (const entry of state.loadedTiles.values()) {
       if (!entry.group || entry.empty || entry.meshes.length === 0) continue;
       const t = entry.tile;
       if (x >= t.minX - pad && x <= t.maxX + pad && z >= t.minZ - pad && z <= t.maxZ + pad) {
-        if (entry.level === 'hd') {
-          for (let i = 0; i < entry.meshes.length; i++) hdMeshes.push(entry.meshes[i]);
+        if (entry.level === 'slod1') {
+          for (let i = 0; i < entry.meshes.length; i++) slod1Meshes.push(entry.meshes[i]);
         } else {
-          for (let i = 0; i < entry.meshes.length; i++) fallbackMeshes.push(entry.meshes[i]);
+          for (let i = 0; i < entry.meshes.length; i++) slod2Meshes.push(entry.meshes[i]);
         }
       }
     }
-    return hdMeshes.length > 0 ? hdMeshes : fallbackMeshes;
+    return slod1Meshes.length > 0 ? slod1Meshes : slod2Meshes;
   }
 
   function getGroundHeight(x, z) {
-    const meshes = getMeshesAt(x, z, 2.0);
+    const meshes = getMeshesAt(x, z, 6.0);
     if (meshes.length === 0) return null;
-    _orig.set(x, 650, z);
+    _orig.set(x, 850, z);
     _ray.set(_orig, _down);
     _ray.near = 0;
-    _ray.far = 900;
+    _ray.far = 1100;
     const hits = _ray.intersectObjects(meshes, false);
     if (hits && hits.length > 0) return hits[0].point.y;
     return null;
   }
 
   function getWalkableGround(x, z, curY, maxStep = 1.25) {
-    const meshes = getMeshesAt(x, z, 2.0);
-    if (meshes.length === 0) return null;
-    const startY = (Number.isFinite(curY) ? curY : 30) + maxStep + 0.35;
+    const meshes = getMeshesAt(x, z, 6.0);
+    if (meshes.length === 0) return Number.isFinite(curY) ? curY : null;
+    const startY = (Number.isFinite(curY) ? curY : DEFAULT_SPAWN.y) + maxStep + 0.5;
     _orig.set(x, startY, z);
     _ray.set(_orig, _down);
     _ray.near = 0;
-    _ray.far = 160;
+    _ray.far = 180;
     const hits = _ray.intersectObjects(meshes, false);
     if (hits && hits.length > 0) return hits[0].point.y;
-    return null;
+
+    // Se o jogador estiver embaixo da malha (ex.: durante carregamento), puxa para o piso de cima
+    const topY = getGroundHeight(x, z);
+    if (topY !== null && Number.isFinite(curY) && curY < topY - 1.5) {
+      return topY;
+    }
+    return topY;
   }
 
   const WALL_DIRS = [
@@ -453,7 +440,7 @@
   ];
 
   function resolveMapWallCollision(pos, radius, vel = null, maxStep = 1.15) {
-    const meshes = getMeshesAt(pos.x, pos.z, radius + 2.0);
+    const meshes = getMeshesAt(pos.x, pos.z, radius + 4.0);
     if (meshes.length === 0) return false;
 
     const rayY = pos.y + Math.max(0.75, maxStep * 0.72);
@@ -472,7 +459,6 @@
       const h = hits[0];
       if (h.distance >= radius) continue;
 
-      // Calcula normal da parede no espaço mundo para empurrar suavemente
       let nx = -dx;
       let nz = -dz;
       if (h.face && h.object) {
@@ -504,16 +490,6 @@
     return x < -4200 || x > 4500 || z < -8200 || z > 4200;
   }
 
-  function getLoadedGroups() {
-    const list = [];
-    for (const entry of state.loadedTiles.values()) {
-      if (entry.level === 'hd' && entry.group && entry.group.visible && !entry.empty) {
-        list.push(entry.group);
-      }
-    }
-    return list;
-  }
-
   function getLoadedCount() {
     let cnt = 0;
     for (const entry of state.loadedTiles.values()) {
@@ -531,7 +507,6 @@
     getWalkableGround,
     resolveMapWallCollision,
     isOutsideIsland,
-    getLoadedGroups,
     getLoadedCount,
     DEFAULT_SPAWN
   };
