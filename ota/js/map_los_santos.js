@@ -1794,22 +1794,266 @@
     }
   }
 
-  function computeGpsRoute(startX, startZ, endX, endZ, startY = null) {
-    const dist = Math.hypot(endX - startX, endZ - startZ);
-    const wps = [{ x: startX, z: startZ }];
-    const steps = Math.max(2, Math.min(24, Math.ceil(dist / 28)));
-    let curY = startY;
-    for (let i = 1; i < steps; i++) {
-      const t = i / steps;
-      const rx = startX + (endX - startX) * t;
-      const rz = startZ + (endZ - startZ) * t;
-      if (Math.hypot(rx - localGrid.cx, rz - localGrid.cz) < GRID_HALF - 4) {
-        const pt = findDriveablePointNear(rx, rz, curY, 16);
-        curY = pt.y;
-        wps.push({ x: pt.x, z: pt.z });
-      } else {
-        wps.push({ x: rx, z: rz });
+  // --- Roteador GPS Multi-Camada A* para Los Santos (distingue ruas, pontes/viadutos e túneis) ---
+  const NAV_STEP = 32;
+  const NAV_W = Math.ceil((LS_WORLD_BOUNDS.maxX - LS_WORLD_BOUNDS.minX) / NAV_STEP);
+  const NAV_H = Math.ceil((LS_WORLD_BOUNDS.maxZ - LS_WORLD_BOUNDS.minZ) / NAV_STEP);
+  const NAV_LAYERS = 4;
+  let navGraph = null;
+  let navGraphVer = -1;
+
+  function ensureNavGraph() {
+    let slod1Count = 0;
+    for (const entry of state.loadedTiles.values()) {
+      if (entry.level === 'slod1' && entry.group && !entry.empty) slod1Count++;
+    }
+    if (navGraph && navGraphVer === slod1Count && slod1Count > 0) return navGraph;
+
+    const totalCells = NAV_W * NAV_H;
+    const heights = new Float32Array(totalCells * NAV_LAYERS).fill(-9999);
+    const slopes = new Uint8Array(totalCells * NAV_LAYERS); // 1 = plano/via, 0 = inclinado
+    const counts = new Uint8Array(totalCells);
+
+    const addNavSample = (cx, cz, hy, isFlat) => {
+      if (cx < 0 || cx >= NAV_W || cz < 0 || cz >= NAV_H) return;
+      const cIdx = cz * NAV_W + cx;
+      const cnt = counts[cIdx];
+      const base = cIdx * NAV_LAYERS;
+      for (let i = 0; i < cnt; i++) {
+        if (Math.abs(heights[base + i] - hy) < 3.2) {
+          if (isFlat && !slopes[base + i]) {
+            heights[base + i] = hy;
+            slopes[base + i] = 1;
+          }
+          return;
+        }
       }
+      if (cnt < NAV_LAYERS) {
+        heights[base + cnt] = hy;
+        slopes[base + cnt] = isFlat ? 1 : 0;
+        counts[cIdx] = cnt + 1;
+      }
+    };
+
+    for (const entry of state.loadedTiles.values()) {
+      if (entry.level !== 'slod1' || !entry.group || entry.empty) continue;
+      for (const mesh of entry.meshes) {
+        const geo = mesh.geometry;
+        if (!geo || !geo.attributes || !geo.attributes.position) continue;
+        const m = mesh.matrixWorld.elements;
+        const m0 = m[0], m1 = m[1], m2 = m[2], m4 = m[4], m5 = m[5], m6 = m[6];
+        const m8 = m[8], m9 = m[9], m10 = m[10], m12 = m[12], m13 = m[13], m14 = m[14];
+        const posArr = geo.attributes.position.array;
+        const iArr = geo.index ? geo.index.array : null;
+        const triCount = iArr ? (iArr.length / 3) : (geo.attributes.position.count / 3);
+        for (let t = 0; t < triCount; t += 2) {
+          const i0 = (iArr ? iArr[t * 3] : t * 3) * 3;
+          const i1 = (iArr ? iArr[t * 3 + 1] : t * 3 + 1) * 3;
+          const i2 = (iArr ? iArr[t * 3 + 2] : t * 3 + 2) * 3;
+          const ax = m0 * posArr[i0] + m4 * posArr[i0 + 1] + m8 * posArr[i0 + 2] + m12;
+          const ay = m1 * posArr[i0] + m5 * posArr[i0 + 1] + m9 * posArr[i0 + 2] + m13;
+          const az = m2 * posArr[i0] + m6 * posArr[i0 + 1] + m10 * posArr[i0 + 2] + m14;
+          const bx = m0 * posArr[i1] + m4 * posArr[i1 + 1] + m8 * posArr[i1 + 2] + m12;
+          const by = m1 * posArr[i1] + m5 * posArr[i1 + 1] + m9 * posArr[i1 + 2] + m13;
+          const bz = m2 * posArr[i1] + m6 * posArr[i1 + 1] + m10 * posArr[i1 + 2] + m14;
+          const cx = m0 * posArr[i2] + m4 * posArr[i2 + 1] + m8 * posArr[i2 + 2] + m12;
+          const cy = m1 * posArr[i2] + m5 * posArr[i2 + 1] + m9 * posArr[i2 + 2] + m13;
+          const cz = m2 * posArr[i2] + m6 * posArr[i2 + 1] + m10 * posArr[i2 + 2] + m14;
+
+          const ux = bx - ax, uy = by - ay, uz = bz - az;
+          const vx = cx - ax, vy = cy - ay, vz = cz - az;
+          const ny = uz * vx - ux * vz;
+          const nx = uy * vz - uz * vy;
+          const nz = ux * vy - uy * vx;
+          const nLenSq = nx * nx + ny * ny + nz * nz;
+          if (nLenSq < 1e-6) continue;
+          const slopeSq = (ny * ny) / nLenSq;
+          if (slopeSq < 0.72) continue; // apenas superfícies trafegáveis (< 32°)
+          const avgY = (ay + by + cy) / 3;
+          if (avgY < 0.25) continue;
+          const mx = (ax + bx + cx) / 3;
+          const mz = (az + bz + cz) / 3;
+          const gx = Math.floor((mx - LS_WORLD_BOUNDS.minX) / NAV_STEP);
+          const gz = Math.floor((mz - LS_WORLD_BOUNDS.minZ) / NAV_STEP);
+          addNavSample(gx, gz, avgY, slopeSq >= 0.90);
+        }
+      }
+    }
+
+    navGraph = { heights, slopes, counts };
+    navGraphVer = slod1Count;
+    return navGraph;
+  }
+
+  function snapToNavNode(ng, wx, wz, refY) {
+    const gx0 = Math.max(0, Math.min(NAV_W - 1, Math.floor((wx - LS_WORLD_BOUNDS.minX) / NAV_STEP)));
+    const gz0 = Math.max(0, Math.min(NAV_H - 1, Math.floor((wz - LS_WORLD_BOUNDS.minZ) / NAV_STEP)));
+    let bestNode = -1;
+    let bestScore = 1e9;
+    for (let r = 0; r <= 6; r++) {
+      for (let dz = -r; dz <= r; dz++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (r > 0 && Math.abs(dx) !== r && Math.abs(dz) !== r) continue;
+          const gx = gx0 + dx, gz = gz0 + dz;
+          if (gx < 0 || gx >= NAV_W || gz < 0 || gz >= NAV_H) continue;
+          const cIdx = gz * NAV_W + gx;
+          const cnt = ng.counts[cIdx];
+          if (cnt === 0) continue;
+          const base = cIdx * NAV_LAYERS;
+          for (let l = 0; l < cnt; l++) {
+            const hy = ng.heights[base + l];
+            const yPen = Number.isFinite(refY) ? Math.abs(hy - refY) * 2.5 : 0;
+            const dPen = (dx * dx + dz * dz) * 10 + (ng.slopes[base + l] ? 0 : 12);
+            const sc = dPen + yPen;
+            if (sc < bestScore) {
+              bestScore = sc;
+              bestNode = base + l;
+            }
+          }
+        }
+      }
+      if (bestNode >= 0 && r >= 1) break;
+    }
+    return bestNode;
+  }
+
+  function computeGpsRoute(startX, startZ, endX, endZ, startY = null) {
+    const ng = ensureNavGraph();
+    if (!ng) return [{ x: startX, z: startZ }, { x: endX, z: endZ }];
+    const startNode = snapToNavNode(ng, startX, startZ, startY);
+    const endNode = snapToNavNode(ng, endX, endZ, null);
+    if (startNode < 0 || endNode < 0 || startNode === endNode) {
+      return [{ x: startX, z: startZ }, { x: endX, z: endZ }];
+    }
+
+    const totalNodes = NAV_W * NAV_H * NAV_LAYERS;
+    const gScore = new Float32Array(totalNodes).fill(1e9);
+    const prev = new Int32Array(totalNodes).fill(-1);
+    const closed = new Uint8Array(totalNodes);
+
+    const endCell = Math.floor(endNode / NAV_LAYERS);
+    const endGx = endCell % NAV_W;
+    const endGz = Math.floor(endCell / NAV_W);
+
+    gScore[startNode] = 0;
+    const startCell = Math.floor(startNode / NAV_LAYERS);
+    const startGx = startCell % NAV_W;
+    const startGz = Math.floor(startCell / NAV_W);
+    const heapN = [startNode];
+    const heapF = [Math.hypot(endGx - startGx, endGz - startGz)];
+
+    const pushH = (node, f) => {
+      heapN.push(node); heapF.push(f);
+      let i = heapN.length - 1;
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (heapF[p] <= heapF[i]) break;
+        [heapN[p], heapN[i]] = [heapN[i], heapN[p]];
+        [heapF[p], heapF[i]] = [heapF[i], heapF[p]];
+        i = p;
+      }
+    };
+    const popH = () => {
+      const top = heapN[0];
+      const ln = heapN.pop();
+      const lf = heapF.pop();
+      if (heapN.length > 0) {
+        heapN[0] = ln; heapF[0] = lf;
+        let i = 0, n = heapN.length;
+        while (true) {
+          let l = i * 2 + 1, r = l + 1, s = i;
+          if (l < n && heapF[l] < heapF[s]) s = l;
+          if (r < n && heapF[r] < heapF[s]) s = r;
+          if (s === i) break;
+          [heapN[i], heapN[s]] = [heapN[s], heapN[i]];
+          [heapF[i], heapF[s]] = [heapF[s], heapF[i]];
+          i = s;
+        }
+      }
+      return top;
+    };
+
+    const dirs = [
+      [1, 0, 1.0], [-1, 0, 1.0], [0, 1, 1.0], [0, -1, 1.0],
+      [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]
+    ];
+    let found = false;
+    let iters = 0;
+    while (heapN.length > 0 && iters < 24000) {
+      iters++;
+      const cur = popH();
+      if (cur === endNode || Math.floor(cur / NAV_LAYERS) === endCell) {
+        found = true;
+        // Se chegou na mesma célula por outra camada válida próxima, usa cur como final
+        var finalNode = cur;
+        break;
+      }
+      if (closed[cur]) continue;
+      closed[cur] = 1;
+
+      const curCell = Math.floor(cur / NAV_LAYERS);
+      const curGx = curCell % NAV_W;
+      const curGz = Math.floor(curCell / NAV_W);
+      const curY = ng.heights[cur];
+      const curG = gScore[cur];
+
+      for (let d = 0; d < 8; d++) {
+        const nx = curGx + dirs[d][0];
+        const nz = curGz + dirs[d][1];
+        if (nx < 0 || nx >= NAV_W || nz < 0 || nz >= NAV_H) continue;
+        const nCell = nz * NAV_W + nx;
+        const nCnt = ng.counts[nCell];
+        if (nCnt === 0) continue;
+        const nBase = nCell * NAV_LAYERS;
+
+        // Escolhe apenas a camada contínua (separa pontes/viadutos/túneis da rua embaixo/cima!)
+        let bestL = -1;
+        let bestDy = 1e9;
+        for (let l = 0; l < nCnt; l++) {
+          const dy = Math.abs(ng.heights[nBase + l] - curY);
+          if (dy <= 4.5 && dy < bestDy) {
+            bestDy = dy;
+            bestL = l;
+          }
+        }
+        if (bestL < 0) continue;
+
+        const nxt = nBase + bestL;
+        if (closed[nxt]) continue;
+        const slopePen = ng.slopes[nxt] ? 0 : 0.85;
+        const stepCost = dirs[d][2] + bestDy * 0.15 + slopePen;
+        const candG = curG + stepCost;
+        if (candG < gScore[nxt]) {
+          gScore[nxt] = candG;
+          prev[nxt] = cur;
+          const h = Math.hypot(endGx - nx, endGz - nz);
+          pushH(nxt, candG + h);
+        }
+      }
+    }
+
+    if (!found) {
+      return [{ x: startX, z: startZ }, { x: endX, z: endZ }];
+    }
+
+    const rawWps = [];
+    let c = finalNode;
+    while (c >= 0) {
+      const cell = Math.floor(c / NAV_LAYERS);
+      const gx = cell % NAV_W;
+      const gz = Math.floor(cell / NAV_W);
+      rawWps.push({
+        x: LS_WORLD_BOUNDS.minX + (gx + 0.5) * NAV_STEP,
+        z: LS_WORLD_BOUNDS.minZ + (gz + 0.5) * NAV_STEP
+      });
+      c = prev[c];
+    }
+    rawWps.reverse();
+
+    // Suaviza pontos intermediários mantendo curvas e transições de ponte/túnel
+    const wps = [{ x: startX, z: startZ }];
+    for (let i = 1; i < rawWps.length - 1; i += 2) {
+      wps.push(rawWps[i]);
     }
     wps.push({ x: endX, z: endZ });
     return wps;

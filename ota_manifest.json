@@ -1,12 +1,12 @@
 {
-  "otaVersion": 153,
+  "otaVersion": 154,
   "minApkCodeForOta": 44,
-  "changelog": "Protagonistas 1, 2 e 3: auto-rigging SkinnedMesh (fim da T-pose) + física articular estilo Euphoria com ragdoll ativo, Foot IK em rampas e limites anatômicos",
-  "totalBytes": 71322821,
+  "changelog": "Mapa completo: nomes e ícones diminuem ao dar zoom (fim dos textos gigantes), zoom ampliado até 45x em Los Santos e GPS A* multi-camada distinguindo ruas, pontes, viadutos e túneis",
+  "totalBytes": 71333048,
   "files": {
     "index.html": {
-      "sha256": "6484ac00f3546fd5b8f675cba3c9cf8922a9088705cf879205d4b93b287c6b7f",
-      "size": 96898
+      "sha256": "5ecabc149032ad474db2eaa1a102a71cf5ef5dd660af7437791c615bfc5d8fa7",
+      "size": 97336
     },
     "js/BasisTextureLoader.js": {
       "sha256": "912c6d7b4c1bc110f6e7c4f75f47902ce5e2b662ace029566d9538bd970bb34c",
@@ -53,12 +53,12 @@
       "size": 53604
     },
     "js/game.js": {
-      "sha256": "f6717c2ef92d769becd3dfbe15fbdea85d0fde769ea5a56c15a8f08bed3f0a9b",
-      "size": 575684
+      "sha256": "9a14463b455929564477ec6a90248aec1e213995e27fa725362066593247c8bc",
+      "size": 576074
     },
     "js/map_los_santos.js": {
-      "sha256": "7a7b6dcc7e3115127a95660599b31e64630543faece0e15145c47144f5e61443",
-      "size": 77297
+      "sha256": "32f95cd27acd04c676aeb20e2b71be6c2c5cf7ee63b4d4b53db69a8224588bee",
+      "size": 86696
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",
