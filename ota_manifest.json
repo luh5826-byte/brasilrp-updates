@@ -1,12 +1,12 @@
 {
-  "otaVersion": 133,
+  "otaVersion": 134,
   "minApkCodeForOta": 44,
-  "changelog": "Aeroporto UHD de Los Santos (LSIA) com voos comerciais LC <-> LSIA e botao de teletransporte direto no HUD",
-  "totalBytes": 71207435,
+  "changelog": "Adicionado seletor de cidade no Lobby (Liberty City + Los Santos Online com streaming e física 3D completa)",
+  "totalBytes": 71231062,
   "files": {
     "index.html": {
-      "sha256": "60a8e52b365312d95cd27d5c81c7795b8db19111d6ddf410ab735e766a9bd84f",
-      "size": 88815
+      "sha256": "97858e9bddd375b08bf17bcaf4d9d32cb8d304537f69c59465edc2ff7f0faeba",
+      "size": 89582
     },
     "js/BasisTextureLoader.js": {
       "sha256": "912c6d7b4c1bc110f6e7c4f75f47902ce5e2b662ace029566d9538bd970bb34c",
@@ -53,8 +53,12 @@
       "size": 53604
     },
     "js/game.js": {
-      "sha256": "e4a7a9ba9d05aaa6270f49ab646ddee55636b390a1d3938ea975e8a2c50b9cec",
-      "size": 546876
+      "sha256": "a2823478a2cff36c177cc5784e28d21d5490744d7a211ede2bab90cc36ca69cb",
+      "size": 551558
+    },
+    "js/map_los_santos.js": {
+      "sha256": "c53dcce76ed4c15367ee1de06efb8cd3e75a2a2b259d36c9dd8625bb75d78292",
+      "size": 16950
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",
@@ -125,8 +129,8 @@
       "size": 21799044
     },
     "style.css": {
-      "sha256": "624e99e9aacb6ac074b71f3da1332ed9e1baeb2a3db7436797844ed89db406c3",
-      "size": 46413
+      "sha256": "fb09d9fb18e0e8bed3dd6e127a33e2d1b6e6705b742667141f49a08be3598b54",
+      "size": 47641
     }
   },
   "deleted": []

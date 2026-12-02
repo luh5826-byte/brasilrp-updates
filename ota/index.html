@@ -105,6 +105,10 @@
     </div>
 
     <div class="lobby3d-bottom">
+      <div class="lobby-city-switcher" id="lobbyCitySwitcher" role="group" aria-label="Escolher Cidade">
+        <button type="button" class="lobby-city-btn active" data-city="lc">🗽 LIBERTY CITY</button>
+        <button type="button" class="lobby-city-btn" data-city="ls">🌴 LOS SANTOS <span class="city-online-tag">ONLINE</span></button>
+      </div>
       <button class="lobby-play-gta" id="btn-start-game">
         <span>JOGAR RP</span>
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#0b0d12" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/></svg>
@@ -199,6 +203,12 @@
         <div class="config-group config-group-full">
           <div class="config-title">LOG DE ATUALIZAÇÕES</div>
           <div class="changelog-list">
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #134</span></div>
+              <ul class="changelog-items">
+                <li>Adicionado seletor de cidade no Lobby (Liberty City + Los Santos Online com streaming e física 3D completa)</li>
+              </ul>
+            </div>
             <div class="changelog-entry">
               <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #133</span></div>
               <ul class="changelog-items">
@@ -1444,6 +1454,7 @@
   <script src="js/KTX2Loader.js"></script>
   <script src="js/GLTFLoader.js"></script>
   <script src="js/telemetry_crash.js"></script>
+  <script src="js/map_los_santos.js"></script>
   <script src="js/game.js"></script>
   <script src="js/audio_world.js"></script>
   <script src="js/multiplayer.js"></script>

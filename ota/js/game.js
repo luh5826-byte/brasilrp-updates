@@ -1059,6 +1059,8 @@
   }
 
   let mapManifest = null;
+  let activeMapMode = 'lc'; // 'lc' | 'ls'
+  let selectedLobbyCity = 'lc';
   const loadedChunks = new Map();
   const pendingChunkWarmups = [];
   const pendingDisposals = [];
@@ -1266,6 +1268,10 @@
   }
 
   async function updateChunkStreaming(px, pz) {
+    if (activeMapMode === 'ls' && window.BrasilLosSantos) {
+      window.BrasilLosSantos.updateStreaming(px, pz);
+      return;
+    }
     if (!mapManifest) return;
     const py = player.inCar ? player.inCar.pos.y : player.pos.y;
     const isAerialView = Boolean((player.inCar && player.inCar.isHelicopter) || py > 18);
@@ -1447,6 +1453,9 @@
   }
 
   function isOutsideIsland(x, z) {
+    if (activeMapMode === 'ls' && window.BrasilLosSantos) {
+      return window.BrasilLosSantos.isOutsideIsland(x, z);
+    }
     if (isInLsiaArea(x, z)) return false;
     return x < -924 || x > 788 || z < -1416 || z > 190;
   }
@@ -2390,6 +2399,9 @@
   }
 
   function getGroundHeight(x, z) {
+    if (activeMapMode === 'ls' && window.BrasilLosSantos) {
+      return window.BrasilLosSantos.getGroundHeight(x, z);
+    }
     if (isInLsiaArea(x, z)) return getLsiaGroundY(x, z, 25);
     if (!colMeta || !colGrid) return null;
     const by = -z;
@@ -2506,6 +2518,7 @@
   }
 
   function isSolidMapCell(x, z, posY, maxStep = 1.15) {
+    if (activeMapMode === 'ls') return false;
     if (!colMeta || !colGrid || isOutsideIsland(x, z)) return false;
     const s = colMeta.step;
     const ix = Math.floor((x - colMeta.minX) / s);
@@ -2515,6 +2528,9 @@
   }
 
   function resolveMapWallCollision(pos, radius, vel = null, maxStep = 1.15) {
+    if (activeMapMode === 'ls' && window.BrasilLosSantos) {
+      return window.BrasilLosSantos.resolveMapWallCollision(pos, radius, vel, maxStep);
+    }
     if (!colMeta || !colGrid) return false;
     const s = colMeta.step;
     const minIx = Math.floor((pos.x - radius - colMeta.minX) / s);
@@ -2656,6 +2672,9 @@
   }
 
   function getWalkableGround(x, z, curY, maxStep = 1.25) {
+    if (activeMapMode === 'ls' && window.BrasilLosSantos) {
+      return window.BrasilLosSantos.getWalkableGround(x, z, curY, maxStep);
+    }
     if (isInLsiaArea(x, z)) return getLsiaGroundY(x, z, curY);
     if (!colMeta || !colGrid) return null;
     const fx = (x - colMeta.minX) / colMeta.step - 0.5;
@@ -2741,6 +2760,10 @@
   // Extrai apenas os triângulos horizontais/inclinados da malha 3D real dentro de 14m×14m ao redor do carro (custo ~0.015ms/roda)
   const localMeshPatch = { cx: 1e9, cz: 1e9, chunkCount: -1, data: new Float32Array(0), count: 0 };
   function ensureLocalMeshPatch(wx, wz) {
+    if (activeMapMode === 'ls') {
+      localMeshPatch.count = 0;
+      return;
+    }
     const dx = wx - localMeshPatch.cx;
     const dz = wz - localMeshPatch.cz;
     if (dx * dx + dz * dz < 14.0 && localMeshPatch.chunkCount === loadedChunks.size && localMeshPatch.count > 0) return;
@@ -7120,17 +7143,123 @@
     };
   }
 
-  el('btn-start-game').onclick = () => {
-    AudioFX.resume();
-    if (window.BrasilAudio && window.BrasilAudio.setPaused) window.BrasilAudio.setPaused(false);
-    isPaused = false;
-    if (el('pauseModal')) el('pauseModal').classList.add('hidden');
-    gameMode = 'playing';
-    ui.lobby3d.classList.add('hidden');
-    if (lobbyGarageDrawer) lobbyGarageDrawer.classList.add('hidden');
-    ui.modalOverlay.classList.add('hidden');
-    ui.hud.classList.remove('hidden');
-    showToast('🇧🇷 Bem-vindo! Saveiro Cross Brasil e Mustang GTD na rua!', 3200);
+  const lobbyCityButtons = Array.from(document.querySelectorAll('#lobbyCitySwitcher .lobby-city-btn'));
+  lobbyCityButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const city = btn.dataset.city === 'ls' ? 'ls' : 'lc';
+      selectedLobbyCity = city;
+      lobbyCityButtons.forEach((b) => b.classList.toggle('active', b === btn));
+    });
+  });
+
+  function repositionPlayerAndVehiclesAt(sp) {
+    const gy = getGroundHeight(sp.x, sp.z) ?? sp.y;
+    player.pos.set(sp.x, gy + 0.25, sp.z);
+    player.velY = 0;
+    player.grounded = false;
+    if (player.mesh) player.mesh.position.copy(player.pos);
+    vehicles.forEach((v, idx) => {
+      if (!v) return;
+      const vx = sp.x + 3.2 + (idx % 3) * 4.2;
+      const vz = sp.z + 6.0 + Math.floor(idx / 3) * 6.0;
+      const vgy = getGroundHeight(vx, vz) ?? gy;
+      v.pos.set(vx, vgy + 0.15, vz);
+      v.vel.set(0, 0, 0);
+      v.velY = 0;
+      v.speed = 0;
+      v.lastSafePos = v.pos.clone();
+      if (v.mesh) v.mesh.position.copy(v.pos);
+    });
+  }
+
+  async function activateLosSantosMode() {
+    if (!window.BrasilLosSantos) {
+      showToast('Módulo Los Santos Online indisponível.', 3000);
+      return false;
+    }
+    const loadScreen = el('loading-screen');
+    if (loadScreen) loadScreen.classList.remove('hidden');
+    if (ui.loadStatus) ui.loadStatus.textContent = 'Conectando a Los Santos Online...';
+    if (ui.loadFill) ui.loadFill.style.width = '12%';
+
+    try {
+      window.BrasilLosSantos.init({
+        scene,
+        gltfLoader,
+        isLowRam: isTvOrLowRam
+      });
+      // Oculta chunks e LSIA de Liberty City sem destruir o cache local
+      for (const entry of loadedChunks.values()) {
+        if (entry.group) entry.group.visible = false;
+      }
+      if (typeof lsiaGroup !== 'undefined' && lsiaGroup) lsiaGroup.visible = false;
+
+      window.BrasilLosSantos.setActive(true);
+      activeMapMode = 'ls';
+
+      const sp = await window.BrasilLosSantos.preloadAroundSpawn((msg, pct) => {
+        if (ui.loadStatus) ui.loadStatus.textContent = msg;
+        if (ui.loadFill) ui.loadFill.style.width = pct + '%';
+      });
+      repositionPlayerAndVehiclesAt(sp);
+      return true;
+    } catch (err) {
+      console.error('Erro ao carregar Los Santos Online:', err);
+      window.BrasilLosSantos.setActive(false);
+      activeMapMode = 'lc';
+      for (const entry of loadedChunks.values()) {
+        if (entry.group) entry.group.visible = true;
+      }
+      showToast('Falha ao conectar em Los Santos Online. Verifique a internet.', 4000);
+      return false;
+    } finally {
+      if (loadScreen) loadScreen.classList.add('hidden');
+    }
+  }
+
+  function activateLibertyCityMode() {
+    if (window.BrasilLosSantos) window.BrasilLosSantos.setActive(false);
+    activeMapMode = 'lc';
+    const sp = mapManifest ? mapManifest.spawn : { x: -180, y: 1, z: -179 };
+    repositionPlayerAndVehiclesAt(sp);
+    updateChunkStreaming(sp.x, sp.z);
+  }
+
+  let startingGameLock = false;
+  el('btn-start-game').onclick = async () => {
+    if (startingGameLock) return;
+    startingGameLock = true;
+    try {
+      AudioFX.resume();
+      if (window.BrasilAudio && window.BrasilAudio.setPaused) window.BrasilAudio.setPaused(false);
+      isPaused = false;
+      if (el('pauseModal')) el('pauseModal').classList.add('hidden');
+
+      if (selectedLobbyCity === 'ls' && activeMapMode !== 'ls') {
+        const ok = await activateLosSantosMode();
+        if (!ok) {
+          selectedLobbyCity = 'lc';
+          lobbyCityButtons.forEach((b) => b.classList.toggle('active', b.dataset.city === 'lc'));
+          return;
+        }
+      } else if (selectedLobbyCity === 'lc' && activeMapMode !== 'lc') {
+        activateLibertyCityMode();
+      }
+
+      gameMode = 'playing';
+      ui.lobby3d.classList.add('hidden');
+      if (lobbyGarageDrawer) lobbyGarageDrawer.classList.add('hidden');
+      ui.modalOverlay.classList.add('hidden');
+      ui.hud.classList.remove('hidden');
+      showToast(
+        activeMapMode === 'ls'
+          ? '🌴 Bem-vindo a Los Santos Online! Mapa carregando sob demanda.'
+          : '🇧🇷 Bem-vindo! Saveiro Cross Brasil e Mustang GTD na rua!',
+        3200
+      );
+    } finally {
+      startingGameLock = false;
+    }
   };
 
   window.togglePauseMenu = () => {
@@ -8856,7 +8985,9 @@
     player.waterTimer = 0;
     ui.hpFill.style.width = '100%';
     ui.stamFill.style.width = '100%';
-    const sp = mapManifest ? mapManifest.spawn : { x: -180, y: 1, z: -179 };
+    const sp = (activeMapMode === 'ls' && window.BrasilLosSantos)
+      ? window.BrasilLosSantos.DEFAULT_SPAWN
+      : (mapManifest ? mapManifest.spawn : { x: -180, y: 1, z: -179 });
     const gy = getGroundHeight(sp.x, sp.z) ?? sp.y;
     player.pos.set(sp.x, gy + 0.25, sp.z);
     if (vehicles[0]) {

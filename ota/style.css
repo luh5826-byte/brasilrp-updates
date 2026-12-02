@@ -294,9 +294,66 @@ html, body {
 
 .lobby3d-bottom {
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
   align-items: flex-end;
+  gap: 12px;
   width: 100%;
+}
+
+.lobby-city-switcher {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 12px;
+  background: rgba(11, 13, 18, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42);
+}
+
+.lobby-city-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: #cfd8e3;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.lobby-city-btn.active {
+  background: linear-gradient(180deg, #ffd41f 0%, #f5ba00 100%);
+  color: #0b0d12;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.lobby-city-btn:active {
+  transform: scale(0.96);
+}
+
+.city-online-tag {
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: #10b981;
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+}
+
+.lobby-city-btn.active .city-online-tag {
+  background: #0b0d12;
+  color: #ffd41f;
 }
 
 .lobby-play-gta {
