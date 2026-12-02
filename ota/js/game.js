@@ -4294,6 +4294,34 @@
     showToast(player.firstPersonCar ? '📷 Câmera: Interior 360° (arraste para olhar)' : '📷 Câmera: Externa');
   };
 
+  if (el('btnCarSeat')) {
+    el('btnCarSeat').onclick = () => {
+      const car = player.inCar;
+      if (!car || carAccessAnim.active) return;
+      const seats = getVehicleSeats(car);
+      const occ = getOccupiedSeatIds(car);
+      const curId = player.seat ? player.seat.id : 'driver';
+      const avail = seats.filter((s) => s.id === curId || !occ.has(s.id));
+      if (avail.length <= 1) {
+        showToast('💺 Não há outro assento livre neste veículo!');
+        return;
+      }
+      const curIdx = avail.findIndex((s) => s.id === curId);
+      const nextSeat = avail[(curIdx + 1) % avail.length];
+      player.seat = nextSeat;
+      if (nextSeat.id !== 'driver') {
+        car.burnoutActive = false;
+      }
+      AudioFX.beep(640, 0.06);
+      const lbl = nextSeat.id === 'driver'
+        ? '🚗 Assento: Motorista'
+        : nextSeat.id === 'front_pass'
+          ? '💺 Assento: Passageiro (Carona)'
+          : '💺 Assento: Banco de Trás';
+      showToast(lbl);
+    };
+  }
+
   let nearestCar = null;
   let nearestProp = null;
 
@@ -4410,6 +4438,12 @@
     const occ = getOccupiedSeatIds(car);
     const free = seats.filter((s) => !occ.has(s.id));
     if (!free.length) return null;
+
+    // Se não houver ninguém dentro do carro, entra por padrão como motorista
+    if (occ.size === 0) {
+      const drv = free.find((s) => s.id === 'driver');
+      if (drv) return drv;
+    }
 
     const dx = player.pos.x - car.pos.x;
     const dz = player.pos.z - car.pos.z;
