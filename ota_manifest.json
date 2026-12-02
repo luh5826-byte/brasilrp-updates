@@ -1,16 +1,16 @@
 {
-  "otaVersion": 100,
+  "otaVersion": 101,
   "minApkCodeForOta": 44,
-  "changelog": "Menu graficos avancados compacto (4 botoes ciclicos por toque)",
-  "totalBytes": 6917197,
+  "changelog": "Direcao mais natural e fluida (suavizacao de estercamento, pivo equilibrado sem travar traseira e aderencia lateral realista)",
+  "totalBytes": 6917474,
   "files": {
     "index.html": {
-      "sha256": "c81a44f72c85ed7e48ee1bf7b506450b78d60bafeae53dd1fe460e5c44774258",
-      "size": 73792
+      "sha256": "17b69f86bdee184e6a646b9b6c9544dbe2f9db6fc4eec6f84491ccb50d628eb8",
+      "size": 74172
     },
     "js/game.js": {
-      "sha256": "1849b6be09cfaef1d5a53af9aaff86000e9240cdcb5dc364fa679567348bf4d7",
-      "size": 489560
+      "sha256": "2482733036d62b1507b16e3ec84f9e59844b51e858fbf8f74e3aed15af8764da",
+      "size": 489457
     },
     "js/missions.js": {
       "sha256": "55a51bb8bbdcb12576f8c6a93ea7e0556792de5090f11e6ae067621411b3d22f",

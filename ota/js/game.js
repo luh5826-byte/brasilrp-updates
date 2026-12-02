@@ -8400,7 +8400,7 @@
       : (save.steerMode === 'gyro'
           ? Math.max(-1, Math.min(1, input.gyroSteer + (left ? 1 : 0) - (right ? 1 : 0)))
           : ((left ? 1 : 0) - (right ? 1 : 0)));
-    car.steerAngle += (targetSteer - car.steerAngle) * Math.min(1, dt * 11.0);
+    car.steerAngle += (targetSteer - car.steerAngle) * Math.min(1, dt * 6.8);
 
     const forwardDir = new THREE.Vector3(Math.sin(car.yaw) * fSign, 0, Math.cos(car.yaw) * fSign);
     const rightDir = new THREE.Vector3(forwardDir.z, 0, -forwardDir.x);
@@ -8528,10 +8528,10 @@
       car.vel.multiplyScalar(Math.max(0, 1.0 - drag * dt));
     }
 
-    const steerSensitivity = Math.abs(forwardSpeed) < 0.25 ? 0 : Math.min(1.0, Math.abs(forwardSpeed) / (car.apexPhysics ? 4.5 : 2.2));
-    const driftMultiplier = drift ? 1.48 : 1.0;
-    const speedDamp = car.apexPhysics ? 0.0045 : 0.0055;
-    const turnRate = (car.turnRate || 2.15) * (1.0 / (1.0 + speedKmh * speedDamp)) * driftMultiplier;
+    const steerSensitivity = Math.abs(forwardSpeed) < 0.25 ? 0 : Math.min(1.0, Math.abs(forwardSpeed) / (car.apexPhysics ? 4.5 : 2.8));
+    const driftMultiplier = drift ? 1.42 : 1.0;
+    const speedDamp = car.apexPhysics ? 0.0052 : 0.0072;
+    const turnRate = (car.turnRate || 1.95) * 0.88 * (1.0 / (1.0 + speedKmh * speedDamp)) * driftMultiplier;
     const dirSign = forwardSpeed >= -0.25 ? 1.0 : -1.0;
 
     const prevFwdX = forwardDir.x;
@@ -8542,18 +8542,17 @@
     forwardDir.set(Math.sin(car.yaw) * fSign, 0, Math.cos(car.yaw) * fSign);
     rightDir.set(forwardDir.z, 0, -forwardDir.x);
 
-    // Pivô natural no eixo traseiro (Ackermann): ao esterçar, a frente entra primeiro na curva
-    // em vez de girar no centro geométrico jogando a traseira para fora como esterçamento nas 4 rodas.
+    // Pivô equilibrado (traseira acompanha a curva suavemente sem travar como freio de mão)
     const halfWB = (car.parts && car.parts.wheelBase) ? car.parts.wheelBase * 0.5 : 1.35;
     if (car.grounded && Math.abs(dYaw) > 1e-6) {
-      const rearPivotWeight = drift ? 0.42 : 0.94;
+      const rearPivotWeight = drift ? 0.12 : 0.25;
       car.pos.x += (forwardDir.x - prevFwdX) * halfWB * rearPivotWeight;
       car.pos.z += (forwardDir.z - prevFwdZ) * halfWB * rearPivotWeight;
     }
 
     const newForwardSpeed = car.vel.dot(forwardDir);
     const newLateralSpeed = car.vel.dot(rightDir);
-    const lateralGrip = car.apexPhysics ? (drift ? 2.4 : 8.8) : (drift ? 3.2 : 16.5);
+    const lateralGrip = car.apexPhysics ? (drift ? 2.4 : 8.5) : (drift ? 3.0 : 11.0);
     const dampedLateral = newLateralSpeed * Math.max(0, 1.0 - lateralGrip * dt);
 
     car.vel.copy(forwardDir).multiplyScalar(newForwardSpeed).addScaledVector(rightDir, dampedLateral);
