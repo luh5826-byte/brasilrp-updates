@@ -705,6 +705,9 @@
       camera.far = Math.max(cfg.far, 1450);
       camera.updateProjectionMatrix();
       renderer.shadowMap.needsUpdate = true;
+      if (window.BrasilLosSantos && window.BrasilLosSantos.setQuality) {
+        window.BrasilLosSantos.setQuality(currentGfxQuality);
+      }
     } catch (e) {
       console.warn('applyGfxQuality fallback:', e);
     }
@@ -7257,6 +7260,7 @@
       if (typeof lsiaGroup !== 'undefined' && lsiaGroup) lsiaGroup.visible = false;
 
       window.BrasilLosSantos.setActive(true);
+      if (window.BrasilLosSantos.setQuality) window.BrasilLosSantos.setQuality(currentGfxQuality);
       activeMapMode = 'ls';
 
       const sp = await window.BrasilLosSantos.preloadAroundSpawn((msg, pct) => {
@@ -8633,6 +8637,11 @@
       ui.fpsText.textContent = `${Math.round(fpsCount / fpsTimer)} FPS • ${dc} DC`;
       fpsCount = 0;
       fpsTimer = 0;
+    }
+
+    if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.setPlayerAnchor) {
+      const anchorP = player.inCar ? player.inCar.pos : player.pos;
+      window.BrasilLosSantos.setPlayerAnchor(anchorP.x, anchorP.z);
     }
 
     stepChunkWarmups();
@@ -12115,40 +12124,47 @@
       if (activeMapMode === 'ls' && window.BrasilLosSantos) {
         const stepDist = tc.speed * dt;
         const fx = Math.sin(tc.yaw), fz = Math.cos(tc.yaw);
-        const nx = tc.pos.x + fx * stepDist;
-        const nz = tc.pos.z + fz * stepDist;
-        const aheadH = window.BrasilLosSantos.isClearDriveable(tc.pos.x + fx * 5.0, tc.pos.z + fz * 5.0, tc.pos.y);
-        if (aheadH !== null && Math.abs(aheadH - tc.pos.y) <= 2.2) {
-          tc.pos.x = nx;
-          tc.pos.z = nz;
-          tc.segStartX = tc.pos.x;
-          tc.segStartZ = tc.pos.z;
-          tc.segEndX = tc.pos.x + fx * 10;
-          tc.segEndZ = tc.pos.z + fz * 10;
-        } else {
-          // Procura desvio livre (curva de rua, rampa de viaduto ou retorno)
-          const candOffsets = [Math.PI * 0.25, -Math.PI * 0.25, Math.PI * 0.5, -Math.PI * 0.5, Math.PI];
-          let turned = false;
-          for (const off of candOffsets) {
-            const tryYaw = tc.yaw + off;
-            const tx = Math.sin(tryYaw), tz = Math.cos(tryYaw);
-            const th = window.BrasilLosSantos.isClearDriveable(tc.pos.x + tx * 6.0, tc.pos.z + tz * 6.0, tc.pos.y);
-            if (th !== null && Math.abs(th - tc.pos.y) <= 2.2) {
-              tc.yaw = tryYaw;
-              tc.segStartX = tc.pos.x;
-              tc.segStartZ = tc.pos.z;
-              tc.segEndX = tc.pos.x + tx * 10;
-              tc.segEndZ = tc.pos.z + tz * 10;
-              turned = true;
-              break;
+        tc._lsCheckTimer = (tc._lsCheckTimer || 0) - dt;
+        if (tc._lsCheckTimer <= 0) {
+          tc._lsCheckTimer = 0.16;
+          const aheadH = window.BrasilLosSantos.isClearDriveable(tc.pos.x + fx * 5.0, tc.pos.z + fz * 5.0, tc.pos.y);
+          if (aheadH !== null && Math.abs(aheadH - tc.pos.y) <= 2.2) {
+            tc._lsBlocked = false;
+            tc.segStartX = tc.pos.x;
+            tc.segStartZ = tc.pos.z;
+            tc.segEndX = tc.pos.x + fx * 10;
+            tc.segEndZ = tc.pos.z + fz * 10;
+          } else {
+            // Procura desvio livre (curva de rua, rampa de viaduto ou retorno)
+            const candOffsets = [Math.PI * 0.25, -Math.PI * 0.25, Math.PI * 0.5, -Math.PI * 0.5, Math.PI];
+            let turned = false;
+            for (const off of candOffsets) {
+              const tryYaw = tc.yaw + off;
+              const tx = Math.sin(tryYaw), tz = Math.cos(tryYaw);
+              const th = window.BrasilLosSantos.isClearDriveable(tc.pos.x + tx * 6.0, tc.pos.z + tz * 6.0, tc.pos.y);
+              if (th !== null && Math.abs(th - tc.pos.y) <= 2.2) {
+                tc.yaw = tryYaw;
+                tc.segStartX = tc.pos.x;
+                tc.segStartZ = tc.pos.z;
+                tc.segEndX = tc.pos.x + tx * 10;
+                tc.segEndZ = tc.pos.z + tz * 10;
+                turned = true;
+                break;
+              }
             }
+            tc._lsBlocked = !turned;
+            if (!turned) tc.pos.x = 99999; // força reciclagem em via limpa
           }
-          if (!turned) tc.pos.x = 99999; // força reciclagem em via limpa
         }
-        resolveMapWallCollision(tc.pos, tc.radius * 0.8, null, 0.55);
-        const lsGy = window.BrasilLosSantos.getWalkableGround(tc.pos.x, tc.pos.z, tc.pos.y, 1.35);
-        if (Number.isFinite(lsGy)) {
-          tc.pos.y += ((lsGy + 0.08) - tc.pos.y) * Math.min(1, dt * 14);
+        if (!tc._lsBlocked && stepDist > 0.0001) {
+          const mfx = Math.sin(tc.yaw), mfz = Math.cos(tc.yaw);
+          tc.pos.x += mfx * stepDist;
+          tc.pos.z += mfz * stepDist;
+          resolveMapWallCollision(tc.pos, tc.radius * 0.8, null, 0.55);
+          const lsGy = window.BrasilLosSantos.getWalkableGround(tc.pos.x, tc.pos.z, tc.pos.y, 1.35);
+          if (Number.isFinite(lsGy)) {
+            tc.pos.y += ((lsGy + 0.08) - tc.pos.y) * Math.min(1, dt * 14);
+          }
         }
       } else {
         const stepCells = roadGridN >= 512 ? 3 : 1;

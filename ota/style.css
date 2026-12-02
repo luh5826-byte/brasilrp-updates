@@ -307,9 +307,8 @@ html, body {
   gap: 6px;
   padding: 5px;
   border-radius: 12px;
-  background: rgba(11, 13, 18, 0.78);
+  background: rgba(11, 13, 18, 0.88);
   border: 1px solid rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(8px);
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42);
 }
 

@@ -259,8 +259,9 @@
     };
   }
 
-  // --- Shader WebGL2 (GLSL 3.00 es) para GTN1 HD ---
+  // --- Shader WebGL2 (GLSL 3.00 es) otimizado para GPU Mobile (FP16 + zero sqrt + fog no vertex) ---
   const GTN_VERT = `
+    uniform float uFogDensity;
     in vec3 aNormal;
     in vec2 aUv0;
     in vec2 aUv1;
@@ -269,15 +270,19 @@
     in float aMat;
     out vec2 vUv0;
     out vec2 vUv1;
-    out vec4 vC0;
-    out vec4 vC1;
+    out mediump vec4 vC0;
+    out mediump vec4 vC1;
     flat out float vMatF;
-    out vec3 vNormal;
-    out vec3 vWorld;
+    out mediump float vLit;
+    out mediump float vFogF;
     void main() {
       vec4 wp = modelMatrix * vec4(position, 1.0);
-      vWorld = wp.xyz;
-      vNormal = normalize(aNormal);
+      vec3 nrm = normalize(aNormal);
+      float ndl = max(dot(nrm, vec3(0.525, 0.783, 0.334)), 0.0);
+      vLit = (0.58 + 0.52 * ndl) * mix(0.62, 1.0, aC0.r);
+      vec3 dCam = wp.xyz - cameraPosition;
+      float distSq = dot(dCam, dCam);
+      vFogF = clamp(1.0 - exp(-uFogDensity * uFogDensity * distSq), 0.0, 1.0);
       vUv0 = aUv0;
       vUv1 = aUv1;
       vC0 = aC0;
@@ -292,32 +297,30 @@
     uniform highp sampler2D uMats;
     uniform vec2 uAtlasSize;
     uniform float uPadLod;
-    uniform vec3 uFogColor;
-    uniform float uFogDensity;
+    uniform mediump vec3 uFogColor;
     in vec2 vUv0;
     in vec2 vUv1;
-    in vec4 vC0;
-    in vec4 vC1;
+    in mediump vec4 vC0;
+    in mediump vec4 vC1;
     flat in float vMatF;
-    in vec3 vNormal;
-    in vec3 vWorld;
-    out vec4 outFragColor;
+    in mediump float vLit;
+    in mediump float vFogF;
+    out mediump vec4 outFragColor;
 
     #define vMat int(vMatF + 0.5)
 
-    vec4 sampleSlot(int i, vec2 uv) {
-      vec4 r = texelFetch(uMats, ivec2(i, vMat), 0);
+    mediump vec4 sampleSlot(int i, vec2 uv) {
+      highp vec4 r = texelFetch(uMats, ivec2(i, vMat), 0);
       if (r.z <= 0.0) return vec4(0.5, 0.5, 0.5, 1.0);
-      vec2 dx = dFdx(uv) * r.zw;
-      vec2 dy = dFdy(uv) * r.zw;
-      float lod = log2(max(max(length(dx * uAtlasSize), length(dy * uAtlasSize)), 1e-6));
+      vec2 sc = r.zw * uAtlasSize;
+      vec2 dx = dFdx(uv) * sc;
+      vec2 dy = dFdy(uv) * sc;
+      float lod = 0.5 * log2(max(max(dot(dx, dx), dot(dy, dy)), 1e-6));
       float farLod = uPadLod + 2.5;
       if (lod >= farLod + 2.0) return texelFetch(uMats, ivec2(i + 7, vMat), 0);
       vec2 halfTex = 0.5 / uAtlasSize;
-      vec2 uvMin = r.xy + halfTex;
-      vec2 uvMax = r.xy + r.zw - halfTex;
-      vec2 sampleUv = clamp(r.xy + fract(uv) * r.zw, uvMin, uvMax);
-      vec4 c = textureLod(uAtlas, sampleUv, clamp(lod, 0.0, uPadLod));
+      vec2 sampleUv = clamp(r.xy + fract(uv) * r.zw, r.xy + halfTex, r.xy + r.zw - halfTex);
+      mediump vec4 c = textureLod(uAtlas, sampleUv, clamp(lod, 0.0, uPadLod));
       if (lod > farLod) {
         c = mix(c, texelFetch(uMats, ivec2(i + 7, vMat), 0), smoothstep(farLod, farLod + 2.0, lod));
       }
@@ -325,35 +328,35 @@
     }
 
     void main() {
-      vec4 head = texelFetch(uMats, ivec2(0, vMat), 0);
+      highp vec4 head = texelFetch(uMats, ivec2(0, vMat), 0);
       float mType = head.x;
       float flags = head.z;
-      vec3 col = vec3(0.0);
-      float alpha = 1.0;
+      mediump vec3 col = vec3(0.0);
+      mediump float alpha = 1.0;
 
       if (mType > 0.5 && mType < 1.5) {
-        vec4 w = vC1;
-        float ws = max(w.r + w.g + w.b + w.a, 0.001);
+        mediump vec4 w = vC1;
+        mediump float ws = max(w.r + w.g + w.b + w.a, 0.001);
         w /= ws;
-        if (w.r > 0.01) col += w.r * sampleSlot(3, vUv0).rgb;
-        if (w.g > 0.01) col += w.g * sampleSlot(4, vUv0).rgb;
-        if (w.b > 0.01) col += w.b * sampleSlot(5, vUv0).rgb;
-        if (w.a > 0.01) col += w.a * sampleSlot(6, vUv0).rgb;
+        if (w.r > 0.02) col += w.r * sampleSlot(3, vUv0).rgb;
+        if (w.g > 0.02) col += w.g * sampleSlot(4, vUv0).rgb;
+        if (w.b > 0.02) col += w.b * sampleSlot(5, vUv0).rgb;
+        if (w.a > 0.02) col += w.a * sampleSlot(6, vUv0).rgb;
       } else if (mType > 4.5 && mType < 5.5) {
-        vec4 w = vC1;
-        float ws = max(w.r + w.g + w.b + w.a, 0.001);
+        mediump vec4 w = vC1;
+        mediump float ws = max(w.r + w.g + w.b + w.a, 0.001);
         w /= ws;
-        vec4 tile = texelFetch(uMats, ivec2(15, vMat), 0);
-        if (w.r > 0.01) col += w.r * sampleSlot(3, vUv0 * max(tile.x, 1.0)).rgb;
-        if (w.g > 0.01) col += w.g * sampleSlot(4, vUv0 * max(tile.y, 1.0)).rgb;
-        if (w.b > 0.01) col += w.b * sampleSlot(5, vUv0 * max(tile.z, 1.0)).rgb;
-        if (w.a > 0.01) col += w.a * sampleSlot(6, vUv0 * max(tile.w, 1.0)).rgb;
+        highp vec4 tile = texelFetch(uMats, ivec2(15, vMat), 0);
+        if (w.r > 0.02) col += w.r * sampleSlot(3, vUv0 * max(tile.x, 1.0)).rgb;
+        if (w.g > 0.02) col += w.g * sampleSlot(4, vUv0 * max(tile.y, 1.0)).rgb;
+        if (w.b > 0.02) col += w.b * sampleSlot(5, vUv0 * max(tile.z, 1.0)).rgb;
+        if (w.a > 0.02) col += w.a * sampleSlot(6, vUv0 * max(tile.w, 1.0)).rgb;
       } else {
-        vec4 d = sampleSlot(1, vUv0);
+        mediump vec4 d = sampleSlot(1, vUv0);
         col = d.rgb;
         alpha = d.a;
         if (mod(flags, 2.0) > 0.5) {
-          vec4 d2 = sampleSlot(2, vUv1);
+          mediump vec4 d2 = sampleSlot(2, vUv1);
           col = mix(col, d2.rgb, d2.a);
         }
       }
@@ -370,15 +373,7 @@
         if (alpha < 0.35) discard;
       #endif
 
-      vec3 sunDir = normalize(vec3(0.55, 0.82, 0.35));
-      float ndl = max(dot(normalize(vNormal), sunDir), 0.0);
-      float ao = mix(0.62, 1.0, vC0.r);
-      vec3 lit = col * (0.58 + 0.52 * ndl) * ao;
-
-      float dist = length(vWorld - cameraPosition);
-      float fogF = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
-      lit = mix(lit, uFogColor, clamp(fogF, 0.0, 1.0));
-
+      mediump vec3 lit = mix(col * vLit, uFogColor, vFogF);
       outFragColor = vec4(lit, alpha);
     }
   `;
@@ -451,7 +446,7 @@
 
       const mat = createGTNMaterial(cls.kind, atlasTex, matsTex, w, h, Math.pow(2, padLod));
       const mesh = new THREE.Mesh(geo, mat);
-      mesh.renderOrder = cls.kind === 'decal' ? 1 : 0;
+      mesh.renderOrder = cls.kind === 'opaque' ? 0 : (cls.kind === 'cutout' ? 1 : 2);
       mesh.frustumCulled = true;
       mesh.matrixAutoUpdate = false;
       mesh.updateMatrix();
@@ -465,9 +460,10 @@
     return { grp, meshes, matsTex };
   }
 
-  // --- Grid Local Multi-Camada O(1) (Ruas, Viadutos e Subterrâneos: 64m x 64m, passo 1.0m) ---
-  const GRID_N = 64;
-  const GRID_STEP = 1.0;
+  // --- Grid Local Multi-Camada O(1) ancorado no jogador (160m x 160m, passo 1.25m, ZERO thrashing) ---
+  const GRID_N = 128;
+  const GRID_STEP = 1.25;
+  const INV_GRID_STEP = 1.0 / GRID_STEP;
   const GRID_HALF = (GRID_N * GRID_STEP) * 0.5;
   const EMPTY_H = -9999.0;
   const MAX_LAYERS = 4;
@@ -478,6 +474,7 @@
     minX: 0,
     minZ: 0,
     tileVersion: -1,
+    lastRebuildMs: 0,
     layers: new Float32Array(GRID_N * GRID_N * MAX_LAYERS),
     layerCounts: new Uint8Array(GRID_N * GRID_N),
     wallMin: new Float32Array(GRID_N * GRID_N * MAX_WALLS),
@@ -485,6 +482,39 @@
     wallCounts: new Uint8Array(GRID_N * GRID_N)
   };
   localGrid.layers.fill(EMPTY_H);
+
+  let localGridCanvas = null;
+  let localGridCtx = null;
+  let localGridImgData = null;
+
+  function bakeLocalGridMinimapCanvas() {
+    if (!localGridCanvas) {
+      localGridCanvas = document.createElement('canvas');
+      localGridCanvas.width = GRID_N;
+      localGridCanvas.height = GRID_N;
+      localGridCtx = localGridCanvas.getContext('2d');
+      localGridImgData = localGridCtx.createImageData(GRID_N, GRID_N);
+    }
+    const data = localGridImgData.data;
+    const total = GRID_N * GRID_N;
+    for (let i = 0; i < total; i++) {
+      const cnt = localGrid.layerCounts[i];
+      const o = i * 4;
+      if (cnt === 0) {
+        data[o + 3] = 0;
+        continue;
+      }
+      const hasWall = localGrid.wallCounts[i] > 0;
+      if (hasWall) {
+        data[o] = 27; data[o + 1] = 36; data[o + 2] = 48; data[o + 3] = 235;
+      } else if (cnt > 1) {
+        data[o] = 100; data[o + 1] = 116; data[o + 2] = 139; data[o + 3] = 225;
+      } else {
+        data[o] = 71; data[o + 1] = 85; data[o + 2] = 105; data[o + 3] = 220;
+      }
+    }
+    localGridCtx.putImageData(localGridImgData, 0, 0);
+  }
 
   function addFloorSample(cellIdx, hy) {
     const cnt = localGrid.layerCounts[cellIdx];
@@ -540,10 +570,10 @@
     const nLenSq = nx * nx + ny * ny + nz * nz;
     if (nLenSq < 1e-8) return;
 
-    const tMinX = Math.max(0, Math.floor(Math.min(ax, bx, cx) - minX));
-    const tMaxX = Math.min(GRID_N - 1, Math.floor(Math.max(ax, bx, cx) - minX));
-    const tMinZ = Math.max(0, Math.floor(Math.min(az, bz, cz) - minZ));
-    const tMaxZ = Math.min(GRID_N - 1, Math.floor(Math.max(az, bz, cz) - minZ));
+    const tMinX = Math.max(0, Math.floor((Math.min(ax, bx, cx) - minX) * INV_GRID_STEP));
+    const tMaxX = Math.min(GRID_N - 1, Math.floor((Math.max(ax, bx, cx) - minX) * INV_GRID_STEP));
+    const tMinZ = Math.max(0, Math.floor((Math.min(az, bz, cz) - minZ) * INV_GRID_STEP));
+    const tMaxZ = Math.min(GRID_N - 1, Math.floor((Math.max(az, bz, cz) - minZ) * INV_GRID_STEP));
 
     const slopeRatio = (ny * ny) / nLenSq;
     if (slopeRatio < 0.25) {
@@ -573,10 +603,10 @@
     }
     const invD = 1.0 / denom;
     for (let iz = tMinZ; iz <= tMaxZ; iz++) {
-      const pz = minZ + iz + 0.5;
+      const pz = minZ + (iz + 0.5) * GRID_STEP;
       const row = iz * GRID_N;
       for (let ix = tMinX; ix <= tMaxX; ix++) {
-        const px = minX + ix + 0.5;
+        const px = minX + (ix + 0.5) * GRID_STEP;
         const w0 = ((bz - cz) * (px - cx) + (cx - bx) * (pz - cz)) * invD;
         const w1 = ((cz - az) * (px - cx) + (ax - cx) * (pz - cz)) * invD;
         const w2 = 1.0 - w0 - w1;
@@ -661,6 +691,8 @@
           }
         }
       }
+      localGrid.lastRebuildMs = performance.now();
+      bakeLocalGridMinimapCanvas();
       return;
     }
 
@@ -695,14 +727,29 @@
         }
       }
     }
+    localGrid.lastRebuildMs = performance.now();
+    bakeLocalGridMinimapCanvas();
+  }
+
+  // Ancora o localGrid exclusivamente na posição do jogador (evita thrashing por NPCs/carros distantes!)
+  function setPlayerAnchor(px, pz, force = false) {
+    if (!Number.isFinite(px) || !Number.isFinite(pz)) return;
+    const dx = px - localGrid.cx;
+    const dz = pz - localGrid.cz;
+    const distSq = dx * dx + dz * dz;
+    const tileChanged = localGrid.tileVersion !== state.tileVersion;
+    if (!force && distSq < 400.0 && !tileChanged) return;
+    if (!force && tileChanged && distSq < 400.0 && (performance.now() - localGrid.lastRebuildMs) < 350) return;
+    rebuildLocalGrid(px, pz);
   }
 
   function ensureLocalGrid(wx, wz) {
     if (!Number.isFinite(wx) || !Number.isFinite(wz)) return;
-    const dx = wx - localGrid.cx;
-    const dz = wz - localGrid.cz;
-    if (dx * dx + dz * dz < 256.0 && localGrid.tileVersion === state.tileVersion) return;
-    rebuildLocalGrid(wx, wz);
+    // Só constrói aqui se o grid ainda não foi inicializado nenhuma vez;
+    // durante o gameplay quem move o grid é setPlayerAnchor(player.x, player.z)!
+    if (localGrid.cx > 1e8) {
+      rebuildLocalGrid(wx, wz);
+    }
   }
 
   function sampleCellLayer(ix, iz, refY, maxUp) {
@@ -895,7 +942,7 @@
         .then(([rawGeoBuf, atlasTex]) => {
           if (atlasTex) {
             atlasTex.anisotropy = 1;
-            atlasTex.minFilter = THREE.LinearMipmapLinearFilter;
+            atlasTex.minFilter = THREE.LinearMipmapNearestFilter;
             atlasTex.magFilter = THREE.LinearFilter;
             atlasTex.needsUpdate = true;
           }
@@ -939,7 +986,7 @@
               grp.traverse((o) => {
                 if (o.isMesh) {
                   o.castShadow = false;
-                  o.receiveShadow = true;
+                  o.receiveShadow = (tile.level === 'slod1');
                   o.frustumCulled = true;
                   if (o.material) {
                     const isArr = Array.isArray(o.material);
@@ -980,8 +1027,8 @@
                     });
                     o.material = isArr ? nextMats : nextMats[0];
                   }
-                  if (tile.level === 'slod1') o.renderOrder = -1;
-                  else if (tile.level === 'slod2') o.renderOrder = -2;
+                  if (tile.level === 'slod1') o.renderOrder = 3;
+                  else if (tile.level === 'slod2') o.renderOrder = 4;
                   meshes.push(o);
                 }
               });
@@ -1064,7 +1111,7 @@
     });
     const ocean = new THREE.Mesh(oceanGeo, oceanMat);
     ocean.position.set(0, -0.35, 0);
-    ocean.receiveShadow = true;
+    ocean.receiveShadow = false;
     ocean.visible = false;
     state.scene.add(ocean);
     state.oceanMesh = ocean;
@@ -1119,17 +1166,25 @@
     if (state.oceanMesh) state.oceanMesh.visible = state.active;
   }
 
+  function setQuality(q) {
+    state.gfxQuality = q || 'medium';
+    state.lastPx = 1e9;
+    state.lastPz = 1e9;
+  }
+
   function updateStreaming(px, pz, force) {
     if (!state.active || !state.manifest) return;
+    setPlayerAnchor(px, pz, !!force);
     if (!force && (px - state.lastPx) ** 2 + (pz - state.lastPz) ** 2 < 100) return;
     state.lastPx = px;
     state.lastPz = pz;
 
-    const hdVisR = state.isLowRam ? 130 : 155;
-    const hdUnloadR = state.isLowRam ? 220 : 260;
-    const slod1VisR = state.isLowRam ? 360 : 440;
-    const slod2VisR = state.isLowRam ? 1400 : 1950;
-    const slod1UnloadR = state.isLowRam ? 700 : 880;
+    const q = state.gfxQuality || 'medium';
+    const hdVisR = state.isLowRam ? 95 : (q === 'low' ? 100 : (q === 'medium' ? 125 : (q === 'high' ? 145 : 165)));
+    const hdUnloadR = hdVisR + 95;
+    const slod1VisR = state.isLowRam ? 340 : (q === 'low' ? 360 : 430);
+    const slod2VisR = state.isLowRam ? 1300 : 1850;
+    const slod1UnloadR = slod1VisR + 340;
 
     const hdVisSq = hdVisR * hdVisR;
     const hdUnloadSq = hdUnloadR * hdUnloadR;
@@ -1398,7 +1453,11 @@
   }
 
   function ensureFullMapCanvas() {
-    if (lsMapCacheCanvas && lsMapCacheVer === state.tileVersion) return lsMapCacheCanvas;
+    let slod2Count = 0;
+    for (const entry of state.loadedTiles.values()) {
+      if (entry.level === 'slod2' && entry.group && !entry.empty) slod2Count++;
+    }
+    if (lsMapCacheCanvas && lsMapCacheVer === slod2Count && slod2Count > 0) return lsMapCacheCanvas;
     const cw = 512, ch = 720;
     if (!lsMapCacheCanvas) {
       lsMapCacheCanvas = document.createElement('canvas');
@@ -1470,11 +1529,8 @@
     for (const entry of state.loadedTiles.values()) {
       if (entry.level === 'slod2' && entry.group && !entry.empty) paintEntry(entry, 1);
     }
-    for (const entry of state.loadedTiles.values()) {
-      if (entry.level === 'slod1' && entry.group && !entry.empty) paintEntry(entry, 2);
-    }
 
-    lsMapCacheVer = state.tileVersion;
+    lsMapCacheVer = slod2Count;
     return lsMapCacheCanvas;
   }
 
@@ -1499,29 +1555,19 @@
     ctx.drawImage(fullC, -pImgX, -pImgY);
     ctx.restore();
 
-    ensureLocalGrid(pX, pZ);
-    ctx.save();
-    ctx.translate(R, R);
-    ctx.rotate(camYaw);
-
-    // Detalhe das vias e prédios ao redor (64m x 64m) por cima do mapa regional
-    const stepPx = Math.max(2, Math.ceil(GRID_STEP * scale) + 0.5);
-    const refY = sampleGrid(pX, pZ, null, null);
-    for (let iz = 0; iz < GRID_N; iz++) {
-      const wz = localGrid.minZ + iz * GRID_STEP;
-      const dy = (wz - pZ) * scale;
-      for (let ix = 0; ix < GRID_N; ix++) {
-        const cellIdx = iz * GRID_N + ix;
-        const cnt = localGrid.layerCounts[cellIdx];
-        if (cnt === 0) continue;
-        const wx = localGrid.minX + ix * GRID_STEP;
-        const dx = (wx - pX) * scale;
-        const hasWall = localGrid.wallCounts[cellIdx] > 0 && hasWallAtCell(cellIdx, (refY ?? 0) + 0.6, (refY ?? 0) + 2.2);
-        ctx.fillStyle = hasWall ? '#1b2430' : (cnt > 1 ? '#64748b' : '#475569');
-        ctx.fillRect(dx, dy, stepPx, stepPx);
-      }
+    // Desenho O(1) do detalhe local (1 única chamada drawImage do offscreen canvas pré-assado!)
+    if (localGridCanvas && localGrid.cx < 1e8) {
+      const gridWorldSize = GRID_N * GRID_STEP;
+      const drawW = gridWorldSize * scale;
+      const dx = (localGrid.minX - pX) * scale;
+      const dy = (localGrid.minZ - pZ) * scale;
+      ctx.save();
+      ctx.translate(R, R);
+      ctx.rotate(camYaw);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(localGridCanvas, dx, dy, drawW, drawW);
+      ctx.restore();
     }
-    ctx.restore();
   }
 
   function computeGpsRoute(startX, startZ, endX, endZ, startY = null) {
@@ -1561,6 +1607,8 @@
     init,
     preloadAroundSpawn,
     setActive,
+    setQuality,
+    setPlayerAnchor,
     updateStreaming,
     getGroundHeight,
     getWalkableGround,

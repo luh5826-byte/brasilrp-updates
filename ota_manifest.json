@@ -1,12 +1,12 @@
 {
-  "otaVersion": 144,
+  "otaVersion": 145,
   "minApkCodeForOta": 44,
-  "changelog": "Los Santos: textureLod (otimizacao FPS), interpolacao bilinear (fim trepidacao), minimapa top-down real sem POIs de LC",
-  "totalBytes": 71284387,
+  "changelog": "Correção definitiva de FPS (fim do thrashing do localGrid em Los Santos, minimapa O(1) em offscreen canvas, shader FP16 sem sqrt + Early-Z e tráfego otimizado)",
+  "totalBytes": 71287741,
   "files": {
     "index.html": {
-      "sha256": "e33941760f6fa0399d66120f52733009d2f8841946fbb3f65ea122e1f2a6fc25",
-      "size": 93246
+      "sha256": "48804b41b919b5d64559e9afc1f34c1da182ce7fdd0f1e64b14899867fbf5715",
+      "size": 93663
     },
     "js/BasisTextureLoader.js": {
       "sha256": "912c6d7b4c1bc110f6e7c4f75f47902ce5e2b662ace029566d9538bd970bb34c",
@@ -53,12 +53,12 @@
       "size": 53604
     },
     "js/game.js": {
-      "sha256": "10559370865ccce0e333341825cf970c36a058850b8caed461e6e25840dc3971",
-      "size": 559335
+      "sha256": "ac191e1841fb97ae6579cec28eb30d408b6e920fe33d85ec90e2a07d8fd091a9",
+      "size": 560156
     },
     "js/map_los_santos.js": {
-      "sha256": "e1a2a0d9604881a6572453da87a5b3fc8a8352328c419f8c3242555fe20b84a4",
-      "size": 58834
+      "sha256": "ac5d70ee9fc27f5b9f773d4cf04b2cf239178fbb74762dd62f17b6a0e2ffed21",
+      "size": 60980
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",
@@ -129,8 +129,8 @@
       "size": 21799044
     },
     "style.css": {
-      "sha256": "fb09d9fb18e0e8bed3dd6e127a33e2d1b6e6705b742667141f49a08be3598b54",
-      "size": 47641
+      "sha256": "5e6623e58bc9a48a7b559d87b3c50ec154ea37bc33ec046844aa0c72f73b31bf",
+      "size": 47611
     }
   },
   "deleted": []
