@@ -3796,6 +3796,13 @@
 
   function wrapDoaNpcScene(doaScene) {
     if (!doaScene) return null;
+    doaScene.traverse((o) => {
+      if (!o.isMesh) return;
+      const matNames = (Array.isArray(o.material) ? o.material : [o.material]).map((m) => (m && m.name) || '').join(' ');
+      if (/kokolowerlegsbare|24_kokobarelegs/i.test(`${o.name || ''} ${matNames}`)) {
+        o.visible = false;
+      }
+    });
     const wrapper = new THREE.Group();
     const root = new THREE.Group();
     // doa_npc_fighter.glb já nasce em pé (+Y cima, +Z frente); NÃO aplicar rotação X!
@@ -4727,7 +4734,9 @@
       if (!o.isMesh) return;
       const matNames = (Array.isArray(o.material) ? o.material : [o.material]).map((m) => (m && m.name) || '').join(' ');
       const fullTag = `${o.name || ''} ${matNames}`.toLowerCase();
-      if (/skirt|shirt|lace[\s_]*arms|lacearms|braceles|necklace/.test(fullTag)) {
+      if (/kokolowerlegsbare|24_kokobarelegs/.test(fullTag)) {
+        o.visible = npc.undressed;
+      } else if (/skirt|shirt|lace[\s_]*arms|lacearms|braceles|necklace|boots|panty|hairband/.test(fullTag)) {
         o.visible = !npc.undressed;
       }
     });

@@ -1,16 +1,16 @@
 {
-  "otaVersion": 106,
+  "otaVersion": 107,
   "minApkCodeForOta": 44,
-  "changelog": "Ativar updateMutualJobAnimation no loop principal durante o programa",
-  "totalBytes": 6927589,
+  "changelog": "Modelagem Blender no doa_npc_fighter (busto fechado com areola e pernas/pes completos ao remover botas e roupas)",
+  "totalBytes": 17755685,
   "files": {
     "index.html": {
-      "sha256": "f682cf3c92c0f05a581e4f270565e698d0365445c3007a17e57c316d7f14b158",
-      "size": 76913
+      "sha256": "174393720d9d559da306f9a1f09a8288e8aef6eadf08ffdeae0442ad227dfc39",
+      "size": 77280
     },
     "js/game.js": {
-      "sha256": "f2a647131ae2d09c5dd97ac6f4bdc52d99ccc10712f24f15f2e176aa88ba98f2",
-      "size": 496831
+      "sha256": "3cd8e97bd0e0378aa947f8a4bb3a9f252abbdd1f632c33bd69ca30573f81a34c",
+      "size": 497268
     },
     "js/missions.js": {
       "sha256": "55a51bb8bbdcb12576f8c6a93ea7e0556792de5090f11e6ae067621411b3d22f",
@@ -19,6 +19,10 @@
     "js/world_content.js": {
       "sha256": "46889def2946aeadde46cadc5bc10724908313a4e59691810904ef2bc355be7a",
       "size": 22351
+    },
+    "models/chars/doa_npc_fighter.glb": {
+      "sha256": "f5ebe7964ad36fd7c0af9c57425daaeb745b142ccf483bac69eae0f5217e79b8",
+      "size": 10827292
     },
     "models/vehicles/saveiro_brasil.glb": {
       "sha256": "dac84049cf059168bb17a7b98eea54bdacc5418931e7f060f93df830296333c0",
