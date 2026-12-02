@@ -1,16 +1,16 @@
 {
-  "otaVersion": 112,
+  "otaVersion": 113,
   "minApkCodeForOta": 44,
-  "changelog": "Fase 2 completa: Capitulo 2 (Missoes 7 a 10), 8 Rampas de Saltos Unicos e Perseguicao Policial Real",
-  "totalBytes": 17824806,
+  "changelog": "Corrigida proporcao 1:1 do Mapa Completo sem esticar na horizontal",
+  "totalBytes": 17825615,
   "files": {
     "index.html": {
-      "sha256": "dd01599ca82517b30d039c42bdc8ea51330858959e484f4e5ef2896fd53ad639",
-      "size": 79538
+      "sha256": "63758b6317c4d2b384302a18c7c00725170961721841b23dfb41563cf53adf10",
+      "size": 79859
     },
     "js/game.js": {
-      "sha256": "6d6714b7879612e47dc7d9596165fd7db4443e8cedbc3d0f425153bb71fac5df",
-      "size": 500858
+      "sha256": "7b5be9a720994ee5862c2613002ac2ea1662accb8c2bf721a94bf12bbdd337b4",
+      "size": 501346
     },
     "js/missions.js": {
       "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",

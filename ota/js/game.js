@@ -11683,6 +11683,21 @@
     fullMapPanY = Math.max(-maxPanY, Math.min(maxPanY, fullMapPanY));
   }
 
+  function getFullMapBounds(W, H) {
+    const worldW = colMeta.W * colMeta.step;
+    const worldH = colMeta.H * colMeta.step;
+    const aspect = worldW / worldH;
+    let mapW = W;
+    let mapH = W / aspect;
+    if (mapH > H) {
+      mapH = H;
+      mapW = H * aspect;
+    }
+    const offX = (W - mapW) * 0.5;
+    const offY = (H - mapH) * 0.5;
+    return { offX, offY, mapW, mapH, worldW, worldH };
+  }
+
   function drawFullMap() {
     if (!colMeta) return;
     const fCanvas = el('fullMapCanvas');
@@ -11705,29 +11720,30 @@
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
 
+    const { offX, offY, mapW, mapH, worldW, worldH } = getFullMapBounds(W, H);
+    const iconScale = dpr * 0.72;
+
     ctx.save();
     ctx.translate(W / 2 + fullMapPanX, H / 2 + fullMapPanY);
     ctx.scale(fullMapZoom, fullMapZoom);
     ctx.translate(-W / 2, -H / 2);
 
     if (mapAiReady) {
-      ctx.drawImage(mapAiImage, 0, 0, W, H);
+      ctx.drawImage(mapAiImage, offX, offY, mapW, mapH);
     }
     if (fullMapZoom >= 1.35) {
       const ro = getRoadOverlayCanvas();
       if (ro) {
         ctx.save();
         ctx.globalAlpha = Math.min(0.65, (fullMapZoom - 1.25) * 0.25);
-        ctx.drawImage(ro, 0, 0, W, H);
+        ctx.drawImage(ro, offX, offY, mapW, mapH);
         ctx.restore();
       }
     }
 
-    const worldW = colMeta.W * colMeta.step;
-    const worldH = colMeta.H * colMeta.step;
     const toFull = (wx, wz) => ({
-      x: ((wx - colMeta.minX) / worldW) * W,
-      y: H - ((-wz - colMeta.minY) / worldH) * H
+      x: offX + ((wx - colMeta.minX) / worldW) * mapW,
+      y: offY + mapH - ((-wz - colMeta.minY) / worldH) * mapH
     });
 
     if (gpsRoute.active && gpsRoute.waypoints.length > 1) {
@@ -11828,10 +11844,9 @@
     const cy = ((clientY - rect.top) / rect.height) * fCanvas.height;
     const rawX = (cx - fCanvas.width / 2 - fullMapPanX) / fullMapZoom + fCanvas.width / 2;
     const rawY = (cy - fCanvas.height / 2 - fullMapPanY) / fullMapZoom + fCanvas.height / 2;
-    const nx = Math.max(0, Math.min(1, rawX / fCanvas.width));
-    const ny = Math.max(0, Math.min(1, rawY / fCanvas.height));
-    const worldW = colMeta.W * colMeta.step;
-    const worldH = colMeta.H * colMeta.step;
+    const { offX, offY, mapW, mapH, worldW, worldH } = getFullMapBounds(fCanvas.width, fCanvas.height);
+    const nx = Math.max(0, Math.min(1, (rawX - offX) / mapW));
+    const ny = Math.max(0, Math.min(1, (rawY - offY) / mapH));
     const wx = colMeta.minX + nx * worldW;
     const wz = -(colMeta.minY + (1.0 - ny) * worldH);
     setGpsDestination(wx, wz, 'Destino GPS');
