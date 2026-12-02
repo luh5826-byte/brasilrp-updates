@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Compatibilidade Android TV Philco (minSdk 21, assinatura v1+v2+v3, microfone e OpenGL opcionais)",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.44/BrasilRP_GTA6.apk",
-  "otaVersion": 4,
+  "otaVersion": 5,
   "minApkCodeForOta": 44,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/46b80f5fb25f602e637f162ca42846bc7b157dae/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/46b80f5fb25f602e637f162ca42846bc7b157dae/ota_manifest.json",
-  "otaChangelog": "Impedir spawn duplicado de veiculos + botao Guardar/Estacionar ao descer"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/bc5031b49c05dad648a57d25361e1efe46dd7d7e/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/bc5031b49c05dad648a57d25361e1efe46dd7d7e/ota_manifest.json",
+  "otaChangelog": "Veiculos trancados para terceiros + Garotas do Job circulando de Lexus e Mustang"
 }
