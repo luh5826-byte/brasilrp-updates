@@ -2570,7 +2570,7 @@
       const ct = new THREE.Vector3();
       b.getSize(sz);
       b.getCenter(ct);
-      const sc = 4.6 / Math.max(0.1, sz.y);
+      const sc = 9.6 / Math.max(0.1, sz.y);
       inner.scale.setScalar(sc);
       inner.updateMatrixWorld(true);
       b.setFromObject(inner);
@@ -2592,11 +2592,11 @@
         }
       });
 
-      const pinkLight = new THREE.PointLight(0xff2d95, 2.4, 28);
-      pinkLight.position.set(0, 3.4, -2.5);
+      const pinkLight = new THREE.PointLight(0xff2d95, 2.8, 45);
+      pinkLight.position.set(0, 6.2, -5.0);
       root.add(pinkLight);
-      const cyanLight = new THREE.PointLight(0x00e5ff, 2.0, 26);
-      cyanLight.position.set(0, 3.4, 3.5);
+      const cyanLight = new THREE.PointLight(0x00e5ff, 2.4, 45);
+      cyanLight.position.set(0, 6.2, 6.5);
       root.add(cyanLight);
 
       root.position.set(VU_INTERIOR_ORIGIN.x, VU_INTERIOR_ORIGIN.y, VU_INTERIOR_ORIGIN.z);
@@ -2625,8 +2625,15 @@
       const eyelids = (rigged.userData && rigged.userData.eyelids) ? rigged.userData.eyelids : null;
       const charScene = normalizeCustomCharScene(rigged, 1.38);
 
-      const bones = [];
+      charScene.updateMatrixWorld(true);
+      const boneArr = [];
+      const bones = {};
+      const boneInitQ = {};
+      const boneWorldInitQ = {};
       const extraHair = [];
+      const _wq = new THREE.Quaternion();
+      const invMeshQ = charScene.quaternion.clone().invert();
+
       charScene.traverse((obj) => {
         if (obj.isMesh) {
           obj.castShadow = true;
@@ -2634,12 +2641,16 @@
           obj.frustumCulled = false;
         }
         if (obj.isBone) {
-          bones.push(obj);
-          if ((obj.name || '').toLowerCase().includes('hair')) extraHair.push(obj);
+          boneArr.push(obj);
+          bones[obj.name] = obj;
+          boneInitQ[obj.name] = obj.quaternion.clone();
+          obj.getWorldQuaternion(_wq);
+          boneWorldInitQ[obj.name] = invMeshQ.clone().multiply(_wq);
+          if ((obj.name || '').toLowerCase().includes('hair')) extraHair.push(obj.name);
         }
       });
 
-      const customRig = buildCustomRigMap(bones, { armDownZ: 0.62 }, extraHair);
+      const customRig = buildCustomRigMap(boneArr, { armDownZ: 0.62 }, extraHair);
       if (eyelids) {
         customRig.eyelidL = eyelids.eyelidL;
         customRig.eyelidR = eyelids.eyelidR;
@@ -2648,28 +2659,40 @@
       const ox = VU_INTERIOR_ORIGIN.x;
       const oz = VU_INTERIOR_ORIGIN.z;
       const patrol = [
-        { x: ox - 1.6, z: oz - 1.8 },
-        { x: ox + 1.8, z: oz - 1.4 },
-        { x: ox + 1.5, z: oz + 2.0 },
-        { x: ox - 1.4, z: oz + 1.7 }
+        { x: ox - 3.2, z: oz - 3.4 },
+        { x: ox + 3.4, z: oz - 2.6 },
+        { x: ox + 3.0, z: oz + 3.6 },
+        { x: ox - 2.8, z: oz + 3.0 }
       ];
       const startY = getVanillaNightclubGround(patrol[0].x, patrol[0].z, VU_INTERIOR_ORIGIN.y) ?? VU_INTERIOR_ORIGIN.y;
       charScene.position.set(patrol[0].x, startY, patrol[0].z);
       charScene.visible = !!(vuNightclubGroup && vuNightclubGroup.visible);
       scene.add(charScene);
 
+      const customRoot = charScene.children[0] || charScene;
       vuClubNpc = {
         mesh: charScene,
         pos: charScene.position,
         yaw: 0,
+        bones,
+        boneInitQ,
+        boneWorldInitQ,
+        customRoot,
+        customBaseY: customRoot.position.y,
         customRig,
         isCustomChar: true,
+        grounded: true,
+        velY: 0,
+        phase: 0,
+        moveBlend: 1,
+        airBlend: 0,
         walkPhase: 0,
         idleTime: 0,
         blinkTimer: 1.8,
-        springPos: new THREE.Vector3(),
-        springVel: new THREE.Vector3(),
+        springPos: 0,
+        springVel: 0,
         hairSway: 0,
+        hairVel: 0,
         lastVelX: 0,
         lastVelZ: 0,
         patrol,
@@ -2719,9 +2742,9 @@
 
   function getVanillaNightclubGround(x, z, curY) {
     if (!vuNightclubGroup || !vuNightclubGroup.visible || vuNightclubMeshes.length === 0) return null;
-    _vuRayOrig.set(x, Math.min(VU_INTERIOR_ORIGIN.y + 4.3, (curY || VU_INTERIOR_ORIGIN.y) + 1.4), z);
+    _vuRayOrig.set(x, Math.min(VU_INTERIOR_ORIGIN.y + 9.0, (curY || VU_INTERIOR_ORIGIN.y) + 1.8), z);
     _vuRay.set(_vuRayOrig, _vuRayDir);
-    _vuRay.far = 6.5;
+    _vuRay.far = 11.5;
     const hits = _vuRay.intersectObjects(vuNightclubMeshes, false);
     if (hits.length > 0) return hits[0].point.y;
     return VU_INTERIOR_ORIGIN.y;
