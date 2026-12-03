@@ -10382,6 +10382,8 @@
   let streamTimer = 0;
   let fpsCount = 0;
   let fpsLastNow = lastTime;
+  let _lastFrameCpuMs = 0;
+  let _lastFrameRndMs = 0;
   let lobbyAngle = 0;
 
   let minimapTimer = 0;
@@ -10410,6 +10412,7 @@
       shadowFrameSkip = (shadowFrameSkip + 1) % rate;
       if (shadowFrameSkip === 0) renderer.shadowMap.needsUpdate = true;
     }
+    const _frameCpuT0 = performance.now();
     const dt = Math.min(0.05, rawElapsed / 1000);
     lastTime = now;
     if (oceanWarnCooldown > 0) oceanWarnCooldown -= dt;
@@ -10423,7 +10426,10 @@
     if (fpsElapsedMs >= 500) {
       const realFps = Math.round((fpsCount * 1000) / fpsElapsedMs);
       const dc = renderer.info && renderer.info.render ? renderer.info.render.calls : 0;
-      if (ui.fpsText) ui.fpsText.textContent = `${realFps} FPS • ${dc} DC`;
+      const trisK = renderer.info && renderer.info.render ? Math.round((renderer.info.render.triangles || 0) / 1000) : 0;
+      const cpuS = Math.round(_lastFrameCpuMs || 0);
+      const rndS = Math.round(_lastFrameRndMs || 0);
+      if (ui.fpsText) ui.fpsText.textContent = `${realFps} FPS • ${dc} DC • ${trisK}kΔ • ${cpuS}+${rndS}ms`;
       fpsCount = 0;
       fpsLastNow = now;
     }
@@ -10610,7 +10616,10 @@
     }
     sunLight.target.position.set(spFocus.x, 0, spFocus.z);
 
+    const _rndT0 = performance.now();
+    _lastFrameCpuMs = _rndT0 - _frameCpuT0;
     renderer.render(scene, camera);
+    _lastFrameRndMs = performance.now() - _rndT0;
   }
 
   function smoothStep01(a, b, x) {

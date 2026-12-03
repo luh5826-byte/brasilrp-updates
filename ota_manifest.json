@@ -1,12 +1,12 @@
 {
-  "otaVersion": 2,
+  "otaVersion": 3,
   "minApkCodeForOta": 48,
-  "changelog": "Corrige marcador de FPS para usar tempo real (performance.now) sem clamp de 20 FPS",
-  "totalBytes": 670242,
+  "changelog": "Adiciona telemetria de triângulos e tempo CPU+Render no marcador de FPS para diagnosticar gargalo",
+  "totalBytes": 670737,
   "files": {
     "js/game.js": {
-      "sha256": "a22877750b0c14ec0b02f2d1bb18e5bc8003c377fc11657b082fd0977f08d8e6",
-      "size": 670242
+      "sha256": "dcba93da637cb778ac1e85ad6beaa2d68a495e2af5ec9418fdde0b95f879945a",
+      "size": 670737
     }
   },
   "deleted": []
