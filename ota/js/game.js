@@ -9208,29 +9208,40 @@
       ui.loadFill.style.width = '100%';
       ui.loadStatus.textContent = 'Pronto!';
       setTimeout(async () => {
-        ui.splash.classList.add('hide');
-        setTimeout(() => { ui.splash.style.display = 'none'; }, 550);
-        requestAnimationFrame(loop);
-
         // Pula o lobby automaticamente após o splash e restaura o último checkpoint!
         const cp = (save && save.checkpoint && Number.isFinite(save.checkpoint.x) && Number.isFinite(save.checkpoint.z))
           ? save.checkpoint
           : null;
+
+        // Oculta o lobby IMEDIATAMENTE antes de qualquer await para nunca piscar/abrir o lobby em LS
+        ui.lobby3d.classList.add('hidden');
+        if (lobbyGarageDrawer) lobbyGarageDrawer.classList.add('hidden');
+        ui.modalOverlay.classList.add('hidden');
+
         if (cp && cp.city === 'ls') {
           selectedLobbyCity = 'ls';
           lobbyCityButtons.forEach((b) => b.classList.toggle('active', b.dataset.city === 'ls'));
-          await activateLosSantosMode({ skipTeleport: true });
-          const safeY = (window.BrasilLosSantos && window.BrasilLosSantos.getGroundHeight(cp.x, cp.z, cp.y)) ?? cp.y ?? 31.0;
-          player.pos.set(cp.x, safeY + 0.08, cp.z);
-          player.yaw = Number.isFinite(cp.yaw) ? cp.yaw : 0;
-          if (window.BrasilLosSantos) {
-            window.BrasilLosSantos.setPlayerAnchor(cp.x, cp.z, true);
-            window.BrasilLosSantos.updateStreaming(cp.x, cp.z, true);
+          if (ui.loadStatus) ui.loadStatus.textContent = 'Carregando última cena (Los Santos)...';
+          const okLs = await activateLosSantosMode({ skipTeleport: true });
+          if (okLs && window.BrasilLosSantos) {
+            if (cp.y < -80.0) {
+              await ensureVanillaNightclubLoaded();
+              if (vuNightclubGroup) vuNightclubGroup.visible = true;
+              const vuY = getVanillaNightclubGround(cp.x, cp.z, cp.y) ?? cp.y;
+              player.pos.set(cp.x, vuY + 0.08, cp.z);
+            } else {
+              window.BrasilLosSantos.setPlayerAnchor(cp.x, cp.z, true);
+              window.BrasilLosSantos.updateStreaming(cp.x, cp.z, true);
+              const safeY = window.BrasilLosSantos.getGroundHeight(cp.x, cp.z, cp.y) ?? cp.y ?? 31.0;
+              player.pos.set(cp.x, safeY + 0.08, cp.z);
+            }
+            player.yaw = Number.isFinite(cp.yaw) ? cp.yaw : 0;
             reseedLosSantosTraffic(cp.x, cp.z);
-          }
-          if (vehicles[0]) {
-            vehicles[0].pos.set(cp.x + 4.5, safeY + 0.25, cp.z + 3.5);
-            if (vehicles[0].mesh) vehicles[0].mesh.position.copy(vehicles[0].pos);
+            if (vehicles[0]) {
+              const carY = (cp.y < -80.0) ? 31.0 : player.pos.y;
+              vehicles[0].pos.set(cp.x + 4.5, carY + 0.25, cp.z + 3.5);
+              if (vehicles[0].mesh) vehicles[0].mesh.position.copy(vehicles[0].pos);
+            }
           }
         } else if (cp && cp.city === 'lc') {
           selectedLobbyCity = 'lc';
@@ -9244,12 +9255,13 @@
             if (vehicles[0].mesh) vehicles[0].mesh.position.copy(vehicles[0].pos);
           }
         }
+
         gameMode = 'playing';
-        ui.lobby3d.classList.add('hidden');
-        if (lobbyGarageDrawer) lobbyGarageDrawer.classList.add('hidden');
-        ui.modalOverlay.classList.add('hidden');
         ui.hud.classList.remove('hidden');
         camFollowInit = false;
+        ui.splash.classList.add('hide');
+        setTimeout(() => { ui.splash.style.display = 'none'; }, 550);
+        requestAnimationFrame(loop);
         setTimeout(startLosSantosBackgroundPreload, 600);
       }, 250);
     } catch (err) {

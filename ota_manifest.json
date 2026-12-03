@@ -1,8 +1,8 @@
 {
-  "otaVersion": 8,
+  "otaVersion": 9,
   "minApkCodeForOta": 45,
   "changelog": "Correções e melhorias leves via OTA no Brasil RP.",
-  "totalBytes": 10412933,
+  "totalBytes": 10413537,
   "files": {
     "index.html": {
       "sha256": "7140e4af71ff707a00a7cc083eabfa5b9a05b53c08e159f35747c8deb906c4c0",
@@ -13,8 +13,8 @@
       "size": 43840
     },
     "js/game.js": {
-      "sha256": "9069afe5a041175aa04454ab43bb7d3c1ab52eea543e1407032542c8901a13dd",
-      "size": 604889
+      "sha256": "fb62969ad542e3adbc9521e3eddb719b07cfd36422e1b3564507afd825dc0f63",
+      "size": 605493
     },
     "js/map_los_santos.js": {
       "sha256": "5dcd931cfa346bf94ab2e2bfdfb49fccfafcb9f6a93baa300e103eae7716238f",
