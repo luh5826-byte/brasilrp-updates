@@ -841,8 +841,9 @@
   const BRIDGE_HALF_W = 11.8;
   const BRIDGE_START_X = 600;
   const BRIDGE_DECK_START_X = 760;
-  const BRIDGE_DECK_END_X = 4060;
-  const BRIDGE_END_X = 4260;
+  const BRIDGE_DECK_END_X = 3940;
+  const BRIDGE_END_X = 4105;
+  const BRIDGE_LS_END_Y = 10.5;
   const BRIDGE_DECK_Y = 20.55;
 
   function toUnifiedCoords(x, z) {
@@ -863,7 +864,7 @@
     if (u.x <= BRIDGE_DECK_END_X) return BRIDGE_DECK_Y;
     const t = Math.max(0, Math.min(1, (u.x - BRIDGE_DECK_END_X) / (BRIDGE_END_X - BRIDGE_DECK_END_X)));
     const s = t * t * (3 - 2 * t);
-    return BRIDGE_DECK_Y + (8.0 - BRIDGE_DECK_Y) * s;
+    return BRIDGE_DECK_Y + (BRIDGE_LS_END_Y - BRIDGE_DECK_Y) * s;
   }
 
   function isOnBridge(x, z) {
@@ -1645,7 +1646,7 @@
       }
     };
     buildRamp(BRIDGE_START_X, 11.8, BRIDGE_DECK_START_X, BRIDGE_DECK_Y, 10);
-    buildRamp(BRIDGE_DECK_END_X, BRIDGE_DECK_Y, BRIDGE_END_X, 8.0, 12);
+    buildRamp(BRIDGE_DECK_END_X, BRIDGE_DECK_Y, BRIDGE_END_X, BRIDGE_LS_END_Y, 12);
 
     // Postes de iluminação com brilho âmbar (InstancedMesh = apenas 2 draw calls)
     const postPositions = [];

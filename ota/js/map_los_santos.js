@@ -1682,7 +1682,7 @@
       }
     }
 
-    const maxConcurrent = aerial ? 2 : 1;
+    const maxConcurrent = aerial ? 2 : (state.isLowRam ? 1 : 3);
     if (state.activeLoads >= maxConcurrent) return;
 
     const candidates = [];
