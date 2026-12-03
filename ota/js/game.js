@@ -3207,16 +3207,20 @@
   }
 
   function resolveMapWallCollision(pos, radius, vel = null, maxStep = 1.15) {
-    if (pos && pos.y >= 10.0) {
+    if (pos && pos.y >= 9.5) {
       const u = toUnifiedCoords(pos.x, pos.z);
-      if (u.x >= BRIDGE_START_X + 12 && u.x <= BRIDGE_END_X - 12 && Math.abs(u.z - BRIDGE_Z) <= BRIDGE_HALF_W + 2.5) {
-        const minZ = (activeMapMode === 'ls' ? BRIDGE_Z - LS_HORIZON_OFFSET_Z : BRIDGE_Z) - (BRIDGE_HALF_W - radius - 0.55);
-        const maxZ = (activeMapMode === 'ls' ? BRIDGE_Z - LS_HORIZON_OFFSET_Z : BRIDGE_Z) + (BRIDGE_HALF_W - radius - 0.55);
-        let hit = false;
-        if (pos.z < minZ) { pos.z = minZ; hit = true; }
-        if (pos.z > maxZ) { pos.z = maxZ; hit = true; }
-        if (hit && vel) vel.z *= -0.2;
-        return hit;
+      if (u.x >= BRIDGE_START_X - 8 && u.x <= BRIDGE_END_X + 8 && Math.abs(u.z - BRIDGE_Z) <= BRIDGE_HALF_W + 2.5) {
+        if (u.x >= BRIDGE_START_X + 12 && u.x <= BRIDGE_END_X - 12) {
+          const zCenter = activeMapMode === 'ls' ? BRIDGE_Z - LS_HORIZON_OFFSET_Z : BRIDGE_Z;
+          const minZ = zCenter - (BRIDGE_HALF_W - radius - 0.55);
+          const maxZ = zCenter + (BRIDGE_HALF_W - radius - 0.55);
+          let hit = false;
+          if (pos.z < minZ) { pos.z = minZ; hit = true; }
+          if (pos.z > maxZ) { pos.z = maxZ; hit = true; }
+          if (hit && vel) vel.z *= -0.2;
+          return hit;
+        }
+        return false;
       }
     }
     if (pos && pos.y < -80.0 && vuNightclubBounds) {
@@ -11566,6 +11570,10 @@
         const wz = v.pos.z - lx * sinY + lz * cosY;
         // Estima altura esperada da roda segundo a inclinação atual do carro para manter janela vertical justa
         const wheelRefY = refY - lz * Math.sin(v.slopePitch || 0) + lx * Math.sin(v.slopeRoll || 0);
+        const bridgeH = getBridgeGroundY(wx, wz);
+        if (bridgeH !== null && wheelRefY >= bridgeH - 3.5) {
+          return { wx, wz, h: bridgeH, fromMesh: true };
+        }
         const exact = useExactMesh ? sampleCircularWheelGround(wx, wz, fwdX, fwdZ, wheelRefY) : null;
         let h = exact !== null ? exact : getWalkableGround(wx, wz, wheelRefY, 1.15);
         // Trava picos absurdos isolados de mureta/corrimão lateral para nunca arremessar o carro para cima
@@ -13234,7 +13242,57 @@
     return { x: c.x, y: baseH, z: c.z };
   }
 
+  function pickBridgeTrafficSpawn(px, pz, minDist, maxDist) {
+    const u = toUnifiedCoords(px, pz);
+    if (u.x < BRIDGE_START_X - 180 || u.x > BRIDGE_END_X + 180 || Math.abs(u.z - BRIDGE_Z) > 220) return null;
+    for (let t = 0; t < 18; t++) {
+      const sign = Math.random() < 0.5 ? 1 : -1;
+      const dist = minDist + Math.random() * Math.max(10, maxDist - minDist);
+      let ux = u.x + sign * dist;
+      if (ux < BRIDGE_START_X + 18 || ux > BRIDGE_END_X - 18) {
+        ux = BRIDGE_START_X + 24 + Math.random() * (BRIDGE_END_X - BRIDGE_START_X - 48);
+      }
+      const bridgeDir = Math.random() < 0.5 ? 1 : -1;
+      const uz = BRIDGE_Z + (bridgeDir > 0 ? 4.6 : -4.6);
+      const wx = activeMapMode === 'ls' ? (ux - LS_HORIZON_OFFSET_X) : ux;
+      const wz = activeMapMode === 'ls' ? (uz - LS_HORIZON_OFFSET_Z) : uz;
+      const dPlayer = Math.hypot(wx - px, wz - pz);
+      if (dPlayer < minDist * 0.7 || dPlayer > maxDist + 25) continue;
+      const wy = getBridgeGroundY(wx, wz);
+      if (wy === null) continue;
+      let busy = false;
+      for (const tc of trafficCars) {
+        if (Math.hypot(tc.pos.x - wx, tc.pos.z - wz) < 18.0) { busy = true; break; }
+      }
+      for (const v of vehicles) {
+        if (Math.hypot(v.pos.x - wx, v.pos.z - wz) < 13.0) { busy = true; break; }
+      }
+      if (busy) continue;
+      const yaw = bridgeDir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+      return {
+        bridgeMode: true,
+        bridgeDir,
+        lsMode: activeMapMode === 'ls',
+        gx: 0, gy: 0,
+        nextGx: 0, nextGy: 0,
+        dirIdx: bridgeDir > 0 ? 2 : 6,
+        segStartX: wx, segStartZ: wz,
+        segEndX: wx + bridgeDir * 40, segEndZ: wz,
+        segLen: 40,
+        x: wx, y: wy, z: wz, yaw
+      };
+    }
+    return null;
+  }
+
   function pickTrafficSpawnNear(px, pz, minDist, maxDist) {
+    const uP = toUnifiedCoords(px, pz);
+    const onBridgeNow = isOnBridge(px, pz);
+    const nearBridgeNow = uP.x >= BRIDGE_START_X - 160 && uP.x <= BRIDGE_END_X + 160 && Math.abs(uP.z - BRIDGE_Z) <= 200;
+    if (onBridgeNow || (nearBridgeNow && Math.random() < 0.55)) {
+      const bsp = pickBridgeTrafficSpawn(px, pz, minDist, maxDist);
+      if (bsp) return bsp;
+    }
     if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.pickTrafficSpawn) {
       const lsSp = window.BrasilLosSantos.pickTrafficSpawn(px, pz, minDist, maxDist);
       if (!lsSp) return null;
@@ -13473,6 +13531,8 @@
         if (sp) {
           tc.pos.set(sp.x, sp.y + 0.08, sp.z);
           tc.lsMode = Boolean(sp.lsMode);
+          tc.bridgeMode = Boolean(sp.bridgeMode);
+          tc.bridgeDir = sp.bridgeDir || 1;
           tc.gx = sp.gx; tc.gy = sp.gy;
           tc.nextGx = sp.nextGx; tc.nextGy = sp.nextGy;
           tc.dirIdx = sp.dirIdx;
@@ -13586,12 +13646,18 @@
           for (const w of tc.wheels) w.rotation.x = (w.rotation.x + wSpin) % (Math.PI * 2);
         }
 
-        // Quando desacelerou quase por completo e acabou o knockTimer, retoma a IA na rua mais próxima
+        // Quando desacelerou quase por completo e acabou o knockTimer, retoma a IA na ponte ou na rua mais próxima
         if (tc.knockTimer <= 0 && tc.physVel.lengthSq() < 0.25 && Math.abs(tc.angVel || 0) < 0.25) {
           tc.physVel.set(0, 0, 0);
           tc.angVel = 0;
           tc.speed = 0;
-          if (colMeta && roadGrid) {
+          if (isOnBridge(tc.pos.x, tc.pos.z)) {
+            tc.bridgeMode = true;
+            const uPos = toUnifiedCoords(tc.pos.x, tc.pos.z);
+            tc.bridgeDir = uPos.z >= BRIDGE_Z ? 1 : -1;
+            tc.yaw = tc.bridgeDir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+          } else if (colMeta && roadGrid) {
+            tc.bridgeMode = false;
             const N = roadGridN;
             const worldW = colMeta.W * colMeta.step, worldH = colMeta.H * colMeta.step;
             const gx0 = Math.max(4, Math.min(N - 5, Math.floor(((tc.pos.x - colMeta.minX) / worldW) * N)));
@@ -13705,6 +13771,50 @@
         tc.speed = Math.max(0, tc.speed - 28 * dt);
       } else {
         tc.speed += (targetSpd - tc.speed) * Math.min(1, dt * (shouldBrake ? 10.0 : 2.8));
+      }
+
+      if (tc.bridgeMode) {
+        const dir = tc.bridgeDir || 1;
+        const targetYaw = dir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+        let dyaw = targetYaw - tc.yaw;
+        while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+        while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+        tc.yaw += dyaw * Math.min(1, dt * 6.0);
+        tc.pos.x += dir * tc.speed * dt;
+        const laneZ = (activeMapMode === 'ls' ? BRIDGE_Z - LS_HORIZON_OFFSET_Z : BRIDGE_Z) + (dir > 0 ? 4.6 : -4.6);
+        tc.pos.z += (laneZ - tc.pos.z) * Math.min(1, dt * 4.0);
+        const by = getBridgeGroundY(tc.pos.x, tc.pos.z);
+        if (by !== null) tc.pos.y = by + 0.08;
+        const uCur = toUnifiedCoords(tc.pos.x, tc.pos.z);
+        if ((dir < 0 && uCur.x <= BRIDGE_START_X + 6) || (dir > 0 && uCur.x >= BRIDGE_END_X - 6)) {
+          tc.bridgeMode = false;
+          tc.lsMode = (activeMapMode === 'ls');
+          if (activeMapMode === 'lc' && colMeta && roadGrid) {
+            const N = roadGridN;
+            const worldW = colMeta.W * colMeta.step, worldH = colMeta.H * colMeta.step;
+            const gx0 = Math.max(4, Math.min(N - 5, Math.floor(((tc.pos.x - colMeta.minX) / worldW) * N)));
+            const gy0 = Math.max(4, Math.min(N - 5, Math.floor((1.0 - (-tc.pos.z - colMeta.minY) / worldH) * N)));
+            const [rgx, rgy] = snapNodeToNearestRoad(gx0, gy0, N, 18);
+            tc.gx = rgx; tc.gy = rgy;
+            tc.nextGx = rgx; tc.nextGy = rgy;
+          }
+          tc.segStartX = tc.pos.x; tc.segStartZ = tc.pos.z;
+          tc.segEndX = tc.pos.x; tc.segEndZ = tc.pos.z;
+          tc.segLen = 0.5; tc.segProgress = 0.5;
+        }
+        const fX = Math.sin(tc.yaw), fZ = Math.cos(tc.yaw);
+        const fhB = getBridgeGroundY(tc.pos.x + fX * 1.35, tc.pos.z + fZ * 1.35) ?? tc.pos.y;
+        const rhB = getBridgeGroundY(tc.pos.x - fX * 1.35, tc.pos.z - fZ * 1.35) ?? tc.pos.y;
+        const targetSp = Math.max(-0.35, Math.min(0.35, -Math.atan2(fhB - rhB, 2.7)));
+        tc.slopePitch = (tc.slopePitch || 0) + (targetSp - (tc.slopePitch || 0)) * Math.min(1, dt * 10);
+        tc.mesh.position.copy(tc.pos);
+        tc.mesh.rotation.order = 'YXZ';
+        tc.mesh.rotation.set(tc.slopePitch || 0, tc.yaw, 0);
+        if (tc.mesh.visible && tc.speed > 0.2) {
+          const wSpin = tc.speed * dt * 2.5;
+          for (const w of tc.wheels) w.rotation.x = (w.rotation.x + wSpin) % (Math.PI * 2);
+        }
+        continue;
       }
 
       if (activeMapMode === 'ls' && window.BrasilLosSantos) {
