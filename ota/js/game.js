@@ -4565,6 +4565,64 @@
   function setSpin360Mode(enabled) {
     player.spin360Mode = Boolean(enabled);
     let tpLsiaBusy = false;
+  function teleportToCityAirport() {
+    if (activeMapMode === 'ls') {
+      const tx = -1111.0, tz = 2921.0;
+      const ty = (window.BrasilLosSantos && window.BrasilLosSantos.getGroundHeight(tx, tz, 14.0)) ?? 14.0;
+      if (player.inCar) {
+        player.inCar.pos.set(tx, ty + 0.25, tz);
+        player.inCar.vel.set(0, 0, 0);
+        player.inCar.speed = 0;
+        player.pos.copy(player.inCar.pos);
+      } else {
+        player.pos.set(tx, ty + 0.1, tz);
+        player.velX = 0; player.velZ = 0; player.velY = 0;
+        if (vehicles[0]) {
+          vehicles[0].pos.set(tx + 5.0, ty + 0.25, tz + 3.0);
+          vehicles[0].vel.set(0, 0, 0);
+          vehicles[0].speed = 0;
+          if (vehicles[0].mesh) vehicles[0].mesh.position.copy(vehicles[0].pos);
+        }
+      }
+      if (window.BrasilLosSantos) {
+        window.BrasilLosSantos.setPlayerAnchor(tx, tz, true);
+        window.BrasilLosSantos.updateStreaming(tx, tz, true);
+      }
+      camFollowInit = false;
+      AudioFX.beep(860, 0.1, 'triangle', 0.13);
+      showToast('✈️ Aeroporto de Los Santos — entre no anel ciano do avião GOL!', 3200);
+    } else {
+      const tx = -736.0, tz = -333.0;
+      const ty = getSafeGroundForSpawn(tx, tz, -7.56);
+      if (player.inCar) {
+        player.inCar.pos.set(tx, ty + 0.25, tz);
+        player.inCar.vel.set(0, 0, 0);
+        player.inCar.speed = 0;
+        player.pos.copy(player.inCar.pos);
+      } else {
+        player.pos.set(tx, ty + 0.1, tz);
+        player.velX = 0; player.velZ = 0; player.velY = 0;
+        if (vehicles[0]) {
+          vehicles[0].pos.set(tx + 5.0, ty + 0.25, tz + 3.0);
+          vehicles[0].vel.set(0, 0, 0);
+          vehicles[0].speed = 0;
+          if (vehicles[0].mesh) vehicles[0].mesh.position.copy(vehicles[0].pos);
+        }
+      }
+      updateChunkStreaming(tx, tz);
+      camFollowInit = false;
+      AudioFX.beep(860, 0.1, 'triangle', 0.13);
+      showToast('✈️ Aeroporto de Liberty City — entre no anel ciano do avião GOL!', 3200);
+    }
+  }
+  if (el('btnTpAirport')) el('btnTpAirport').onclick = teleportToCityAirport;
+  if (el('phTpAirport')) {
+    el('phTpAirport').onclick = () => {
+      if (el('phoneModal')) el('phoneModal').classList.add('hidden');
+      teleportToCityAirport();
+    };
+  }
+
   if (ui.btnTpLsia) {
     ui.btnTpLsia.onclick = async () => {
       if (tpLsiaBusy || gameMode !== 'playing') return;
@@ -7852,6 +7910,64 @@
     };
   }
   let tpLsiaBusy = false;
+  function teleportToCityAirport() {
+    if (activeMapMode === 'ls') {
+      const tx = -1111.0, tz = 2921.0;
+      const ty = (window.BrasilLosSantos && window.BrasilLosSantos.getGroundHeight(tx, tz, 14.0)) ?? 14.0;
+      if (player.inCar) {
+        player.inCar.pos.set(tx, ty + 0.25, tz);
+        player.inCar.vel.set(0, 0, 0);
+        player.inCar.speed = 0;
+        player.pos.copy(player.inCar.pos);
+      } else {
+        player.pos.set(tx, ty + 0.1, tz);
+        player.velX = 0; player.velZ = 0; player.velY = 0;
+        if (vehicles[0]) {
+          vehicles[0].pos.set(tx + 5.0, ty + 0.25, tz + 3.0);
+          vehicles[0].vel.set(0, 0, 0);
+          vehicles[0].speed = 0;
+          if (vehicles[0].mesh) vehicles[0].mesh.position.copy(vehicles[0].pos);
+        }
+      }
+      if (window.BrasilLosSantos) {
+        window.BrasilLosSantos.setPlayerAnchor(tx, tz, true);
+        window.BrasilLosSantos.updateStreaming(tx, tz, true);
+      }
+      camFollowInit = false;
+      AudioFX.beep(860, 0.1, 'triangle', 0.13);
+      showToast('✈️ Aeroporto de Los Santos — entre no anel ciano do avião GOL!', 3200);
+    } else {
+      const tx = -736.0, tz = -333.0;
+      const ty = getSafeGroundForSpawn(tx, tz, -7.56);
+      if (player.inCar) {
+        player.inCar.pos.set(tx, ty + 0.25, tz);
+        player.inCar.vel.set(0, 0, 0);
+        player.inCar.speed = 0;
+        player.pos.copy(player.inCar.pos);
+      } else {
+        player.pos.set(tx, ty + 0.1, tz);
+        player.velX = 0; player.velZ = 0; player.velY = 0;
+        if (vehicles[0]) {
+          vehicles[0].pos.set(tx + 5.0, ty + 0.25, tz + 3.0);
+          vehicles[0].vel.set(0, 0, 0);
+          vehicles[0].speed = 0;
+          if (vehicles[0].mesh) vehicles[0].mesh.position.copy(vehicles[0].pos);
+        }
+      }
+      updateChunkStreaming(tx, tz);
+      camFollowInit = false;
+      AudioFX.beep(860, 0.1, 'triangle', 0.13);
+      showToast('✈️ Aeroporto de Liberty City — entre no anel ciano do avião GOL!', 3200);
+    }
+  }
+  if (el('btnTpAirport')) el('btnTpAirport').onclick = teleportToCityAirport;
+  if (el('phTpAirport')) {
+    el('phTpAirport').onclick = () => {
+      if (el('phoneModal')) el('phoneModal').classList.add('hidden');
+      teleportToCityAirport();
+    };
+  }
+
   if (ui.btnTpLsia) {
     ui.btnTpLsia.onclick = async () => {
       if (tpLsiaBusy || gameMode !== 'playing') return;

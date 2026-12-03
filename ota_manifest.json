@@ -1,16 +1,20 @@
 {
-  "otaVersion": 4,
+  "otaVersion": 5,
   "minApkCodeForOta": 45,
-  "changelog": "Corrigido avião GOL Ponte Aérea visível no aeroporto LC, checkpoint local + servidor/painel e entrada direta pulando o lobby após splash",
-  "totalBytes": 755746,
+  "changelog": "Atalhos de teleporte direto para o Aeroporto (HUD e Celular) em Liberty City e Los Santos",
+  "totalBytes": 859148,
   "files": {
+    "index.html": {
+      "sha256": "7140e4af71ff707a00a7cc083eabfa5b9a05b53c08e159f35747c8deb906c4c0",
+      "size": 98852
+    },
     "js/airplanes.js": {
       "sha256": "a26dab4ae551a4ecf4fd1a4e456ed5c2615e79ef04538a00b3471791445667b5",
       "size": 43452
     },
     "js/game.js": {
-      "sha256": "6fc9036fe048813773188778bed6a144ee4d44a2bab22d3f9b0748b66a33e189",
-      "size": 589155
+      "sha256": "52848ee41fd52982b0eb13afea895436df51af9881177fcefd7c139b410711f5",
+      "size": 593705
     },
     "js/map_los_santos.js": {
       "sha256": "65bded6af945d9f8b8d02268c8f31cce45d8959a5f4b97449b3f30e74ee3760d",
