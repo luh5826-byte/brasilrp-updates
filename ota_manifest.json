@@ -1,24 +1,24 @@
 {
-  "otaVersion": 191,
+  "otaVersion": 192,
   "minApkCodeForOta": 46,
-  "changelog": "Corrige pouso na Ponte Golden Gate (sem afundar no mar) e conecta os voos aleatórios TAM/GOL de Liberty City direto na pista real de Los Santos.",
-  "totalBytes": 149560077,
+  "changelog": "Remove retângulo azul escuro do mapa de Los Santos, preenche toda a área visível do mapa completo com LC + Ponte + LS e renderiza a Ponte Golden Gate com visual satélite.",
+  "totalBytes": 149563276,
   "files": {
     "index.html": {
-      "sha256": "0e7a59a24f9a9d56b5f6a5d776a85c5a608b92a69bb11ad64b101a619a2c6f74",
-      "size": 109045
+      "sha256": "ceaec3898a85d8b1e365bc2daed81c0559ad5179e810cc181306294e9545f793",
+      "size": 109474
     },
     "js/airplanes.js": {
       "sha256": "7734b1e450e4a337f7279ef43bd1db092f61077ed067e6a14ee9a88ffa43d195",
       "size": 55093
     },
     "js/game.js": {
-      "sha256": "da721d2818e65d776e8f4c60db54eb0d71d8b8ae7e507c7bf481d876dd1b02c6",
-      "size": 652657
+      "sha256": "ee81b7ed95d7347927d7a43e408aa0332bdc8784db0c1dc9dfef5590beff1fb8",
+      "size": 654758
     },
     "js/map_los_santos.js": {
-      "sha256": "79aeda233c4c265addc2f4ad35b9d61626eb2ab1104918321a28e4c11a762eb9",
-      "size": 104754
+      "sha256": "f9f37ded19f6a9d4e3367102d0ff6435df7c1587a19b7e98dac9a2680348befd",
+      "size": 105423
     },
     "models/props/golden_gate_bridge.glb": {
       "sha256": "52eea990a6faf547e587e0d682270d8e413b1bc6be2f17ba7d951ca327c73d15",

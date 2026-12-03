@@ -1429,6 +1429,25 @@
 
   let _horizonPreviewActive = false;
   let _horizonPreviewLoading = false;
+  let _slod2MapPreloadPromise = null;
+  function preloadSlod2ForMap(onDone) {
+    if (_slod2MapPreloadPromise) return _slod2MapPreloadPromise.then(() => { if (onDone) onDone(); });
+    _slod2MapPreloadPromise = (async () => {
+      await ensureManifest();
+      for (const t of state.levels.slod2) {
+        if (!state.loadedTiles.has(t.key)) {
+          await loadTile(t).catch(() => {});
+          const entry = state.loadedTiles.get(t.key);
+          if (entry && entry.group && !state.active && !_horizonPreviewActive) {
+            entry.group.visible = false;
+          }
+        }
+      }
+      if (onDone) onDone();
+    })();
+    return _slod2MapPreloadPromise;
+  }
+
   async function setHorizonPreview(active, offsetX = 5200, offsetZ = 0) {
     const want = !!active;
     if (state.active) {
@@ -1913,8 +1932,7 @@
       lsMapCacheCanvas.height = ch;
     }
     const ctx = lsMapCacheCanvas.getContext('2d');
-    ctx.fillStyle = '#091829';
-    ctx.fillRect(0, 0, cw, ch);
+    ctx.clearRect(0, 0, cw, ch);
 
     const wSpan = LS_WORLD_BOUNDS.maxX - LS_WORLD_BOUNDS.minX;
     const zSpan = LS_WORLD_BOUNDS.maxZ - LS_WORLD_BOUNDS.minZ;
@@ -2592,6 +2610,7 @@
     isPreloaded,
     setActive,
     setHorizonPreview,
+    preloadSlod2ForMap,
     setQuality,
     setPlayerAnchor,
     updateStreaming,

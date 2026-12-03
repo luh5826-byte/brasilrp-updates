@@ -14830,7 +14830,7 @@
       return { x: R + dx * rotCos - dz * rotSin, y: R + dx * rotSin + dz * rotCos };
     }
 
-    // Desenha a Ponte Golden Gate no minimapa circular
+    // Desenha a Ponte Golden Gate vista de satélite no minimapa circular
     {
       const bx0 = activeMapMode === 'ls' ? BRIDGE_START_X - LS_HORIZON_OFFSET_X : BRIDGE_START_X;
       const bx1 = activeMapMode === 'ls' ? BRIDGE_END_X - LS_HORIZON_OFFSET_X : BRIDGE_END_X;
@@ -14839,14 +14839,14 @@
       const pB = toMini(bx1, bz);
       ctx.save();
       ctx.lineCap = 'butt';
-      ctx.strokeStyle = '#b91c1c';
+      ctx.strokeStyle = '#475569';
       ctx.lineWidth = Math.max(4, BRIDGE_HALF_W * 2 * scale);
       ctx.beginPath();
       ctx.moveTo(pA.x, pA.y);
       ctx.lineTo(pB.x, pB.y);
       ctx.stroke();
-      ctx.strokeStyle = '#334155';
-      ctx.lineWidth = Math.max(2.5, (BRIDGE_HALF_W * 2 - 2.5) * scale);
+      ctx.strokeStyle = '#323842';
+      ctx.lineWidth = Math.max(2.5, (BRIDGE_HALF_W * 2 - 2.2) * scale);
       ctx.beginPath();
       ctx.moveTo(pA.x, pA.y);
       ctx.lineTo(pB.x, pB.y);
@@ -15015,14 +15015,11 @@
   }
 
   function clampFullMapPan(W, H) {
-    if (fullMapZoom <= 1.0) {
-      fullMapZoom = 1.0;
-      fullMapPanX = 0;
-      fullMapPanY = 0;
-      return;
+    if (fullMapZoom <= 0.45) {
+      fullMapZoom = 0.45;
     }
-    const maxPanX = (W * (fullMapZoom - 1)) * 0.55;
-    const maxPanY = (H * (fullMapZoom - 1)) * 0.55;
+    const maxPanX = Math.max(W * 0.45, (W * Math.max(1, fullMapZoom) - W * 0.35));
+    const maxPanY = Math.max(H * 1.4, (H * Math.max(1, fullMapZoom) * 1.4));
     fullMapPanX = Math.max(-maxPanX, Math.min(maxPanX, fullMapPanX));
     fullMapPanY = Math.max(-maxPanY, Math.min(maxPanY, fullMapPanY));
   }
@@ -15064,15 +15061,20 @@
   function getFullMapBounds(W, H) {
     const ub = getUnifiedWorldBounds();
     const { worldW, worldH } = ub;
-    const aspect = worldW / worldH;
-    let mapW = W;
-    let mapH = W / aspect;
-    if (mapH > H) {
-      mapH = H;
-      mapW = H * aspect;
-    }
-    const offX = (W - mapW) * 0.5;
-    const offY = (H - mapH) * 0.5;
+    // Enquadra a região principal (LC + Ponte + Cidade de LS) para preencher toda a área visível do mapa
+    const focusMinX = ub.lc ? (ub.lc.minX - 250) : ub.minX;
+    const focusMaxX = ub.ls ? Math.min(ub.ls.maxX, LS_HORIZON_OFFSET_X + 2200) : ub.maxX;
+    const focusMinZ = -2600;
+    const focusMaxZ = 2200;
+    const focusW = Math.max(1000, focusMaxX - focusMinX);
+    const focusH = Math.max(1000, focusMaxZ - focusMinZ);
+    const pxPerMeter = Math.max(W / focusW, H / focusH);
+    const mapW = worldW * pxPerMeter;
+    const mapH = worldH * pxPerMeter;
+    const focusCx = (focusMinX + focusMaxX) * 0.5;
+    const focusCz = (focusMinZ + focusMaxZ) * 0.5;
+    const offX = (W * 0.5) - ((focusCx - ub.minX) * pxPerMeter);
+    const offY = (H * 0.5) - ((focusCz - ub.minZ) * pxPerMeter);
     return { offX, offY, mapW, mapH, worldW, worldH, ub };
   }
 
@@ -15146,24 +15148,44 @@
     const toUnifiedX = (wx) => (activeMapMode === 'ls' ? wx + LS_HORIZON_OFFSET_X : wx);
     const toUnifiedZ = (wz) => (activeMapMode === 'ls' ? wz + LS_HORIZON_OFFSET_Z : wz);
 
-    // Desenha a Ponte Golden Gate conectando LC <-> LS no Mapa Completo
+    // Desenha a Ponte Golden Gate vista de satélite conectando LC <-> LS no Mapa Completo
     {
       const bA = toFull(BRIDGE_START_X, BRIDGE_Z);
       const bB = toFull(BRIDGE_END_X, BRIDGE_Z);
+      const pxPerM = mapW / worldW;
+      const deckPxW = Math.max(3.4, BRIDGE_HALF_W * 2 * pxPerM);
       ctx.save();
-      ctx.strokeStyle = '#ef4444';
-      ctx.lineWidth = Math.max(3.5, 6 / Math.sqrt(fullMapZoom));
+      ctx.lineCap = 'butt';
+      // Sombra na água
+      ctx.strokeStyle = 'rgba(2, 8, 18, 0.55)';
+      ctx.lineWidth = deckPxW + 2.0 / fullMapZoom;
+      ctx.beginPath();
+      ctx.moveTo(bA.x, bA.y + 1.5 / fullMapZoom);
+      ctx.lineTo(bB.x, bB.y + 1.5 / fullMapZoom);
+      ctx.stroke();
+      // Estrutura lateral / guarda-corpos em aço escuro
+      ctx.strokeStyle = '#525866';
+      ctx.lineWidth = deckPxW;
       ctx.beginPath();
       ctx.moveTo(bA.x, bA.y);
       ctx.lineTo(bB.x, bB.y);
       ctx.stroke();
-      ctx.strokeStyle = '#facc15';
-      ctx.lineWidth = Math.max(1.2, 2 / Math.sqrt(fullMapZoom));
-      ctx.setLineDash([6 / fullMapZoom, 4 / fullMapZoom]);
+      // Pista asfáltica vista de satélite
+      ctx.strokeStyle = '#2d333d';
+      ctx.lineWidth = Math.max(2.0, deckPxW * 0.78);
       ctx.beginPath();
       ctx.moveTo(bA.x, bA.y);
       ctx.lineTo(bB.x, bB.y);
       ctx.stroke();
+      // Pórticos das torres da ponte vistos de cima
+      ctx.fillStyle = '#7f2f2f';
+      const towerW = Math.max(1.8, 4.5 * pxPerM);
+      const towerH = deckPxW * 1.25;
+      for (let i = 0; i <= 11; i++) {
+        const tx = BRIDGE_DECK_START_X + (i / 11) * (BRIDGE_DECK_END_X - BRIDGE_DECK_START_X);
+        const tp = toFull(tx, BRIDGE_Z);
+        ctx.fillRect(tp.x - towerW * 0.5, tp.y - towerH * 0.5, towerW, towerH);
+      }
       ctx.restore();
     }
 
@@ -15314,6 +15336,22 @@
     fullMapZoom = 1.0; fullMapPanX = 0; fullMapPanY = 0;
     el('fullMapModal').classList.remove('hidden');
     drawFullMap();
+    if (window.BrasilLosSantos && window.BrasilLosSantos.preloadSlod2ForMap) {
+      try {
+        window.BrasilLosSantos.init({
+          scene,
+          gltfLoader,
+          renderer,
+          waterMaterial: waterMat,
+          isLowRam: isTvOrLowRam,
+          maxAnisotropy: Math.min(16, (renderer.capabilities && renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 8) || 8),
+          convertMaterial: convertToFastMapMaterial
+        });
+        window.BrasilLosSantos.preloadSlod2ForMap(() => {
+          if (!el('fullMapModal').classList.contains('hidden')) drawFullMap();
+        });
+      } catch (e) {}
+    }
   };
   el('btnCloseFullMap').onclick = () => el('fullMapModal').classList.add('hidden');
   el('btnClearRoute').onclick = () => { clearGpsDestination(); drawFullMap(); };
@@ -15322,7 +15360,7 @@
     drawFullMap();
   };
   el('btnMapZoomOut').onclick = () => {
-    fullMapZoom = Math.max(1.0, fullMapZoom / 1.45);
+    fullMapZoom = Math.max(0.45, fullMapZoom / 1.45);
     drawFullMap();
   };
 
