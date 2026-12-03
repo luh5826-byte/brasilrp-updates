@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "v1.0.48: Embute Ponte Golden Gate e os 9 carros do Apex Circuit no APK (OTAs voltam a ~800 KB), cache nativo em disco para tiles/atlas de Los Santos, cache de textura GPU ASTC/ETC2 pré-transcodificada (zero WASM repetido) e perfis separados Loading/Gameplay (3 ms/frame).",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.48/BrasilRP_GTA6.apk",
-  "otaVersion": 4,
+  "otaVersion": 5,
   "minApkCodeForOta": 48,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/b1e6efae4e8ae576cd9ab6cbd4b3ca15de6140d1/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/b1e6efae4e8ae576cd9ab6cbd4b3ca15de6140d1/ota_manifest.json",
-  "otaChangelog": "Limita DPR máximo por qualidade (evita 4K/2.25x com AA Ultra), ajusta camera.far e raios de streaming LS para cortar excesso de triângulos (4.7M->1M)"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/3425e415a076dac15026231e3fa1d085223fe7f0/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/3425e415a076dac15026231e3fa1d085223fe7f0/ota_manifest.json",
+  "otaChangelog": "Otimização de FPS em LC e Los Santos (Early-Z em SLOD1, minimapa 15fps/1024px, sombras e física de veículos otimizadas, AA/DPR balanceados para HiDPI)."
 }
