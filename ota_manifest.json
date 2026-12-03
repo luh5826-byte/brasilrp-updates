@@ -1,19 +1,19 @@
 {
-  "otaVersion": 174,
+  "otaVersion": 175,
   "minApkCodeForOta": 46,
-  "changelog": "Frame pacing real com acumulador de fase (30/60/90/120 FPS) e integração nativa Display.Mode.",
-  "totalBytes": 772119,
+  "changelog": "Restaura escala original da Boate Vanilla Unicorn (4.6m) para proporção correta do personagem.",
+  "totalBytes": 772470,
   "files": {
     "index.html": {
-      "sha256": "029aef4d74bac5f3b11326ed329903002781a8bfae54eccc62c5748b9d75c1d8",
-      "size": 100678
+      "sha256": "848b218e24b8a034bc2a445cf14a54c50549165dc2b8ca84f839158169da7ec0",
+      "size": 101029
     },
     "js/airplanes.js": {
       "sha256": "b0c32a73e4fcbbad1f6a9eee69bca201feefb9f8bea087bc77aff442c678345f",
       "size": 53754
     },
     "js/game.js": {
-      "sha256": "1a226f49095e39e91e187478e1a5cfb2f68964f8f74cbe6e401f61dbb3547508",
+      "sha256": "4705112fcd713b28bccb17932c7854b61bc997ec4c0de07e472f19ffb34b49c6",
       "size": 617687
     }
   },

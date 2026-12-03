@@ -2579,7 +2579,7 @@
       const ct = new THREE.Vector3();
       b.getSize(sz);
       b.getCenter(ct);
-      const sc = 9.6 / Math.max(0.1, sz.y);
+      const sc = 4.6 / Math.max(0.1, sz.y);
       inner.scale.setScalar(sc);
       inner.updateMatrixWorld(true);
       b.setFromObject(inner);
@@ -2601,11 +2601,11 @@
         }
       });
 
-      const pinkLight = new THREE.PointLight(0xff2d95, 2.8, 45);
-      pinkLight.position.set(0, 6.2, -5.0);
+      const pinkLight = new THREE.PointLight(0xff2d95, 2.4, 28);
+      pinkLight.position.set(0, 3.4, -2.5);
       root.add(pinkLight);
-      const cyanLight = new THREE.PointLight(0x00e5ff, 2.4, 45);
-      cyanLight.position.set(0, 6.2, 6.5);
+      const cyanLight = new THREE.PointLight(0x00e5ff, 2.0, 26);
+      cyanLight.position.set(0, 3.4, 3.5);
       root.add(cyanLight);
 
       root.position.set(VU_INTERIOR_ORIGIN.x, VU_INTERIOR_ORIGIN.y, VU_INTERIOR_ORIGIN.z);
@@ -2669,10 +2669,10 @@
       const ox = VU_INTERIOR_ORIGIN.x;
       const oz = VU_INTERIOR_ORIGIN.z;
       const patrol = [
-        { x: ox - 3.2, z: oz - 3.4 },
-        { x: ox + 3.4, z: oz - 2.6 },
-        { x: ox + 3.0, z: oz + 3.6 },
-        { x: ox - 2.8, z: oz + 3.0 }
+        { x: ox - 1.6, z: oz - 1.8 },
+        { x: ox + 1.8, z: oz - 1.4 },
+        { x: ox + 1.5, z: oz + 2.0 },
+        { x: ox - 1.4, z: oz + 1.7 }
       ];
       const startY = getVanillaNightclubGround(patrol[0].x, patrol[0].z, VU_INTERIOR_ORIGIN.y) ?? VU_INTERIOR_ORIGIN.y;
       charScene.position.set(patrol[0].x, startY, patrol[0].z);
