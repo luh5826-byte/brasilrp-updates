@@ -4351,7 +4351,7 @@
         collectiveLoad: 0,
         autoHover: true,
         heliMixer,
-        maxTopSpeedMs: 340 / 3.6,
+        maxTopSpeedMs: 400 / 3.6,
         soundProfile: 'helicopter'
       };
       vehicles.push(hv);
@@ -10557,22 +10557,22 @@
     const rightZ = -fwdX;
 
     if (!heli.grounded && rpm >= 0.62) {
-      const thrustMag = 105.0 * Math.min(1.18, rpm);
+      const thrustMag = 125.0 * Math.min(1.18, rpm);
       const accelFwd = Math.sin(heli.pitch) * thrustMag;
       const accelLat = Math.sin(heli.roll) * thrustMag * 0.92;
       heli.vel.x += (fwdX * accelFwd + rightX * accelLat) * dt;
       heli.vel.z += (fwdZ * accelFwd + rightZ * accelLat) * dt;
     }
 
-    // Arrasto aerodinâmico balanceado (permite cruzeiro rápido e freio suave ao soltar o comando)
+    // Arrasto aerodinâmico balanceado (permite atingir 400 km/h em cruzeiro e freio suave ao soltar)
     const horizSpd = Math.hypot(heli.vel.x, heli.vel.z);
     const neutralStick = Math.abs(pitchCmd) < 0.05 && Math.abs(rollCmd) < 0.05;
-    const drag = heli.grounded ? 5.5 : ((neutralStick && heli.autoHover !== false ? 0.85 : 0.13) + horizSpd * 0.0022);
+    const drag = heli.grounded ? 5.5 : ((neutralStick && heli.autoHover !== false ? 0.85 : 0.11) + horizSpd * 0.0018);
     const dragFactor = Math.max(0, 1.0 - drag * dt);
     heli.vel.x *= dragFactor;
     heli.vel.z *= dragFactor;
 
-    const maxHoriz = heli.maxTopSpeedMs || (340 / 3.6);
+    const maxHoriz = heli.maxTopSpeedMs || (400 / 3.6);
     if (horizSpd > maxHoriz) {
       const k = maxHoriz / horizSpd;
       heli.vel.x *= k;

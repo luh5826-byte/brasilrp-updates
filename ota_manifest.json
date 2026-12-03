@@ -1,20 +1,20 @@
 {
-  "otaVersion": 177,
+  "otaVersion": 178,
   "minApkCodeForOta": 46,
-  "changelog": "Helicóptero com teto de 1000m (acima dos arranha-céus), subida rápida e velocidade máxima de 340 km/h.",
-  "totalBytes": 774012,
+  "changelog": "Velocidade máxima do helicóptero ajustada para 400 km/h.",
+  "totalBytes": 774327,
   "files": {
     "index.html": {
-      "sha256": "1fc77d45dfceec46c0ddca065424bf8218b9b8f4dcabaa557f14273c8cd39df8",
-      "size": 101762
+      "sha256": "c519d15cd694b11b77ba8b39f5d7789646554596d846b85c908055059d5329e0",
+      "size": 102075
     },
     "js/airplanes.js": {
       "sha256": "b0c32a73e4fcbbad1f6a9eee69bca201feefb9f8bea087bc77aff442c678345f",
       "size": 53754
     },
     "js/game.js": {
-      "sha256": "bdb7cda0bff56b48b9a61982ae2ffc1cc68aa8a1a9cc38f5b9820effffe8a375",
-      "size": 618496
+      "sha256": "6eab68f99098c57e627ed4823c3ae6a008e5b6c7c985811a8003004910daa7bd",
+      "size": 618498
     }
   },
   "deleted": []
