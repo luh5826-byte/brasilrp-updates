@@ -1,20 +1,20 @@
 {
-  "otaVersion": 170,
+  "otaVersion": 171,
   "minApkCodeForOta": 45,
-  "changelog": "Sincronização contínua da numeração OTA (#170) + voos LS->LC, tráfego LS e dança na boate.",
-  "totalBytes": 10430553,
+  "changelog": "Adios Airlines amarelo em LS: compra de passagem R$ 1.500, taxi até a pista, voo LS->LC e câmera livre 360°.",
+  "totalBytes": 10436234,
   "files": {
     "index.html": {
-      "sha256": "e75f55e4636b56035796c04dc5280d8ce48efd2e76ef49eb03b35868a5a21c5c",
-      "size": 99207
+      "sha256": "0723ecda2a17089019adccdcd515e0bb4582990f8eb50ae7764b0c253b75926f",
+      "size": 99576
     },
     "js/airplanes.js": {
-      "sha256": "dc0aced0e9dab72a6a24a022e8183958c46689553469168b48996cd756d33e5f",
-      "size": 48932
+      "sha256": "c73ccc01e37aceb76d6fa7f95060cde87d93d4ae63f046cec243aa12f8b7f466",
+      "size": 52861
     },
     "js/game.js": {
-      "sha256": "43c47b05a42df5979c3b4e2b021b291effffb6f8ed8abe5163d0ec9cf7da3650",
-      "size": 617062
+      "sha256": "7f80e5c4d9f4a92bc8759a630b3332275b3c5397e589d9e6dcefd838cdac55f3",
+      "size": 618445
     },
     "js/map_los_santos.js": {
       "sha256": "5dcd931cfa346bf94ab2e2bfdfb49fccfafcb9f6a93baa300e103eae7716238f",

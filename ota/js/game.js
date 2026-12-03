@@ -5015,7 +5015,7 @@
       }
       camFollowInit = false;
       AudioFX.beep(860, 0.1, 'triangle', 0.13);
-      showToast('✈️ Aeroporto de Los Santos — entre no anel ciano do avião GOL!', 3200);
+      showToast('✈️ Aeroporto de Los Santos — aproxime-se do avião amarelo Adios Airlines!', 3400);
     } else {
       const tx = -766.0, tz = -305.0;
       const ty = getSafeGroundForSpawn(tx, tz, -7.56);
@@ -8417,7 +8417,7 @@
       }
       camFollowInit = false;
       AudioFX.beep(860, 0.1, 'triangle', 0.13);
-      showToast('✈️ Aeroporto de Los Santos — entre no anel ciano do avião GOL!', 3200);
+      showToast('✈️ Aeroporto de Los Santos — aproxime-se do avião amarelo Adios Airlines!', 3400);
     } else {
       const tx = -766.0, tz = -305.0;
       const ty = getSafeGroundForSpawn(tx, tz, -7.56);
@@ -9540,6 +9540,117 @@
     }
   });
 
+  let _adiosTicketModal = null;
+  function openAdiosTicketPopup() {
+    if (_adiosTicketModal && _adiosTicketModal.style.display === 'flex') return;
+    if (!_adiosTicketModal) {
+      _adiosTicketModal = document.createElement('div');
+      _adiosTicketModal.id = 'adios-ticket-modal';
+      _adiosTicketModal.style.cssText = 'position:fixed;inset:0;z-index:9998;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,0.72);backdrop-filter:blur(6px);padding:16px;';
+      _adiosTicketModal.innerHTML = `
+        <div style="width:min(360px,92vw);background:linear-gradient(160deg,#0f172a,#1e293b);border:2px solid #facc15;border-radius:16px;padding:18px 20px;color:#f8fafc;box-shadow:0 18px 48px rgba(0,0,0,0.65);font-family:inherit;">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+            <span style="font-size:24px;">✈️</span>
+            <div>
+              <div style="font-size:16px;font-weight:800;color:#facc15;letter-spacing:0.5px;">ADIOS AIRLINES</div>
+              <div style="font-size:12px;color:#cbd5e1;">Voo Direto: Los Santos → Liberty City</div>
+            </div>
+          </div>
+          <div style="background:rgba(15,23,42,0.7);border:1px solid rgba(250,204,21,0.35);border-radius:10px;padding:10px 12px;margin:10px 0 14px;font-size:13px;line-height:1.45;">
+            <div>• Taxia até a pista de voo de Los Santos</div>
+            <div>• Sobrevoa até Liberty City com câmera livre 360°</div>
+            <div style="margin-top:6px;font-weight:700;color:#4ade80;">Valor da passagem: R$ 1.500</div>
+          </div>
+          <div style="display:flex;gap:10px;">
+            <button id="btnAdiosCancel" style="flex:1;padding:10px 12px;border-radius:10px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;font-weight:700;cursor:pointer;">Cancelar</button>
+            <button id="btnAdiosBuy" style="flex:1.4;padding:10px 12px;border-radius:10px;border:none;background:linear-gradient(135deg,#facc15,#eab308);color:#0f172a;font-weight:800;cursor:pointer;">Pagar R$ 1.500</button>
+          </div>
+        </div>`;
+      document.body.appendChild(_adiosTicketModal);
+      _adiosTicketModal.querySelector('#btnAdiosCancel').onclick = () => {
+        _adiosTicketModal.style.display = 'none';
+        if (window.BrasilAirplanes && window.BrasilAirplanes.cancelShuttlePrompt) {
+          window.BrasilAirplanes.cancelShuttlePrompt();
+        }
+      };
+      _adiosTicketModal.querySelector('#btnAdiosBuy').onclick = () => {
+        const price = 1500;
+        if ((save.cash || 0) < price) {
+          AudioFX.beep(240, 0.14, 'sawtooth', 0.14);
+          showToast('❌ Saldo insuficiente! Passagem custa R$ 1.500.', 2800);
+          return;
+        }
+        save.cash -= price;
+        persistSave();
+        if (typeof updateHud === 'function') updateHud();
+        _adiosTicketModal.style.display = 'none';
+        if (window.BrasilAirplanes && window.BrasilAirplanes.confirmShuttleBoard) {
+          window.BrasilAirplanes.confirmShuttleBoard(getShuttleFlightCallbacks());
+        }
+      };
+    }
+    _adiosTicketModal.style.display = 'flex';
+  }
+
+  let _shuttleCbCache = null;
+  function getShuttleFlightCallbacks() {
+    if (_shuttleCbCache) return _shuttleCbCache;
+    _shuttleCbCache = {
+      onRequestTicket: () => {
+        openAdiosTicketPopup();
+      },
+      onBoard: (_sh, fromCity) => {
+        if (player.mesh) player.mesh.visible = false;
+        player.velX = 0; player.velZ = 0; player.velY = 0;
+        AudioFX.beep(880, 0.12, 'triangle', 0.15);
+        showToast(
+          fromCity === 'lc'
+            ? '✈️ Decolando de Liberty City para Los Santos! (Gire a câmera 360°)'
+            : '✈️ Passagem paga! Adios Airlines taxiando até a pista... (Câmera livre 360°)',
+          4200
+        );
+      },
+      onFlightTick: (sh) => {
+        player.pos.copy(sh.pos);
+        if (player.mesh) player.mesh.visible = false;
+      },
+      onSwitchCity: async (toCity) => {
+        selectedLobbyCity = toCity;
+        lobbyCityButtons.forEach((b) => b.classList.toggle('active', b.dataset.city === toCity));
+        if (toCity === 'ls') {
+          await activateLosSantosMode({ skipTeleport: true });
+        } else {
+          activateLibertyCityMode({ skipTeleport: true });
+        }
+      },
+      onDisembark: (exitPos, toCity) => {
+        player.pos.set(exitPos.x, exitPos.y + 0.15, exitPos.z);
+        player.velX = 0; player.velZ = 0; player.velY = 0;
+        if (player.mesh) {
+          player.mesh.position.copy(player.pos);
+          player.mesh.visible = true;
+        }
+        if (toCity === 'ls' && window.BrasilLosSantos) {
+          window.BrasilLosSantos.setPlayerAnchor(exitPos.x, exitPos.z, true);
+          window.BrasilLosSantos.updateStreaming(exitPos.x, exitPos.z, true);
+          reseedLosSantosTraffic(exitPos.x, exitPos.z);
+        } else {
+          updateChunkStreaming(exitPos.x, exitPos.z);
+        }
+        if (vehicles[0]) {
+          vehicles[0].pos.set(exitPos.x + 6.0, exitPos.y + 0.25, exitPos.z + 4.0);
+          vehicles[0].vel.set(0, 0, 0);
+          vehicles[0].speed = 0;
+          if (vehicles[0].mesh) vehicles[0].mesh.position.copy(vehicles[0].pos);
+        }
+        camFollowInit = false;
+        AudioFX.beep(660, 0.12, 'triangle', 0.14);
+        showToast(toCity === 'ls' ? '🛬 Bem-vindo a Los Santos! Desembarcou no LSIA.' : '🛬 Bem-vindo a Liberty City! Voo Adios Airlines concluído.', 3800);
+      }
+    };
+    return _shuttleCbCache;
+  }
+
   let lastTime = performance.now();
   let streamTimer = 0;
   let fpsCount = 0;
@@ -9677,51 +9788,7 @@
       if (window.BrasilAirplanes && window.BrasilAirplanes.update) try { window.BrasilAirplanes.update(dt); } catch (e) {}
     if (window.BrasilAirplanes && window.BrasilAirplanes.tickShuttle) {
       try {
-        window.BrasilAirplanes.tickShuttle(dt, activeMapMode, player.pos, !!player.inCar, {
-          onBoard: (_sh, fromCity) => {
-            if (player.mesh) player.mesh.visible = false;
-            player.velX = 0; player.velZ = 0; player.velY = 0;
-            AudioFX.beep(880, 0.12, 'triangle', 0.15);
-            showToast(fromCity === 'lc' ? '✈️ Decolando de Liberty City para Los Santos!' : '✈️ Decolando de Los Santos para Liberty City!', 3800);
-          },
-          onFlightTick: (sh) => {
-            player.pos.copy(sh.pos);
-            if (player.mesh) player.mesh.visible = false;
-          },
-          onSwitchCity: async (toCity) => {
-            selectedLobbyCity = toCity;
-            lobbyCityButtons.forEach((b) => b.classList.toggle('active', b.dataset.city === toCity));
-            if (toCity === 'ls') {
-              await activateLosSantosMode({ skipTeleport: true });
-            } else {
-              activateLibertyCityMode({ skipTeleport: true });
-            }
-          },
-          onDisembark: (exitPos, toCity) => {
-            player.pos.set(exitPos.x, exitPos.y + 0.15, exitPos.z);
-            player.velX = 0; player.velZ = 0; player.velY = 0;
-            if (player.mesh) {
-              player.mesh.position.copy(player.pos);
-              player.mesh.visible = true;
-            }
-            if (toCity === 'ls' && window.BrasilLosSantos) {
-              window.BrasilLosSantos.setPlayerAnchor(exitPos.x, exitPos.z, true);
-              window.BrasilLosSantos.updateStreaming(exitPos.x, exitPos.z, true);
-              reseedLosSantosTraffic(exitPos.x, exitPos.z);
-            } else {
-              updateChunkStreaming(exitPos.x, exitPos.z);
-            }
-            if (vehicles[0]) {
-              vehicles[0].pos.set(exitPos.x + 6.0, exitPos.y + 0.25, exitPos.z + 4.0);
-              vehicles[0].vel.set(0, 0, 0);
-              vehicles[0].speed = 0;
-              if (vehicles[0].mesh) vehicles[0].mesh.position.copy(vehicles[0].pos);
-            }
-            camFollowInit = false;
-            AudioFX.beep(660, 0.12, 'triangle', 0.14);
-            showToast(toCity === 'ls' ? '🛬 Bem-vindo a Los Santos! Desembarcou no LSIA.' : '🛬 Bem-vindo de volta a Liberty City!', 3800);
-          }
-        });
+        window.BrasilAirplanes.tickShuttle(dt, activeMapMode, player.pos, !!player.inCar, getShuttleFlightCallbacks());
       } catch (e) {}
     }
       renderer.render(scene, camera);
@@ -9767,51 +9834,7 @@
     if (window.BrasilAirplanes && window.BrasilAirplanes.update) try { window.BrasilAirplanes.update(dt); } catch (e) {}
     if (window.BrasilAirplanes && window.BrasilAirplanes.tickShuttle) {
       try {
-        window.BrasilAirplanes.tickShuttle(dt, activeMapMode, player.pos, !!player.inCar, {
-          onBoard: (_sh, fromCity) => {
-            if (player.mesh) player.mesh.visible = false;
-            player.velX = 0; player.velZ = 0; player.velY = 0;
-            AudioFX.beep(880, 0.12, 'triangle', 0.15);
-            showToast(fromCity === 'lc' ? '✈️ Decolando de Liberty City para Los Santos!' : '✈️ Decolando de Los Santos para Liberty City!', 3800);
-          },
-          onFlightTick: (sh) => {
-            player.pos.copy(sh.pos);
-            if (player.mesh) player.mesh.visible = false;
-          },
-          onSwitchCity: async (toCity) => {
-            selectedLobbyCity = toCity;
-            lobbyCityButtons.forEach((b) => b.classList.toggle('active', b.dataset.city === toCity));
-            if (toCity === 'ls') {
-              await activateLosSantosMode({ skipTeleport: true });
-            } else {
-              activateLibertyCityMode({ skipTeleport: true });
-            }
-          },
-          onDisembark: (exitPos, toCity) => {
-            player.pos.set(exitPos.x, exitPos.y + 0.15, exitPos.z);
-            player.velX = 0; player.velZ = 0; player.velY = 0;
-            if (player.mesh) {
-              player.mesh.position.copy(player.pos);
-              player.mesh.visible = true;
-            }
-            if (toCity === 'ls' && window.BrasilLosSantos) {
-              window.BrasilLosSantos.setPlayerAnchor(exitPos.x, exitPos.z, true);
-              window.BrasilLosSantos.updateStreaming(exitPos.x, exitPos.z, true);
-              reseedLosSantosTraffic(exitPos.x, exitPos.z);
-            } else {
-              updateChunkStreaming(exitPos.x, exitPos.z);
-            }
-            if (vehicles[0]) {
-              vehicles[0].pos.set(exitPos.x + 6.0, exitPos.y + 0.25, exitPos.z + 4.0);
-              vehicles[0].vel.set(0, 0, 0);
-              vehicles[0].speed = 0;
-              if (vehicles[0].mesh) vehicles[0].mesh.position.copy(vehicles[0].pos);
-            }
-            camFollowInit = false;
-            AudioFX.beep(660, 0.12, 'triangle', 0.14);
-            showToast(toCity === 'ls' ? '🛬 Bem-vindo a Los Santos! Desembarcou no LSIA.' : '🛬 Bem-vindo de volta a Liberty City!', 3800);
-          }
-        });
+        window.BrasilAirplanes.tickShuttle(dt, activeMapMode, player.pos, !!player.inCar, getShuttleFlightCallbacks());
       } catch (e) {}
     }
     updateWanted(dt);
@@ -13916,10 +13939,12 @@
     if (shuttleStCam && shuttleStCam.aboard) {
       if (player.mesh) player.mesh.visible = false;
       const yaw = shuttleStCam.yaw + Math.PI + input.camYaw;
-      const dist = 42.0;
-      const cx = shuttleStCam.pos.x + Math.sin(yaw) * dist;
-      const cy = shuttleStCam.pos.y + 12.5 + Math.sin(input.camPitch) * 18.0;
-      const cz = shuttleStCam.pos.z + Math.cos(yaw) * dist;
+      const pitch = Math.max(-0.55, Math.min(0.85, input.camPitch || 0.22));
+      const dist = 38.0;
+      const horiz = Math.cos(pitch) * dist;
+      const cx = shuttleStCam.pos.x + Math.sin(yaw) * horiz;
+      const cy = shuttleStCam.pos.y + 4.0 + Math.sin(pitch) * dist;
+      const cz = shuttleStCam.pos.z + Math.cos(yaw) * horiz;
       camera.position.set(cx, cy, cz);
       camera.lookAt(shuttleStCam.pos.x, shuttleStCam.pos.y + 1.5, shuttleStCam.pos.z);
       if (skyVisuals && skyVisuals.skyDome) {

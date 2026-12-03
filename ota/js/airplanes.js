@@ -1026,11 +1026,69 @@
 
   // --- Ponte Aérea Embarcável (Liberty City <-> Los Santos) ---
   const SHUTTLE_LC_PARK = { x: -775.0, y: -7.56, z: -317.5, yaw: Math.PI / 2 };
-  const SHUTTLE_LS_PARK = { x: -1120.0, y: 13.94, z: 2910.0, yaw: 1.05 };
+  const SHUTTLE_LS_PARK = { x: -1120.0, y: 13.94, z: 2910.0, yaw: 0.45 };
   let shuttle = null;
   let shuttleRing = null;
   let shuttleCooldown = 0;
   let shuttleSwitching = false;
+  let _shuttleLiveryCity = '';
+  let _adiosTex = null;
+  const _shuttleOrigColors = new WeakMap();
+
+  function getAdiosTexture() {
+    if (_adiosTex) return _adiosTex;
+    const cv = document.createElement('canvas');
+    cv.width = 512;
+    cv.height = 128;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(0, 0, 512, 128);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 92, 512, 16);
+    ctx.fillStyle = '#1e293b';
+    ctx.font = 'bold 42px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('ADIOS AIRLINES', 256, 52);
+    _adiosTex = new THREE.CanvasTexture(cv);
+    _adiosTex.colorSpace = THREE.SRGBColorSpace || THREE.sRGBEncoding;
+    return _adiosTex;
+  }
+
+  function applyShuttleLivery(city) {
+    if (!shuttle || !shuttle.group || _shuttleLiveryCity === city) return;
+    _shuttleLiveryCity = city;
+    const isLs = (city === 'ls');
+    shuttle.group.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      mats.forEach((m) => {
+        if (!m || !m.color) return;
+        if (!_shuttleOrigColors.has(m)) {
+          _shuttleOrigColors.set(m, { color: m.color.clone(), map: m.map || null });
+        }
+        const orig = _shuttleOrigColors.get(m);
+        const lum = orig.color.r * 0.3 + orig.color.g * 0.59 + orig.color.b * 0.11;
+        if (isLs) {
+          // Pinta fuselagem e superfícies claras em amarelo Adios Airlines (mantém janelas/rodas escuras)
+          if (lum > 0.25) {
+            m.color.setHex(0xfacc15);
+            if ((m.name || '').toLowerCase().includes('body') || (m.name || '').toLowerCase().includes('fuselage') || lum > 0.72) {
+              m.map = getAdiosTexture();
+            }
+            m.needsUpdate = true;
+          }
+        } else {
+          m.color.copy(orig.color);
+          m.map = orig.map;
+          m.needsUpdate = true;
+        }
+      });
+    });
+    if (shuttleRing && shuttleRing.material) {
+      shuttleRing.material.color.setHex(isLs ? 0xfacc15 : 0x00e5ff);
+    }
+  }
 
   function placeShuttleParked(city) {
     if (!shuttle) return;
@@ -1055,6 +1113,7 @@
     shuttle.gearDeploy = 1.0;
     shuttle.targetGear = 1.0;
     shuttle.group.visible = true;
+    applyShuttleLivery(shuttle.city);
     updateLandingGearNodes(shuttle);
     applyPlaneTransform(shuttle);
   }
@@ -1141,14 +1200,12 @@
       if (!isInCar && shuttleCooldown <= 0) {
         const dSq = (playerPos.x - bp.x) ** 2 + (playerPos.z - bp.z) ** 2;
         if (dSq < 6.5 && Math.abs(playerPos.y - bp.y) < 3.5) {
-          shuttle.aboard = true;
-          shuttle.stateTime = 0;
-          shuttle.state = (wantCity === 'lc') ? 'LC_TAKEOFF' : 'LS_TAKEOFF';
-          shuttle.speed = 4.0;
-          shuttle.throttle = 1.0;
-          shuttle.targetGear = 1.0;
-          if (shuttleRing) shuttleRing.visible = false;
-          if (callbacks && callbacks.onBoard) callbacks.onBoard(shuttle, wantCity);
+          if (wantCity === 'ls' && callbacks && callbacks.onRequestTicket) {
+            shuttleCooldown = 1.2;
+            callbacks.onRequestTicket(shuttle, wantCity);
+            return;
+          }
+          confirmShuttleBoard(callbacks);
         }
       }
       return;
@@ -1228,8 +1285,35 @@
         const exitPos = getShuttleBoardPos();
         if (callbacks && callbacks.onDisembark) callbacks.onDisembark(exitPos, 'ls');
       }
+    } else if (shuttle.state === 'LS_TAXI') {
+      // Adios Airlines taxia do pátio até a cabeceira da pista de voo em Los Santos
+      const dx = LS_REAL_RUNWAY.xStart - shuttle.pos.x;
+      const dz = LS_REAL_RUNWAY.zStart - shuttle.pos.z;
+      const dist = Math.hypot(dx, dz);
+      shuttle.pitch = 0;
+      shuttle.roll = 0;
+      shuttle.targetGear = 1.0;
+      shuttle.speed = Math.min(22.0, shuttle.speed + 10.0 * clampedDt);
+      if (dist > 18.0) {
+        const wantYaw = Math.atan2(dx, dz);
+        shuttle.yaw = lerpAngle(shuttle.yaw, wantYaw, clampedDt * 2.4);
+        shuttle.pos.x += Math.sin(shuttle.yaw) * shuttle.speed * clampedDt;
+        shuttle.pos.z += Math.cos(shuttle.yaw) * shuttle.speed * clampedDt;
+        let gy = LS_REAL_RUNWAY.y;
+        if (_getGroundHeight) {
+          const h = _getGroundHeight(shuttle.pos.x, shuttle.pos.z);
+          if (typeof h === 'number' && Number.isFinite(h) && h > -5 && h < 50) gy = h;
+        }
+        shuttle.pos.y = gy + WHEEL_OFFSET_Y;
+      } else {
+        // Alinha na pista de voo e inicia decolagem rumo a Liberty City
+        shuttle.yaw = LS_REAL_RUNWAY.yaw;
+        shuttle.state = 'LS_TAKEOFF';
+        shuttle.stateTime = 0;
+      }
     } else if (shuttle.state === 'LS_TAKEOFF') {
-      // Decolagem de volta de Los Santos para Liberty City
+      // Decolagem da pista de LS sobrevoando a cidade rumo a Liberty City
+      shuttle.yaw = lerpAngle(shuttle.yaw, LS_REAL_RUNWAY.yaw, clampedDt * 3.0);
       shuttle.speed = Math.min(V_CRUISE, shuttle.speed + 24.0 * clampedDt);
       if (shuttle.speed >= V_ROTATE) {
         shuttle.pitch = Math.min(0.24, shuttle.pitch + 0.14 * clampedDt);
@@ -1302,6 +1386,24 @@
     if (callbacks && callbacks.onFlightTick) callbacks.onFlightTick(shuttle);
   }
 
+  function confirmShuttleBoard(callbacks) {
+    if (!shuttle) return false;
+    const wantCity = (shuttle.city === 'ls') ? 'ls' : 'lc';
+    shuttle.aboard = true;
+    shuttle.stateTime = 0;
+    shuttle.state = (wantCity === 'lc') ? 'LC_TAKEOFF' : 'LS_TAXI';
+    shuttle.speed = 4.0;
+    shuttle.throttle = 1.0;
+    shuttle.targetGear = 1.0;
+    if (shuttleRing) shuttleRing.visible = false;
+    if (callbacks && callbacks.onBoard) callbacks.onBoard(shuttle, wantCity);
+    return true;
+  }
+
+  function cancelShuttlePrompt() {
+    shuttleCooldown = 5.0;
+  }
+
   function getShuttleState() {
     if (!shuttle) return null;
     return {
@@ -1319,6 +1421,8 @@
     init,
     update,
     tickShuttle,
+    confirmShuttleBoard,
+    cancelShuttlePrompt,
     getShuttleState,
     getNearestAudioState,
     getMinimapMarkers
