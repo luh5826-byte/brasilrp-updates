@@ -2605,9 +2605,116 @@
       root.updateMatrixWorld(true);
       vuNightclubBounds = new THREE.Box3().setFromObject(root);
       vuNightclubGroup = root;
+      loadVanillaNightclubNpc().catch(() => {});
       return root;
     })();
     return vuNightclubLoading;
+  }
+
+  let vuClubNpc = null;
+  let vuClubNpcLoading = false;
+  async function loadVanillaNightclubNpc() {
+    if (vuClubNpc || vuClubNpcLoading) return vuClubNpc;
+    vuClubNpcLoading = true;
+    try {
+      const loader = new THREE.GLTFLoader();
+      const gltf = await new Promise((resolve, reject) => loader.load('models/chars/redhead_woman_nude.glb', resolve, undefined, reject));
+      const rawScene = gltf.scene || (gltf.scenes && gltf.scenes[0]);
+      if (!rawScene) return null;
+      const rigged = autoRigTPoseToSkinned(rawScene, { femaleRig: true });
+      const eyelids = (rigged.userData && rigged.userData.eyelids) ? rigged.userData.eyelids : null;
+      const charScene = normalizeCustomCharScene(rigged, 1.38);
+
+      const bones = [];
+      const extraHair = [];
+      charScene.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+          obj.frustumCulled = false;
+        }
+        if (obj.isBone) {
+          bones.push(obj);
+          if ((obj.name || '').toLowerCase().includes('hair')) extraHair.push(obj);
+        }
+      });
+
+      const customRig = buildCustomRigMap(bones, { armDownZ: 0.62 }, extraHair);
+      if (eyelids) {
+        customRig.eyelidL = eyelids.eyelidL;
+        customRig.eyelidR = eyelids.eyelidR;
+      }
+
+      const ox = VU_INTERIOR_ORIGIN.x;
+      const oz = VU_INTERIOR_ORIGIN.z;
+      const patrol = [
+        { x: ox - 1.6, z: oz - 1.8 },
+        { x: ox + 1.8, z: oz - 1.4 },
+        { x: ox + 1.5, z: oz + 2.0 },
+        { x: ox - 1.4, z: oz + 1.7 }
+      ];
+      const startY = getVanillaNightclubGround(patrol[0].x, patrol[0].z, VU_INTERIOR_ORIGIN.y) ?? VU_INTERIOR_ORIGIN.y;
+      charScene.position.set(patrol[0].x, startY, patrol[0].z);
+      charScene.visible = !!(vuNightclubGroup && vuNightclubGroup.visible);
+      scene.add(charScene);
+
+      vuClubNpc = {
+        mesh: charScene,
+        pos: charScene.position,
+        yaw: 0,
+        customRig,
+        isCustomChar: true,
+        walkPhase: 0,
+        idleTime: 0,
+        blinkTimer: 1.8,
+        springPos: new THREE.Vector3(),
+        springVel: new THREE.Vector3(),
+        hairSway: 0,
+        lastVelX: 0,
+        lastVelZ: 0,
+        patrol,
+        patrolIdx: 1
+      };
+      return vuClubNpc;
+    } catch (e) {
+      console.warn('[VanillaClub] Falha ao carregar redhead_woman_nude.glb:', e);
+      return null;
+    } finally {
+      vuClubNpcLoading = false;
+    }
+  }
+
+  function updateVanillaNightclubNpc(dt) {
+    if (!vuClubNpc || !vuClubNpc.mesh) return;
+    const vis = !!(vuNightclubGroup && vuNightclubGroup.visible);
+    vuClubNpc.mesh.visible = vis;
+    if (!vis) return;
+
+    const target = vuClubNpc.patrol[vuClubNpc.patrolIdx];
+    const dx = target.x - vuClubNpc.pos.x;
+    const dz = target.z - vuClubNpc.pos.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 0.35) {
+      vuClubNpc.patrolIdx = (vuClubNpc.patrolIdx + 1) % vuClubNpc.patrol.length;
+    } else {
+      const spd = 1.28;
+      const vx = (dx / dist) * spd;
+      const vz = (dz / dist) * spd;
+      vuClubNpc.pos.x += vx * dt;
+      vuClubNpc.pos.z += vz * dt;
+      vuClubNpc.lastVelX = vx;
+      vuClubNpc.lastVelZ = vz;
+      const desiredYaw = Math.atan2(vx, vz);
+      let diff = desiredYaw - vuClubNpc.yaw;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      vuClubNpc.yaw += diff * Math.min(1, dt * 6.5);
+    }
+
+    const groundY = getVanillaNightclubGround(vuClubNpc.pos.x, vuClubNpc.pos.z, vuClubNpc.pos.y);
+    if (groundY !== null) vuClubNpc.pos.y = groundY;
+    vuClubNpc.mesh.rotation.y = vuClubNpc.yaw;
+    animateJobNpcBones(vuClubNpc, dt, true);
   }
 
   function getVanillaNightclubGround(x, z, curY) {
@@ -6666,8 +6773,8 @@
     } catch (_) {}
   }
 
-  // Auto-rigging anatômico para malhas em T-pose sem esqueleto (ex: Protagonistas 1, 2 e 3)
-  function autoRigTPoseToSkinned(rawGroup) {
+  // Auto-rigging anatômico para malhas em T-pose sem esqueleto (ex: Protagonistas 1, 2 e 3 + NPCs femininas)
+  function autoRigTPoseToSkinned(rawGroup, opts = {}) {
     rawGroup.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(rawGroup);
     if (box.isEmpty()) return rawGroup;
@@ -6678,11 +6785,13 @@
 
     const H = Math.max(0.01, size.y);
     const W = Math.max(0.01, size.x);
+    const D = Math.max(0.01, size.z);
     const minY = box.min.y;
     const cx = center.x;
     const cz = center.z;
+    const femaleRig = !!(opts && opts.femaleRig);
 
-    // Cria hierarquia de 15 ossos compatível com buildCustomRigMap
+    // Cria hierarquia de 15 ossos (ou 18 se femaleRig: +CC_Base_L_Breast, CC_Base_R_Breast, HairBack) compatível com buildCustomRigMap
     const bHips = new THREE.Bone(); bHips.name = 'Hips'; bHips.position.set(cx, minY + H * 0.52, cz);
     const bSpine = new THREE.Bone(); bSpine.name = 'Spine'; bSpine.position.set(0, H * 0.10, 0);
     const bChest = new THREE.Bone(); bChest.name = 'Spine2'; bChest.position.set(0, H * 0.16, 0);
@@ -6717,6 +6826,15 @@
 
     // Índices: 0:Hips, 1:Spine, 2:Chest, 3:Neck, 4:Head, 5:ArmL, 6:ForeL, 7:ArmR, 8:ForeR, 9:ThighL, 10:CalfL, 11:FootL, 12:ThighR, 13:CalfR, 14:FootR
     const bones = [bHips, bSpine, bChest, bNeck, bHead, bArmL, bForeL, bArmR, bForeR, bThighL, bCalfL, bFootL, bThighR, bCalfR, bFootR];
+    if (femaleRig) {
+      const bBustL = new THREE.Bone(); bBustL.name = 'CC_Base_L_Breast'; bBustL.position.set(shoulderX * 0.44, -H * 0.05, D * 0.22);
+      const bBustR = new THREE.Bone(); bBustR.name = 'CC_Base_R_Breast'; bBustR.position.set(-shoulderX * 0.44, -H * 0.05, D * 0.22);
+      const bHairBack = new THREE.Bone(); bHairBack.name = 'HairBack'; bHairBack.position.set(0, -H * 0.03, -D * 0.15);
+      bChest.add(bBustL, bBustR);
+      bHead.add(bHairBack);
+      // 15: CC_Base_L_Breast, 16: CC_Base_R_Breast, 17: HairBack
+      bones.push(bBustL, bBustR, bHairBack);
+    }
     const skeleton = new THREE.Skeleton(bones);
 
     const outGroup = new THREE.Group();
@@ -6740,6 +6858,7 @@
     const _v = new THREE.Vector3();
     const meshesToConvert = [];
     rawGroup.traverse((o) => { if (o.isMesh && o.geometry) meshesToConvert.push(o); });
+    let eyeMaxZ = cz + D * 0.25;
 
     for (const m of meshesToConvert) {
       const geo = m.geometry.clone();
@@ -6752,8 +6871,12 @@
       for (let i = 0; i < vCount; i++) {
         _v.fromBufferAttribute(posAttr, i);
         const dx = _v.x - cx;
+        const dz = _v.z - cz;
         const absX = Math.abs(dx);
         const y = _v.y;
+        if (femaleRig && y >= minY + H * 0.89 && y <= minY + H * 0.96 && absX < H * 0.05 && _v.z > eyeMaxZ) {
+          eyeMaxZ = _v.z;
+        }
         let b0 = 0, w0 = 1, b1 = 0, w1 = 0;
 
         if (y >= yShoulder && absX > torsoHalfW) {
@@ -6803,14 +6926,35 @@
         } else if (y < yChest) {
           const t = (y - ySpine) / Math.max(0.01, yChest - ySpine);
           b0 = 1; w0 = 1 - t; b1 = 2; w1 = t;
+          if (femaleRig && y >= minY + H * 0.65 && y <= minY + H * 0.78 && absX <= torsoHalfW && dz > D * 0.08) {
+            const bw = Math.min(0.92, (dz - D * 0.08) / Math.max(0.01, D * 0.22));
+            b0 = 2; w0 = 1 - bw;
+            b1 = dx >= 0 ? 15 : 16; w1 = bw;
+          } else if (femaleRig && y >= minY + H * 0.63 && dz < -D * 0.04) {
+            const hw = Math.min(0.85, (-dz - D * 0.04) / Math.max(0.01, D * 0.20));
+            b0 = 2; w0 = 1 - hw;
+            b1 = 17; w1 = hw;
+          }
         } else if (y < yNeck) {
           const t = (y - yChest) / Math.max(0.01, yNeck - yChest);
           b0 = 2; w0 = 1 - t; b1 = 3; w1 = t;
+          if (femaleRig && dz < -D * 0.04) {
+            const hw = Math.min(0.85, (-dz - D * 0.04) / Math.max(0.01, D * 0.20));
+            b0 = 3; w0 = 1 - hw; b1 = 17; w1 = hw;
+          }
         } else if (y < yHead) {
           const t = (y - yNeck) / Math.max(0.01, yHead - yNeck);
           b0 = 3; w0 = 1 - t; b1 = 4; w1 = t;
+          if (femaleRig && dz < -D * 0.04) {
+            const hw = Math.min(0.85, (-dz - D * 0.04) / Math.max(0.01, D * 0.20));
+            b0 = 4; w0 = 1 - hw; b1 = 17; w1 = hw;
+          }
         } else {
           b0 = 4; w0 = 1;
+          if (femaleRig && dz < -D * 0.03) {
+            const hw = Math.min(0.85, (-dz - D * 0.03) / Math.max(0.01, D * 0.20));
+            b0 = 4; w0 = 1 - hw; b1 = 17; w1 = hw;
+          }
         }
 
         const o = i * 4;
@@ -6826,6 +6970,26 @@
       skMesh.frustumCulled = false;
       skMesh.bind(skeleton);
       outGroup.add(skMesh);
+    }
+
+    if (femaleRig) {
+      // Pálpebras cor de pele anexadas ao osso Head para piscar sincronizado (animateJobNpcBones)
+      const lidMat = new THREE.MeshStandardMaterial({ color: 0xe6b599, roughness: 0.58, metalness: 0.0 });
+      const lidGeo = new THREE.SphereGeometry(H * 0.0095, 10, 8);
+      lidGeo.scale(1.35, 0.72, 0.65);
+      const eyeYLocal = H * 0.028;
+      const eyeXOff = H * 0.021;
+      const eyeZLocal = Math.max(D * 0.22, eyeMaxZ - cz - H * 0.008);
+      const eyelidL = new THREE.Mesh(lidGeo, lidMat);
+      eyelidL.position.set(eyeXOff, eyeYLocal, eyeZLocal);
+      eyelidL.scale.y = 0.05;
+      eyelidL.visible = false;
+      const eyelidR = new THREE.Mesh(lidGeo, lidMat);
+      eyelidR.position.set(-eyeXOff, eyeYLocal, eyeZLocal);
+      eyelidR.scale.y = 0.05;
+      eyelidR.visible = false;
+      bHead.add(eyelidL, eyelidR);
+      outGroup.userData.eyelids = { eyelidL, eyelidR };
     }
 
     // Abaixa os braços da T-pose para a pose neutra idêntica ao Cool Man (após bind na geometria T-pose!)
@@ -9200,6 +9364,7 @@
 
     stepChunkWarmups();
     updateDestructibleProps(dt);
+    updateVanillaNightclubNpc(dt);
     updateExplosions(dt);
     streamTimer += dt;
     if (streamTimer > 0.45) {

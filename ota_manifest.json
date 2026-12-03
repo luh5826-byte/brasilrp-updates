@@ -1,8 +1,8 @@
 {
-  "otaVersion": 7,
+  "otaVersion": 8,
   "minApkCodeForOta": 45,
-  "changelog": "Boate Vanilla Unicorn: interior 3D completo (nightclub_bloom_unit.glb) com luzes neon, piso/paredes/câmera internos e teleporte Entrada/Saída em Los Santos",
-  "totalBytes": 5601017,
+  "changelog": "Correções e melhorias leves via OTA no Brasil RP.",
+  "totalBytes": 10412933,
   "files": {
     "index.html": {
       "sha256": "7140e4af71ff707a00a7cc083eabfa5b9a05b53c08e159f35747c8deb906c4c0",
@@ -13,8 +13,8 @@
       "size": 43840
     },
     "js/game.js": {
-      "sha256": "78ed6804ba2d0ea975672386a5d1bd995776a4eb2e4a813c2f7804f6537d2ea8",
-      "size": 598121
+      "sha256": "9069afe5a041175aa04454ab43bb7d3c1ab52eea543e1407032542c8901a13dd",
+      "size": 604889
     },
     "js/map_los_santos.js": {
       "sha256": "5dcd931cfa346bf94ab2e2bfdfb49fccfafcb9f6a93baa300e103eae7716238f",
@@ -23,6 +23,10 @@
     "ls_base/water.json": {
       "sha256": "73dc386745228b1147fe3aca048ec20936249a886f15f8a50bd9c09f776ba01f",
       "size": 23989
+    },
+    "models/chars/redhead_woman_nude.glb": {
+      "sha256": "e4aa8a684c0a4fafe245f4b4ad754f583b965f950077264aa78917935d781b9e",
+      "size": 4805148
     },
     "models/props/nightclub_bloom_unit.glb": {
       "sha256": "62cb0a650f8781f9606f7bed3c8cd739879e4febfe8a8b5c3578e8db4fad9c49",
