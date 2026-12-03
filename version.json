@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Verificação completa de integridade dos patches OTA (baixa arquivos faltantes ou corrompidos junto com novos) + todas as melhorias até OTA #171.",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.46/BrasilRP_GTA6.apk",
-  "otaVersion": 183,
+  "otaVersion": 184,
   "minApkCodeForOta": 46,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/983b1da002de6e72ed3eea3ce5518ce6e4ddba23/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/983b1da002de6e72ed3eea3ce5518ce6e4ddba23/ota_manifest.json",
-  "otaChangelog": "Elimina travamentos ao sobrevoar de helicóptero: pula reconstrução de localGrid em voo, serializa parse/upload de SLOD1/SLOD2 por frame e pausa reciclagem de tráfego em altitude."
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/2e5ae9fb2b4dc021cee4cf006580777e258c22b1/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/2e5ae9fb2b4dc021cee4cf006580777e258c22b1/ota_manifest.json",
+  "otaChangelog": "Corrige chamada de setPlayerAnchor no loop principal durante voo (realmente pula rebuildLocalGrid em alta velocidade) e reduz raio SLOD1 aéreo para 620m."
 }
