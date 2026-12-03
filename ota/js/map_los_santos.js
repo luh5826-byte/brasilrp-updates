@@ -1870,16 +1870,16 @@
     const dynUnloadR = Math.max(STREAM_CFG.UNLOAD_RADIUS, dynPrefetchR + STREAM_CFG.HYSTERESIS_GAP);
 
     // 3 Zonas com Histerese baseadas em STREAM_CFG (ACTIVE fixo para proteger GPU; PREFETCH e UNLOAD escalam com velocidade)
-    const hdActiveR = aerial ? 0 : Math.min(STREAM_CFG.ACTIVE_RADIUS, Math.round(160 * qScale));
-    const hdPrefetchR = aerial ? 0 : Math.round(dynPrefetchR * 0.58);
+    const hdActiveR = aerial ? 0 : Math.min(STREAM_CFG.ACTIVE_RADIUS, Math.round(135 * qScale));
+    const hdPrefetchR = aerial ? 0 : Math.min(270, Math.round(dynPrefetchR * 0.42));
     const hdUnloadR = aerial ? 200 : Math.round(hdPrefetchR + STREAM_CFG.HYSTERESIS_GAP);
 
-    const slod1ActiveR = aerial ? 0 : Math.round(STREAM_CFG.ACTIVE_RADIUS * 1.15 * qScale);
-    const slod1PrefetchR = aerial ? 0 : Math.round(dynPrefetchR);
-    const slod1UnloadR = Math.round(dynUnloadR);
+    const slod1ActiveR = aerial ? 0 : Math.round(185 * qScale);
+    const slod1PrefetchR = aerial ? 0 : Math.round(dynPrefetchR * 0.72);
+    const slod1UnloadR = Math.round(slod1PrefetchR + STREAM_CFG.HYSTERESIS_GAP);
 
-    const slod2ActiveR = aerial ? (state.isLowRam ? 1350 : 1750) : Math.round(900 * qScale);
-    const slod2UnloadR = aerial ? 2150 : STREAM_CFG.SLOD2_UNLOAD_RADIUS;
+    const slod2ActiveR = aerial ? (state.isLowRam ? 1200 : 1550) : Math.round(750 * qScale);
+    const slod2UnloadR = aerial ? 1950 : 1200;
 
     const hdActiveSq = hdActiveR * hdActiveR;
     const hdPrefetchSq = hdPrefetchR * hdPrefetchR;

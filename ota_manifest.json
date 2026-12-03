@@ -1,7 +1,7 @@
 {
-  "otaVersion": 13,
+  "otaVersion": 14,
   "minApkCodeForOta": 48,
-  "changelog": "Otimização pesada de Los Santos (fim do rebuildLocalGrid forçado a cada tile, Early-Z sem discard em SLOD1 com rebaixo -0.45m, sem receiveShadow em SLOD1 e raios SLOD1/SLOD2 balanceados).",
+  "changelog": "Redução de carga CPU/GPU em Los Santos (hdPrefetchR até 270m, slod1ActiveR 185m, slod2ActiveR 750m e patch de colisão 3D a cada 6m).",
   "totalBytes": 921247,
   "files": {
     "index.html": {
@@ -9,11 +9,11 @@
       "size": 114791
     },
     "js/game.js": {
-      "sha256": "e35445cd002adda8328f30aba8f6635b74707c98699b87944882a3bcc331faff",
+      "sha256": "af3686030685c3d0765211ac2dd2629e72b929db203c1c2c5e0448b4751bb646",
       "size": 681864
     },
     "js/map_los_santos.js": {
-      "sha256": "888479fa0338766defdfc86cb7758c3eb16c8dc13c2baffb4119c0c6dfb59528",
+      "sha256": "ec0c6d8c8b94ae33862ffb5132673bdb25fb7643dd58f48cbe049bd6779cb3c5",
       "size": 124592
     }
   },

@@ -3667,7 +3667,7 @@
     const dz = wz - localMeshPatch.cz;
     if (activeMapMode === 'ls') {
       const lsVer = (window.BrasilLosSantos && window.BrasilLosSantos.getTileVersion) ? window.BrasilLosSantos.getTileVersion() : 0;
-      if (dx * dx + dz * dz < 14.0 && localMeshPatch.chunkCount === lsVer && localMeshPatch.count > 0) return;
+      if (dx * dx + dz * dz < 36.0 && localMeshPatch.chunkCount === lsVer && localMeshPatch.count > 0) return;
       const tmp = [];
       if (window.BrasilLosSantos && window.BrasilLosSantos.collectMeshPatch) {
         window.BrasilLosSantos.collectMeshPatch(wx, wz, 8.5, tmp);
