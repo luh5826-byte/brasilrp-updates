@@ -31,6 +31,10 @@
     "sha256": "04f0a8c16c0962d39bdfed346edd679f161d2149ce35d8dc4c65935bfd0ba9ff",
     "size": 24776
   },
+  "images/bridge_road_2x2.jpg": {
+    "sha256": "9f008f929333ccaa902141e862a5c0a88e08a0c9a51cf585796e565d3616a3f1",
+    "size": 174067
+  },
   "images/minimap_ai.jpg": {
     "sha256": "f9491b3baa5e1963f5f1b20e68b88f1730a2d6cb88356610495ec8610904afcf",
     "size": 732412
@@ -40,8 +44,8 @@
     "size": 930201
   },
   "index.html": {
-    "sha256": "0723ecda2a17089019adccdcd515e0bb4582990f8eb50ae7764b0c253b75926f",
-    "size": 99576
+    "sha256": "758024794ae9c43dd81bb704926662fea6690015f37a55e1fa724e9771914077",
+    "size": 113823
   },
   "js/BasisTextureLoader.js": {
     "sha256": "912c6d7b4c1bc110f6e7c4f75f47902ce5e2b662ace029566d9538bd970bb34c",
@@ -60,8 +64,8 @@
     "size": 5426
   },
   "js/airplanes.js": {
-    "sha256": "c73ccc01e37aceb76d6fa7f95060cde87d93d4ae63f046cec243aa12f8b7f466",
-    "size": 52861
+    "sha256": "ea01c5f36fa137574fa75e091ae2d00e89f6c293c562adc3aeb84d217e503211",
+    "size": 55093
   },
   "js/audio_world.js": {
     "sha256": "5a6fb394bd10988ec80133e80f8c744880d0de1b965786f13bcb26601af5ea6f",
@@ -92,12 +96,12 @@
     "size": 53604
   },
   "js/game.js": {
-    "sha256": "7f80e5c4d9f4a92bc8759a630b3332275b3c5397e589d9e6dcefd838cdac55f3",
-    "size": 618445
+    "sha256": "010abec5f008b05d26d21f5635c8b1cc787a61dc6c19f5cba79182a008a42672",
+    "size": 670312
   },
   "js/map_los_santos.js": {
-    "sha256": "5dcd931cfa346bf94ab2e2bfdfb49fccfafcb9f6a93baa300e103eae7716238f",
-    "size": 99291
+    "sha256": "d91bd7299239d7735116969e5db84337678ac902b7fff23c15aa623f3ca58d5e",
+    "size": 113082
   },
   "js/missions.js": {
     "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",
@@ -967,6 +971,10 @@
     "sha256": "858f14c1ea3c8e23f6d761f255a28e47c9cd1eebf7ed996840202a06b5f579c8",
     "size": 1008868
   },
+  "models/props/golden_gate_bridge.glb": {
+    "sha256": "52eea990a6faf547e587e0d682270d8e413b1bc6be2f17ba7d951ca327c73d15",
+    "size": 13383452
+  },
   "models/props/mcdonalds_drivethru.glb": {
     "sha256": "a4fc79a7e6a74a4f42192fca4d855e642a777f04696b909578a04b3b6e61c8ab",
     "size": 1223680
@@ -987,6 +995,10 @@
     "sha256": "5c11a7d49558db97d845fed5efec403fdc14b9a23cdd59cae9a8b9da3433b7e1",
     "size": 2276464
   },
+  "models/vehicles/audi_r8_lms_2016.glb": {
+    "sha256": "8aec2ab7b958d4f5b22a760bd87358cd79ff64b3e8c5c9c2a9ad6503e4a8fe88",
+    "size": 11789456
+  },
   "models/vehicles/aviao_da_gol.glb": {
     "sha256": "e7ad048e5633aa63c465c9ece87d7ccb17ce758583afbac0b79833964d6ba10d",
     "size": 6538396
@@ -994,6 +1006,10 @@
   "models/vehicles/aviao_da_tam.glb": {
     "sha256": "e6419c207f93d4938d19d234414a7f8e67f6771132878ec18805bda2fe614a67",
     "size": 5479320
+  },
+  "models/vehicles/camaro_ls-dctm.glb": {
+    "sha256": "59f6bddc6261c90cade1f49e15045df79a111515ea9530d5832a702341cbcff0",
+    "size": 21131832
   },
   "models/vehicles/car_gol.glb": {
     "sha256": "238d64295fac1aa39f284e0a9d3c4fc865648c13eec0ae4d52d9267e9d6c12ab",
@@ -1003,6 +1019,22 @@
     "sha256": "1f028e54a9d4bc12e606603b23224bf98d4fbcaf2542ea7b15d07ed2bd77f237",
     "size": 149736
   },
+  "models/vehicles/ferrari_296_gt3.glb": {
+    "sha256": "2442da547c0e3e5bfc81b0e7fb546fd7eb805d449b1ec8b84ede5434f8f9cb74",
+    "size": 15693332
+  },
+  "models/vehicles/ferrari_488_pista_widebody.glb": {
+    "sha256": "feb1fc42e0220982bda3c9c302dc786ef76c36258cd3f32eb27026b727f5395a",
+    "size": 8032568
+  },
+  "models/vehicles/ferrari_laferrari_new.glb": {
+    "sha256": "51e0bbbeed4cdd78a56f8e2e4adfa71748cea49782cd2d0b2d7447c4530c7f43",
+    "size": 11593312
+  },
+  "models/vehicles/ford_mustang_gt_drift_spec.glb": {
+    "sha256": "3dc3a6fcec69c603d7d92bcaeae95a88e57c2fa831a01490f5d240e823242f6f",
+    "size": 27010576
+  },
   "models/vehicles/ford_mustang_gtd.glb": {
     "sha256": "57da24bf6b6af3db90868b888f888a1cd01ff4b2bb2ae7de5680497f74c68fa9",
     "size": 4241624
@@ -1011,9 +1043,21 @@
     "sha256": "42e95e666cd79fd534405695cd69724ddd264529cb27e5cba06ef4d0ff6e8fff",
     "size": 24358712
   },
+  "models/vehicles/lb_works_ferrari_f40.glb": {
+    "sha256": "a44a4afaea6e5b13362c02751ed41e0e3654cb226d60c47dfa665051bdc575fc",
+    "size": 23765192
+  },
   "models/vehicles/lexus_lc_500_wald.glb": {
     "sha256": "d46bcd87a73cb6d8840f2bcbb428d2b605a7397a1a43ec90e50def1ef62e2df4",
     "size": 26849240
+  },
+  "models/vehicles/maserati_mc12_gt1_redbull.glb": {
+    "sha256": "0b636bf10c463e4e5ff26fb36ec0cd526e2948f3a415fa8f8d4d1a34d59be025",
+    "size": 7311844
+  },
+  "models/vehicles/mclaren_mp45.glb": {
+    "sha256": "3250055a44ec76e055abc3890c7fb24e77e9804ad06ea8146abefad1d40b1fb6",
+    "size": 8926964
   },
   "models/vehicles/saveiro_brasil.glb": {
     "sha256": "dac84049cf059168bb17a7b98eea54bdacc5418931e7f060f93df830296333c0",
