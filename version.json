@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Los Santos base completa embutida no APK (104 tiles SLOD1+SLOD2, abertura instantânea offline) + streaming HD 4096x2048 online com cache persistente + todas as correções de FPS, GPS 90x, interiores e Protagonistas 1-3",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.45/BrasilRP_GTA6.apk",
-  "otaVersion": 10,
+  "otaVersion": 11,
   "minApkCodeForOta": 45,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/f29952649c43b8b04ac039fefb34ed56d9e08534/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/f29952649c43b8b04ac039fefb34ed56d9e08534/ota_manifest.json",
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/f8528091c50bd6f00f895c7565b681ed71af0be6/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/f8528091c50bd6f00f895c7565b681ed71af0be6/ota_manifest.json",
   "otaChangelog": "Correções e melhorias leves via OTA no Brasil RP."
 }
