@@ -22,7 +22,7 @@
     horizonWest: -1580.0
   };
 
-  // Pista 2: Novo Aeroporto UHD de Los Santos (LSIA - Runway 06R/24L)
+  // Pista 2: Pista anexa em LC (Shoreside/LSIA)
   const LSIA_RUNWAY = {
     y: 13.94,
     xStart: 2290.0,    // Cabeceira Sudoeste (06R)
@@ -31,6 +31,17 @@
     zEnd: 70.0,
     yaw: Math.atan2(2905.0 - 2290.0, 70.0 - (-285.0)) // ~60° (Leste-Sudeste)
   };
+
+  // Pista 3: Aeroporto Internacional de Los Santos (LS Online)
+  const LS_REAL_RUNWAY = {
+    y: 13.94,
+    xStart: -1560.0,
+    zStart: 2668.0,
+    xEnd: -1060.0,
+    zEnd: 2943.0,
+    yaw: Math.atan2(-1060.0 - (-1560.0), 2943.0 - 2668.0) // ~1.068 rad rumo ao horizonte Leste (LC)
+  };
+  let _activeMapMode = 'lc';
 
   // Escala realista (modelo bruto ~14.2m -> ~32m de comprimento / ~31m de envergadura)
   const PLANE_SCALE = 2.25;
@@ -516,7 +527,105 @@
         p.throttle = 0.0;
         const canEnterApproach = p.stateTime > 3.5 && (!other || (other.state !== 'RETURN_CITY' && other.state !== 'APPROACH_HIGH' && other.state !== 'APPROACH_FINAL'));
         if (canEnterApproach) {
-          resetToApproach(p);
+          if (_activeMapMode === 'ls') {
+            resetToLsCycle(p, true);
+          } else {
+            resetToApproach(p);
+          }
+        }
+        break;
+      }
+
+      case 'LS_MAP_APPROACH': {
+        // Aproxima e pousa na pista do Aeroporto de Los Santos antes de iniciar voo para LC
+        p.throttle = 0.45;
+        p.targetGear = 1.0;
+        const dx = LS_REAL_RUNWAY.xStart - p.pos.x;
+        const dz = LS_REAL_RUNWAY.zStart - p.pos.z;
+        const dist = Math.hypot(dx, dz);
+        p.yaw = lerpAngle(p.yaw, Math.atan2(dx, dz), dt * 3.0);
+        p.roll = 0;
+        p.speed = Math.max(V_APPROACH, p.speed - 8.0 * dt);
+        const groundY = LS_REAL_RUNWAY.y + WHEEL_OFFSET_Y;
+        const targetY = groundY + Math.max(0, dist * 0.10);
+        p.pos.y += (targetY - p.pos.y) * Math.min(1, dt * 3.2);
+        p.pitch = Math.max(-0.08, Math.min(0.04, (targetY - p.pos.y) * 0.018));
+        const sinY = Math.sin(p.yaw), cosY = Math.cos(p.yaw);
+        p.pos.x += sinY * p.speed * dt;
+        p.pos.z += cosY * p.speed * dt;
+        if (dist < 28.0 || p.pos.y <= groundY + 1.2) {
+          p.pos.y = groundY;
+          p.pitch = 0;
+          p.state = 'LS_MAP_ROLL';
+          p.stateTime = 0;
+          p.smokeTrailTimer = 1.6;
+        }
+        break;
+      }
+
+      case 'LS_MAP_ROLL': {
+        // Rola na pista de Los Santos desacelerando e alinha para decolagem rumo a LC
+        p.throttle = 0.35;
+        p.targetGear = 1.0;
+        p.pitch = 0;
+        p.roll = 0;
+        p.yaw = lerpAngle(p.yaw, LS_REAL_RUNWAY.yaw, dt * 3.0);
+        p.speed = Math.max(20.0, p.speed - 9.0 * dt);
+        p.pos.x += Math.sin(p.yaw) * p.speed * dt;
+        p.pos.z += Math.cos(p.yaw) * p.speed * dt;
+        p.pos.y = LS_REAL_RUNWAY.y + WHEEL_OFFSET_Y;
+        if (p.smokeTrailTimer > 0 && _spawnSmoke) {
+          p.smokeTrailTimer -= dt;
+          if (Math.random() < 0.5) _spawnSmoke(p.pos.x, LS_REAL_RUNWAY.y + 0.25, p.pos.z, 1.5);
+        }
+        if (p.stateTime > 2.2) {
+          p.state = 'LS_MAP_TAKEOFF';
+          p.stateTime = 0;
+        }
+        break;
+      }
+
+      case 'LS_MAP_TAKEOFF': {
+        // Decola do Aeroporto de Los Santos rumo ao horizonte Leste (Liberty City)
+        p.throttle = 1.0;
+        p.targetGear = 1.0;
+        p.roll = 0;
+        p.yaw = lerpAngle(p.yaw, LS_REAL_RUNWAY.yaw, dt * 3.5);
+        p.speed = Math.min(V_CRUISE, p.speed + 18.0 * dt);
+        const groundY = LS_REAL_RUNWAY.y + WHEEL_OFFSET_Y;
+        if (p.speed >= V_ROTATE) {
+          p.pitch = Math.min(0.24, p.pitch + 0.16 * dt);
+          p.targetGear = 0.0;
+          p.pos.y = Math.max(groundY, p.pos.y + Math.sin(p.pitch) * p.speed * dt);
+        } else {
+          p.pitch = 0;
+          p.pos.y = groundY;
+        }
+        const cosP = Math.cos(p.pitch);
+        p.pos.x += Math.sin(p.yaw) * cosP * p.speed * dt;
+        p.pos.z += Math.cos(p.yaw) * cosP * p.speed * dt;
+        if (p.pos.y > groundY + 18.0 && p.stateTime > 4.0) {
+          p.state = 'LS_MAP_CRUISE_TO_LC';
+          p.stateTime = 0;
+        }
+        break;
+      }
+
+      case 'LS_MAP_CRUISE_TO_LC': {
+        // Voo em rota LS -> Liberty City sobrevoando o mar/cidade rumo ao aeroporto de LC
+        p.throttle = 0.9;
+        p.targetGear = 0.0;
+        p.roll = 0;
+        p.pitch += (0.06 - p.pitch) * Math.min(1, dt * 1.6);
+        p.speed = Math.min(V_CRUISE, p.speed + 8.0 * dt);
+        const cosP = Math.cos(p.pitch);
+        p.pos.x += Math.sin(p.yaw) * cosP * p.speed * dt;
+        p.pos.z += Math.cos(p.yaw) * cosP * p.speed * dt;
+        p.pos.y += Math.sin(p.pitch) * p.speed * dt;
+        if (p.stateTime > 12.0 || p.pos.x > 1600.0) {
+          p.group.visible = false;
+          p.state = 'OFFSCREEN_CRUISE';
+          p.stateTime = 0;
         }
         break;
       }
@@ -970,14 +1079,47 @@
     return { x: base.x + 4.0, y: base.y, z: base.z + 7.5 };
   }
 
+  function resetToLsCycle(p, startApproach) {
+    if (!p) return;
+    p.group.visible = true;
+    p.stateTime = 0;
+    p.roll = 0;
+    p.smokeTrailTimer = 0;
+    p.yaw = LS_REAL_RUNWAY.yaw;
+    if (startApproach) {
+      p.state = 'LS_MAP_APPROACH';
+      const backX = Math.sin(LS_REAL_RUNWAY.yaw) * 420.0;
+      const backZ = Math.cos(LS_REAL_RUNWAY.yaw) * 420.0;
+      p.pos.set(LS_REAL_RUNWAY.xStart - backX, LS_REAL_RUNWAY.y + WHEEL_OFFSET_Y + 46.0, LS_REAL_RUNWAY.zStart - backZ);
+      p.pitch = -0.08;
+      p.speed = 62.0;
+      p.targetGear = 1.0;
+    } else {
+      p.state = 'LS_MAP_TAKEOFF';
+      p.pos.set(LS_REAL_RUNWAY.xStart, LS_REAL_RUNWAY.y + WHEEL_OFFSET_Y, LS_REAL_RUNWAY.zStart);
+      p.pitch = 0;
+      p.speed = 12.0;
+      p.targetGear = 1.0;
+    }
+    p.prevPos.copy(p.pos);
+  }
+
   function tickShuttle(dt, activeMapMode, playerPos, isInCar, callbacks) {
     if (!_initialized || !shuttle || !playerPos) return;
     const clampedDt = Math.min(0.05, Math.max(0.001, dt || 0.016));
     if (shuttleCooldown > 0) shuttleCooldown -= clampedDt;
 
-    // Mantém TAM e GOL ocultos quando estiver em Los Santos
-    for (let i = 0; i < planes.length; i++) {
-      if (activeMapMode === 'ls') planes[i].group.visible = false;
+    const nextMode = (activeMapMode === 'ls') ? 'ls' : 'lc';
+    if (_activeMapMode !== nextMode) {
+      _activeMapMode = nextMode;
+      for (let i = 0; i < planes.length; i++) {
+        if (nextMode === 'ls') {
+          resetToLsCycle(planes[i], i % 2 === 1);
+        } else {
+          // Ao voltar para LC, os aviões chegam de LS alinhados para pousar no aeroporto de LC!
+          resetToApproach(planes[i]);
+        }
+      }
     }
 
     if (shuttle.state === 'PARKED_LC' || shuttle.state === 'PARKED_LS') {
@@ -1098,7 +1240,7 @@
       shuttle.pos.x += sinY * cosP * shuttle.speed * clampedDt;
       shuttle.pos.z += cosY * cosP * shuttle.speed * clampedDt;
       shuttle.pos.y = Math.max(SHUTTLE_LS_PARK.y + WHEEL_OFFSET_Y, shuttle.pos.y + sinP * shuttle.speed * clampedDt);
-      if (shuttle.stateTime >= 9.0 && !shuttleSwitching) {
+      if (shuttle.stateTime >= 6.5 && !shuttleSwitching) {
         shuttleSwitching = true;
         shuttle.state = 'LC_APPROACH_LAND';
         shuttle.city = 'lc';
