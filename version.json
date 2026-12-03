@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Verificação completa de integridade dos patches OTA (baixa arquivos faltantes ou corrompidos junto com novos) + todas as melhorias até OTA #171.",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.46/BrasilRP_GTA6.apk",
-  "otaVersion": 193,
+  "otaVersion": 194,
   "minApkCodeForOta": 46,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/e7a9a52d9f2ab6727501edaacc874c0a343894af/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/e7a9a52d9f2ab6727501edaacc874c0a343894af/ota_manifest.json",
-  "otaChangelog": "Corrige áreas azuis sem carregar em Liberty City: libera streaming sob demanda para todos os aparelhos e amplia raio mínimo visível de chunks para 420m."
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/cbac6b21370a0efd92b706bf1dff2db427b89801/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/cbac6b21370a0efd92b706bf1dff2db427b89801/ota_manifest.json",
+  "otaChangelog": "Remove o quadrado azul escuro ao redor de Liberty City no minimapa circular e no mapa completo."
 }
