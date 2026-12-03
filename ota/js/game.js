@@ -1305,20 +1305,21 @@
 
   async function updateChunkStreaming(px, pz) {
     const py = player.inCar ? player.inCar.pos.y : player.pos.y;
-    const isHighCam = Boolean((player.inCar && player.inCar.isHelicopter) || py > 18);
+    const isHighCam = Boolean((player.inCar && player.inCar.isHelicopter && py > 22) || py > 26);
     const isFastFlying = Boolean(
       player.inCar &&
       player.inCar.isHelicopter &&
       !player.inCar.grounded &&
-      Math.hypot(player.inCar.vel.x, player.inCar.vel.z) > 18
+      py > 55 &&
+      Math.hypot(player.inCar.vel.x, player.inCar.vel.z) > 26
     );
     if (isHighCam) {
-      const wantFar = 7800;
+      const wantFar = 2400;
       if (camera.far < wantFar) {
         camera.far = wantFar;
         camera.updateProjectionMatrix();
       }
-      if (scene.fog) scene.fog.density = 0.00014;
+      if (scene.fog) scene.fog.density = 0.00035;
     } else {
       const cfgFar = Math.max((gfxQualities[currentGfxQuality] || gfxQualities.medium).far, 1450);
       if (camera.far !== cfgFar) {
@@ -1341,7 +1342,7 @@
       return;
     }
     if (activeMapMode === 'lc' && window.BrasilLosSantos && window.BrasilLosSantos.setHorizonPreview) {
-      if (isHighCam) {
+      if (isHighCam && px > 450) {
         try {
           window.BrasilLosSantos.init({
             scene,
@@ -1367,10 +1368,10 @@
     const dynPrefetchR = MAP_STREAM_CFG.PREFETCH_RADIUS + (MAP_STREAM_CFG.HIGH_SPEED_PREFETCH_RADIUS - MAP_STREAM_CFG.PREFETCH_RADIUS) * speedT;
 
     const qActiveR = isHighCam
-      ? 1400
+      ? 620
       : (isTvOrLowRam ? Math.max(qualityLevels[qualityIdx].radius, 200) : Math.max(qualityLevels[qualityIdx].radius, MAP_STREAM_CFG.ACTIVE_RADIUS));
-    const qPrefetchR = isHighCam ? 1600 : Math.max(qActiveR + 120, Math.round(dynPrefetchR));
-    const qUnloadR = isHighCam ? 2000 : Math.max(qPrefetchR + MAP_STREAM_CFG.HYSTERESIS_GAP, MAP_STREAM_CFG.UNLOAD_RADIUS);
+    const qPrefetchR = isHighCam ? 900 : Math.max(qActiveR + 120, Math.round(dynPrefetchR));
+    const qUnloadR = isHighCam ? 1150 : Math.max(qPrefetchR + MAP_STREAM_CFG.HYSTERESIS_GAP, MAP_STREAM_CFG.UNLOAD_RADIUS);
     const activeSq = qActiveR * qActiveR;
     const prefetchSq = qPrefetchR * qPrefetchR;
     const unloadSq = qUnloadR * qUnloadR;
@@ -1398,7 +1399,7 @@
         loadedChunks.delete(file);
         continue;
       }
-      entry.group.visible = isHighCam || (dSq <= activeSq);
+      entry.group.visible = (dSq <= activeSq);
     }
 
     const maxConcurrent = isTvOrLowRam ? 2 : 3;
@@ -1443,7 +1444,7 @@
               return;
             }
             const curDSq = (c.cx - px) ** 2 + (c.cz - pz) ** 2;
-            grp.visible = isHighCam || (curDSq <= activeSq);
+            grp.visible = (curDSq <= activeSq);
             grp.matrixAutoUpdate = false;
             grp.updateMatrix();
             scene.add(grp);
@@ -10634,9 +10635,10 @@
         player.inCar &&
         player.inCar.isHelicopter &&
         !player.inCar.grounded &&
-        Math.hypot(player.inCar.vel.x, player.inCar.vel.z) > 10
+        anchorP.y > 55 &&
+        Math.hypot(player.inCar.vel.x, player.inCar.vel.z) > 26
       );
-      const isAerialNow = heliMoving || (!player.inCar && anchorP.y > 24);
+      const isAerialNow = heliMoving || (!player.inCar && anchorP.y > 45);
       window.BrasilLosSantos.setPlayerAnchor(anchorP.x, anchorP.z, false, isAerialNow);
       if (!player.inCar && window.BrasilLosSantos.tickPortals) {
         window.BrasilLosSantos.tickPortals(dt, player.pos, async (dest, name, isEnter, customInterior) => {

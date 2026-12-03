@@ -1860,8 +1860,8 @@
     const slod1PrefetchR = aerial ? 0 : Math.round(dynPrefetchR);
     const slod1UnloadR = Math.round(dynUnloadR);
 
-    const slod2ActiveR = aerial ? (state.isLowRam ? 2000 : 3400) : Math.round(STREAM_CFG.SLOD2_ACTIVE_RADIUS * qScale);
-    const slod2UnloadR = aerial ? 4000 : STREAM_CFG.SLOD2_UNLOAD_RADIUS;
+    const slod2ActiveR = aerial ? (state.isLowRam ? 1350 : 1750) : Math.round(STREAM_CFG.SLOD2_ACTIVE_RADIUS * qScale);
+    const slod2UnloadR = aerial ? 2150 : STREAM_CFG.SLOD2_UNLOAD_RADIUS;
 
     const hdActiveSq = hdActiveR * hdActiveR;
     const hdPrefetchSq = hdPrefetchR * hdPrefetchR;

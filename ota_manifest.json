@@ -1,19 +1,19 @@
 {
-  "otaVersion": 10,
+  "otaVersion": 11,
   "minApkCodeForOta": 48,
-  "changelog": "Streaming instantâneo do cache nativo em disco (8 tiles paralelos sem esperas artificiais, streamTimer 0.16s e encadeamento contínuo de fila).",
-  "totalBytes": 920477,
+  "changelog": "Otimização de voo com helicóptero em LC e Los Santos (sem ligar cidade inteira/SLOD2 completo nem alternar modo aéreo em baixa altitude).",
+  "totalBytes": 920515,
   "files": {
     "index.html": {
       "sha256": "504c97e696c8cf100b95840e768ebfb90401febc9c3278626df91bd20735e839",
       "size": 114791
     },
     "js/game.js": {
-      "sha256": "dcc3a661ab09b55da76fbb2f0d6c0c44125ba7442ed670f26756b9d98aee37af",
-      "size": 681833
+      "sha256": "abba1febd27deb9de4c235f94dac4e1df5d9eb665a76940ff26b19c3b82b7228",
+      "size": 681871
     },
     "js/map_los_santos.js": {
-      "sha256": "f701063382ebaff4d1a6a0164b24621f453f40e49b40deae06cc4927a3e45032",
+      "sha256": "b26ff2ed4c34059211e5e735096972074c43c2377ba371a4861f10545008b6af",
       "size": 123853
     }
   },
