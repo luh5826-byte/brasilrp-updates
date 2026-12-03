@@ -1,20 +1,24 @@
 {
-  "otaVersion": 178,
+  "otaVersion": 179,
   "minApkCodeForOta": 46,
-  "changelog": "Velocidade máxima do helicóptero ajustada para 400 km/h.",
-  "totalBytes": 774327,
+  "changelog": "Remove travamento de 10-20s ao abrir o jogo (fim do preload pesado de Los Santos no boot de LC e hidratação gradual de chunks).",
+  "totalBytes": 873969,
   "files": {
     "index.html": {
-      "sha256": "c519d15cd694b11b77ba8b39f5d7789646554596d846b85c908055059d5329e0",
-      "size": 102075
+      "sha256": "ccde2fe869dfb2a018b0ed08bda2e222221fd26eaa5eef0741d5fc99a0d241e8",
+      "size": 102459
     },
     "js/airplanes.js": {
       "sha256": "b0c32a73e4fcbbad1f6a9eee69bca201feefb9f8bea087bc77aff442c678345f",
       "size": 53754
     },
     "js/game.js": {
-      "sha256": "6eab68f99098c57e627ed4823c3ae6a008e5b6c7c985811a8003004910daa7bd",
-      "size": 618498
+      "sha256": "29af8a2724254311c0a6f233d95d4881547a287c53dac236395062286bde6cfc",
+      "size": 618458
+    },
+    "js/map_los_santos.js": {
+      "sha256": "44e77cc300c34f2e1bf1427e0eb1597c8ad34ce33daa4d5d3ca1c968ef67a311",
+      "size": 99298
     }
   },
   "deleted": []

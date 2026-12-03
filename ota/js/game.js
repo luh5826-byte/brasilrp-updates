@@ -1127,25 +1127,21 @@
     if (pendingChunkWarmups.length === 0) return;
     const item = pendingChunkWarmups[0];
 
-    // Fase 1: Pré-upload de texturas para GPU (1 por frame) antes de exibir o chunk
-    if (item.texCursor < item.textures.length) {
+    // Fase 1: Pré-upload de texturas para GPU apenas se o chunk estiver visível perto do jogador
+    if (item.targetVisible && item.texCursor < item.textures.length) {
       renderer.initTexture(item.textures[item.texCursor]);
       item.texCursor++;
       return;
     }
 
-    // Fase 2: Adiciona à cena e revela meshes em lotes pequenos (4 por frame)
+    // Fase 2: Adiciona à cena e revela meshes em lotes pequenos (3 por frame)
     if (!item.added) {
       item.added = true;
-      const pCur = player.inCar ? player.inCar.pos : player.pos;
-      const rad = qualityLevels[qualityIdx].radius;
-      const visRadSq = (rad + 25) * (rad + 25);
-      // Encontra posição do chunk se existir
-      item.group.visible = true;
+      item.group.visible = !!item.targetVisible;
       scene.add(item.group);
     }
     const meshes = item.meshes;
-    const end = Math.min(meshes.length, item.cursor + 4);
+    const end = Math.min(meshes.length, item.cursor + 3);
     for (let i = item.cursor; i < end; i++) {
       meshes[i].visible = true;
     }
@@ -1162,8 +1158,12 @@
     let idx = 0;
     function next() {
       if (idx >= chunks.length) return;
+      if (pendingChunkWarmups.length > 1) {
+        setTimeout(next, 350);
+        return;
+      }
       const c = chunks[idx++];
-      if (loadedChunks.has(c.file)) { setTimeout(next, 16); return; }
+      if (loadedChunks.has(c.file)) { setTimeout(next, 32); return; }
       loadGLB('models/map/' + c.file)
         .then((grp) => {
           const pCur = player.inCar ? player.inCar.pos : player.pos;
@@ -1179,20 +1179,22 @@
             if (o.isMesh) {
               o.visible = false;
               meshes.push(o);
-              const mats = Array.isArray(o.material) ? o.material : [o.material];
-              mats.forEach((m) => { if (m && m.map && !textures.includes(m.map)) textures.push(m.map); });
+              if (shouldShow) {
+                const mats = Array.isArray(o.material) ? o.material : [o.material];
+                mats.forEach((m) => { if (m && m.map && !textures.includes(m.map)) textures.push(m.map); });
+              }
             }
           });
           loadedChunks.set(c.file, { cx: c.cx, cz: c.cz, group: grp, loading: false, targetVisible: shouldShow });
-          pendingChunkWarmups.push({ group: grp, textures, meshes, texCursor: 0, cursor: 0, added: false });
+          pendingChunkWarmups.push({ group: grp, textures, meshes, texCursor: 0, cursor: 0, added: false, targetVisible: shouldShow });
         })
         .catch(() => {})
         .finally(() => {
           const fastMoving = player.inCar && Math.abs(player.inCar.speed) > 12;
-          setTimeout(next, fastMoving ? 450 : 240);
+          setTimeout(next, fastMoving ? 800 : 480);
         });
     }
-    setTimeout(next, 800);
+    setTimeout(next, 2500);
   }
 
   async function preloadAllMapChunks(px, pz) {
@@ -9412,7 +9414,6 @@
         ui.splash.classList.add('hide');
         setTimeout(() => { ui.splash.style.display = 'none'; }, 550);
         requestAnimationFrame(loop);
-        setTimeout(startLosSantosBackgroundPreload, 600);
       }, 250);
     } catch (err) {
       ui.loadStatus.textContent = 'Erro: ' + err.message;
