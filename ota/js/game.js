@@ -10381,7 +10381,7 @@
   let lastTime = performance.now();
   let streamTimer = 0;
   let fpsCount = 0;
-  let fpsTimer = 0;
+  let fpsLastNow = lastTime;
   let lobbyAngle = 0;
 
   let minimapTimer = 0;
@@ -10419,12 +10419,13 @@
     if (window.BrasilPolice && window.BrasilPolice.tick) try { window.BrasilPolice.tick(dt); } catch (e) {}
 
     fpsCount++;
-    fpsTimer += dt;
-    if (fpsTimer >= 0.5) {
+    const fpsElapsedMs = now - fpsLastNow;
+    if (fpsElapsedMs >= 500) {
+      const realFps = Math.round((fpsCount * 1000) / fpsElapsedMs);
       const dc = renderer.info && renderer.info.render ? renderer.info.render.calls : 0;
-      ui.fpsText.textContent = `${Math.round(fpsCount / fpsTimer)} FPS • ${dc} DC`;
+      if (ui.fpsText) ui.fpsText.textContent = `${realFps} FPS • ${dc} DC`;
       fpsCount = 0;
-      fpsTimer = 0;
+      fpsLastNow = now;
     }
 
     if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.setPlayerAnchor) {

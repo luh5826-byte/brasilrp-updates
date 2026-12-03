@@ -1,12 +1,12 @@
 {
-  "otaVersion": 1,
+  "otaVersion": 2,
   "minApkCodeForOta": 48,
-  "changelog": "Carros adicionados (Apex Circuit e Supra GT300) agora usam as mesmas configurações e física do Lexus LC 500 Wald",
-  "totalBytes": 670142,
+  "changelog": "Corrige marcador de FPS para usar tempo real (performance.now) sem clamp de 20 FPS",
+  "totalBytes": 670242,
   "files": {
     "js/game.js": {
-      "sha256": "d5e6bb143f372c8e3f34ee53ae00203de4ff156f3fe33fe803d647c6472d19e9",
-      "size": 670142
+      "sha256": "a22877750b0c14ec0b02f2d1bb18e5bc8003c377fc11657b082fd0977f08d8e6",
+      "size": 670242
     }
   },
   "deleted": []
