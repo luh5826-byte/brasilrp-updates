@@ -1105,16 +1105,30 @@
     return gltf.scene;
   }
 
-  async function loadGLB(url) {
+  // === CONSTANTES DE STREAMING ESPACIAL E SOMBRAS (CALIBRAÇÃO FÁCIL) ===
+  const MAP_STREAM_CFG = {
+    BOOT_RADIUS: 180,          // Boot leve: carrega só o entorno imediato do spawn
+    ACTIVE_RADIUS: 240,        // Zona Ativa: chunks visíveis e com colisão
+    PREFETCH_RADIUS: 450,      // Zona de Pré-carregamento: baixa/parseia em background
+    UNLOAD_RADIUS: 580,        // Zona de Descarregamento (histerese 130m): remove + dispose()
+    SHADOW_RADIUS: 50,         // Raio curto de sombra dinâmica (castShadow)
+    LOOKAHEAD_SEC: 3.2,        // Antecipação direcional pelo vetor de velocidade
+    MAX_LOOKAHEAD_M: 180
+  };
+  const _streamCamDir = new THREE.Vector3();
+
+  async function loadGLB(url, signal = null) {
     const isMapChunk = url.includes('/map/') || url.includes('chunk_');
     if (isMapChunk) {
       let buf = await getCachedChunkBuffer(url);
+      if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
       if (!buf) {
-        const res = await fetch(url);
+        const res = await fetch(url, signal ? { signal } : undefined);
         if (!res.ok) throw new Error('HTTP ' + res.status);
         buf = await res.arrayBuffer();
         putCachedChunkBuffer(url, buf);
       }
+      if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
       return new Promise((resolve, reject) => {
         const basePath = url.substring(0, url.lastIndexOf('/') + 1);
         gltfLoader.parse(buf, basePath, (gltf) => {
@@ -1252,87 +1266,31 @@
       const db = (b.cx - px) ** 2 + (b.cz - pz) ** 2;
       return da - db;
     });
-    const rad = qualityLevels[qualityIdx].radius;
-    const radSq = (rad + 25) * (rad + 25);
-    const hasLocalCache = localStorage.getItem(MAP_CACHE_FLAG) === '1';
+    // Boot leve: carrega apenas o entorno imediato do spawn e libera o gameplay
+    const bootR = isTvOrLowRam ? Math.min(qualityLevels[qualityIdx].radius + 20, MAP_STREAM_CFG.BOOT_RADIUS) : MAP_STREAM_CFG.BOOT_RADIUS;
+    const bootRadSq = bootR * bootR;
+    let nearChunks = chunks.filter((c) => ((c.cx - px) ** 2 + (c.cz - pz) ** 2) <= bootRadSq);
+    if (nearChunks.length === 0) nearChunks = chunks.slice(0, 4);
 
-    if (isTvOrLowRam) {
-      // Modo TV / Pouca RAM: carrega apenas os chunks próximos do spawn (de 2 em 2) e faz streaming sob demanda
-      const nearChunks = chunks.filter((c) => ((c.cx - px) ** 2 + (c.cz - pz) ** 2) <= radSq);
-      const totalNear = Math.max(1, nearChunks.length);
-      let done = 0;
-      for (let i = 0; i < nearChunks.length; i += 2) {
-        const slice = nearChunks.slice(i, i + 2);
-        await Promise.all(slice.map((c) =>
-          loadGLB('models/map/' + c.file)
-            .then((grp) => {
-              grp.visible = true;
-              grp.matrixAutoUpdate = false;
-              grp.updateMatrix();
-              scene.add(grp);
-              loadedChunks.set(c.file, { cx: c.cx, cz: c.cz, group: grp, loading: false });
-            })
-            .catch(() => {})
-            .finally(() => {
-              done++;
-              if (ui.loadStatus) ui.loadStatus.textContent = `Carregando modo TV leve (${done}/${totalNear})...`;
-              if (ui.loadFill) ui.loadFill.style.width = `${55 + Math.round((done / totalNear) * 35)}%`;
-            })
-        ));
-      }
-      return;
-    }
-
-    if (hasLocalCache) {
-      // Cache local ativo: carrega só os chunks próximos do spawn no boot e hidrata o resto em background
-      const nearChunks = chunks.filter((c) => ((c.cx - px) ** 2 + (c.cz - pz) ** 2) <= radSq);
-      const restChunks = chunks.filter((c) => ((c.cx - px) ** 2 + (c.cz - pz) ** 2) > radSq);
-      const totalNear = Math.max(1, nearChunks.length);
-      let done = 0;
-      for (let i = 0; i < nearChunks.length; i += 6) {
-        const slice = nearChunks.slice(i, i + 6);
-        await Promise.all(slice.map((c) =>
-          loadGLB('models/map/' + c.file)
-            .then((grp) => {
-              grp.visible = true;
-              grp.matrixAutoUpdate = false;
-              grp.updateMatrix();
-              scene.add(grp);
-              loadedChunks.set(c.file, { cx: c.cx, cz: c.cz, group: grp, loading: false });
-            })
-            .catch(() => {})
-            .finally(() => {
-              done++;
-              if (ui.loadStatus) ui.loadStatus.textContent = `Abrindo cidade do cache local (${done}/${totalNear})...`;
-              if (ui.loadFill) ui.loadFill.style.width = `${55 + Math.round((done / totalNear) * 35)}%`;
-            })
-        ));
-      }
-      try { renderer.compile(scene, camera); } catch (e) {}
-      hydrateRemainingChunksFromCache(restChunks, radSq, px, pz);
-      return;
-    }
-
-    const total = chunks.length;
+    const totalNear = Math.max(1, nearChunks.length);
+    const batchSize = isTvOrLowRam ? 2 : 4;
     let done = 0;
-    for (let i = 0; i < total; i += 6) {
-      const slice = chunks.slice(i, i + 6);
+    for (let i = 0; i < nearChunks.length; i += batchSize) {
+      const slice = nearChunks.slice(i, i + batchSize);
       await Promise.all(slice.map((c) =>
         loadGLB('models/map/' + c.file)
           .then((grp) => {
-            const dx = c.cx - px;
-            const dz = c.cz - pz;
-            grp.visible = (dx * dx + dz * dz <= radSq);
+            grp.visible = true;
             grp.matrixAutoUpdate = false;
             grp.updateMatrix();
             scene.add(grp);
-            loadedChunks.set(c.file, { cx: c.cx, cz: c.cz, group: grp, loading: false });
+            loadedChunks.set(c.file, { cx: c.cx, cz: c.cz, group: grp, loading: false, abortCtrl: null });
           })
           .catch(() => {})
           .finally(() => {
             done++;
-            if (ui.loadStatus) ui.loadStatus.textContent = `Carregando cidade completa (${done}/${total})...`;
-            if (ui.loadFill) ui.loadFill.style.width = `${55 + Math.round((done / total) * 35)}%`;
+            if (ui.loadStatus) ui.loadStatus.textContent = `Carregando entorno do spawn (${done}/${totalNear})...`;
+            if (ui.loadFill) ui.loadFill.style.width = `${55 + Math.round((done / totalNear) * 35)}%`;
           })
       ));
     }
@@ -1365,8 +1323,16 @@
       if (scene.fog) scene.fog.density = 0.0014;
     }
 
+    // Vetor velocidade + direção da câmera para pré-carregamento direcional
+    const vx = player.inCar ? (player.inCar.vel?.x || 0) : (player.velX || 0);
+    const vz = player.inCar ? (player.inCar.vel?.z || 0) : (player.velZ || 0);
+    camera.getWorldDirection(_streamCamDir);
+    const cfLen = Math.hypot(_streamCamDir.x, _streamCamDir.z) || 1;
+    const cfX = _streamCamDir.x / cfLen;
+    const cfZ = _streamCamDir.z / cfLen;
+
     if (activeMapMode === 'ls' && window.BrasilLosSantos) {
-      window.BrasilLosSantos.updateStreaming(px, pz, false, isFastFlying);
+      window.BrasilLosSantos.updateStreaming(px, pz, false, isFastFlying, vx, vz, cfX, cfZ);
       return;
     }
     if (activeMapMode === 'lc' && window.BrasilLosSantos && window.BrasilLosSantos.setHorizonPreview) {
@@ -1388,71 +1354,89 @@
       }
     }
     if (!mapManifest) return;
-    if (isHighCam) {
-      for (const entry of loadedChunks.values()) {
-        if (entry.group) entry.group.visible = true;
-      }
-      if (activeChunkLoads < 3) {
-        for (const c of mapManifest.chunks) {
-          if (activeChunkLoads >= 3) break;
-          if (loadedChunks.has(c.file)) continue;
-          activeChunkLoads++;
-          loadedChunks.set(c.file, { cx: c.cx, cz: c.cz, group: null, loading: true });
-          loadGLB('models/map/' + c.file)
-            .then((grp) => {
-              grp.visible = true;
-              grp.matrixAutoUpdate = false;
-              grp.updateMatrix();
-              scene.add(grp);
-              loadedChunks.set(c.file, { cx: c.cx, cz: c.cz, group: grp, loading: false });
-            })
-            .catch(() => {
-              loadedChunks.delete(c.file);
-            })
-            .finally(() => {
-              activeChunkLoads = Math.max(0, activeChunkLoads - 1);
-            });
+
+    const qActiveR = isHighCam
+      ? 1400
+      : (isTvOrLowRam ? Math.max(qualityLevels[qualityIdx].radius, 200) : Math.max(qualityLevels[qualityIdx].radius, MAP_STREAM_CFG.ACTIVE_RADIUS));
+    const qPrefetchR = isHighCam ? 1600 : Math.max(qActiveR + 120, MAP_STREAM_CFG.PREFETCH_RADIUS);
+    const qUnloadR = isHighCam ? 2000 : Math.max(qPrefetchR + 100, MAP_STREAM_CFG.UNLOAD_RADIUS);
+    const activeSq = qActiveR * qActiveR;
+    const prefetchSq = qPrefetchR * qPrefetchR;
+    const unloadSq = qUnloadR * qUnloadR;
+
+    // Cancela downloads na fila se o chunk saiu da zona de interesse
+    for (const [file, entry] of loadedChunks.entries()) {
+      if (entry.loading && entry.abortCtrl) {
+        const dSq = (entry.cx - px) ** 2 + (entry.cz - pz) ** 2;
+        if (dSq > unloadSq) {
+          try { entry.abortCtrl.abort(); } catch (e) {}
+          loadedChunks.delete(file);
         }
       }
-      return;
     }
-    const rad = Math.max(qualityLevels[qualityIdx].radius, 280);
-    const visRadSq = (rad + 140) * (rad + 140);
-    const unloadRadSq = (rad + 260) * (rad + 260);
+
+    // 3 Zonas com Histerese: visível dentro de ACTIVE_RADIUS, pré-carregado até PREFETCH_RADIUS, liberado além de UNLOAD_RADIUS
     for (const [file, entry] of loadedChunks.entries()) {
       if (!entry.group) continue;
       const dx = entry.cx - px;
       const dz = entry.cz - pz;
       const dSq = dx * dx + dz * dz;
-      if (isTvOrLowRam && dSq > unloadRadSq) {
+      if (dSq > unloadSq) {
         scene.remove(entry.group);
         disposeObject3D(entry.group, true);
         loadedChunks.delete(file);
         continue;
       }
-      entry.group.visible = (dSq <= visRadSq);
+      entry.group.visible = isHighCam || (dSq <= activeSq);
     }
-    if (activeChunkLoads < 3) {
-      const missingNear = [];
+
+    const maxConcurrent = isTvOrLowRam ? 2 : 3;
+    if (activeChunkLoads < maxConcurrent) {
+      const leadX = Math.max(-MAP_STREAM_CFG.MAX_LOOKAHEAD_M, Math.min(MAP_STREAM_CFG.MAX_LOOKAHEAD_M, vx * MAP_STREAM_CFG.LOOKAHEAD_SEC));
+      const leadZ = Math.max(-MAP_STREAM_CFG.MAX_LOOKAHEAD_M, Math.min(MAP_STREAM_CFG.MAX_LOOKAHEAD_M, vz * MAP_STREAM_CFG.LOOKAHEAD_SEC));
+      const lookX = px + leadX + cfX * 55;
+      const lookZ = pz + leadZ + cfZ * 55;
+
+      const candidates = [];
       for (const c of mapManifest.chunks) {
         if (loadedChunks.has(c.file)) continue;
         const dx = c.cx - px;
         const dz = c.cz - pz;
         const dSq = dx * dx + dz * dz;
-        if (dSq <= visRadSq) missingNear.push({ c, dSq });
+        if (dSq > prefetchSq) continue;
+        const dLen = Math.hypot(dx, dz) || 1;
+        const dotCam = (dx / dLen) * cfX + (dz / dLen) * cfZ;
+        const dLookSq = (c.cx - lookX) ** 2 + (c.cz - lookZ) ** 2;
+        let prio = 1;
+        if (dSq <= activeSq && dotCam > 0.15) prio = 0;      // No campo de visão e perto
+        else if (dotCam > -0.1 || dLookSq < dSq) prio = 1;   // Na rota de movimento (prefetch)
+        else prio = 2;                                        // Atrás da câmera
+        candidates.push({ c, prio, score: dLookSq * 0.65 + dSq * 0.35 });
       }
-      missingNear.sort((a, b) => a.dSq - b.dSq);
-      for (let i = 0; i < missingNear.length && activeChunkLoads < 3; i++) {
-        const c = missingNear[i].c;
+      candidates.sort((a, b) => a.prio - b.prio || a.score - b.score);
+
+      for (let i = 0; i < candidates.length && activeChunkLoads < maxConcurrent; i++) {
+        const c = candidates[i].c;
+        const abortCtrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
         activeChunkLoads++;
-        loadedChunks.set(c.file, { cx: c.cx, cz: c.cz, group: null, loading: true });
-        loadGLB('models/map/' + c.file)
+        loadedChunks.set(c.file, { cx: c.cx, cz: c.cz, group: null, loading: true, abortCtrl });
+        loadGLB('models/map/' + c.file, abortCtrl ? abortCtrl.signal : null)
           .then((grp) => {
-            grp.visible = true;
+            if (abortCtrl && abortCtrl.signal.aborted) {
+              disposeObject3D(grp, true);
+              return;
+            }
+            const curEntry = loadedChunks.get(c.file);
+            if (!curEntry) {
+              disposeObject3D(grp, true);
+              return;
+            }
+            const curDSq = (c.cx - px) ** 2 + (c.cz - pz) ** 2;
+            grp.visible = isHighCam || (curDSq <= activeSq);
             grp.matrixAutoUpdate = false;
             grp.updateMatrix();
             scene.add(grp);
-            loadedChunks.set(c.file, { cx: c.cx, cz: c.cz, group: grp, loading: false });
+            loadedChunks.set(c.file, { cx: c.cx, cz: c.cz, group: grp, loading: false, abortCtrl: null });
           })
           .catch(() => {
             loadedChunks.delete(c.file);
@@ -7722,12 +7706,16 @@
   });
 
   document.querySelectorAll('#car-pills .pill-btn').forEach((btn) => {
-    btn.onclick = () => {
+    btn.onclick = async () => {
       setActivePill('#car-pills', btn);
       const key = btn.dataset.car;
       save.starterCar = key;
       persistSave();
       if (vehicles.length > 0 && !player.inCar) {
+        if (!vehicleTemplates[key]) {
+          showToast('🚗 Carregando modelo do veículo...', 1800);
+          await ensureVehicleTemplate(key);
+        }
         const first = vehicles[0];
         const p = first.pos.clone();
         const y = first.yaw;
@@ -9131,35 +9119,90 @@
     return p;
   }
 
+  const BASE_VEHICLE_FILES = {
+    saveiro_brasil: { file: 'saveiro_brasil.glb', mode: 'merge' },
+    ford_mustang_gtd: { file: 'ford_mustang_gtd.glb', mode: 'doors_merge' },
+    lexus_lc_500_wald: { file: 'lexus_lc_500_wald.glb', mode: 'apex', len: 4.55 },
+    toyota_gr_supra_gt300: { file: 'toyota_gr_supra_gt300.glb', mode: 'apex', len: 4.62 },
+    car_gol: { file: 'car_gol.glb', mode: 'doors_merge' },
+    helicopter: { file: 'helicopter.glb', mode: 'heli', len: 11.5 }
+  };
+  const _vehLoadingMap = new Map();
+  async function ensureVehicleTemplate(typeKey) {
+    if (vehicleTemplates && vehicleTemplates[typeKey]) return vehicleTemplates[typeKey];
+    if (APEX_CIRCUIT_CARS[typeKey]) return ensureApexVehicleTemplate(typeKey);
+    const spec = BASE_VEHICLE_FILES[typeKey];
+    if (!spec) return null;
+    if (_vehLoadingMap.has(typeKey)) return _vehLoadingMap.get(typeKey);
+    const carKeep = new Set(['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR', 'DoorL', 'DoorR', 'SteeringWheel', 'LightBlue', 'LightRed', 'HeadL', 'HeadR', 'TailL', 'TailR']);
+    const p = loadGLB('models/vehicles/' + spec.file)
+      .then((rawScene) => {
+        let built = rawScene;
+        if (spec.mode === 'doors_merge') {
+          ensureArticulatedCarDoors(built);
+          mergeStaticMeshesByMaterial(built, carKeep);
+        } else if (spec.mode === 'merge') {
+          mergeStaticMeshesByMaterial(built, carKeep);
+        } else if (spec.mode === 'apex') {
+          built = normalizeApexVehicleScene(built, spec.len || 4.55);
+        } else if (spec.mode === 'heli') {
+          built = normalizeHelicopterScene(built, spec.len || 11.5);
+        }
+        if (vehicleTemplates) vehicleTemplates[typeKey] = built;
+        return built;
+      })
+      .catch((err) => {
+        console.warn('Falha ao carregar veículo sob demanda:', typeKey, err);
+        return null;
+      })
+      .finally(() => {
+        _vehLoadingMap.delete(typeKey);
+      });
+    _vehLoadingMap.set(typeKey, p);
+    return p;
+  }
+
   let _lsRichCarsSpawned = false;
   let _lsRichCarsSpawning = false;
   async function spawnLsRichNeighborhoodApexCars() {
-    if (_lsRichCarsSpawned || _lsRichCarsSpawning || activeMapMode !== 'ls') return;
+    if (_lsRichCarsSpawning || activeMapMode !== 'ls') return;
     if (player && player.inCar && player.inCar.isHelicopter && !player.inCar.grounded) return;
     _lsRichCarsSpawning = true;
     try {
       const refP = player.inCar ? player.inCar.pos : player.pos;
+      const activeR = MAP_STREAM_CFG.ACTIVE_RADIUS;
+      const unloadSq = MAP_STREAM_CFG.UNLOAD_RADIUS * MAP_STREAM_CFG.UNLOAD_RADIUS;
+
+      // Descarrega carros Apex distantes que não estão em uso pelo jogador
+      for (let i = vehicles.length - 1; i >= 0; i--) {
+        const v = vehicles[i];
+        if (!v || !APEX_CIRCUIT_CARS[v.type] || v === player.inCar) continue;
+        const dSq = (v.pos.x - refP.x) ** 2 + (v.pos.z - refP.z) ** 2;
+        if (dSq > unloadSq) {
+          if (v.mesh) {
+            scene.remove(v.mesh);
+            disposeObject3D(v.mesh, false);
+          }
+          vehicles.splice(i, 1);
+        }
+      }
+
       const keys = Object.keys(APEX_CIRCUIT_CARS);
-      let allDone = true;
       for (const k of keys) {
-        if (activeMapMode !== 'ls') { allDone = false; break; }
-        if (player && player.inCar && player.inCar.isHelicopter && !player.inCar.grounded) { allDone = false; break; }
+        if (activeMapMode !== 'ls') break;
+        if (player && player.inCar && player.inCar.isHelicopter && !player.inCar.grounded) break;
         if (vehicles.some((v) => v && v.type === k)) continue;
         const cfg = APEX_CIRCUIT_CARS[k];
-        if (Math.hypot(cfg.spot.x - refP.x, cfg.spot.z - refP.z) > 650) {
-          allDone = false;
-          continue;
-        }
+        if (Math.hypot(cfg.spot.x - refP.x, cfg.spot.z - refP.z) > activeR) continue;
         const tpl = await ensureApexVehicleTemplate(k);
-        if (!tpl || activeMapMode !== 'ls') { allDone = false; continue; }
+        if (!tpl || activeMapMode !== 'ls') continue;
         const pt = findClearRoadPointNear(cfg.spot.x, cfg.spot.z, 45.0);
         const sy = (window.BrasilLosSantos && window.BrasilLosSantos.getGroundHeight)
           ? (window.BrasilLosSantos.getGroundHeight(pt.x, pt.z, pt.y) ?? pt.y ?? 35.0)
           : (pt.y ?? 35.0);
         spawnVehicle(k, pt.x, sy + 0.08, pt.z, cfg.spot.yaw || 0);
-        await new Promise((r) => setTimeout(r, 250));
+        await new Promise((r) => setTimeout(r, 120));
       }
-      if (allDone && activeMapMode === 'ls') _lsRichCarsSpawned = true;
     } finally {
       _lsRichCarsSpawning = false;
     }
@@ -9229,9 +9272,9 @@
       }
     }
     el('phoneModal').classList.add('hidden');
-    if (!vehicleTemplates[typeKey] && APEX_CIRCUIT_CARS[typeKey]) {
+    if (!vehicleTemplates[typeKey]) {
       showToast(`🏎️ Preparando ${label}...`, 2200);
-      await ensureApexVehicleTemplate(typeKey);
+      await ensureVehicleTemplate(typeKey);
     }
     const refP = player.inCar ? player.inCar.pos : player.pos;
     // Busca ponto asfaltado mais próximo para o carro nunca nascer em parede/escadaria/flutuando
@@ -9398,7 +9441,7 @@
     };
   }
   if (el('btnHouseSpawnCar')) {
-    el('btnHouseSpawnCar').onclick = () => {
+    el('btnHouseSpawnCar').onclick = async () => {
       const key = save.starterCar || 'saveiro_brasil';
       const existing = vehicles.find((v) => v && v.type === key);
       const roadPt = findClearRoadPointNear(SAFEHOUSE_POS.carX, SAFEHOUSE_POS.carZ, SAFEHOUSE_POS.y);
@@ -9418,6 +9461,10 @@
         AudioFX.beep(580, 0.12);
         showToast('🚗 Veículo trazido para a rua livre em frente à casa!');
         return;
+      }
+      if (!vehicleTemplates[key]) {
+        showToast('🚗 Preparando veículo...', 1800);
+        await ensureVehicleTemplate(key);
       }
       spawnVehicle(key, roadPt.x, roadPt.y + 0.04, roadPt.z, 0);
       el('safehouseModal').classList.add('hidden');
@@ -9526,7 +9573,9 @@
       ui.loadStatus.textContent = 'Carregando Veículos, Personagens e Tráfego...';
       ui.loadFill.style.width = '45%';
 
-      const [coolManScene, npcJobScene, npcDoaScene, fuseWomanScene, claudeScene, gtaSaGangScene, trafficPackScene, saveiroBrasilScene, mustangScene, lexusScene, gt300Scene, golScene, heliScene, swatGuardScene, swatVehicleScene, policeSetScene, atmScene, jobScene] = await Promise.all([
+      // Lazy Loading de veículos: no boot carrega apenas o carro inicial escolhido pelo jogador
+      const starterCarKey = (save.starterCar && BASE_VEHICLE_FILES[save.starterCar]) ? save.starterCar : 'saveiro_brasil';
+      const [coolManScene, npcJobScene, npcDoaScene, fuseWomanScene, claudeScene, gtaSaGangScene, trafficPackScene, swatGuardScene, swatVehicleScene, policeSetScene, atmScene, jobScene] = await Promise.all([
         loadGLB('models/chars/cool_man.glb'),
         loadGLB('models/chars/npc_outer_plane.glb'),
         loadGLB('models/chars/doa_npc_fighter.glb'),
@@ -9534,12 +9583,6 @@
         loadGLB('models/chars/gta_iii_-_claude.glb'),
         loadGLB('models/chars/gta_sa_npc_1.glb'),
         loadGLB('models/vehicles/traffic_rider_npc_vehicles.glb'),
-        loadGLB('models/vehicles/saveiro_brasil.glb'),
-        loadGLB('models/vehicles/ford_mustang_gtd.glb'),
-        loadGLB('models/vehicles/lexus_lc_500_wald.glb'),
-        loadGLB('models/vehicles/toyota_gr_supra_gt300.glb'),
-        loadGLB('models/vehicles/car_gol.glb'),
-        loadGLB('models/vehicles/helicopter.glb'),
         loadGLB('models/chars/special_force_swat_police.glb'),
         loadGLB('models/vehicles/swat_vehicle.glb'),
         loadGLB('models/props/set_policia.glb'),
@@ -9548,26 +9591,12 @@
       ]);
       buildRealOceanFromColGrid();
 
-      const carKeep = new Set(['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR', 'DoorL', 'DoorR', 'SteeringWheel', 'LightBlue', 'LightRed', 'HeadL', 'HeadR', 'TailL', 'TailR']);
-      // Separa portas articuladas (DoorL e DoorR) no Mustang e Gol antes de otimizar draw calls!
-      ensureArticulatedCarDoors(mustangScene);
-      ensureArticulatedCarDoors(golScene);
-      mergeStaticMeshesByMaterial(saveiroBrasilScene, carKeep);
-      mergeStaticMeshesByMaterial(mustangScene, carKeep);
-      mergeStaticMeshesByMaterial(golScene, carKeep);
-
       // Desativa castShadow nas NPCs do Job para economizar draw calls no shadow map
       npcJobScene.traverse((o) => { if (o.isMesh) o.castShadow = false; });
       npcDoaScene.traverse((o) => { if (o.isMesh) o.castShadow = false; });
 
-      vehicleTemplates = {
-        saveiro_brasil: saveiroBrasilScene,
-        ford_mustang_gtd: mustangScene,
-        lexus_lc_500_wald: normalizeApexVehicleScene(lexusScene, 4.55),
-        toyota_gr_supra_gt300: normalizeApexVehicleScene(gt300Scene, 4.62),
-        car_gol: golScene,
-        helicopter: normalizeHelicopterScene(heliScene, 11.5)
-      };
+      vehicleTemplates = {};
+      await ensureVehicleTemplate(starterCarKey);
       const fuseWomanBuilt = normalizeCustomCharScene(fuseWomanScene, 1.38);
       fuseWomanBuilt.traverse((o) => { if (o.isMesh) o.castShadow = false; });
       fuseWomanBuilt.userData.isSkinnedCitizen = true;
@@ -9845,7 +9874,6 @@
       });
 
       // Spawna apenas o veículo inicial escolhido (sem duplicar vários carros na rua)
-      const starterCarKey = (save.starterCar && vehicleTemplates[save.starterCar]) ? save.starterCar : 'saveiro_brasil';
       spawnVehicle(starterCarKey, -172.0, getSafeGroundForSpawn(-172.0, -173.0, groundY) + 0.03, -173.0, 0.0);
 
       // Semáforos nativos do mapa funcionando + Tráfego de veículos + Pedestres nas calçadas
@@ -10078,11 +10106,12 @@
         if (lobbyGarageDrawer) lobbyGarageDrawer.classList.add('hidden');
         ui.modalOverlay.classList.add('hidden');
 
-        const restoreHeliAtCheckpoint = (cpObj) => {
+        const restoreHeliAtCheckpoint = async (cpObj) => {
           const hy = Number.isFinite(cpObj.y) ? Math.max(2.0, Math.min(1000.0, cpObj.y)) : 35.0;
           const hyaw = Number.isFinite(cpObj.yaw) ? cpObj.yaw : 0;
           let heli = vehicles.find((v) => v && v.isHelicopter);
           if (!heli) {
+            await ensureVehicleTemplate('helicopter');
             heli = spawnVehicle('helicopter', cpObj.x, hy, cpObj.z, hyaw);
           } else {
             heli.pos.set(cpObj.x, hy, cpObj.z);
@@ -10128,7 +10157,7 @@
             if (cp.inCar && cp.carType === 'helicopter') {
               window.BrasilLosSantos.setPlayerAnchor(cp.x, cp.z, true);
               window.BrasilLosSantos.updateStreaming(cp.x, cp.z, true, true);
-              if (!restoreHeliAtCheckpoint(cp)) {
+              if (!(await restoreHeliAtCheckpoint(cp))) {
                 const safeY = window.BrasilLosSantos.getGroundHeight(cp.x, cp.z) ?? 31.0;
                 player.pos.set(cp.x, safeY + 0.08, cp.z);
               }
@@ -10158,7 +10187,7 @@
           selectedLobbyCity = 'lc';
           lobbyCityButtons.forEach((b) => b.classList.toggle('active', b.dataset.city === 'lc'));
           if (cp.inCar && cp.carType === 'helicopter') {
-            if (!restoreHeliAtCheckpoint(cp)) {
+            if (!(await restoreHeliAtCheckpoint(cp))) {
               const safeY = getSafeGroundForSpawn(cp.x, cp.z, 1.0);
               player.pos.set(cp.x, safeY + 0.08, cp.z);
             }
@@ -12024,7 +12053,8 @@
         const shouldVis = isPlayerCar || distFocusSq < (145 * 145);
         if (v.mesh.visible !== shouldVis) v.mesh.visible = shouldVis;
         if (shadowsOn) {
-          const wantShadow = isPlayerCar || distFocusSq < (36 * 36);
+          const shadowSq = MAP_STREAM_CFG.SHADOW_RADIUS * MAP_STREAM_CFG.SHADOW_RADIUS;
+          const wantShadow = isPlayerCar || distFocusSq < shadowSq;
           if (v._shadowOn !== wantShadow) {
             v._shadowOn = wantShadow;
             v.mesh.traverse((o) => { if (o.isMesh && o.castShadow !== wantShadow) o.castShadow = wantShadow; });

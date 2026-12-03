@@ -16,6 +16,34 @@
   const DEFAULT_SPAWN = { x: -10.5, y: 31.0, z: 1422.0 };
   const GTN_KINDS = ['opaque', 'decal', 'cutout', 'glow'];
 
+  // === CONSTANTES DE STREAMING ESPACIAL EM 3 ZONAS (CALIBRAÇÃO FÁCIL) ===
+  const STREAM_CFG = {
+    BOOT_RADIUS: 110,           // Boot leve: carrega apenas o entorno imediato do spawn
+    ACTIVE_RADIUS: 200,         // Zona Ativa: tiles HD visíveis (SLOD1 usa 1.45x)
+    PREFETCH_RADIUS: 450,       // Zona de Pré-carregamento: baixa/decodifica em background
+    UNLOAD_RADIUS: 580,         // Zona de Descarregamento (histerese de 130m): remove e faz dispose()
+    SLOD2_ACTIVE_RADIUS: 1150,  // Horizonte SLOD2 visível em terra
+    SLOD2_UNLOAD_RADIUS: 1500,  // Descarrega SLOD2 muito distante
+    LOOKAHEAD_SEC: 3.2,         // Antecipação direcional pelo vetor de velocidade
+    MAX_LOOKAHEAD_M: 180,       // Limite máximo de deslocamento do ponto de antecipação
+    GPU_UPLOAD_BUDGET_MS: 3.0   // Orçamento máximo por frame (ms) para upload de texturas na GPU
+  };
+
+  let _placeholderAtlasTex = null;
+  function getPlaceholderAtlasTex() {
+    if (_placeholderAtlasTex) return _placeholderAtlasTex;
+    const data = new Uint8Array([
+      138, 143, 150, 255, 132, 137, 144, 255,
+      132, 137, 144, 255, 138, 143, 150, 255
+    ]);
+    const tex = new THREE.DataTexture(data, 2, 2, THREE.RGBAFormat);
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.needsUpdate = true;
+    _placeholderAtlasTex = tex;
+    return tex;
+  }
+
   let idbPromise = null;
   function openDB() {
     if (idbPromise) return idbPromise;
@@ -936,10 +964,11 @@
     return data;
   }
 
-  async function fetchRangeCached(relUrl, offset, length) {
+  async function fetchRangeCached(relUrl, offset, length, signal = null) {
     const cacheKey = relUrl + ':' + offset + ':' + length;
     if (!IS_NATIVE_ANDROID_CACHE) {
       const cached = await idbGet(cacheKey);
+      if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
       if (cached && cached.byteLength >= 64) {
         return (cached instanceof ArrayBuffer) ? cached : cached.buffer.slice(cached.byteOffset, cached.byteOffset + cached.byteLength);
       }
@@ -948,7 +977,8 @@
     const headers = (offset > 0 || length > 0)
       ? { Range: 'bytes=' + offset + '-' + (offset + length - 1) }
       : {};
-    const res = await fetch(BASE_URL + relUrl, { headers });
+    const fetchOpts = signal ? { headers, signal } : { headers };
+    const res = await fetch(BASE_URL + relUrl, fetchOpts);
     if (!res.ok) throw new Error('HTTP ' + res.status + ' em ' + relUrl);
     let buf = await res.arrayBuffer();
     if (res.status === 200 && length > 0 && buf.byteLength > length) {
@@ -1113,11 +1143,18 @@
 
   function tickGpuUploads() {
     if (!state.renderer || !state.renderer.initTexture || pendingGpuUploads.length === 0) return;
+    const budgetMs = STREAM_CFG.GPU_UPLOAD_BUDGET_MS || 3.0;
     const t0 = performance.now();
-    while (pendingGpuUploads.length > 0 && (performance.now() - t0) < 3.0) {
-      const tex = pendingGpuUploads.shift();
-      if (tex) {
-        try { state.renderer.initTexture(tex); } catch (e) {}
+    while (pendingGpuUploads.length > 0 && (performance.now() - t0) < budgetMs) {
+      const item = pendingGpuUploads.shift();
+      if (!item) continue;
+      if (item.tex) {
+        try {
+          state.renderer.initTexture(item.tex);
+          if (item.onReady) item.onReady(item.tex);
+        } catch (e) {}
+      } else {
+        try { state.renderer.initTexture(item); } catch (e) {}
       }
     }
   }
@@ -1134,7 +1171,20 @@
     if (state.loadedTiles.has(tile.key)) {
       return Promise.resolve(state.loadedTiles.get(tile.key));
     }
-    const entry = { tile, level: tile.level, group: null, meshes: [], gtn: null, matsTex: null, atlasTex: null, loading: true, empty: false };
+    const abortCtrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const signal = abortCtrl ? abortCtrl.signal : null;
+    const entry = {
+      tile,
+      level: tile.level,
+      group: null,
+      meshes: [],
+      gtn: null,
+      matsTex: null,
+      atlasTex: null,
+      abortCtrl,
+      loading: true,
+      empty: false
+    };
     state.loadedTiles.set(tile.key, entry);
     state.activeLoads++;
 
@@ -1147,57 +1197,112 @@
         return Promise.resolve(entry);
       }
 
-      return Promise.all([
-        fetchRangeCached(tile.file, tile.offset, tile.length).then(gunzipIfNeeded),
-        fetchRangeCached(atlasRel, 0, 0).then((b) => decodeKTX2Buffer(b, atlasRel))
-      ])
-        .then(async ([rawGeoBuf, atlasTex]) => {
-          if (atlasTex) {
-            atlasTex.anisotropy = 1;
-            atlasTex.minFilter = THREE.LinearMipmapNearestFilter;
-            atlasTex.magFilter = THREE.LinearFilter;
-            atlasTex.needsUpdate = true;
-            enqueueGpuUpload(atlasTex);
-          }
+      // Textura baixa/decodifica em background sem travar a exibição da malha (placeholder leve imediato)
+      const texPromise = fetchRangeCached(atlasRel, 0, 0, signal)
+        .then((b) => (signal && signal.aborted) ? null : decodeKTX2Buffer(b, atlasRel))
+        .catch(() => null);
+
+      return fetchRangeCached(tile.file, tile.offset, tile.length, signal)
+        .then(gunzipIfNeeded)
+        .then(async (rawGeoBuf) => {
+          if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
           if (state.active && !state.isLoadingMode) await nextFrame();
+          if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
           const gtn = parseGTN1(rawGeoBuf);
           if (state.active && !state.isLoadingMode) await nextFrame();
-          const built = buildGTNGroup(gtn, atlasTex);
+          if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
+
+          const placeholderTex = getPlaceholderAtlasTex();
+          const built = buildGTNGroup(gtn, placeholderTex);
           if (built.matsTex) enqueueGpuUpload(built.matsTex);
           if (state.active && !state.isLoadingMode) await nextFrame();
+          if (signal && signal.aborted) {
+            disposeEntry({ group: built.grp, matsTex: built.matsTex, atlasTex: null });
+            throw new DOMException('Aborted', 'AbortError');
+          }
           buildGTNSpatialIndex(gtn);
           if (state.rootGroup) state.rootGroup.add(built.grp);
           entry.group = built.grp;
           entry.meshes = built.meshes;
           entry.gtn = gtn;
           entry.matsTex = built.matsTex;
-          entry.atlasTex = atlasTex;
           entry.loading = false;
           if (tileOverlapsLocalGrid(tile)) state.tileVersion++;
+
+          // Aplica a textura KTX2 assim que ficar pronta, respeitando o orçamento de GPU por frame
+          const applyAtlasTex = (atlasTex) => {
+            if (!atlasTex || !entry.group || entry.empty) return;
+            atlasTex.anisotropy = 1;
+            atlasTex.minFilter = THREE.LinearMipmapNearestFilter;
+            atlasTex.magFilter = THREE.LinearFilter;
+            atlasTex.needsUpdate = true;
+            const w = (atlasTex.image && atlasTex.image.width) || gtn.atlas.width || 2048;
+            const h = (atlasTex.image && atlasTex.image.height) || gtn.atlas.height || 2048;
+            const isReducedAtlas = gtn.atlas.width && w < gtn.atlas.width;
+            const padLod = Math.max(0, Math.log2(Math.max(1, gtn.atlas.pad || 8)) - (isReducedAtlas ? 1 : 0));
+            const swapUniforms = (tex) => {
+              if (!entry.group || !entry.meshes) {
+                if (tex && tex.dispose) tex.dispose();
+                return;
+              }
+              entry.atlasTex = tex;
+              for (const m of entry.meshes) {
+                if (m.material && m.material.uniforms && m.material.uniforms.uAtlas) {
+                  m.material.uniforms.uAtlas.value = tex;
+                  if (m.material.uniforms.uAtlasSize) m.material.uniforms.uAtlasSize.value.set(w, h);
+                  if (m.material.uniforms.uPadLod) m.material.uniforms.uPadLod.value = padLod;
+                }
+              }
+            };
+            if (state.isLoadingMode || !state.active) {
+              if (state.renderer && state.renderer.initTexture) {
+                try { state.renderer.initTexture(atlasTex); } catch (e) {}
+              }
+              swapUniforms(atlasTex);
+            } else {
+              pendingGpuUploads.push({ tex: atlasTex, onReady: swapUniforms });
+            }
+          };
+
+          if (state.isLoadingMode) {
+            const atlasTex = await texPromise;
+            applyAtlasTex(atlasTex);
+          } else {
+            texPromise.then(applyAtlasTex);
+          }
           return entry;
         })
         .catch((err) => {
-          console.warn('Falha tile HD', tile.id, err);
+          if (err && err.name !== 'AbortError') {
+            console.warn('Falha tile HD', tile.id, err);
+          }
           state.loadedTiles.delete(tile.key);
           return null;
         })
         .finally(() => {
+          entry.abortCtrl = null;
           state.activeLoads = Math.max(0, state.activeLoads - 1);
         });
     }
 
     // SLOD1 / SLOD2 (prioriza arquivo embutido em ls_base/ para abertura instantânea offline)
-    return fetch('ls_base/' + tile.level + '/' + tile.id + '.glb')
+    return fetch('ls_base/' + tile.level + '/' + tile.id + '.glb', signal ? { signal } : undefined)
       .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error('local_miss'))))
-      .catch(() => fetchRangeCached(tile.file, tile.offset, tile.length))
+      .catch((err) => {
+        if (err && err.name === 'AbortError') throw err;
+        return fetchRangeCached(tile.file, tile.offset, tile.length, signal);
+      })
       .then((buf) => {
+        if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
         if (!buf || buf.byteLength < 128) {
           entry.empty = true;
           entry.loading = false;
           return entry;
         }
         return enqueueSlodWork(async () => {
+          if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
           if (state.active && !state.isLoadingMode) await nextFrame();
+          if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
           const gltf = await new Promise((resolve, reject) => {
             state.gltfLoader.parse(buf, BASE_URL, resolve, reject);
           }).catch(() => null);
@@ -1206,6 +1311,7 @@
             entry.loading = false;
             return entry;
           }
+          if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
           if (state.active && !state.isLoadingMode) await nextFrame();
           const grp = gltf.scene;
           const meshes = [];
@@ -1282,6 +1388,7 @@
         return null;
       })
       .finally(() => {
+        entry.abortCtrl = null;
         state.activeLoads = Math.max(0, state.activeLoads - 1);
       });
   }
@@ -1454,29 +1561,32 @@
       const sx = DEFAULT_SPAWN.x;
       const sz = DEFAULT_SPAWN.z;
 
-      // Carrega em lotes paralelos (6 por vez no modo Loading + pool de Workers)
-      const hdInitSq = 180 * 180;
-      const slod1InitSq = state.isLowRam ? (420 * 420) : (680 * 680);
+      // Boot leve: carrega apenas o entorno imediato do spawn e libera o gameplay
+      const bootHdSq = STREAM_CFG.BOOT_RADIUS * STREAM_CFG.BOOT_RADIUS;
+      const bootSlod1R = Math.max(STREAM_CFG.ACTIVE_RADIUS, 240);
+      const bootSlod1Sq = bootSlod1R * bootSlod1R;
+      const bootSlod2Sq = 950 * 950;
       const initialHd = state.levels.hd
-        .filter((t) => distToTileSq(t, sx, sz) <= hdInitSq)
+        .filter((t) => distToTileSq(t, sx, sz) <= bootHdSq)
         .sort((a, b) => distToTileSq(a, sx, sz) - distToTileSq(b, sx, sz));
       const initialSlod1 = state.levels.slod1
-        .filter((t) => !state.isLowRam || distToTileSq(t, sx, sz) <= slod1InitSq)
+        .filter((t) => distToTileSq(t, sx, sz) <= bootSlod1Sq)
         .sort((a, b) => distToTileSq(a, sx, sz) - distToTileSq(b, sx, sz));
       const initialSlod2 = state.levels.slod2
-        .slice()
-        .sort((a, b) => distToTileSq(a, sx, sz) - distToTileSq(b, sx, sz));
+        .filter((t) => distToTileSq(t, sx, sz) <= bootSlod2Sq)
+        .sort((a, b) => distToTileSq(a, sx, sz) - distToTileSq(b, sx, sz))
+        .slice(0, 4);
       const queue = [...initialHd, ...initialSlod1, ...initialSlod2];
       const total = Math.max(1, queue.length);
       let done = 0;
 
-      const batchSize = state.isLowRam ? 2 : 6;
+      const batchSize = state.isLowRam ? 2 : 4;
       for (let i = 0; i < queue.length; i += batchSize) {
         const batch = queue.slice(i, i + batchSize);
         await Promise.all(batch.map((t) => loadTile(t).then(() => {
           done++;
           const pct = 18 + Math.round((done / total) * 78);
-          notify('Carregando e cacheando Los Santos (' + done + '/' + total + ')...', pct);
+          notify('Carregando entorno de Los Santos (' + done + '/' + total + ')...', pct);
         })));
       }
 
@@ -1490,7 +1600,6 @@
       };
       state.preloadDone = true;
       notify('Los Santos pronto!', 100);
-      startBackgroundSlod1Warmup();
       return state.preloadSpawn;
       } finally {
         state.isLoadingMode = false;
@@ -1693,7 +1802,7 @@
   }
 
   let _wasAerialStreaming = false;
-  function updateStreaming(px, pz, force, isAerial) {
+  function updateStreaming(px, pz, force, isAerial, velX = 0, velZ = 0, camFwdX = 0, camFwdZ = -1) {
     if (!state.active || !state.manifest) return;
     const aerial = !!isAerial;
     const modeChanged = (_wasAerialStreaming !== aerial);
@@ -1705,21 +1814,49 @@
     state.lastPz = pz;
 
     const q = state.gfxQuality || 'medium';
-    const hdVisR = aerial ? 0 : (state.isLowRam ? 70 : (q === 'low' ? 75 : (q === 'medium' ? 88 : (q === 'high' ? 105 : 125))));
-    const hdUnloadR = (state.isLowRam ? 75 : 130) + (aerial ? 200 : 85);
-    const slod1VisR = aerial
-      ? 0
-      : (state.isLowRam ? 220 : (q === 'low' ? 240 : (q === 'medium' ? 290 : (q === 'high' ? 350 : 410))));
-    const slod2VisR = aerial
-      ? (state.isLowRam ? 2000 : 3400)
-      : (state.isLowRam ? 800 : (q === 'low' ? 880 : (q === 'medium' ? 1100 : 1400)));
-    const slod1UnloadR = slod1VisR + 300;
+    const qScale = state.isLowRam ? 0.80 : (q === 'low' ? 0.85 : (q === 'medium' ? 1.0 : (q === 'high' ? 1.15 : 1.30)));
 
-    const hdVisSq = hdVisR * hdVisR;
+    // 3 Zonas com Histerese baseadas em STREAM_CFG
+    const hdActiveR = aerial ? 0 : Math.min(STREAM_CFG.ACTIVE_RADIUS, Math.round(130 * qScale));
+    const hdPrefetchR = aerial ? 0 : Math.round(STREAM_CFG.PREFETCH_RADIUS * 0.55);
+    const hdUnloadR = aerial ? 200 : Math.round(STREAM_CFG.UNLOAD_RADIUS * 0.65);
+
+    const slod1ActiveR = aerial ? 0 : Math.round(STREAM_CFG.ACTIVE_RADIUS * 1.45 * qScale);
+    const slod1PrefetchR = aerial ? 0 : STREAM_CFG.PREFETCH_RADIUS;
+    const slod1UnloadR = STREAM_CFG.UNLOAD_RADIUS;
+
+    const slod2ActiveR = aerial ? (state.isLowRam ? 2000 : 3400) : Math.round(STREAM_CFG.SLOD2_ACTIVE_RADIUS * qScale);
+    const slod2UnloadR = aerial ? 4000 : STREAM_CFG.SLOD2_UNLOAD_RADIUS;
+
+    const hdActiveSq = hdActiveR * hdActiveR;
+    const hdPrefetchSq = hdPrefetchR * hdPrefetchR;
     const hdUnloadSq = hdUnloadR * hdUnloadR;
-    const slod1VisSq = slod1VisR * slod1VisR;
-    const slod2VisSq = slod2VisR * slod2VisR;
+    const slod1ActiveSq = slod1ActiveR * slod1ActiveR;
+    const slod1PrefetchSq = slod1PrefetchR * slod1PrefetchR;
     const slod1UnloadSq = slod1UnloadR * slod1UnloadR;
+    const slod2ActiveSq = slod2ActiveR * slod2ActiveR;
+    const slod2UnloadSq = slod2UnloadR * slod2UnloadR;
+
+    // Ponto de antecipação direcional (velocidade + direção da câmera)
+    const leadX = Math.max(-STREAM_CFG.MAX_LOOKAHEAD_M, Math.min(STREAM_CFG.MAX_LOOKAHEAD_M, (velX || 0) * STREAM_CFG.LOOKAHEAD_SEC));
+    const leadZ = Math.max(-STREAM_CFG.MAX_LOOKAHEAD_M, Math.min(STREAM_CFG.MAX_LOOKAHEAD_M, (velZ || 0) * STREAM_CFG.LOOKAHEAD_SEC));
+    const cLen = Math.hypot(camFwdX || 0, camFwdZ || 0) || 1;
+    const cfX = (camFwdX || 0) / cLen;
+    const cfZ = (camFwdZ || -1) / cLen;
+    const lookX = px + leadX + cfX * 55;
+    const lookZ = pz + leadZ + cfZ * 55;
+
+    // Cancela downloads em andamento se saíram fora da zona de interesse
+    for (const [key, entry] of state.loadedTiles.entries()) {
+      if (entry.loading && entry.abortCtrl) {
+        const dSq = distToTileSq(entry.tile, px, pz);
+        const cancelSq = entry.level === 'hd' ? hdUnloadSq : (entry.level === 'slod1' ? slod1UnloadSq : slod2UnloadSq);
+        if (dSq > cancelSq) {
+          try { entry.abortCtrl.abort(); } catch (e) {}
+          state.loadedTiles.delete(key);
+        }
+      }
+    }
 
     const fogColor = (state.scene && state.scene.fog) ? state.scene.fog.color : null;
     const fogDensity = (state.scene && state.scene.fog && state.scene.fog.density) ? state.scene.fog.density : 0.0007;
@@ -1728,7 +1865,7 @@
     for (const entry of state.loadedTiles.values()) {
       if (entry.level === 'hd' && entry.group && !entry.empty) {
         const dSq = distToTileSq(entry.tile, px, pz);
-        if (dSq <= hdVisSq) {
+        if (dSq <= hdActiveSq) {
           entry.group.visible = true;
           const insideTile = dSq < 400;
           for (const m of entry.meshes) {
@@ -1743,24 +1880,9 @@
           disposeEntry(entry);
           state.loadedTiles.delete(entry.tile.key);
         } else {
+          // Zona de Pré-carregamento / Histerese: mantido em memória, oculto fora do ACTIVE_RADIUS
           entry.group.visible = false;
         }
-      }
-    }
-
-    // Calcula a caixa interna contínua coberta pelos tiles HD próximos para recortar o SLOD1 (evita asfalto cinza atravessando a rua/carro)
-    if (state.hdBoxUniform) {
-      if (loadedHd.length >= 4) {
-        let minX = -1e9, minZ = -1e9, maxX = 1e9, maxZ = 1e9;
-        // Usa caixa segura ao redor do jogador coberta pelos tiles HD carregados
-        const safeR = Math.max(90, hdVisR - 45);
-        minX = px - safeR;
-        maxX = px + safeR;
-        minZ = pz - safeR;
-        maxZ = pz + safeR;
-        state.hdBoxUniform.value.set(minX, minZ, maxX, maxZ);
-      } else {
-        state.hdBoxUniform.value.set(1e9, 1e9, -1e9, -1e9);
       }
     }
 
@@ -1768,7 +1890,7 @@
     for (const entry of state.loadedTiles.values()) {
       if (entry.level === 'slod1' && entry.group && !entry.empty) {
         const dSq = distToTileSq(entry.tile, px, pz);
-        if (dSq <= slod1VisSq) {
+        if (dSq <= slod1ActiveSq) {
           entry.group.visible = true;
           for (const m of entry.meshes) {
             if (fogColor && m.material && m.material.uniforms && m.material.uniforms.uFogColor) {
@@ -1789,6 +1911,11 @@
     for (const entry of state.loadedTiles.values()) {
       if (entry.level !== 'slod2' || !entry.group || entry.empty) continue;
       const dSq = distToTileSq(entry.tile, px, pz);
+      if (dSq > slod2UnloadSq) {
+        disposeEntry(entry);
+        state.loadedTiles.delete(entry.tile.key);
+        continue;
+      }
       const t = entry.tile;
       const w = (t.maxX - t.minX) * 0.25;
       const h = (t.maxZ - t.minZ) * 0.25;
@@ -1801,7 +1928,7 @@
       const coveredBySlod1 = pts.every(([qx, qz]) =>
         loadedSlod1.some((st) => qx >= st.minX && qx <= st.maxX && qz >= st.minZ && qz <= st.maxZ)
       );
-      entry.group.visible = !coveredBySlod1 && dSq <= slod2VisSq;
+      entry.group.visible = !coveredBySlod1 && dSq <= slod2ActiveSq;
       if (entry.group.visible) {
         for (const m of entry.meshes) {
           if (fogColor && m.material && m.material.uniforms && m.material.uniforms.uFogColor) {
@@ -1815,24 +1942,45 @@
     const maxConcurrent = aerial ? 2 : (state.isLowRam ? 1 : 3);
     if (state.activeLoads >= maxConcurrent) return;
 
+    // Fila de prioridade direcional: 0 = no frustum/frente perto, 1 = zona de prefetch na rota, 2 = atrás da câmera
+    const scoreCandidate = (t, dSq, activeSq, isSlod2) => {
+      const tx = (t.minX + t.maxX) * 0.5;
+      const tz = (t.minZ + t.maxZ) * 0.5;
+      const vx = tx - px, vz = tz - pz;
+      const vLen = Math.hypot(vx, vz) || 1;
+      const dotCam = (vx / vLen) * cfX + (vz / vLen) * cfZ;
+      const dLookSq = distToTileSq(t, lookX, lookZ);
+      let prio = 1;
+      if (isSlod2) {
+        prio = aerial ? 0 : 2;
+      } else if (dSq <= activeSq && dotCam > 0.15) {
+        prio = 0; // Maior prioridade: dentro do campo de visão e próximo
+      } else if (dotCam > -0.1 || dLookSq < dSq) {
+        prio = 1; // Prioridade média: na rota de movimento (prefetch)
+      } else {
+        prio = 2; // Baixa prioridade: atrás da câmera
+      }
+      return { tile: t, prio, score: dLookSq * 0.65 + dSq * 0.35 };
+    };
+
     const candidates = [];
     for (const t of state.levels.hd) {
       if (state.loadedTiles.has(t.key)) continue;
       const dSq = distToTileSq(t, px, pz);
-      if (dSq <= hdVisSq) candidates.push({ tile: t, dSq, prio: aerial ? 2 : 0 });
+      if (dSq <= hdPrefetchSq) candidates.push(scoreCandidate(t, dSq, hdActiveSq, false));
     }
     for (const t of state.levels.slod1) {
       if (state.loadedTiles.has(t.key)) continue;
       const dSq = distToTileSq(t, px, pz);
-      if (dSq <= slod1VisSq) candidates.push({ tile: t, dSq, prio: 1 });
+      if (dSq <= slod1PrefetchSq) candidates.push(scoreCandidate(t, dSq, slod1ActiveSq, false));
     }
     for (const t of state.levels.slod2) {
       if (state.loadedTiles.has(t.key)) continue;
       const dSq = distToTileSq(t, px, pz);
-      if (dSq <= slod2VisSq) candidates.push({ tile: t, dSq, prio: aerial ? 0 : 2 });
+      if (dSq <= slod2ActiveSq) candidates.push(scoreCandidate(t, dSq, slod2ActiveSq, true));
     }
 
-    candidates.sort((a, b) => a.prio - b.prio || a.dSq - b.dSq);
+    candidates.sort((a, b) => a.prio - b.prio || a.score - b.score);
     const toStart = Math.min(candidates.length, maxConcurrent - state.activeLoads);
     for (let i = 0; i < toStart; i++) {
       loadTile(candidates[i].tile);

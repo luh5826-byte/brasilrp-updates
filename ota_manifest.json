@@ -1,16 +1,16 @@
 {
-  "otaVersion": 5,
+  "otaVersion": 6,
   "minApkCodeForOta": 48,
-  "changelog": "Otimização de FPS em LC e Los Santos (Early-Z em SLOD1, minimapa 15fps/1024px, sombras e física de veículos otimizadas, AA/DPR balanceados para HiDPI).",
-  "totalBytes": 785429,
+  "changelog": "Streaming espacial em 3 zonas com histerese, boot leve, pré-carregamento direcional (AbortController), lazy loading de veículos/Apex e sombras por distância.",
+  "totalBytes": 795144,
   "files": {
     "js/game.js": {
-      "sha256": "0441f1d058ad7e15e078c3f1d0b9cb689ebfb8c173b93c7ef54d6cf91414f7be",
-      "size": 672800
+      "sha256": "80bd7481605a715164bbcb859e1b7b89913e3258dc87f785ed1ac7da3ee160c6",
+      "size": 675124
     },
     "js/map_los_santos.js": {
-      "sha256": "880703f8bc51e765b44eec3f9f914bc270dbd5086dd8e4f97b45f9a136f8837f",
-      "size": 112629
+      "sha256": "6f216c5cb3a4ce739df8b4a4759a751a8c67c668f89e3241b01fec5b4c57d261",
+      "size": 120020
     }
   },
   "deleted": []
