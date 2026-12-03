@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Verificação completa de integridade dos patches OTA (baixa arquivos faltantes ou corrompidos junto com novos) + todas as melhorias até OTA #171.",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.46/BrasilRP_GTA6.apk",
-  "otaVersion": 174,
+  "otaVersion": 175,
   "minApkCodeForOta": 46,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/44a96a8cd86183abc31983e5077d485ba0e83530/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/44a96a8cd86183abc31983e5077d485ba0e83530/ota_manifest.json",
-  "otaChangelog": "Frame pacing real com acumulador de fase (30/60/90/120 FPS) e integração nativa Display.Mode."
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/ae69ddd3e5b4b124735d5dac3c3448b0a133ab2d/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/ae69ddd3e5b4b124735d5dac3c3448b0a133ab2d/ota_manifest.json",
+  "otaChangelog": "Restaura escala original da Boate Vanilla Unicorn (4.6m) para proporção correta do personagem."
 }
