@@ -1,20 +1,20 @@
 {
-  "otaVersion": 175,
+  "otaVersion": 176,
   "minApkCodeForOta": 46,
-  "changelog": "Restaura escala original da Boate Vanilla Unicorn (4.6m) para proporção correta do personagem.",
-  "totalBytes": 772470,
+  "changelog": "Helicóptero muito mais rápido e ágil (empuxo 58, subida/giro responsivos) + todos os botões do joystick mapeados.",
+  "totalBytes": 773651,
   "files": {
     "index.html": {
-      "sha256": "848b218e24b8a034bc2a445cf14a54c50549165dc2b8ca84f839158169da7ec0",
-      "size": 101029
+      "sha256": "1f6b64ac8f7f7a7569ffc77a2f5cd68dfc593becdb025ba0f79abefc010ed368",
+      "size": 101401
     },
     "js/airplanes.js": {
       "sha256": "b0c32a73e4fcbbad1f6a9eee69bca201feefb9f8bea087bc77aff442c678345f",
       "size": 53754
     },
     "js/game.js": {
-      "sha256": "4705112fcd713b28bccb17932c7854b61bc997ec4c0de07e472f19ffb34b49c6",
-      "size": 617687
+      "sha256": "2609e3c16b1637dc1c0890e9699e51f406b5033fd6a5a93ada041b79eb6b85b5",
+      "size": 618496
     }
   },
   "deleted": []

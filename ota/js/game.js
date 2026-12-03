@@ -7536,7 +7536,7 @@
         if (justPressed(14) && el('btnVoice')) el('btnVoice').click(); // D-Pad Esq = Voz
         if (justPressed(15) && el('btnWeaponHud')) el('btnWeaponHud').click(); // D-Pad Dir = Equipamento
       } else if (player.inCar.isHelicopter) {
-        // Controles completos de Helicóptero no Joystick (Console / Android TV)
+        // Controles completos de Helicóptero no Joystick (todos os botões mapeados)
         padState.heliPitch = Math.max(-1, Math.min(1, -ly * pSens));
         padState.heliRoll = Math.max(-1, Math.min(1, -lx * pSens));
         padState.heliUp = val(7) > 0.12 || btn(0);   // RT ou A = Subir (Coletivo+)
@@ -7545,8 +7545,19 @@
         padState.gas = false; padState.brake = false; padState.steer = 0;
         if (justPressed(2) && el('btnHeliCam')) el('btnHeliCam').click(); // X = Cockpit/Externa
         if (justPressed(3)) exitVehicle(); // Y = Sair do helicóptero
-        if (justPressed(12) && el('btnHeliLights')) el('btnHeliLights').click(); // D-Pad Cima = Luzes
+        if (justPressed(10)) { // L3 = Centralizar câmera atrás do helicóptero
+          input.camYaw = 0;
+          input.camPitch = 0.22;
+          showToast('🎥 Câmera centralizada');
+        }
+        if (justPressed(11)) { // R3 = Alternar Zoom da Câmera
+          const zoomLevels = [-3.0, 0, 3.5, 7.0];
+          const curIdx = zoomLevels.findIndex((z) => Math.abs(input.camZoomOffset - z) < 0.8);
+          input.camZoomOffset = zoomLevels[(curIdx + 1) % zoomLevels.length];
+        }
+        if (justPressed(12) && el('btnHeliLights')) el('btnHeliLights').click(); // D-Pad Cima = Farol de busca
         if (justPressed(13) && el('btnHeliHover')) el('btnHeliHover').click();   // D-Pad Baixo = Auto-Hover
+        if (justPressed(14)) GtaRadio.next();                                     // D-Pad Esq = Trocar Rádio
         if (justPressed(15) && el('btnPhone')) el('btnPhone').click();           // D-Pad Dir = Celular iFruit
       } else {
         padState.heliUp = false; padState.heliDown = false; padState.heliPitch = 0; padState.heliRoll = 0; padState.heliYaw = 0;
@@ -10500,40 +10511,40 @@
     const groundEffect = altAboveGround < 4.5 ? (1.0 + (1.0 - altAboveGround / 4.5) * 0.16) : 1.0;
 
     // Inclinar o disco do rotor reduz componente vertical de sustentação (cos(pitch) * cos(roll))
-    const tiltCos = Math.max(0.65, Math.cos(heli.pitch || 0) * Math.cos(heli.roll || 0));
-    if (rpm >= 0.72 && !heli.broken) {
-      const rpmLiftFactor = Math.min(1.12, (rpm - 0.55) / 0.45);
+    const tiltCos = Math.max(0.75, Math.cos(heli.pitch || 0) * Math.cos(heli.roll || 0));
+    if (rpm >= 0.65 && !heli.broken) {
+      const rpmLiftFactor = Math.min(1.16, (rpm - 0.45) / 0.50);
       let targetLift = gravity;
       if (colCmd > 0) {
-        targetLift = gravity + 9.2;
+        targetLift = gravity + 15.0;
       } else if (colCmd < 0) {
-        targetLift = gravity - 6.2;
+        targetLift = gravity - 11.5;
       } else if (heli.autoHover !== false && !heli.grounded) {
-        // Auto-hover estabiliza suavemente a velocidade vertical em 0
-        targetLift = gravity - Math.max(-4.5, Math.min(4.5, heli.velY * 2.4));
+        // Auto-hover estabiliza rapidamente a velocidade vertical em 0
+        targetLift = gravity - Math.max(-6.5, Math.min(6.5, heli.velY * 3.8));
       } else if (heli.grounded) {
         targetLift = gravity * 0.85;
       }
       const netAccelY = (targetLift * rpmLiftFactor * groundEffect * tiltCos) - gravity;
       heli.velY += netAccelY * dt;
-      heli.velY = Math.max(-18.0, Math.min(14.5, heli.velY));
+      heli.velY = Math.max(-22.0, Math.min(22.0, heli.velY));
     } else {
       heli.velY -= gravity * dt;
       if (heli.grounded && heli.velY < 0) heli.velY = 0;
     }
 
-    // Cíclico (Pitch & Roll) e Pedais Anti-Torque (Yaw)
-    const targetPitch = (!heli.grounded && rpm >= 0.65) ? (pitchCmd * 0.42) : (pitchCmd * 0.08);
-    const targetRoll = (!heli.grounded && rpm >= 0.65) ? (rollCmd * 0.52) : (rollCmd * 0.06);
-    heli.pitch += (targetPitch - (heli.pitch || 0)) * Math.min(1, dt * 4.5);
-    heli.roll += (targetRoll - (heli.roll || 0)) * Math.min(1, dt * 4.8);
+    // Cíclico (Pitch & Roll) e Pedais Anti-Torque (Yaw) ágeis
+    const targetPitch = (!heli.grounded && rpm >= 0.60) ? (pitchCmd * 0.48) : (pitchCmd * 0.10);
+    const targetRoll = (!heli.grounded && rpm >= 0.60) ? (rollCmd * 0.58) : (rollCmd * 0.08);
+    heli.pitch += (targetPitch - (heli.pitch || 0)) * Math.min(1, dt * 6.5);
+    heli.roll += (targetRoll - (heli.roll || 0)) * Math.min(1, dt * 7.0);
 
-    if (!heli.grounded && rpm >= 0.65) {
+    if (!heli.grounded && rpm >= 0.60) {
       // Pedais de cauda + curva coordenada ao inclinar lateralmente
-      const yawRate = yawCmd * 1.45 + rollCmd * 0.72;
+      const yawRate = yawCmd * 2.25 + rollCmd * 0.95;
       heli.yaw += yawRate * dt;
-    } else if (rpm >= 0.75 && Math.abs(yawCmd) > 0) {
-      heli.yaw += yawCmd * 0.65 * dt;
+    } else if (rpm >= 0.65 && Math.abs(yawCmd) > 0) {
+      heli.yaw += yawCmd * 1.15 * dt;
     }
 
     // Vetor de empuxo horizontal gerado pela inclinação do disco do rotor principal
@@ -10545,17 +10556,18 @@
     const rightX = fwdZ;
     const rightZ = -fwdX;
 
-    if (!heli.grounded && rpm >= 0.68) {
-      const thrustMag = 24.0 * Math.min(1.1, rpm);
+    if (!heli.grounded && rpm >= 0.62) {
+      const thrustMag = 58.0 * Math.min(1.15, rpm);
       const accelFwd = Math.sin(heli.pitch) * thrustMag;
-      const accelLat = Math.sin(heli.roll) * thrustMag * 0.75;
+      const accelLat = Math.sin(heli.roll) * thrustMag * 0.95;
       heli.vel.x += (fwdX * accelFwd + rightX * accelLat) * dt;
       heli.vel.z += (fwdZ * accelFwd + rightZ * accelLat) * dt;
     }
 
-    // Arrasto aerodinâmico realista (linear + quadrático)
+    // Arrasto aerodinâmico balanceado (permite cruzeiro rápido e freio suave ao soltar o comando)
     const horizSpd = Math.hypot(heli.vel.x, heli.vel.z);
-    const drag = heli.grounded ? 5.5 : (0.38 + horizSpd * 0.011);
+    const neutralStick = Math.abs(pitchCmd) < 0.05 && Math.abs(rollCmd) < 0.05;
+    const drag = heli.grounded ? 5.5 : ((neutralStick && heli.autoHover !== false ? 0.85 : 0.20) + horizSpd * 0.0045);
     const dragFactor = Math.max(0, 1.0 - drag * dt);
     heli.vel.x *= dragFactor;
     heli.vel.z *= dragFactor;
