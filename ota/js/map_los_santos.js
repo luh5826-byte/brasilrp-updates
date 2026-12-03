@@ -1207,24 +1207,9 @@
     state.scene.add(grp);
     state.rootGroup = grp;
 
-    const oceanGeo = new THREE.PlaneGeometry(18000, 18000, 1, 1);
-    oceanGeo.rotateX(-Math.PI / 2);
-    const oceanMat = opts.waterMaterial || new THREE.MeshStandardMaterial({
-      color: 0x1686ba,
-      roughness: 0.12,
-      metalness: 0.65
-    });
-    if (oceanMat.transparent !== true) {
-      oceanMat.transparent = true;
-      oceanMat.opacity = 0.86;
-    }
-    state.waterMat = oceanMat;
-    const ocean = new THREE.Mesh(oceanGeo, oceanMat);
-    ocean.position.set(0, -0.18, 0);
-    ocean.receiveShadow = false;
-    ocean.visible = false;
-    state.scene.add(ocean);
-    state.oceanMesh = ocean;
+    // Usa o mesmo fundo oceânico azul escuro limpo de Liberty City (sem malha transparente piscando)
+    state.waterMat = opts.waterMaterial || null;
+    state.oceanMesh = null;
 
     loadWaterQuads();
     state.initialized = true;
@@ -1260,7 +1245,9 @@
         if (maxX <= minX || maxZ <= minZ) continue;
         parsed.push({ minX, maxX, minZ, maxZ, y: wy });
 
-        const yDraw = wy === 0 ? -0.08 : wy;
+        // Só renderiza lagos/represas elevados (wy > 1.5); o oceano ao redor usa o mesmo mar escuro de LC
+        if (wy <= 1.5) continue;
+        const yDraw = wy;
         pos.push(
           minX, yDraw, minZ,
           maxX, yDraw, minZ,
@@ -1280,6 +1267,7 @@
       }
 
       state.waterQuads = parsed;
+      if (idx.length === 0 || !state.waterMat) return;
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));

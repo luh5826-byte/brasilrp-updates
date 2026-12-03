@@ -1,12 +1,12 @@
 {
-  "otaVersion": 196,
+  "otaVersion": 197,
   "minApkCodeForOta": 46,
-  "changelog": "Usa a mesma configuração leve de LC ao sobrevoar Los Santos (apenas SLOD2 no ar, pausa warmup de SLOD1 e evita carregar 145 MB de supercarros durante o voo).",
-  "totalBytes": 149572672,
+  "changelog": "Usa o mesmo mar azul escuro de Liberty City em Los Santos e remove os planos oceânicos sobrepostos que causavam z-fighting (pisca-pisca) no mar.",
+  "totalBytes": 149572823,
   "files": {
     "index.html": {
-      "sha256": "30128fa12b89ce33287e7881fc2a2fbb5164097e56652b3edfb5c5d5d9eaca22",
-      "size": 111097
+      "sha256": "73f375fb4cb019d8ff5417e1de218f4709b74b9c269b453665e6e2215b821673",
+      "size": 111497
     },
     "js/airplanes.js": {
       "sha256": "7734b1e450e4a337f7279ef43bd1db092f61077ed067e6a14ee9a88ffa43d195",
@@ -17,8 +17,8 @@
       "size": 662475
     },
     "js/map_los_santos.js": {
-      "sha256": "55c0382d577f9903284120f490e541468cdd49d05a0c2837dc92a198b4e143ac",
-      "size": 105479
+      "sha256": "4233f7689fe09fa6fd6f65b4e6ac4d0cd94143f7f6e79468f99c7f0471d39a60",
+      "size": 105230
     },
     "models/props/golden_gate_bridge.glb": {
       "sha256": "52eea990a6faf547e587e0d682270d8e413b1bc6be2f17ba7d951ca327c73d15",
