@@ -1,12 +1,16 @@
 {
-  "otaVersion": 2,
+  "otaVersion": 3,
   "minApkCodeForOta": 45,
-  "changelog": "Los Santos: água real do GTA V (938 áreas de mar, rios, lagos, canais e piscinas via water.json) com textura de ondas, normal map e física de nado/submersão",
-  "totalBytes": 702090,
+  "changelog": "Ponte Aérea LC <-> LS: avião estacionado no aeroporto de Liberty City com embarque, decolagem, sobrevoo panorâmico, transição de mapa e pouso no Aeroporto de Los Santos (e voo de volta)",
+  "totalBytes": 751373,
   "files": {
+    "js/airplanes.js": {
+      "sha256": "2c09b05bf88941ac5abb375802f729f2e5310987a750bc6d6fd4b97a0c7f39fc",
+      "size": 43110
+    },
     "js/game.js": {
-      "sha256": "55c2f181acf554f065f28d2c0c921bae864444164d0aaface22489e69ca1fadd",
-      "size": 578951
+      "sha256": "912e649b1fa5cf83c3d33615d1e11b0fdc2885250b997b84910ab2e9df58f7da",
+      "size": 585124
     },
     "js/map_los_santos.js": {
       "sha256": "65bded6af945d9f8b8d02268c8f31cce45d8959a5f4b97449b3f30e74ee3760d",

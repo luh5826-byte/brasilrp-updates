@@ -7464,14 +7464,15 @@
     } catch (e) {}
   }
 
-  async function activateLosSantosMode() {
+  async function activateLosSantosMode(opts) {
+    const skipTeleport = !!(opts && opts.skipTeleport);
     if (!window.BrasilLosSantos) {
       showToast('Módulo Los Santos Online indisponível.', 3000);
       return false;
     }
     const alreadyReady = window.BrasilLosSantos.isPreloaded && window.BrasilLosSantos.isPreloaded();
     const loadScreen = el('loading-screen');
-    if (!alreadyReady) {
+    if (!alreadyReady && !skipTeleport) {
       if (loadScreen) loadScreen.classList.remove('hidden');
       if (ui.loadStatus) ui.loadStatus.textContent = 'Conectando a Los Santos Online...';
       if (ui.loadFill) ui.loadFill.style.width = '12%';
@@ -7502,14 +7503,16 @@
         if (ui.loadFill) ui.loadFill.style.width = pct + '%';
       });
       window.BrasilLosSantos.updateStreaming(sp.x, sp.z, true);
-      const carPt = findClearRoadPointNear(sp.x - 4.0, sp.z - 4.0, sp.y);
-      SAFEHOUSE_POS.x = sp.x;
-      SAFEHOUSE_POS.y = sp.y;
-      SAFEHOUSE_POS.z = sp.z;
-      SAFEHOUSE_POS.carX = carPt.x;
-      SAFEHOUSE_POS.carZ = carPt.z;
-      repositionPlayerAndVehiclesAt(sp);
-      reseedLosSantosTraffic(sp.x, sp.z);
+      if (!skipTeleport) {
+        const carPt = findClearRoadPointNear(sp.x - 4.0, sp.z - 4.0, sp.y);
+        SAFEHOUSE_POS.x = sp.x;
+        SAFEHOUSE_POS.y = sp.y;
+        SAFEHOUSE_POS.z = sp.z;
+        SAFEHOUSE_POS.carX = carPt.x;
+        SAFEHOUSE_POS.carZ = carPt.z;
+        repositionPlayerAndVehiclesAt(sp);
+        reseedLosSantosTraffic(sp.x, sp.z);
+      }
       return true;
     } catch (err) {
       console.error('Erro ao carregar Los Santos Online:', err);
@@ -7525,18 +7528,24 @@
     }
   }
 
-  function activateLibertyCityMode() {
+  function activateLibertyCityMode(opts) {
+    const skipTeleport = !!(opts && opts.skipTeleport);
     if (window.BrasilLosSantos) window.BrasilLosSantos.setActive(false);
     activeMapMode = 'lc';
-    SAFEHOUSE_POS.x = -135.0;
-    SAFEHOUSE_POS.y = 0.02;
-    SAFEHOUSE_POS.z = -182.0;
-    SAFEHOUSE_POS.carX = -129.2;
-    SAFEHOUSE_POS.carZ = -182.0;
-    const sp = mapManifest ? mapManifest.spawn : { x: -180, y: 1, z: -179 };
-    repositionPlayerAndVehiclesAt(sp);
-    updateChunkStreaming(sp.x, sp.z);
-    for (const tc of trafficCars) tc.lsMode = false;
+    for (const entry of loadedChunks.values()) {
+      if (entry.group) entry.group.visible = true;
+    }
+    if (!skipTeleport) {
+      SAFEHOUSE_POS.x = -135.0;
+      SAFEHOUSE_POS.y = 0.02;
+      SAFEHOUSE_POS.z = -182.0;
+      SAFEHOUSE_POS.carX = -129.2;
+      SAFEHOUSE_POS.carZ = -182.0;
+      const sp = mapManifest ? mapManifest.spawn : { x: -180, y: 1, z: -179 };
+      repositionPlayerAndVehiclesAt(sp);
+      updateChunkStreaming(sp.x, sp.z);
+      for (const tc of trafficCars) tc.lsMode = false;
+    }
   }
 
   let startingGameLock = false;
@@ -8958,14 +8967,66 @@
       try { updateTraffic(dt); } catch (e) {}
       try { updateTrafficLights(dt); } catch (e) {}
       if (window.BrasilAirplanes && window.BrasilAirplanes.update) try { window.BrasilAirplanes.update(dt); } catch (e) {}
+    if (window.BrasilAirplanes && window.BrasilAirplanes.tickShuttle) {
+      try {
+        window.BrasilAirplanes.tickShuttle(dt, activeMapMode, player.pos, !!player.inCar, {
+          onBoard: (_sh, fromCity) => {
+            if (player.mesh) player.mesh.visible = false;
+            player.velX = 0; player.velZ = 0; player.velY = 0;
+            AudioFX.beep(880, 0.12, 'triangle', 0.15);
+            showToast(fromCity === 'lc' ? '✈️ Decolando de Liberty City para Los Santos!' : '✈️ Decolando de Los Santos para Liberty City!', 3800);
+          },
+          onFlightTick: (sh) => {
+            player.pos.copy(sh.pos);
+            if (player.mesh) player.mesh.visible = false;
+          },
+          onSwitchCity: async (toCity) => {
+            selectedLobbyCity = toCity;
+            lobbyCityButtons.forEach((b) => b.classList.toggle('active', b.dataset.city === toCity));
+            if (toCity === 'ls') {
+              await activateLosSantosMode({ skipTeleport: true });
+            } else {
+              activateLibertyCityMode({ skipTeleport: true });
+            }
+          },
+          onDisembark: (exitPos, toCity) => {
+            player.pos.set(exitPos.x, exitPos.y + 0.15, exitPos.z);
+            player.velX = 0; player.velZ = 0; player.velY = 0;
+            if (player.mesh) {
+              player.mesh.position.copy(player.pos);
+              player.mesh.visible = true;
+            }
+            if (toCity === 'ls' && window.BrasilLosSantos) {
+              window.BrasilLosSantos.setPlayerAnchor(exitPos.x, exitPos.z, true);
+              window.BrasilLosSantos.updateStreaming(exitPos.x, exitPos.z, true);
+              reseedLosSantosTraffic(exitPos.x, exitPos.z);
+            } else {
+              updateChunkStreaming(exitPos.x, exitPos.z);
+            }
+            if (vehicles[0]) {
+              vehicles[0].pos.set(exitPos.x + 6.0, exitPos.y + 0.25, exitPos.z + 4.0);
+              vehicles[0].vel.set(0, 0, 0);
+              vehicles[0].speed = 0;
+              if (vehicles[0].mesh) vehicles[0].mesh.position.copy(vehicles[0].pos);
+            }
+            camFollowInit = false;
+            AudioFX.beep(660, 0.12, 'triangle', 0.14);
+            showToast(toCity === 'ls' ? '🛬 Bem-vindo a Los Santos! Desembarcou no LSIA.' : '🛬 Bem-vindo de volta a Liberty City!', 3800);
+          }
+        });
+      } catch (e) {}
+    }
       renderer.render(scene, camera);
       return;
     }
     const lockFootForAnim = carAccessAnim.active && carAccessAnim.mode === 'exit' && (carAccessAnim.t / carAccessAnim.dur) < 0.72;
     const lockDriveForAnim = carAccessAnim.active && carAccessAnim.mode === 'enter' && (carAccessAnim.t / carAccessAnim.dur) < 0.78;
     const inMutual = updateMutualJobAnimation(dt);
+    const shuttleSt = (window.BrasilAirplanes && window.BrasilAirplanes.getShuttleState) ? window.BrasilAirplanes.getShuttleState() : null;
+    const isAboardShuttle = !!(shuttleSt && shuttleSt.aboard);
+
     if (!player.inCar) {
-      if (!lockFootForAnim && !inMutual) updatePlayer(dt, jx, jy);
+      if (!lockFootForAnim && !inMutual && !isAboardShuttle) updatePlayer(dt, jx, jy);
     } else if (!lockDriveForAnim && (!player.seat || player.seat.id === 'driver')) {
       if (player.inCar.isHelicopter) updateHelicopterPhysics(dt);
       else updateDrivingApex(dt);
@@ -8996,6 +9057,55 @@
     if (window.BrasilMissions && window.BrasilMissions.tick) try { window.BrasilMissions.tick(dt); } catch (e) {}
     if (window.BrasilWorldContent && window.BrasilWorldContent.tick) try { window.BrasilWorldContent.tick(dt); } catch (e) {}
     if (window.BrasilAirplanes && window.BrasilAirplanes.update) try { window.BrasilAirplanes.update(dt); } catch (e) {}
+    if (window.BrasilAirplanes && window.BrasilAirplanes.tickShuttle) {
+      try {
+        window.BrasilAirplanes.tickShuttle(dt, activeMapMode, player.pos, !!player.inCar, {
+          onBoard: (_sh, fromCity) => {
+            if (player.mesh) player.mesh.visible = false;
+            player.velX = 0; player.velZ = 0; player.velY = 0;
+            AudioFX.beep(880, 0.12, 'triangle', 0.15);
+            showToast(fromCity === 'lc' ? '✈️ Decolando de Liberty City para Los Santos!' : '✈️ Decolando de Los Santos para Liberty City!', 3800);
+          },
+          onFlightTick: (sh) => {
+            player.pos.copy(sh.pos);
+            if (player.mesh) player.mesh.visible = false;
+          },
+          onSwitchCity: async (toCity) => {
+            selectedLobbyCity = toCity;
+            lobbyCityButtons.forEach((b) => b.classList.toggle('active', b.dataset.city === toCity));
+            if (toCity === 'ls') {
+              await activateLosSantosMode({ skipTeleport: true });
+            } else {
+              activateLibertyCityMode({ skipTeleport: true });
+            }
+          },
+          onDisembark: (exitPos, toCity) => {
+            player.pos.set(exitPos.x, exitPos.y + 0.15, exitPos.z);
+            player.velX = 0; player.velZ = 0; player.velY = 0;
+            if (player.mesh) {
+              player.mesh.position.copy(player.pos);
+              player.mesh.visible = true;
+            }
+            if (toCity === 'ls' && window.BrasilLosSantos) {
+              window.BrasilLosSantos.setPlayerAnchor(exitPos.x, exitPos.z, true);
+              window.BrasilLosSantos.updateStreaming(exitPos.x, exitPos.z, true);
+              reseedLosSantosTraffic(exitPos.x, exitPos.z);
+            } else {
+              updateChunkStreaming(exitPos.x, exitPos.z);
+            }
+            if (vehicles[0]) {
+              vehicles[0].pos.set(exitPos.x + 6.0, exitPos.y + 0.25, exitPos.z + 4.0);
+              vehicles[0].vel.set(0, 0, 0);
+              vehicles[0].speed = 0;
+              if (vehicles[0].mesh) vehicles[0].mesh.position.copy(vehicles[0].pos);
+            }
+            camFollowInit = false;
+            AudioFX.beep(660, 0.12, 'triangle', 0.14);
+            showToast(toCity === 'ls' ? '🛬 Bem-vindo a Los Santos! Desembarcou no LSIA.' : '🛬 Bem-vindo de volta a Liberty City!', 3800);
+          }
+        });
+      } catch (e) {}
+    }
     updateWanted(dt);
     minimapTimer += dt;
     if (minimapTimer >= 0.16) {
@@ -13045,6 +13155,22 @@
   let camBaseFov = null;
 
   function updateCamera(dt) {
+    const shuttleStCam = (window.BrasilAirplanes && window.BrasilAirplanes.getShuttleState) ? window.BrasilAirplanes.getShuttleState() : null;
+    if (shuttleStCam && shuttleStCam.aboard) {
+      if (player.mesh) player.mesh.visible = false;
+      const yaw = shuttleStCam.yaw + Math.PI + input.camYaw;
+      const dist = 42.0;
+      const cx = shuttleStCam.pos.x + Math.sin(yaw) * dist;
+      const cy = shuttleStCam.pos.y + 12.5 + Math.sin(input.camPitch) * 18.0;
+      const cz = shuttleStCam.pos.z + Math.cos(yaw) * dist;
+      camera.position.set(cx, cy, cz);
+      camera.lookAt(shuttleStCam.pos.x, shuttleStCam.pos.y + 1.5, shuttleStCam.pos.z);
+      if (skyVisuals && skyVisuals.skyDome) {
+        skyVisuals.skyDome.position.copy(camera.position);
+        skyVisuals.cloudDome.position.copy(camera.position);
+      }
+      return;
+    }
     if (camBaseFov === null) camBaseFov = camera.fov;
     const wantFov = camBaseFov + ((!player.inCar && !player.firstPersonFoot) ? GTA.sprintFovBoost * (player.sprintBlend || 0) : 0);
     if (Math.abs(camera.fov - wantFov) > 0.05) {
