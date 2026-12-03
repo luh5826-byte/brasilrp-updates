@@ -1477,7 +1477,32 @@
   let colFloor = null;
   const mapAiImage = new Image();
   let mapAiReady = false;
-  mapAiImage.onload = () => { mapAiReady = true; };
+  let mapAiCleanCanvas = null;
+  function buildCleanLcMapCanvas() {
+    try {
+      const cw = Math.min(1280, mapAiImage.width || 1280);
+      const ch = Math.round(cw * ((mapAiImage.height || 1079) / Math.max(1, mapAiImage.width || 1149)));
+      const c = document.createElement('canvas');
+      c.width = cw;
+      c.height = ch;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(mapAiImage, 0, 0, cw, ch);
+      const img = ctx.getImageData(0, 0, cw, ch);
+      const d = img.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i], g = d[i + 1], b = d[i + 2];
+        if (b >= g && b >= r && r <= 24 && g <= 34 && b <= 52) {
+          d[i + 3] = 0;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      mapAiCleanCanvas = c;
+    } catch (e) {}
+  }
+  mapAiImage.onload = () => {
+    mapAiReady = true;
+    buildCleanLcMapCanvas();
+  };
   // Vista de cima REAL renderizada da geometria/texturas do mapa (tools/render_minimap.py); fallback na antiga
   mapAiImage.onerror = () => {
     if (!mapAiImage.src.includes('minimap_ai.jpg')) mapAiImage.src = 'images/minimap_ai.jpg';
@@ -14784,10 +14809,11 @@
 
     if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.drawMinimapBackground) {
       if (p.x < -1000 && mapAiReady && colMeta) {
+        const lcSrc = mapAiCleanCanvas || mapAiImage;
         const worldW = colMeta.W * colMeta.step;
         const worldH = colMeta.H * colMeta.step;
-        const iw = mapAiImage.width;
-        const ih = mapAiImage.height;
+        const iw = lcSrc.width;
+        const ih = lcSrc.height;
         const lcPx = p.x + LS_HORIZON_OFFSET_X;
         const lcPz = p.z + LS_HORIZON_OFFSET_Z;
         const pImgX = ((lcPx - colMeta.minX) / worldW) * iw;
@@ -14798,7 +14824,7 @@
         ctx.translate(R, R);
         ctx.rotate(input.camYaw);
         ctx.scale(drawScale, drawScale);
-        ctx.drawImage(mapAiImage, -pImgX, -pImgY);
+        ctx.drawImage(lcSrc, -pImgX, -pImgY);
         ctx.restore();
       }
       window.BrasilLosSantos.drawMinimapBackground(ctx, p.x, p.z, scale, R, input.camYaw);
@@ -14807,10 +14833,11 @@
         window.BrasilLosSantos.drawMinimapBackground(ctx, p.x - LS_HORIZON_OFFSET_X, p.z - LS_HORIZON_OFFSET_Z, scale, R, input.camYaw);
       }
       if (mapAiReady && colMeta) {
+        const lcSrc = mapAiCleanCanvas || mapAiImage;
         const worldW = colMeta.W * colMeta.step;
         const worldH = colMeta.H * colMeta.step;
-        const iw = mapAiImage.width;
-        const ih = mapAiImage.height;
+        const iw = lcSrc.width;
+        const ih = lcSrc.height;
         const pImgX = ((p.x - colMeta.minX) / worldW) * iw;
         const pImgY = ih - ((-p.z - colMeta.minY) / worldH) * ih;
         const pxPerMeter = iw / worldW;
@@ -14821,7 +14848,7 @@
         // Frente da câmera = -(sin yaw, cos yaw) → gira +camYaw para a frente ficar sempre para cima
         ctx.rotate(input.camYaw);
         ctx.scale(drawScale, drawScale);
-        ctx.drawImage(mapAiImage, -pImgX, -pImgY);
+        ctx.drawImage(lcSrc, -pImgX, -pImgY);
         ctx.restore();
       }
     }
@@ -15137,7 +15164,7 @@
       const lcTopLeft = toFull(ub.lc.minX, ub.lc.minZ);
       const lcW = (ub.lc.w / worldW) * mapW;
       const lcH = (ub.lc.h / worldH) * mapH;
-      ctx.drawImage(mapAiImage, lcTopLeft.x, lcTopLeft.y, lcW, lcH);
+      ctx.drawImage(mapAiCleanCanvas || mapAiImage, lcTopLeft.x, lcTopLeft.y, lcW, lcH);
       if (fullMapZoom >= 1.35) {
         const ro = getRoadOverlayCanvas();
         if (ro) {
