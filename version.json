@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "v1.0.48: Embute Ponte Golden Gate e os 9 carros do Apex Circuit no APK (OTAs voltam a ~800 KB), cache nativo em disco para tiles/atlas de Los Santos, cache de textura GPU ASTC/ETC2 pré-transcodificada (zero WASM repetido) e perfis separados Loading/Gameplay (3 ms/frame).",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.48/BrasilRP_GTA6.apk",
-  "otaVersion": 12,
+  "otaVersion": 13,
   "minApkCodeForOta": 48,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/2f2e128db183ade1c6d1c66f19705310cefc6065/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/2f2e128db183ade1c6d1c66f19705310cefc6065/ota_manifest.json",
-  "otaChangelog": "Eliminado travamento no renderer.render (tiles HD só ficam visíveis após upload GPU dentro do orçamento de 3ms, maxConcurrent=4, MSAA off por padrão e DPR 1.0 + trilinear 2x)."
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/a4a34a83a8874b3517d85356947ad9399d985549/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/a4a34a83a8874b3517d85356947ad9399d985549/ota_manifest.json",
+  "otaChangelog": "Otimização pesada de Los Santos (fim do rebuildLocalGrid forçado a cada tile, Early-Z sem discard em SLOD1 com rebaixo -0.45m, sem receiveShadow em SLOD1 e raios SLOD1/SLOD2 balanceados)."
 }
