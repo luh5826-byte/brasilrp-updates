@@ -8836,19 +8836,99 @@
 
       ui.loadFill.style.width = '100%';
       ui.loadStatus.textContent = 'Pronto!';
-      setTimeout(() => {
+      setTimeout(async () => {
         ui.splash.classList.add('hide');
         setTimeout(() => { ui.splash.style.display = 'none'; }, 550);
-        gameMode = 'lobby';
-        ui.lobby3d.classList.remove('hidden');
         requestAnimationFrame(loop);
-        setTimeout(startLosSantosBackgroundPreload, 400);
-      }, 350);
+
+        // Pula o lobby automaticamente após o splash e restaura o último checkpoint!
+        const cp = (save && save.checkpoint && Number.isFinite(save.checkpoint.x) && Number.isFinite(save.checkpoint.z))
+          ? save.checkpoint
+          : null;
+        if (cp && cp.city === 'ls') {
+          selectedLobbyCity = 'ls';
+          lobbyCityButtons.forEach((b) => b.classList.toggle('active', b.dataset.city === 'ls'));
+          await activateLosSantosMode({ skipTeleport: true });
+          const safeY = (window.BrasilLosSantos && window.BrasilLosSantos.getGroundHeight(cp.x, cp.z, cp.y)) ?? cp.y ?? 31.0;
+          player.pos.set(cp.x, safeY + 0.08, cp.z);
+          player.yaw = Number.isFinite(cp.yaw) ? cp.yaw : 0;
+          if (window.BrasilLosSantos) {
+            window.BrasilLosSantos.setPlayerAnchor(cp.x, cp.z, true);
+            window.BrasilLosSantos.updateStreaming(cp.x, cp.z, true);
+            reseedLosSantosTraffic(cp.x, cp.z);
+          }
+          if (vehicles[0]) {
+            vehicles[0].pos.set(cp.x + 4.5, safeY + 0.25, cp.z + 3.5);
+            if (vehicles[0].mesh) vehicles[0].mesh.position.copy(vehicles[0].pos);
+          }
+        } else if (cp && cp.city === 'lc') {
+          selectedLobbyCity = 'lc';
+          lobbyCityButtons.forEach((b) => b.classList.toggle('active', b.dataset.city === 'lc'));
+          const safeY = getSafeGroundForSpawn(cp.x, cp.z, cp.y ?? 1.0);
+          player.pos.set(cp.x, safeY + 0.08, cp.z);
+          player.yaw = Number.isFinite(cp.yaw) ? cp.yaw : 0;
+          updateChunkStreaming(cp.x, cp.z);
+          if (vehicles[0]) {
+            vehicles[0].pos.set(cp.x + 4.5, safeY + 0.25, cp.z + 3.5);
+            if (vehicles[0].mesh) vehicles[0].mesh.position.copy(vehicles[0].pos);
+          }
+        }
+        gameMode = 'playing';
+        ui.lobby3d.classList.add('hidden');
+        if (lobbyGarageDrawer) lobbyGarageDrawer.classList.add('hidden');
+        ui.modalOverlay.classList.add('hidden');
+        ui.hud.classList.remove('hidden');
+        camFollowInit = false;
+        setTimeout(startLosSantosBackgroundPreload, 600);
+      }, 250);
     } catch (err) {
       ui.loadStatus.textContent = 'Erro: ' + err.message;
       console.error(err);
     }
   }
+
+  let _lastCheckpointSaveMs = 0;
+  let _lastCheckpointNetMs = 0;
+  function saveCheckpointTick(px, py, pz, forceNet = false) {
+    if (!Number.isFinite(px) || !Number.isFinite(pz) || isOutsideIsland(px, pz)) return;
+    const now = Date.now();
+    if (!forceNet && (now - _lastCheckpointSaveMs) < 3500) return;
+    _lastCheckpointSaveMs = now;
+    const cp = {
+      city: activeMapMode,
+      x: Math.round(px * 100) / 100,
+      y: Math.round((Number.isFinite(py) ? py : 0) * 100) / 100,
+      z: Math.round(pz * 100) / 100,
+      yaw: Math.round((player.inCar ? player.inCar.yaw : player.yaw) * 1000) / 1000,
+      inCar: !!player.inCar,
+      carType: player.inCar ? (player.inCar.type || '') : '',
+      updatedAt: now
+    };
+    save.checkpoint = cp;
+    persistSave();
+
+    if (forceNet || (now - _lastCheckpointNetMs) >= 12000) {
+      _lastCheckpointNetMs = now;
+      try {
+        const devId = (window.BrasilTelemetry && window.BrasilTelemetry.getDeviceId)
+          ? window.BrasilTelemetry.getDeviceId()
+          : (localStorage.getItem('brasilrp_device_id') || '');
+        const payload = JSON.stringify({ ...cp, deviceId: devId });
+        const url = 'https://brasilrp-server.onrender.com/api/checkpoint';
+        if (forceNet && navigator.sendBeacon) {
+          navigator.sendBeacon(url, new Blob([payload], { type: 'application/json' }));
+        } else {
+          fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload }).catch(() => {});
+        }
+      } catch (e) {}
+    }
+  }
+  window.addEventListener('pagehide', () => {
+    if (gameMode === 'playing') {
+      const p = player.inCar ? player.inCar.pos : player.pos;
+      saveCheckpointTick(p.x, p.y, p.z, true);
+    }
+  });
 
   let lastTime = performance.now();
   let streamTimer = 0;
@@ -8907,6 +8987,10 @@
       const px = player.inCar ? player.inCar.pos.x : player.pos.x;
       const pz = player.inCar ? player.inCar.pos.z : player.pos.z;
       updateChunkStreaming(px, pz);
+      const aboardNow = (window.BrasilAirplanes && window.BrasilAirplanes.getShuttleState) ? window.BrasilAirplanes.getShuttleState() : null;
+      if (gameMode === 'playing' && !(aboardNow && aboardNow.aboard)) {
+        saveCheckpointTick(px, player.inCar ? player.inCar.pos.y : player.pos.y, pz);
+      }
       for (const mb of mcBuildings) {
         mb.mesh.visible = ((mb.x - px) ** 2 + (mb.z - pz) ** 2) < (240 * 240);
       }

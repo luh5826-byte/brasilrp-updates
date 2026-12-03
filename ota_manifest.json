@@ -1,16 +1,16 @@
 {
-  "otaVersion": 3,
+  "otaVersion": 4,
   "minApkCodeForOta": 45,
-  "changelog": "Ponte Aérea LC <-> LS: avião estacionado no aeroporto de Liberty City com embarque, decolagem, sobrevoo panorâmico, transição de mapa e pouso no Aeroporto de Los Santos (e voo de volta)",
-  "totalBytes": 751373,
+  "changelog": "Corrigido avião GOL Ponte Aérea visível no aeroporto LC, checkpoint local + servidor/painel e entrada direta pulando o lobby após splash",
+  "totalBytes": 755746,
   "files": {
     "js/airplanes.js": {
-      "sha256": "2c09b05bf88941ac5abb375802f729f2e5310987a750bc6d6fd4b97a0c7f39fc",
-      "size": 43110
+      "sha256": "a26dab4ae551a4ecf4fd1a4e456ed5c2615e79ef04538a00b3471791445667b5",
+      "size": 43452
     },
     "js/game.js": {
-      "sha256": "912e649b1fa5cf83c3d33615d1e11b0fdc2885250b997b84910ab2e9df58f7da",
-      "size": 585124
+      "sha256": "6fc9036fe048813773188778bed6a144ee4d44a2bab22d3f9b0748b66a33e189",
+      "size": 589155
     },
     "js/map_los_santos.js": {
       "sha256": "65bded6af945d9f8b8d02268c8f31cce45d8959a5f4b97449b3f30e74ee3760d",

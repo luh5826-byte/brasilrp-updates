@@ -830,6 +830,7 @@
         planes.push(tam);
       }
       if (golGltf) {
+        const shuttleRaw = { scene: golGltf.scene.clone(true) };
         const gol = setupPlaneModel(golGltf, 'GOL', 'GOL Linhas Aéreas');
         // GOL já inicia em voo voltando do horizonte Leste sobre a cidade!
         resetToApproach(gol);
@@ -837,8 +838,8 @@
         gol.routeIdx = 1;
         planes.push(gol);
 
-        // Avião dedicado de Ponte Aérea Embarcável (LC <-> LS)
-        initShuttlePlane(golGltf);
+        // Avião dedicado de Ponte Aérea Embarcável (clone limpo ANTES de setupPlaneModel!)
+        initShuttlePlane(shuttleRaw);
       }
       _initialized = true;
     });
@@ -901,11 +902,21 @@
         color: p.id === 'TAM' ? '#ef4444' : '#f97316'
       });
     }
+    if (shuttle && shuttle.group.visible) {
+      out.push({
+        id: 'SHUTTLE',
+        x: shuttle.pos.x,
+        y: shuttle.pos.y,
+        z: shuttle.pos.z,
+        yaw: shuttle.yaw,
+        color: '#00e5ff'
+      });
+    }
     return out;
   }
 
   // --- Ponte Aérea Embarcável (Liberty City <-> Los Santos) ---
-  const SHUTTLE_LC_PARK = { x: -755.0, y: -7.56, z: -346.0, yaw: Math.PI / 2 };
+  const SHUTTLE_LC_PARK = { x: -745.0, y: -7.56, z: -342.0, yaw: Math.PI / 2 };
   const SHUTTLE_LS_PARK = { x: -1120.0, y: 13.94, z: 2910.0, yaw: 1.05 };
   let shuttle = null;
   let shuttleRing = null;
@@ -914,12 +925,13 @@
 
   function initShuttlePlane(gltf) {
     if (shuttle || !gltf || !_scene) return;
-    const cloneGltf = { scene: gltf.scene.clone(true) };
-    shuttle = setupPlaneModel(cloneGltf, 'SHUTTLE', 'Ponte Aérea LC ↔ LS');
+    shuttle = setupPlaneModel(gltf, 'SHUTTLE', 'GOL Ponte Aérea LC ↔ LS');
     shuttle.state = 'PARKED_LC';
     shuttle.city = 'lc';
     shuttle.aboard = false;
-    shuttle.pos.set(SHUTTLE_LC_PARK.x, SHUTTLE_LC_PARK.y + WHEEL_OFFSET_Y, SHUTTLE_LC_PARK.z);
+    const lcY = getRunwaySurfaceY(SHUTTLE_LC_PARK.x, SHUTTLE_LC_PARK.z);
+    SHUTTLE_LC_PARK.y = lcY;
+    shuttle.pos.set(SHUTTLE_LC_PARK.x, lcY + WHEEL_OFFSET_Y, SHUTTLE_LC_PARK.z);
     shuttle.prevPos.copy(shuttle.pos);
     shuttle.yaw = SHUTTLE_LC_PARK.yaw;
     shuttle.pitch = 0;
@@ -930,10 +942,10 @@
     shuttle.group.visible = true;
     applyPlaneTransform(shuttle);
 
-    const ringGeo = new THREE.CylinderGeometry(1.35, 1.35, 1.5, 22, 1, true);
-    const ringMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.48, side: THREE.DoubleSide, depthWrite: false });
+    const ringGeo = new THREE.CylinderGeometry(1.45, 1.45, 1.6, 22, 1, true);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
     shuttleRing = new THREE.Mesh(ringGeo, ringMat);
-    shuttleRing.position.set(SHUTTLE_LC_PARK.x + 4.0, SHUTTLE_LC_PARK.y + 0.8, SHUTTLE_LC_PARK.z + 6.5);
+    shuttleRing.position.set(SHUTTLE_LC_PARK.x + 4.0, lcY + 0.85, SHUTTLE_LC_PARK.z + 6.5);
     _scene.add(shuttleRing);
   }
 
