@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Verificação completa de integridade dos patches OTA (baixa arquivos faltantes ou corrompidos junto com novos) + todas as melhorias até OTA #171.",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.46/BrasilRP_GTA6.apk",
-  "otaVersion": 178,
+  "otaVersion": 179,
   "minApkCodeForOta": 46,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/bd46e462d76521dd42813ffe9b786992609fee72/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/bd46e462d76521dd42813ffe9b786992609fee72/ota_manifest.json",
-  "otaChangelog": "Velocidade máxima do helicóptero ajustada para 400 km/h."
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/2cb7e3001726c2343d40100aeb655bbf150c0d07/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/2cb7e3001726c2343d40100aeb655bbf150c0d07/ota_manifest.json",
+  "otaChangelog": "Remove travamento de 10-20s ao abrir o jogo (fim do preload pesado de Los Santos no boot de LC e hidratação gradual de chunks)."
 }
