@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Verificação completa de integridade dos patches OTA (baixa arquivos faltantes ou corrompidos junto com novos) + todas as melhorias até OTA #171.",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.46/BrasilRP_GTA6.apk",
-  "otaVersion": 179,
+  "otaVersion": 180,
   "minApkCodeForOta": 46,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/2cb7e3001726c2343d40100aeb655bbf150c0d07/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/2cb7e3001726c2343d40100aeb655bbf150c0d07/ota_manifest.json",
-  "otaChangelog": "Remove travamento de 10-20s ao abrir o jogo (fim do preload pesado de Los Santos no boot de LC e hidratação gradual de chunks)."
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/50c950d465abd3faf5092a6c9bdafc014f7490b9/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/50c950d465abd3faf5092a6c9bdafc014f7490b9/ota_manifest.json",
+  "otaChangelog": "Corrige renderização e neblina azul ao sobrevoar de helicóptero (far 3600, fog 0.0002, SLOD2/SLOD1 prioritários em LS e LC)."
 }
