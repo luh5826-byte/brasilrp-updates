@@ -1,12 +1,16 @@
 {
-  "otaVersion": 3,
+  "otaVersion": 4,
   "minApkCodeForOta": 48,
-  "changelog": "Adiciona telemetria de triângulos e tempo CPU+Render no marcador de FPS para diagnosticar gargalo",
-  "totalBytes": 670737,
+  "changelog": "Limita DPR máximo por qualidade (evita 4K/2.25x com AA Ultra), ajusta camera.far e raios de streaming LS para cortar excesso de triângulos (4.7M->1M)",
+  "totalBytes": 784215,
   "files": {
     "js/game.js": {
-      "sha256": "dcba93da637cb778ac1e85ad6beaa2d68a495e2af5ec9418fdde0b95f879945a",
-      "size": 670737
+      "sha256": "aa42eea7a257b406dedffe3340fbc8aeadbb2b91fa6868d47c28750f7f1af4d5",
+      "size": 671089
+    },
+    "js/map_los_santos.js": {
+      "sha256": "4fa71872690b6fa408e1b57df7448a8c87384abb6677bb46b3c8a3aabc08f3f9",
+      "size": 113126
     }
   },
   "deleted": []

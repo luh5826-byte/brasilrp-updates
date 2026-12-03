@@ -674,8 +674,10 @@
       const cfg = gfxQualities[currentGfxQuality];
       const aaLv = (typeof save.aaLevel === 'number') ? save.aaLevel : (isTvOrLowRam ? 0 : 2);
       const devDpr = window.devicePixelRatio || 1;
-      const aaMinDpr = aaLv >= 4 ? Math.min(2.25, Math.max(1.75, devDpr)) : aaLv === 3 ? Math.min(1.85, Math.max(1.45, devDpr * 0.9)) : aaLv === 2 ? Math.max(cfg.dpr, 1.1) : cfg.dpr;
-      const finalDpr = aaLv === 0 ? Math.min(cfg.dpr, 0.95) : Math.max(cfg.dpr, aaMinDpr);
+      const aaMinDpr = aaLv >= 4 ? Math.min(1.50, Math.max(1.25, devDpr * 0.75)) : aaLv === 3 ? Math.min(1.35, Math.max(1.15, devDpr * 0.65)) : aaLv === 2 ? Math.max(cfg.dpr, 1.05) : cfg.dpr;
+      const rawDpr = aaLv === 0 ? Math.min(cfg.dpr, 0.90) : Math.max(cfg.dpr, aaMinDpr);
+      const maxDprByQ = currentGfxQuality === 'low' ? 0.90 : currentGfxQuality === 'medium' ? 1.15 : currentGfxQuality === 'high' ? 1.35 : 1.50;
+      const finalDpr = Math.min(rawDpr, maxDprByQ);
       const useShadows = (typeof save.shadowMode === 'number') ? (save.shadowMode > 0) : cfg.shadows;
       const maxTex = (renderer.capabilities && renderer.capabilities.maxTextureSize) ? renderer.capabilities.maxTextureSize : 4096;
       const targetShadowSize = (typeof save.shadowMode === 'number' && save.shadowMode > 0) ? Math.min(maxTex, save.shadowMode) : cfg.shadowSize;
@@ -702,7 +704,8 @@
           else o.material.needsUpdate = true;
         });
       }
-      camera.far = Math.max(cfg.far, 1450);
+      const groundFar = currentGfxQuality === 'low' ? 520 : currentGfxQuality === 'medium' ? 720 : currentGfxQuality === 'high' ? 1050 : 1450;
+      camera.far = Math.max(cfg.far, groundFar);
       camera.updateProjectionMatrix();
       renderer.shadowMap.needsUpdate = true;
       if (window.BrasilLosSantos && window.BrasilLosSantos.setQuality) {
