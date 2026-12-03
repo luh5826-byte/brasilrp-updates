@@ -1,0 +1,13 @@
+{
+  "otaVersion": 1,
+  "minApkCodeForOta": 45,
+  "changelog": "Lobby 3D: troca imediata do cenário de fundo (Liberty BR <-> Los Santos) ao selecionar a cidade no lobby",
+  "totalBytes": 578330,
+  "files": {
+    "js/game.js": {
+      "sha256": "2d2d35ad5295e7aacabdb6fe56e8777030aaea10d1e3f1b6b78c5b2085f68315",
+      "size": 578330
+    }
+  },
+  "deleted": []
+}
