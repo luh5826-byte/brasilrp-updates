@@ -1,19 +1,19 @@
 {
-  "otaVersion": 5,
+  "otaVersion": 6,
   "minApkCodeForOta": 45,
-  "changelog": "Atalhos de teleporte direto para o Aeroporto (HUD e Celular) em Liberty City e Los Santos",
-  "totalBytes": 859148,
+  "changelog": "Corrigido avião GOL Ponte Aérea visível parado na pista tanto em Liberty City quanto em Los Santos (carregamento independente + ajuste automático pela cidade atual)",
+  "totalBytes": 859536,
   "files": {
     "index.html": {
       "sha256": "7140e4af71ff707a00a7cc083eabfa5b9a05b53c08e159f35747c8deb906c4c0",
       "size": 98852
     },
     "js/airplanes.js": {
-      "sha256": "a26dab4ae551a4ecf4fd1a4e456ed5c2615e79ef04538a00b3471791445667b5",
-      "size": 43452
+      "sha256": "d6604610ee2d48d0a97e64de4d31be409590a2df5e62886cd0274efd821d756c",
+      "size": 43840
     },
     "js/game.js": {
-      "sha256": "52848ee41fd52982b0eb13afea895436df51af9881177fcefd7c139b410711f5",
+      "sha256": "749558316874dbaf2d44da1c37267ef3438bdedbc553e19de7a8c0c27505b4bd",
       "size": 593705
     },
     "js/map_los_santos.js": {

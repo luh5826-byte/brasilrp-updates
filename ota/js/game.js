@@ -4592,7 +4592,7 @@
       AudioFX.beep(860, 0.1, 'triangle', 0.13);
       showToast('✈️ Aeroporto de Los Santos — entre no anel ciano do avião GOL!', 3200);
     } else {
-      const tx = -736.0, tz = -333.0;
+      const tx = -766.0, tz = -305.0;
       const ty = getSafeGroundForSpawn(tx, tz, -7.56);
       if (player.inCar) {
         player.inCar.pos.set(tx, ty + 0.25, tz);
@@ -7937,7 +7937,7 @@
       AudioFX.beep(860, 0.1, 'triangle', 0.13);
       showToast('✈️ Aeroporto de Los Santos — entre no anel ciano do avião GOL!', 3200);
     } else {
-      const tx = -736.0, tz = -333.0;
+      const tx = -766.0, tz = -305.0;
       const ty = getSafeGroundForSpawn(tx, tz, -7.56);
       if (player.inCar) {
         player.inCar.pos.set(tx, ty + 0.25, tz);

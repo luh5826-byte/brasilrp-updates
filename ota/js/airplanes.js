@@ -821,8 +821,9 @@
 
     Promise.all([
       loadPlane('models/vehicles/aviao_da_tam.glb'),
+      loadPlane('models/vehicles/aviao_da_gol.glb'),
       loadPlane('models/vehicles/aviao_da_gol.glb')
-    ]).then(([tamGltf, golGltf]) => {
+    ]).then(([tamGltf, golGltf, shuttleGltf]) => {
       if (tamGltf) {
         const tam = setupPlaneModel(tamGltf, 'TAM', 'TAM Linhas Aéreas');
         resetToRunwayStart(tam);
@@ -830,16 +831,15 @@
         planes.push(tam);
       }
       if (golGltf) {
-        const shuttleRaw = { scene: golGltf.scene.clone(true) };
         const gol = setupPlaneModel(golGltf, 'GOL', 'GOL Linhas Aéreas');
         // GOL já inicia em voo voltando do horizonte Leste sobre a cidade!
         resetToApproach(gol);
         gol.pos.set(620.0, 225.0, 55.0);
         gol.routeIdx = 1;
         planes.push(gol);
-
-        // Avião dedicado de Ponte Aérea Embarcável (clone limpo ANTES de setupPlaneModel!)
-        initShuttlePlane(shuttleRaw);
+      }
+      if (shuttleGltf || tamGltf) {
+        initShuttlePlane(shuttleGltf || tamGltf);
       }
       _initialized = true;
     });
@@ -916,43 +916,58 @@
   }
 
   // --- Ponte Aérea Embarcável (Liberty City <-> Los Santos) ---
-  const SHUTTLE_LC_PARK = { x: -745.0, y: -7.56, z: -342.0, yaw: Math.PI / 2 };
+  const SHUTTLE_LC_PARK = { x: -775.0, y: -7.56, z: -317.5, yaw: Math.PI / 2 };
   const SHUTTLE_LS_PARK = { x: -1120.0, y: 13.94, z: 2910.0, yaw: 1.05 };
   let shuttle = null;
   let shuttleRing = null;
   let shuttleCooldown = 0;
   let shuttleSwitching = false;
 
-  function initShuttlePlane(gltf) {
-    if (shuttle || !gltf || !_scene) return;
-    shuttle = setupPlaneModel(gltf, 'SHUTTLE', 'GOL Ponte Aérea LC ↔ LS');
-    shuttle.state = 'PARKED_LC';
-    shuttle.city = 'lc';
-    shuttle.aboard = false;
-    const lcY = getRunwaySurfaceY(SHUTTLE_LC_PARK.x, SHUTTLE_LC_PARK.z);
-    SHUTTLE_LC_PARK.y = lcY;
-    shuttle.pos.set(SHUTTLE_LC_PARK.x, lcY + WHEEL_OFFSET_Y, SHUTTLE_LC_PARK.z);
+  function placeShuttleParked(city) {
+    if (!shuttle) return;
+    const isLs = (city === 'ls');
+    const cfg = isLs ? SHUTTLE_LS_PARK : SHUTTLE_LC_PARK;
+    let gy = cfg.y;
+    if (isLs && _getGroundHeight) {
+      const h = _getGroundHeight(cfg.x, cfg.z);
+      if (typeof h === 'number' && Number.isFinite(h) && h > -5 && h < 50) gy = h;
+    } else if (!isLs) {
+      gy = getRunwaySurfaceY(cfg.x, cfg.z);
+    }
+    cfg.y = gy;
+    shuttle.city = isLs ? 'ls' : 'lc';
+    shuttle.state = isLs ? 'PARKED_LS' : 'PARKED_LC';
+    shuttle.pos.set(cfg.x, gy + WHEEL_OFFSET_Y, cfg.z);
     shuttle.prevPos.copy(shuttle.pos);
-    shuttle.yaw = SHUTTLE_LC_PARK.yaw;
+    shuttle.yaw = cfg.yaw;
     shuttle.pitch = 0;
     shuttle.roll = 0;
     shuttle.speed = 0;
     shuttle.gearDeploy = 1.0;
     shuttle.targetGear = 1.0;
     shuttle.group.visible = true;
+    updateLandingGearNodes(shuttle);
     applyPlaneTransform(shuttle);
+  }
 
-    const ringGeo = new THREE.CylinderGeometry(1.45, 1.45, 1.6, 22, 1, true);
-    const ringMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
+  function initShuttlePlane(gltf) {
+    if (shuttle || !gltf || !_scene) return;
+    shuttle = setupPlaneModel(gltf, 'SHUTTLE', 'GOL Ponte Aérea LC ↔ LS');
+    shuttle.aboard = false;
+    placeShuttleParked('lc');
+
+    const ringGeo = new THREE.CylinderGeometry(1.55, 1.55, 1.8, 22, 1, true);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false });
     shuttleRing = new THREE.Mesh(ringGeo, ringMat);
-    shuttleRing.position.set(SHUTTLE_LC_PARK.x + 4.0, lcY + 0.85, SHUTTLE_LC_PARK.z + 6.5);
+    const bp = getShuttleBoardPos();
+    shuttleRing.position.set(bp.x, bp.y + 0.9, bp.z);
     _scene.add(shuttleRing);
   }
 
   function getShuttleBoardPos() {
-    if (!shuttle) return { x: SHUTTLE_LC_PARK.x + 4.0, y: SHUTTLE_LC_PARK.y, z: SHUTTLE_LC_PARK.z + 6.5 };
+    if (!shuttle) return { x: SHUTTLE_LC_PARK.x + 4.0, y: SHUTTLE_LC_PARK.y, z: SHUTTLE_LC_PARK.z + 7.5 };
     const base = shuttle.city === 'ls' ? SHUTTLE_LS_PARK : SHUTTLE_LC_PARK;
-    return { x: base.x + 4.0, y: base.y, z: base.z + 6.5 };
+    return { x: base.x + 4.0, y: base.y, z: base.z + 7.5 };
   }
 
   function tickShuttle(dt, activeMapMode, playerPos, isInCar, callbacks) {
@@ -966,29 +981,32 @@
     }
 
     if (shuttle.state === 'PARKED_LC' || shuttle.state === 'PARKED_LS') {
-      const targetCity = shuttle.state === 'PARKED_LS' ? 'ls' : 'lc';
-      const showHere = (activeMapMode === targetCity);
-      shuttle.group.visible = showHere;
+      const wantCity = (activeMapMode === 'ls') ? 'ls' : 'lc';
+      if (shuttle.city !== wantCity) {
+        placeShuttleParked(wantCity);
+      }
+      shuttle.group.visible = true;
+      applyPlaneTransform(shuttle);
       const bp = getShuttleBoardPos();
       if (shuttleRing) {
-        shuttleRing.visible = showHere && !isInCar;
+        shuttleRing.visible = !isInCar;
         if (shuttleRing.visible) {
-          shuttleRing.position.set(bp.x, bp.y + 0.8, bp.z);
+          shuttleRing.position.set(bp.x, bp.y + 0.9, bp.z);
           const pulse = 0.92 + Math.sin(_simTime * 5.0) * 0.12;
           shuttleRing.scale.set(pulse, 1, pulse);
         }
       }
-      if (showHere && !isInCar && shuttleCooldown <= 0) {
+      if (!isInCar && shuttleCooldown <= 0) {
         const dSq = (playerPos.x - bp.x) ** 2 + (playerPos.z - bp.z) ** 2;
         if (dSq < 6.5 && Math.abs(playerPos.y - bp.y) < 3.5) {
           shuttle.aboard = true;
           shuttle.stateTime = 0;
-          shuttle.state = (targetCity === 'lc') ? 'LC_TAKEOFF' : 'LS_TAKEOFF';
+          shuttle.state = (wantCity === 'lc') ? 'LC_TAKEOFF' : 'LS_TAKEOFF';
           shuttle.speed = 4.0;
           shuttle.throttle = 1.0;
           shuttle.targetGear = 1.0;
           if (shuttleRing) shuttleRing.visible = false;
-          if (callbacks && callbacks.onBoard) callbacks.onBoard(shuttle, targetCity);
+          if (callbacks && callbacks.onBoard) callbacks.onBoard(shuttle, wantCity);
         }
       }
       return;
