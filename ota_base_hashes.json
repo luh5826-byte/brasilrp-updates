@@ -40,8 +40,8 @@
     "size": 930201
   },
   "index.html": {
-    "sha256": "3d001fb1b874a5ecbe9cd95343b942845e7d26b80accb0da06cb41ae1deb5f15",
-    "size": 98546
+    "sha256": "0723ecda2a17089019adccdcd515e0bb4582990f8eb50ae7764b0c253b75926f",
+    "size": 99576
   },
   "js/BasisTextureLoader.js": {
     "sha256": "912c6d7b4c1bc110f6e7c4f75f47902ce5e2b662ace029566d9538bd970bb34c",
@@ -60,8 +60,8 @@
     "size": 5426
   },
   "js/airplanes.js": {
-    "sha256": "6c8a3dc8f19774087cc597e15c825cea5ed5b9ee0fd1304c0dd89650b68ad939",
-    "size": 32365
+    "sha256": "c73ccc01e37aceb76d6fa7f95060cde87d93d4ae63f046cec243aa12f8b7f466",
+    "size": 52861
   },
   "js/audio_world.js": {
     "sha256": "5a6fb394bd10988ec80133e80f8c744880d0de1b965786f13bcb26601af5ea6f",
@@ -92,12 +92,12 @@
     "size": 53604
   },
   "js/game.js": {
-    "sha256": "ec3730637c4a418e769af8c5fe4ac50ceb86066592c4555092d5fd13528e69a7",
-    "size": 577756
+    "sha256": "7f80e5c4d9f4a92bc8759a630b3332275b3c5397e589d9e6dcefd838cdac55f3",
+    "size": 618445
   },
   "js/map_los_santos.js": {
-    "sha256": "9ba0e907b78f539bcbf9027e79a17869f775ecdef2d83421823133cd90b8622c",
-    "size": 95967
+    "sha256": "5dcd931cfa346bf94ab2e2bfdfb49fccfafcb9f6a93baa300e103eae7716238f",
+    "size": 99291
   },
   "js/missions.js": {
     "sha256": "9c142e87c508920efab9c758d9ad738384167c33c9c9f764a0b91bc36b229b87",
@@ -543,6 +543,10 @@
     "sha256": "20a07ab9861e7c94d47ae1fa2d4b1531a505a5668a64434cc23ae4082e4d273d",
     "size": 6364
   },
+  "ls_base/water.json": {
+    "sha256": "73dc386745228b1147fe3aca048ec20936249a886f15f8a50bd9c09f776ba01f",
+    "size": 23989
+  },
   "models/chars/cat_woman.glb": {
     "sha256": "483d5d8d2cf62aceba6cad9c549d67e90d429a105bf5355f4952616e2b0a9f08",
     "size": 111783952
@@ -590,6 +594,10 @@
   "models/chars/player.glb": {
     "sha256": "2610f53f02605dcb8d77328fc61d75b1cdb481a9dc11b38642b041305c875d31",
     "size": 117236
+  },
+  "models/chars/redhead_woman_nude.glb": {
+    "sha256": "e4aa8a684c0a4fafe245f4b4ad754f583b965f950077264aa78917935d781b9e",
+    "size": 4805148
   },
   "models/chars/special_force_swat_police.glb": {
     "sha256": "80fdefcb4eb3980439c32e7edb05693c19638b0a5e10480b592930358fb67d38",
@@ -962,6 +970,10 @@
   "models/props/mcdonalds_drivethru.glb": {
     "sha256": "a4fc79a7e6a74a4f42192fca4d855e642a777f04696b909578a04b3b6e61c8ab",
     "size": 1223680
+  },
+  "models/props/nightclub_bloom_unit.glb": {
+    "sha256": "62cb0a650f8781f9606f7bed3c8cd739879e4febfe8a8b5c3578e8db4fad9c49",
+    "size": 4736924
   },
   "models/props/prop_atm.glb": {
     "sha256": "8977b71df4a0638d9ef7efee0970e7eddf9dad5d99b73453928e7e553c7838c6",
