@@ -1,12 +1,12 @@
 {
-  "otaVersion": 181,
+  "otaVersion": 182,
   "minApkCodeForOta": 46,
-  "changelog": "Restaura helicóptero no ar ao reabrir o jogo (com rotor ligado e auto-hover) e evita queda do céu ao sair durante voo.",
-  "totalBytes": 879864,
+  "changelog": "Elimina buracos quadrados azuis do SLOD2 e reduz travamentos em voo rápido de helicóptero em Los Santos.",
+  "totalBytes": 880454,
   "files": {
     "index.html": {
-      "sha256": "66e05dad8f5e09990a6c7305a7486441ce1c7c3cff9d5251fea29f4876e159ef",
-      "size": 103217
+      "sha256": "3f4106ba6155d5c1fca46978d4730cdc91e22c69f1e84ca5cb75f251e3c0fa1c",
+      "size": 103578
     },
     "js/airplanes.js": {
       "sha256": "b0c32a73e4fcbbad1f6a9eee69bca201feefb9f8bea087bc77aff442c678345f",
@@ -17,8 +17,8 @@
       "size": 622723
     },
     "js/map_los_santos.js": {
-      "sha256": "675bba705a5ad1c968a0fb2156c579a301447abcbd93bed2dbaeacab51fdf90a",
-      "size": 100170
+      "sha256": "b591c5d0e9b57a369e88dd59f6eadea06afeeab604b0d65c61dcc8c947600919",
+      "size": 100399
     }
   },
   "deleted": []

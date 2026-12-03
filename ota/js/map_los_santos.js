@@ -1383,8 +1383,8 @@
     state.lastPz = pz;
 
     const q = state.gfxQuality || 'medium';
-    const hdVisR = state.isLowRam ? 95 : (q === 'low' ? 100 : (q === 'medium' ? 125 : (q === 'high' ? 145 : 165)));
-    const hdUnloadR = hdVisR + (aerial ? 180 : 95);
+    const hdVisR = aerial ? 0 : (state.isLowRam ? 95 : (q === 'low' ? 100 : (q === 'medium' ? 125 : (q === 'high' ? 145 : 165))));
+    const hdUnloadR = (state.isLowRam ? 95 : 165) + (aerial ? 220 : 95);
     const slod1VisR = aerial
       ? (state.isLowRam ? 650 : 950)
       : (state.isLowRam ? 340 : (q === 'low' ? 360 : 430));
@@ -1467,12 +1467,17 @@
     for (const entry of state.loadedTiles.values()) {
       if (entry.level !== 'slod2' || !entry.group || entry.empty) continue;
       const dSq = distToTileSq(entry.tile, px, pz);
-      const coveredBySlod1 = loadedSlod1.some(
-        (st) =>
-          entry.tile.cx >= st.minX &&
-          entry.tile.cx <= st.maxX &&
-          entry.tile.cz >= st.minZ &&
-          entry.tile.cz <= st.maxZ
+      const t = entry.tile;
+      const w = (t.maxX - t.minX) * 0.25;
+      const h = (t.maxZ - t.minZ) * 0.25;
+      const pts = [
+        [t.minX + w, t.minZ + h],
+        [t.maxX - w, t.minZ + h],
+        [t.minX + w, t.maxZ - h],
+        [t.maxX - w, t.maxZ - h]
+      ];
+      const coveredBySlod1 = pts.every(([qx, qz]) =>
+        loadedSlod1.some((st) => qx >= st.minX && qx <= st.maxX && qz >= st.minZ && qz <= st.maxZ)
       );
       entry.group.visible = !coveredBySlod1 && dSq <= slod2VisSq;
       if (entry.group.visible) {
@@ -1485,7 +1490,7 @@
       }
     }
 
-    const maxConcurrent = aerial ? (state.isLowRam ? 2 : 3) : 1;
+    const maxConcurrent = aerial ? 2 : 1;
     if (state.activeLoads >= maxConcurrent) return;
 
     const candidates = [];
