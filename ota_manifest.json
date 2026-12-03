@@ -1,24 +1,24 @@
 {
-  "otaVersion": 197,
+  "otaVersion": 198,
   "minApkCodeForOta": 46,
-  "changelog": "Usa o mesmo mar azul escuro de Liberty City em Los Santos e remove os planos oceânicos sobrepostos que causavam z-fighting (pisca-pisca) no mar.",
-  "totalBytes": 149572823,
+  "changelog": "Corrige renderização HD/SLOD1 ao pousar em heliporto/prédio alto (sem tela azul) e salva em cache IndexedDB na primeira abertura os mapas SLOD2, SLOD1 e áreas centrais/heliportos de LS para abertura direta nas próximas vezes.",
+  "totalBytes": 149576949,
   "files": {
     "index.html": {
-      "sha256": "73f375fb4cb019d8ff5417e1de218f4709b74b9c269b453665e6e2215b821673",
-      "size": 111497
+      "sha256": "8a0368228e88c48e4f2f376325d7e105ce2635c28af0363659a5b00180826af8",
+      "size": 111982
     },
     "js/airplanes.js": {
       "sha256": "7734b1e450e4a337f7279ef43bd1db092f61077ed067e6a14ee9a88ffa43d195",
       "size": 55093
     },
     "js/game.js": {
-      "sha256": "9f020888fcf8e2ff981959a7809c0ab0b29196d870580e7bde8c68f64ca84666",
-      "size": 662475
+      "sha256": "5ed6467c27389c47e8be279802da6e096b1c509fa640ef3f1b2b3d9dd927f451",
+      "size": 663399
     },
     "js/map_los_santos.js": {
-      "sha256": "4233f7689fe09fa6fd6f65b4e6ac4d0cd94143f7f6e79468f99c7f0471d39a60",
-      "size": 105230
+      "sha256": "8d20fcbdf2be689c22c9e0e10717b984c1f8f0b2d77800761e4ab464045d2ab2",
+      "size": 107947
     },
     "models/props/golden_gate_bridge.glb": {
       "sha256": "52eea990a6faf547e587e0d682270d8e413b1bc6be2f17ba7d951ca327c73d15",

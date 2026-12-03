@@ -1336,9 +1336,15 @@
 
   async function updateChunkStreaming(px, pz) {
     const py = player.inCar ? player.inCar.pos.y : player.pos.y;
-    const isAerialView = Boolean((player.inCar && player.inCar.isHelicopter) || py > 18);
-    if (isAerialView) {
-      const wantFar = activeMapMode === 'lc' ? 7800 : 7800;
+    const isHighCam = Boolean((player.inCar && player.inCar.isHelicopter) || py > 18);
+    const isFastFlying = Boolean(
+      player.inCar &&
+      player.inCar.isHelicopter &&
+      !player.inCar.grounded &&
+      Math.hypot(player.inCar.vel.x, player.inCar.vel.z) > 18
+    );
+    if (isHighCam) {
+      const wantFar = 7800;
       if (camera.far < wantFar) {
         camera.far = wantFar;
         camera.updateProjectionMatrix();
@@ -1354,11 +1360,11 @@
     }
 
     if (activeMapMode === 'ls' && window.BrasilLosSantos) {
-      window.BrasilLosSantos.updateStreaming(px, pz, false, isAerialView);
+      window.BrasilLosSantos.updateStreaming(px, pz, false, isFastFlying);
       return;
     }
     if (activeMapMode === 'lc' && window.BrasilLosSantos && window.BrasilLosSantos.setHorizonPreview) {
-      if (isAerialView) {
+      if (isHighCam) {
         try {
           window.BrasilLosSantos.init({
             scene,
@@ -1376,7 +1382,7 @@
       }
     }
     if (!mapManifest) return;
-    if (isAerialView) {
+    if (isHighCam) {
       for (const entry of loadedChunks.values()) {
         if (entry.group) entry.group.visible = true;
       }
@@ -9964,6 +9970,24 @@
           return { mesh: m, wheels, carType: k };
         }
       };
+
+      if (window.BrasilLosSantos && window.BrasilLosSantos.ensureFirstLaunchCache && !isTvOrLowRam) {
+        try {
+          window.BrasilLosSantos.init({
+            scene,
+            gltfLoader,
+            renderer,
+            waterMaterial: waterMat,
+            isLowRam: isTvOrLowRam,
+            maxAnisotropy: Math.min(16, (renderer.capabilities && renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 8) || 8),
+            convertMaterial: convertToFastMapMaterial
+          });
+          await window.BrasilLosSantos.ensureFirstLaunchCache((msg, pct) => {
+            if (ui.loadStatus) ui.loadStatus.textContent = msg;
+            if (ui.loadFill) ui.loadFill.style.width = `${pct}%`;
+          });
+        } catch (e) {}
+      }
 
       ui.loadFill.style.width = '100%';
       ui.loadStatus.textContent = 'Pronto!';

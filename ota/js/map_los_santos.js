@@ -1336,7 +1336,7 @@
         .filter((t) => distToTileSq(t, sx, sz) <= hdInitSq)
         .sort((a, b) => distToTileSq(a, sx, sz) - distToTileSq(b, sx, sz));
       const initialSlod1 = state.levels.slod1
-        .filter((t) => distToTileSq(t, sx, sz) <= slod1InitSq)
+        .filter((t) => !state.isLowRam || distToTileSq(t, sx, sz) <= slod1InitSq)
         .sort((a, b) => distToTileSq(a, sx, sz) - distToTileSq(b, sx, sz));
       const initialSlod2 = state.levels.slod2
         .slice()
@@ -1418,6 +1418,65 @@
 
   let _horizonPreviewActive = false;
   let _horizonPreviewLoading = false;
+  const LS_FULL_CACHE_FLAG = 'brasilrp_ls_full_cache_v1';
+  async function ensureFirstLaunchCache(onProgress) {
+    try {
+      if (localStorage.getItem(LS_FULL_CACHE_FLAG) === '1') return true;
+    } catch (e) {}
+    try {
+      await ensureManifest(onProgress);
+      const notify = (msg, pct) => { if (onProgress) onProgress(msg, pct); };
+      // Garante em cache os 23 SLOD2, 81 SLOD1 e os tiles HD das áreas centrais, heliportos e costa da ponte
+      const focalCenters = [
+        { x: -10.5, z: 1422.0, rSq: 280 * 280 },   // Spawn / Centro Sul
+        { x: -75.0, z: 818.0, rSq: 320 * 320 },     // Downtown / Maze Bank / Heliportos
+        { x: -1540.0, z: 720.0, rSq: 320 * 320 },   // Del Perro / Chegada da Ponte
+        { x: -1200.0, z: 2780.0, rSq: 320 * 320 }   // Aeroporto LSIA
+      ];
+      const hdFocus = state.levels.hd.filter((t) =>
+        focalCenters.some((c) => distToTileSq(t, c.x, c.z) <= c.rSq)
+      );
+      const tasks = [];
+      for (const t of state.levels.slod2) tasks.push({ kind: 'slod', t });
+      for (const t of state.levels.slod1) tasks.push({ kind: 'slod', t });
+      const seenAtlas = new Set();
+      for (const t of hdFocus) {
+        tasks.push({ kind: 'hd', t });
+        const atlasRel = t.atlases && (t.atlases[0] || t.atlases[1]);
+        if (atlasRel && !seenAtlas.has(atlasRel)) {
+          seenAtlas.add(atlasRel);
+          tasks.push({ kind: 'atlas', url: atlasRel });
+        }
+      }
+      const total = Math.max(1, tasks.length);
+      let done = 0;
+      const batchSize = 6;
+      for (let i = 0; i < tasks.length; i += batchSize) {
+        const batch = tasks.slice(i, i + batchSize);
+        await Promise.all(batch.map(async (item) => {
+          try {
+            if (item.kind === 'slod') {
+              await fetch('ls_base/' + item.t.level + '/' + item.t.id + '.glb').catch(() => {});
+            } else if (item.kind === 'hd') {
+              await fetchRangeCached(item.t.file, item.t.offset, item.t.length);
+            } else if (item.kind === 'atlas') {
+              await fetchRangeCached(item.url, 0, 0);
+            }
+          } catch (e) {}
+          done++;
+          if (done % 6 === 0 || done === total) {
+            const pct = 15 + Math.round((done / total) * 80);
+            notify(`Salvando Los Santos em cache (${done}/${total})...`, pct);
+          }
+        }));
+      }
+      try { localStorage.setItem(LS_FULL_CACHE_FLAG, '1'); } catch (e) {}
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   let _slod2MapPreloadPromise = null;
   function preloadSlod2ForMap(onDone) {
     if (_slod2MapPreloadPromise) return _slod2MapPreloadPromise.then(() => { if (onDone) onDone(); });
@@ -1503,12 +1562,15 @@
     state.lastPz = 1e9;
   }
 
+  let _wasAerialStreaming = false;
   function updateStreaming(px, pz, force, isAerial) {
     if (!state.active || !state.manifest) return;
     const aerial = !!isAerial;
+    const modeChanged = (_wasAerialStreaming !== aerial);
+    _wasAerialStreaming = aerial;
     _isAerialModeNow = aerial;
-    setPlayerAnchor(px, pz, !!force, aerial);
-    if (!force && (px - state.lastPx) ** 2 + (pz - state.lastPz) ** 2 < (aerial ? 400 : 100)) return;
+    setPlayerAnchor(px, pz, !!force || modeChanged, aerial);
+    if (!force && !modeChanged && (px - state.lastPx) ** 2 + (pz - state.lastPz) ** 2 < (aerial ? 400 : 100)) return;
     state.lastPx = px;
     state.lastPz = pz;
 
@@ -2596,6 +2658,7 @@
   window.BrasilLosSantos = {
     init,
     ensureManifest,
+    ensureFirstLaunchCache,
     preloadAroundSpawn,
     isPreloaded,
     setActive,
