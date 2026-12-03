@@ -713,10 +713,19 @@
     }
   }
 
+  let _nextFrameAt = 0;
+  let _vsyncLastNow = 0;
+  let _vsyncEmaMs = 16.6667;
+  let _measuredDisplayHz = 60;
+
   function applyTargetFps(fps) {
     const val = parseInt(fps, 10) || 90;
     targetFps = Math.max(30, Math.min(120, val));
     targetFrameMs = targetFps >= 120 ? 0 : (1000 / targetFps);
+    _nextFrameAt = performance.now();
+    if (window.BrasilNative && typeof window.BrasilNative.setTargetFps === 'function') {
+      try { window.BrasilNative.setTargetFps(targetFps); } catch (e) {}
+    }
   }
 
   const WATER_Y = -0.45;
@@ -6170,7 +6179,15 @@
       save.targetFps = parseInt(btn.dataset.fps, 10) || 90;
       persistSave();
       applyTargetFps(save.targetFps);
-      showToast(`⚡ Limite: ${btn.textContent}`);
+      let maxHz = 0;
+      if (window.BrasilNative && typeof window.BrasilNative.getMaxRefreshRate === 'function') {
+        try { maxHz = Number(window.BrasilNative.getMaxRefreshRate()) || 0; } catch (e) {}
+      }
+      if (maxHz > 0 && save.targetFps > maxHz + 5) {
+        showToast(`⚡ ${save.targetFps} FPS selecionado (tela do sistema em ${maxHz}Hz)`, 3200);
+      } else {
+        showToast(`⚡ Limite: ${btn.textContent}`);
+      }
     };
   });
   if (el('btnCarHorn')) el('btnCarHorn').onclick = () => {
@@ -9600,8 +9617,23 @@
   let shadowFrameSkip = 0;
   function loop(now) {
     requestAnimationFrame(loop);
+    if (_vsyncLastNow > 0) {
+      const vsDelta = now - _vsyncLastNow;
+      if (vsDelta >= 3.0 && vsDelta <= 45.0) {
+        _vsyncEmaMs = _vsyncEmaMs * 0.9 + vsDelta * 0.1;
+        _measuredDisplayHz = Math.max(30, Math.min(240, Math.round(1000 / _vsyncEmaMs)));
+      }
+    }
+    _vsyncLastNow = now;
     const rawElapsed = now - lastTime;
-    if (targetFrameMs > 0 && rawElapsed < Math.max(0, targetFrameMs - 2.0)) return;
+    if (targetFrameMs > 0 && targetFps < (_measuredDisplayHz - 2)) {
+      const tol = Math.min(targetFrameMs * 0.45, Math.max(2.0, _vsyncEmaMs * 0.5));
+      if (now < _nextFrameAt - tol) return;
+      _nextFrameAt += targetFrameMs;
+      if (now - _nextFrameAt > targetFrameMs * 2) _nextFrameAt = now + targetFrameMs;
+    } else {
+      _nextFrameAt = now;
+    }
     if (renderer.shadowMap.enabled) {
       const rate = Math.max(1, save.shadowThrottle || 3);
       shadowFrameSkip = (shadowFrameSkip + 1) % rate;
