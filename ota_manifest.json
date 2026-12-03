@@ -1,20 +1,20 @@
 {
-  "otaVersion": 192,
+  "otaVersion": 193,
   "minApkCodeForOta": 46,
-  "changelog": "Remove retângulo azul escuro do mapa de Los Santos, preenche toda a área visível do mapa completo com LC + Ponte + LS e renderiza a Ponte Golden Gate com visual satélite.",
-  "totalBytes": 149563276,
+  "changelog": "Corrige áreas azuis sem carregar em Liberty City: libera streaming sob demanda para todos os aparelhos e amplia raio mínimo visível de chunks para 420m.",
+  "totalBytes": 149563856,
   "files": {
     "index.html": {
-      "sha256": "ceaec3898a85d8b1e365bc2daed81c0559ad5179e810cc181306294e9545f793",
-      "size": 109474
+      "sha256": "215fb2f5a5a1a1a9d30e8fcb063846ee4ca79df018f1dd7b2052b8e9a0f0e8f2",
+      "size": 109884
     },
     "js/airplanes.js": {
       "sha256": "7734b1e450e4a337f7279ef43bd1db092f61077ed067e6a14ee9a88ffa43d195",
       "size": 55093
     },
     "js/game.js": {
-      "sha256": "ee81b7ed95d7347927d7a43e408aa0332bdc8784db0c1dc9dfef5590beff1fb8",
-      "size": 654758
+      "sha256": "a84e4e77dffadf9bed1c6d45f607503da27f441c778a34b968da7ee8f2a54bab",
+      "size": 654928
     },
     "js/map_los_santos.js": {
       "sha256": "f9f37ded19f6a9d4e3367102d0ff6435df7c1587a19b7e98dac9a2680348befd",

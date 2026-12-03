@@ -1404,9 +1404,9 @@
       }
       return;
     }
-    const rad = qualityLevels[qualityIdx].radius;
-    const visRadSq = (rad + 25) * (rad + 25);
-    const unloadRadSq = (rad + 125) * (rad + 125);
+    const rad = Math.max(qualityLevels[qualityIdx].radius, 280);
+    const visRadSq = (rad + 140) * (rad + 140);
+    const unloadRadSq = (rad + 260) * (rad + 260);
     for (const [file, entry] of loadedChunks.entries()) {
       if (!entry.group) continue;
       const dx = entry.cx - px;
@@ -1420,30 +1420,34 @@
       }
       entry.group.visible = (dSq <= visRadSq);
     }
-    if (isTvOrLowRam && activeChunkLoads < 2) {
+    if (activeChunkLoads < 3) {
+      const missingNear = [];
       for (const c of mapManifest.chunks) {
-        if (activeChunkLoads >= 2) break;
         if (loadedChunks.has(c.file)) continue;
         const dx = c.cx - px;
         const dz = c.cz - pz;
-        if (dx * dx + dz * dz <= visRadSq) {
-          activeChunkLoads++;
-          loadedChunks.set(c.file, { cx: c.cx, cz: c.cz, group: null, loading: true });
-          loadGLB('models/map/' + c.file)
-            .then((grp) => {
-              grp.visible = true;
-              grp.matrixAutoUpdate = false;
-              grp.updateMatrix();
-              scene.add(grp);
-              loadedChunks.set(c.file, { cx: c.cx, cz: c.cz, group: grp, loading: false });
-            })
-            .catch(() => {
-              loadedChunks.delete(c.file);
-            })
-            .finally(() => {
-              activeChunkLoads = Math.max(0, activeChunkLoads - 1);
-            });
-        }
+        const dSq = dx * dx + dz * dz;
+        if (dSq <= visRadSq) missingNear.push({ c, dSq });
+      }
+      missingNear.sort((a, b) => a.dSq - b.dSq);
+      for (let i = 0; i < missingNear.length && activeChunkLoads < 3; i++) {
+        const c = missingNear[i].c;
+        activeChunkLoads++;
+        loadedChunks.set(c.file, { cx: c.cx, cz: c.cz, group: null, loading: true });
+        loadGLB('models/map/' + c.file)
+          .then((grp) => {
+            grp.visible = true;
+            grp.matrixAutoUpdate = false;
+            grp.updateMatrix();
+            scene.add(grp);
+            loadedChunks.set(c.file, { cx: c.cx, cz: c.cz, group: grp, loading: false });
+          })
+          .catch(() => {
+            loadedChunks.delete(c.file);
+          })
+          .finally(() => {
+            activeChunkLoads = Math.max(0, activeChunkLoads - 1);
+          });
       }
     }
   }
