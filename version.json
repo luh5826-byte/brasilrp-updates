@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Verificação completa de integridade dos patches OTA (baixa arquivos faltantes ou corrompidos junto com novos) + todas as melhorias até OTA #171.",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.46/BrasilRP_GTA6.apk",
-  "otaVersion": 198,
+  "otaVersion": 199,
   "minApkCodeForOta": 46,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/f88d515c1669b35b8d7ef1efb78697d25c563804/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/f88d515c1669b35b8d7ef1efb78697d25c563804/ota_manifest.json",
-  "otaChangelog": "Corrige renderização HD/SLOD1 ao pousar em heliporto/prédio alto (sem tela azul) e salva em cache IndexedDB na primeira abertura os mapas SLOD2, SLOD1 e áreas centrais/heliportos de LS para abertura direta nas próximas vezes."
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/16916d51fb9318e5908f81964bd01c51bbc51e76/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/16916d51fb9318e5908f81964bd01c51bbc51e76/ota_manifest.json",
+  "otaChangelog": "Atualiza o minimapa circular para 60 FPS e adiciona Piloto Automático ao helicóptero com voo até o destino GPS e pouso automático no heliporto mais próximo."
 }
