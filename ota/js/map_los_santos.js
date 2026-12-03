@@ -1237,8 +1237,8 @@
           // Aplica a textura KTX2 assim que ficar pronta, respeitando o orçamento de GPU por frame
           const applyAtlasTex = (atlasTex) => {
             if (!atlasTex || !entry.group || entry.empty) return;
-            atlasTex.anisotropy = 1;
-            atlasTex.minFilter = THREE.LinearMipmapNearestFilter;
+            atlasTex.anisotropy = state.isLowRam ? 1 : Math.min(4, state.maxAnisotropy || 4);
+            atlasTex.minFilter = state.isLowRam ? THREE.LinearMipmapNearestFilter : THREE.LinearMipmapLinearFilter;
             atlasTex.magFilter = THREE.LinearFilter;
             atlasTex.needsUpdate = true;
             const w = (atlasTex.image && atlasTex.image.width) || gtn.atlas.width || 2048;

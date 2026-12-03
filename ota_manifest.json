@@ -1,20 +1,20 @@
 {
-  "otaVersion": 8,
+  "otaVersion": 9,
   "minApkCodeForOta": 48,
-  "changelog": "Cache nativo em disco (ls_hd_cache), remoção de Base64/IndexedDB na thread principal, pré-download HD offline e antecipação dinâmica de alta velocidade.",
-  "totalBytes": 919869,
+  "changelog": "Correção de serrilhado e linhas brilhantes (LinearMipmapLinearFilter + anisotropy 4x em LS, antialias WebGL e DPR 1.05+ no Médio).",
+  "totalBytes": 919983,
   "files": {
     "index.html": {
       "sha256": "504c97e696c8cf100b95840e768ebfb90401febc9c3278626df91bd20735e839",
       "size": 114791
     },
     "js/game.js": {
-      "sha256": "1eb403bf908891de91ddda7fe460dfe136baff368bde3c4a036c4195c5c9a1b5",
-      "size": 681826
+      "sha256": "4614a5006f57f28e218957eeff1b4540de3ffb5c3e2303b9d8af865d12319760",
+      "size": 681833
     },
     "js/map_los_santos.js": {
-      "sha256": "ef5dfbe5e55e698d1a99fa784677b31bff3f8bb374534acc80d01021d5cdbb10",
-      "size": 123252
+      "sha256": "59ef4be5a7e7572841b2761ae00e8a2af952214f362ecff0245c40582f31cc71",
+      "size": 123359
     }
   },
   "deleted": []
