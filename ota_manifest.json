@@ -1,12 +1,12 @@
 {
-  "otaVersion": 184,
+  "otaVersion": 185,
   "minApkCodeForOta": 46,
-  "changelog": "Corrige chamada de setPlayerAnchor no loop principal durante voo (realmente pula rebuildLocalGrid em alta velocidade) e reduz raio SLOD1 aéreo para 620m.",
-  "totalBytes": 882754,
+  "changelog": "Pré-carrega gradualmente em segundo plano (no solo) todos os tiles SLOD1 restantes de Los Santos para sobrevoo sem travamentos.",
+  "totalBytes": 884529,
   "files": {
     "index.html": {
-      "sha256": "e6d2cbc9b08200e468a1f888700f76f86e788e6bd6ea598d58fef5203bf76b41",
-      "size": 104424
+      "sha256": "b51f4fe3633f8cfb3355b73605f79f4383c7c1a2c70038883396566bac7cb631",
+      "size": 104807
     },
     "js/airplanes.js": {
       "sha256": "b0c32a73e4fcbbad1f6a9eee69bca201feefb9f8bea087bc77aff442c678345f",
@@ -17,8 +17,8 @@
       "size": 623298
     },
     "js/map_los_santos.js": {
-      "sha256": "c2abc5a2aa52791d050726391e6b362ad0a60d75f8710ef1fd4151cd2fd598d7",
-      "size": 101278
+      "sha256": "5f64f4746e9d41efad41d21f33d713e8d95900308e6684f536e1d7bac0a47ce0",
+      "size": 102670
     }
   },
   "deleted": []

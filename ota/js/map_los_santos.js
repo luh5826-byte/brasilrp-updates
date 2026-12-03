@@ -1144,6 +1144,12 @@
           entry.group = grp;
           entry.meshes = meshes;
           entry.loading = false;
+          if (tile.level === 'slod1') {
+            const curR = state.isLowRam ? 480 : 620;
+            if (state.lastPx < 1e8 && distToTileSq(tile, state.lastPx, state.lastPz) > curR * curR) {
+              grp.visible = false;
+            }
+          }
           state.tileVersion++;
           return entry;
         });
@@ -1372,6 +1378,7 @@
       };
       state.preloadDone = true;
       notify('Los Santos pronto!', 100);
+      startBackgroundSlod1Warmup();
       return state.preloadSpawn;
     })().catch((err) => {
       state.preloadPromise = null;
@@ -1385,11 +1392,47 @@
     return !!state.preloadDone;
   }
 
+  let _slod1WarmupStarted = false;
+  function startBackgroundSlod1Warmup() {
+    if (_slod1WarmupStarted || state.isLowRam) return;
+    _slod1WarmupStarted = true;
+    const stepNext = () => {
+      if (!state.active || document.hidden) {
+        setTimeout(stepNext, 1200);
+        return;
+      }
+      if (state.activeLoads > 0) {
+        setTimeout(stepNext, 300);
+        return;
+      }
+      const px = state.lastPx < 1e8 ? state.lastPx : DEFAULT_SPAWN.x;
+      const pz = state.lastPz < 1e8 ? state.lastPz : DEFAULT_SPAWN.z;
+      let nextTile = null;
+      let bestDist = Infinity;
+      for (const t of state.levels.slod1) {
+        if (state.loadedTiles.has(t.key)) continue;
+        const dSq = distToTileSq(t, px, pz);
+        if (dSq < bestDist) {
+          bestDist = dSq;
+          nextTile = t;
+        }
+      }
+      if (!nextTile) return;
+      loadTile(nextTile)
+        .catch(() => {})
+        .finally(() => {
+          setTimeout(stepNext, 260);
+        });
+    };
+    setTimeout(stepNext, 1800);
+  }
+
   function setActive(active) {
     state.active = !!active;
     if (state.rootGroup) state.rootGroup.visible = state.active;
     if (state.oceanMesh) state.oceanMesh.visible = state.active;
     if (state.waterQuadsMesh) state.waterQuadsMesh.visible = state.active;
+    if (state.active && state.preloadDone) startBackgroundSlod1Warmup();
   }
 
   function setQuality(q) {
