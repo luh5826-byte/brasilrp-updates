@@ -1211,26 +1211,30 @@
         .then(gunzipIfNeeded)
         .then(async (rawGeoBuf) => {
           if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
-          if (state.active && !state.isLoadingMode) await nextFrame();
-          if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
           const gtn = parseGTN1(rawGeoBuf);
-          if (state.active && !state.isLoadingMode) await nextFrame();
           if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
 
-          const placeholderTex = getPlaceholderAtlasTex();
-          const built = buildGTNGroup(gtn, placeholderTex);
-          if (built.matsTex) enqueueGpuUpload(built.matsTex);
-          if (state.active && !state.isLoadingMode) await nextFrame();
-          if (signal && signal.aborted) {
-            disposeEntry({ group: built.grp, matsTex: built.matsTex, atlasTex: null });
-            throw new DOMException('Aborted', 'AbortError');
+          // Quando já está no cache nativo em disco, aguarda o Worker KTX2 antes de exibir para não piscar sem textura
+          let readyTex = null;
+          if (HAS_NATIVE_HD_DISK || state.isLoadingMode) {
+            readyTex = await texPromise;
+            if (signal && signal.aborted) {
+              if (readyTex && readyTex.dispose) readyTex.dispose();
+              throw new DOMException('Aborted', 'AbortError');
+            }
           }
+
+          const initTex = readyTex || getPlaceholderAtlasTex();
+          const built = buildGTNGroup(gtn, initTex);
+          if (built.matsTex) enqueueGpuUpload(built.matsTex);
+          if (readyTex) enqueueGpuUpload(readyTex);
           buildGTNSpatialIndex(gtn);
           if (state.rootGroup) state.rootGroup.add(built.grp);
           entry.group = built.grp;
           entry.meshes = built.meshes;
           entry.gtn = gtn;
           entry.matsTex = built.matsTex;
+          if (readyTex) entry.atlasTex = readyTex;
           entry.loading = false;
           if (tileOverlapsLocalGrid(tile)) state.tileVersion++;
 
@@ -1270,9 +1274,11 @@
             }
           };
 
-          if (state.isLoadingMode) {
-            const atlasTex = await texPromise;
-            applyAtlasTex(atlasTex);
+          if (readyTex) {
+            readyTex.anisotropy = state.isLowRam ? 1 : Math.min(4, state.maxAnisotropy || 4);
+            readyTex.minFilter = state.isLowRam ? THREE.LinearMipmapNearestFilter : THREE.LinearMipmapLinearFilter;
+            readyTex.magFilter = THREE.LinearFilter;
+            readyTex.needsUpdate = true;
           } else {
             texPromise.then(applyAtlasTex);
           }
@@ -1978,7 +1984,7 @@
       }
     }
 
-    const maxConcurrent = aerial ? 2 : (state.isLowRam ? 1 : 3);
+    const maxConcurrent = aerial ? 2 : (state.isLowRam ? 2 : (HAS_NATIVE_HD_DISK ? 8 : 4));
     if (state.activeLoads >= maxConcurrent) return;
 
     // Fila de prioridade direcional: 0 = no frustum/frente perto, 1 = zona de prefetch na rota, 2 = atrás da câmera
@@ -2022,7 +2028,11 @@
     candidates.sort((a, b) => a.prio - b.prio || a.score - b.score);
     const toStart = Math.min(candidates.length, maxConcurrent - state.activeLoads);
     for (let i = 0; i < toStart; i++) {
-      loadTile(candidates[i].tile);
+      loadTile(candidates[i].tile).then(() => {
+        if (state.active && !state.isLoadingMode && candidates.length > toStart) {
+          updateStreaming(state.lastPx, state.lastPz, true, aerial, velX, velZ, cfX, cfZ);
+        }
+      });
     }
   }
 

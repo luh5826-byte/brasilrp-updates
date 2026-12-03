@@ -10667,7 +10667,7 @@
     updateVanillaNightclubNpc(dt);
     updateExplosions(dt);
     streamTimer += dt;
-    if (streamTimer > 0.45) {
+    if (streamTimer > 0.16) {
       streamTimer = 0;
       initGoldenGateBridge();
       checkSeamlessFlightCitySwitch();
