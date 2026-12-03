@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Verificação completa de integridade dos patches OTA (baixa arquivos faltantes ou corrompidos junto com novos) + todas as melhorias até OTA #171.",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.46/BrasilRP_GTA6.apk",
-  "otaVersion": 181,
+  "otaVersion": 182,
   "minApkCodeForOta": 46,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/ba66d74a9bb2e7b3056868cf533f5e01bff79e13/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/ba66d74a9bb2e7b3056868cf533f5e01bff79e13/ota_manifest.json",
-  "otaChangelog": "Restaura helicóptero no ar ao reabrir o jogo (com rotor ligado e auto-hover) e evita queda do céu ao sair durante voo."
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/44185f62a473f3fae8b97b79cd9d6b601eb824b9/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/44185f62a473f3fae8b97b79cd9d6b601eb824b9/ota_manifest.json",
+  "otaChangelog": "Elimina buracos quadrados azuis do SLOD2 e reduz travamentos em voo rápido de helicóptero em Los Santos."
 }
