@@ -1,24 +1,24 @@
 {
-  "otaVersion": 195,
+  "otaVersion": 196,
   "minApkCodeForOta": 46,
-  "changelog": "Corrige rotas GPS entre Liberty City e Los Santos passando pela Ponte Golden Gate, evita snap errado de chevrons em LS/ponte, amplia snapNode3D e adiciona recálculo automático ao sair da rota.",
-  "totalBytes": 149571748,
+  "changelog": "Usa a mesma configuração leve de LC ao sobrevoar Los Santos (apenas SLOD2 no ar, pausa warmup de SLOD1 e evita carregar 145 MB de supercarros durante o voo).",
+  "totalBytes": 149572672,
   "files": {
     "index.html": {
-      "sha256": "8db21103e1e771ed4132f9916a6ab9175521bda4c4e3a527a32b6f14b5f5244d",
-      "size": 110683
+      "sha256": "30128fa12b89ce33287e7881fc2a2fbb5164097e56652b3edfb5c5d5d9eaca22",
+      "size": 111097
     },
     "js/airplanes.js": {
       "sha256": "7734b1e450e4a337f7279ef43bd1db092f61077ed067e6a14ee9a88ffa43d195",
       "size": 55093
     },
     "js/game.js": {
-      "sha256": "5cc2fc52fa371d1b76ad72f5b7e25ca6fdb97598b597067c2d56e2a614d88759",
-      "size": 662021
+      "sha256": "9f020888fcf8e2ff981959a7809c0ab0b29196d870580e7bde8c68f64ca84666",
+      "size": 662475
     },
     "js/map_los_santos.js": {
-      "sha256": "f9f37ded19f6a9d4e3367102d0ff6435df7c1587a19b7e98dac9a2680348befd",
-      "size": 105423
+      "sha256": "55c0382d577f9903284120f490e541468cdd49d05a0c2837dc92a198b4e143ac",
+      "size": 105479
     },
     "models/props/golden_gate_bridge.glb": {
       "sha256": "52eea990a6faf547e587e0d682270d8e413b1bc6be2f17ba7d951ca327c73d15",

@@ -1338,12 +1338,12 @@
     const py = player.inCar ? player.inCar.pos.y : player.pos.y;
     const isAerialView = Boolean((player.inCar && player.inCar.isHelicopter) || py > 18);
     if (isAerialView) {
-      const wantFar = activeMapMode === 'lc' ? 7800 : 3600;
+      const wantFar = activeMapMode === 'lc' ? 7800 : 7800;
       if (camera.far < wantFar) {
         camera.far = wantFar;
         camera.updateProjectionMatrix();
       }
-      if (scene.fog) scene.fog.density = activeMapMode === 'lc' ? 0.00014 : 0.00020;
+      if (scene.fog) scene.fog.density = 0.00014;
     } else {
       const cfgFar = Math.max((gfxQualities[currentGfxQuality] || gfxQualities.medium).far, 1450);
       if (camera.far !== cfgFar) {
@@ -9053,23 +9053,31 @@
   let _lsRichCarsSpawning = false;
   async function spawnLsRichNeighborhoodApexCars() {
     if (_lsRichCarsSpawned || _lsRichCarsSpawning || activeMapMode !== 'ls') return;
+    if (player && player.inCar && player.inCar.isHelicopter && !player.inCar.grounded) return;
     _lsRichCarsSpawning = true;
     try {
+      const refP = player.inCar ? player.inCar.pos : player.pos;
       const keys = Object.keys(APEX_CIRCUIT_CARS);
+      let allDone = true;
       for (const k of keys) {
-        if (activeMapMode !== 'ls') break;
+        if (activeMapMode !== 'ls') { allDone = false; break; }
+        if (player && player.inCar && player.inCar.isHelicopter && !player.inCar.grounded) { allDone = false; break; }
         if (vehicles.some((v) => v && v.type === k)) continue;
         const cfg = APEX_CIRCUIT_CARS[k];
+        if (Math.hypot(cfg.spot.x - refP.x, cfg.spot.z - refP.z) > 650) {
+          allDone = false;
+          continue;
+        }
         const tpl = await ensureApexVehicleTemplate(k);
-        if (!tpl || activeMapMode !== 'ls') continue;
+        if (!tpl || activeMapMode !== 'ls') { allDone = false; continue; }
         const pt = findClearRoadPointNear(cfg.spot.x, cfg.spot.z, 45.0);
         const sy = (window.BrasilLosSantos && window.BrasilLosSantos.getGroundHeight)
           ? (window.BrasilLosSantos.getGroundHeight(pt.x, pt.z, pt.y) ?? pt.y ?? 35.0)
           : (pt.y ?? 35.0);
         spawnVehicle(k, pt.x, sy + 0.08, pt.z, cfg.spot.yaw || 0);
-        await new Promise((r) => setTimeout(r, 180));
+        await new Promise((r) => setTimeout(r, 250));
       }
-      if (activeMapMode === 'ls') _lsRichCarsSpawned = true;
+      if (allDone && activeMapMode === 'ls') _lsRichCarsSpawned = true;
     } finally {
       _lsRichCarsSpawning = false;
     }

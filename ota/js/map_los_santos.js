@@ -1393,11 +1393,12 @@
   }
 
   let _slod1WarmupStarted = false;
+  let _isAerialModeNow = false;
   function startBackgroundSlod1Warmup() {
     if (_slod1WarmupStarted || state.isLowRam) return;
     _slod1WarmupStarted = true;
     const stepNext = () => {
-      if (!state.active || document.hidden) {
+      if (!state.active || document.hidden || _isAerialModeNow) {
         setTimeout(stepNext, 1200);
         return;
       }
@@ -1517,6 +1518,7 @@
   function updateStreaming(px, pz, force, isAerial) {
     if (!state.active || !state.manifest) return;
     const aerial = !!isAerial;
+    _isAerialModeNow = aerial;
     setPlayerAnchor(px, pz, !!force, aerial);
     if (!force && (px - state.lastPx) ** 2 + (pz - state.lastPz) ** 2 < (aerial ? 400 : 100)) return;
     state.lastPx = px;
@@ -1526,7 +1528,7 @@
     const hdVisR = aerial ? 0 : (state.isLowRam ? 95 : (q === 'low' ? 100 : (q === 'medium' ? 125 : (q === 'high' ? 145 : 165))));
     const hdUnloadR = (state.isLowRam ? 95 : 165) + (aerial ? 220 : 95);
     const slod1VisR = aerial
-      ? (state.isLowRam ? 480 : 620)
+      ? 0
       : (state.isLowRam ? 340 : (q === 'low' ? 360 : 430));
     const slod2VisR = aerial
       ? (state.isLowRam ? 2400 : 4500)
