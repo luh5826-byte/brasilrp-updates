@@ -4623,16 +4623,21 @@
     const isMustang = typeKey === 'ford_mustang_gtd';
     const isLexus = typeKey === 'lexus_lc_500_wald';
     const isGt300 = typeKey === 'toyota_gr_supra_gt300';
+    const apexSpec = (typeof APEX_CIRCUIT_CARS !== 'undefined') ? APEX_CIRCUIT_CARS[typeKey] : null;
+    const isApexAny = isGt300 || Boolean(apexSpec);
     // Todos os veículos têm a frente real em +Z!
     const forwardPlusZ = true;
     const parts = setupCarHierarchy(mesh, forwardPlusZ);
 
     const isLexusSpec = isLexus || isSaveiroBrasil;
+    const topKmhVal = apexSpec ? apexSpec.topKmh : (isGt300 ? 296 : isMustang ? 190 : isLexusSpec ? 175 : 145);
+    const accelVal = apexSpec ? apexSpec.accel : (isGt300 ? 34.0 : isMustang ? 19.0 : isLexusSpec ? 17.5 : 14.5);
+    const massVal = apexSpec ? apexSpec.mass : (isGt300 ? 1.28 : isLexusSpec ? 1.40 : isMustang ? 1.35 : 1.08);
     const v = {
       type: typeKey,
-      apexPhysics: isGt300,
+      apexPhysics: isApexAny,
       forwardSign: forwardPlusZ ? 1 : -1,
-      name: isGt300 ? 'Toyota GR Supra GT300' : isLexus ? 'Lexus LC 500 Wald' : isMustang ? 'Ford Mustang GTD' : isSaveiroBrasil ? 'Saveiro Cross Brasil' : 'Gol Quadrado',
+      name: apexSpec ? apexSpec.name : (isGt300 ? 'Toyota GR Supra GT300' : isLexus ? 'Lexus LC 500 Wald' : isMustang ? 'Ford Mustang GTD' : isSaveiroBrasil ? 'Saveiro Cross Brasil' : 'Gol Quadrado'),
       mesh,
       parts,
       pos: mesh.position,
@@ -4647,7 +4652,7 @@
       rollVel: 0,
       pitchVel: 0,
       angVel: 0,
-      mass: isGt300 ? 1.28 : isLexusSpec ? 1.40 : isMustang ? 1.35 : 1.08,
+      mass: massVal,
       hp: 100,
       broken: false,
       nitro: 100,
@@ -4661,14 +4666,14 @@
       sirenOn: false,
       reverseHoldTimer: 0,
       inReverseGear: false,
-      // GT300 usa física, aceleração, esterçamento e drift fiéis ao Apex Circuit!
-      maxTopSpeedMs: isGt300 ? (296 / 3.6) : isMustang ? (190 / 3.6) : isLexusSpec ? (175 / 3.6) : (145 / 3.6),
-      accelPower: isGt300 ? 34.0 : isMustang ? 19.0 : isLexusSpec ? 17.5 : 14.5,
-      baseTopSpeedMs: isGt300 ? (296 / 3.6) : isMustang ? (190 / 3.6) : isLexusSpec ? (175 / 3.6) : (145 / 3.6),
-      baseAccelPower: isGt300 ? 34.0 : isMustang ? 19.0 : isLexusSpec ? 17.5 : 14.5,
-      turnRate: isGt300 ? 2.15 : isLexusSpec ? 1.92 : 1.98,
-      wheelSteerMax: isGt300 ? 0.44 : 0.34,
-      soundProfile: (isGt300 || isLexusSpec) ? 'v8_muscle' : null
+      // Carros do Apex Circuit usam física, aceleração, esterçamento e drift fiéis ao Apex!
+      maxTopSpeedMs: topKmhVal / 3.6,
+      accelPower: accelVal,
+      baseTopSpeedMs: topKmhVal / 3.6,
+      baseAccelPower: accelVal,
+      turnRate: isApexAny ? 2.15 : isLexusSpec ? 1.92 : 1.98,
+      wheelSteerMax: isApexAny ? 0.44 : 0.34,
+      soundProfile: (isApexAny || isLexusSpec) ? 'v8_muscle' : null
     };
     if (isMustang) paintVehicle(v, save.paint);
     applyVehicleTuning(v);
@@ -8829,12 +8834,81 @@
 
   const SAFEHOUSE_POS = { x: -135.0, y: 0.02, z: -182.0, carX: -129.2, carZ: -182.0 };
 
+  const APEX_CIRCUIT_CARS = {
+    ferrari_laferrari: { file: 'ferrari_laferrari_new.glb', name: 'Ferrari LaFerrari', topKmh: 350, accel: 39.0, mass: 1.25, scaleLen: 4.65, price: 85000, spot: { x: 12.0, z: -530.0, yaw: 0.4 } },
+    ferrari_488_pista: { file: 'ferrari_488_pista_widebody.glb', name: 'Ferrari 488 Pista Widebody', topKmh: 332, accel: 37.0, mass: 1.26, scaleLen: 4.60, price: 78000, spot: { x: -804.0, z: -172.0, yaw: 1.1 } },
+    ferrari_296_gt3: { file: 'ferrari_296_gt3.glb', name: 'Ferrari 296 GT3', topKmh: 325, accel: 36.5, mass: 1.24, scaleLen: 4.60, price: 74000, spot: { x: -510.0, z: 240.0, yaw: 0.0 } },
+    ferrari_f40_lb: { file: 'lb_works_ferrari_f40.glb', name: 'LB-Works Ferrari F40', topKmh: 322, accel: 35.5, mass: 1.20, scaleLen: 4.55, price: 72000, spot: { x: -1380.0, z: -420.0, yaw: 0.8 } },
+    mclaren_mp45: { file: 'mclaren_mp45.glb', name: 'McLaren MP4/5 F1', topKmh: 365, accel: 42.0, mass: 0.98, scaleLen: 4.50, price: 98000, spot: { x: -1580.0, z: 690.0, yaw: 1.57 } },
+    maserati_mc12: { file: 'maserati_mc12_gt1_redbull.glb', name: 'Maserati MC12 GT1', topKmh: 342, accel: 38.5, mass: 1.22, scaleLen: 4.75, price: 82000, spot: { x: -740.0, z: 165.0, yaw: -0.6 } },
+    audi_r8_lms: { file: 'audi_r8_lms_2016.glb', name: 'Audi R8 LMS 2016', topKmh: 318, accel: 35.0, mass: 1.28, scaleLen: 4.58, price: 68000, spot: { x: 240.0, z: -110.0, yaw: 0.2 } },
+    camaro_dctm: { file: 'camaro_ls-dctm.glb', name: 'Chevrolet Camaro LS-DCTM', topKmh: 305, accel: 33.5, mass: 1.38, scaleLen: 4.68, price: 62000, spot: { x: -110.0, z: 180.0, yaw: 1.2 } },
+    mustang_drift: { file: 'ford_mustang_gt_drift_spec.glb', name: 'Mustang GT Drift Spec', topKmh: 298, accel: 34.5, mass: 1.30, scaleLen: 4.65, price: 60000, spot: { x: -360.0, z: -260.0, yaw: -0.9 } }
+  };
+  const _apexLoadingMap = new Map();
+  async function ensureApexVehicleTemplate(typeKey) {
+    if (vehicleTemplates && vehicleTemplates[typeKey]) return vehicleTemplates[typeKey];
+    const cfg = APEX_CIRCUIT_CARS[typeKey];
+    if (!cfg) return null;
+    if (_apexLoadingMap.has(typeKey)) return _apexLoadingMap.get(typeKey);
+    const p = loadGLB('models/vehicles/' + cfg.file)
+      .then((rawScene) => {
+        const built = normalizeApexVehicleScene(rawScene, cfg.scaleLen || 4.62);
+        if (vehicleTemplates) vehicleTemplates[typeKey] = built;
+        return built;
+      })
+      .catch((err) => {
+        console.warn('Falha ao carregar carro Apex:', typeKey, err);
+        return null;
+      })
+      .finally(() => {
+        _apexLoadingMap.delete(typeKey);
+      });
+    _apexLoadingMap.set(typeKey, p);
+    return p;
+  }
+
+  let _lsRichCarsSpawned = false;
+  let _lsRichCarsSpawning = false;
+  async function spawnLsRichNeighborhoodApexCars() {
+    if (_lsRichCarsSpawned || _lsRichCarsSpawning || activeMapMode !== 'ls') return;
+    _lsRichCarsSpawning = true;
+    try {
+      const keys = Object.keys(APEX_CIRCUIT_CARS);
+      for (const k of keys) {
+        if (activeMapMode !== 'ls') break;
+        if (vehicles.some((v) => v && v.type === k)) continue;
+        const cfg = APEX_CIRCUIT_CARS[k];
+        const tpl = await ensureApexVehicleTemplate(k);
+        if (!tpl || activeMapMode !== 'ls') continue;
+        const pt = findClearRoadPointNear(cfg.spot.x, cfg.spot.z, 45.0);
+        const sy = (window.BrasilLosSantos && window.BrasilLosSantos.getGroundHeight)
+          ? (window.BrasilLosSantos.getGroundHeight(pt.x, pt.z, pt.y) ?? pt.y ?? 35.0)
+          : (pt.y ?? 35.0);
+        spawnVehicle(k, pt.x, sy + 0.08, pt.z, cfg.spot.yaw || 0);
+        await new Promise((r) => setTimeout(r, 180));
+      }
+      if (activeMapMode === 'ls') _lsRichCarsSpawned = true;
+    } finally {
+      _lsRichCarsSpawning = false;
+    }
+  }
+
   const VEHICLE_PRICES = {
     saveiro_brasil: 0,
     car_gol: 0,
     ford_mustang_gtd: 18000,
     lexus_lc_500_wald: 32000,
     toyota_gr_supra_gt300: 55000,
+    ferrari_laferrari: 85000,
+    ferrari_488_pista: 78000,
+    ferrari_296_gt3: 74000,
+    ferrari_f40_lb: 72000,
+    mclaren_mp45: 98000,
+    maserati_mc12: 82000,
+    audi_r8_lms: 68000,
+    camaro_dctm: 62000,
+    mustang_drift: 60000,
     helicopter: 95000
   };
 
@@ -8854,7 +8928,7 @@
     return true;
   }
 
-  function deliverPhoneCar(typeKey, label) {
+  async function deliverPhoneCar(typeKey, label) {
     const existing = vehicles.find((v) => v && v.type === typeKey);
     if (existing) {
       if (player.inCar === existing) {
@@ -8884,6 +8958,10 @@
       }
     }
     el('phoneModal').classList.add('hidden');
+    if (!vehicleTemplates[typeKey] && APEX_CIRCUIT_CARS[typeKey]) {
+      showToast(`🏎️ Preparando ${label}...`, 2200);
+      await ensureApexVehicleTemplate(typeKey);
+    }
     const refP = player.inCar ? player.inCar.pos : player.pos;
     // Busca ponto asfaltado mais próximo para o carro nunca nascer em parede/escadaria/flutuando
     const rawX = refP.x - Math.sin(input.camYaw) * 5.2;
@@ -8931,6 +9009,15 @@
   if (el('phCallHeli')) el('phCallHeli').onclick = () => deliverPhoneCar('helicopter', '🚁 Helicóptero ALH Dhruv');
   if (el('phCallMustang')) el('phCallMustang').onclick = () => deliverPhoneCar('ford_mustang_gtd', '🏎️ Ford Mustang GTD');
   if (el('phCallGt300')) el('phCallGt300').onclick = () => deliverPhoneCar('toyota_gr_supra_gt300', '🏁 Toyota GR Supra GT300');
+  if (el('phCallLaFerrari')) el('phCallLaFerrari').onclick = () => deliverPhoneCar('ferrari_laferrari', '🏎️ Ferrari LaFerrari');
+  if (el('phCall488Pista')) el('phCall488Pista').onclick = () => deliverPhoneCar('ferrari_488_pista', '🏎️ Ferrari 488 Pista Widebody');
+  if (el('phCall296Gt3')) el('phCall296Gt3').onclick = () => deliverPhoneCar('ferrari_296_gt3', '🏁 Ferrari 296 GT3');
+  if (el('phCallF40Lb')) el('phCallF40Lb').onclick = () => deliverPhoneCar('ferrari_f40_lb', '🔥 LB-Works Ferrari F40');
+  if (el('phCallMclarenMp45')) el('phCallMclarenMp45').onclick = () => deliverPhoneCar('mclaren_mp45', '🏎️ McLaren MP4/5 F1');
+  if (el('phCallMaseratiMc12')) el('phCallMaseratiMc12').onclick = () => deliverPhoneCar('maserati_mc12', '🏁 Maserati MC12 GT1');
+  if (el('phCallAudiR8')) el('phCallAudiR8').onclick = () => deliverPhoneCar('audi_r8_lms', '🏁 Audi R8 LMS 2016');
+  if (el('phCallCamaroDctm')) el('phCallCamaroDctm').onclick = () => deliverPhoneCar('camaro_dctm', '⚡ Chevrolet Camaro LS-DCTM');
+  if (el('phCallMustangDrift')) el('phCallMustangDrift').onclick = () => deliverPhoneCar('mustang_drift', '💨 Mustang GT Drift Spec');
   if (el('phCallLexus')) el('phCallLexus').onclick = () => deliverPhoneCar('lexus_lc_500_wald', '🏁 Lexus LC 500 Wald');
   if (el('phCallSaveiroBrasil')) el('phCallSaveiroBrasil').onclick = () => deliverPhoneCar('saveiro_brasil', '🇧🇷 Saveiro Cross Brasil');
   if (el('phCallGol')) el('phCallGol').onclick = () => deliverPhoneCar('car_gol', '🚗 VW Gol Quadrado');
@@ -10105,6 +10192,9 @@
       streamTimer = 0;
       initGoldenGateBridge();
       checkSeamlessFlightCitySwitch();
+      if (activeMapMode === 'ls' && !_lsRichCarsSpawned && !_lsRichCarsSpawning) {
+        spawnLsRichNeighborhoodApexCars();
+      }
       const px = player.inCar ? player.inCar.pos.x : player.pos.x;
       const pz = player.inCar ? player.inCar.pos.z : player.pos.z;
       updateChunkStreaming(px, pz);

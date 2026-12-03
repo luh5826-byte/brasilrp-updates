@@ -1,20 +1,20 @@
 {
-  "otaVersion": 189,
+  "otaVersion": 190,
   "minApkCodeForOta": 46,
-  "changelog": "Adiciona física completa de rampas/rodas/guarda-corpos na Ponte Golden Gate e tráfego de carros em mão dupla seguindo as mesmas regras de Liberty City.",
-  "totalBytes": 14294914,
+  "changelog": "Importa todos os 9 supercarros restantes do Apex Circuit (LaFerrari, 488 Pista, 296 GT3, F40 LB-Works, McLaren MP4/5, Maserati MC12, Audi R8 LMS, Camaro DCTM e Mustang Drift) nos bairros ricos de Los Santos e garagem com física Apex.",
+  "totalBytes": 149557868,
   "files": {
     "index.html": {
-      "sha256": "6ce9ffbd17a2af3fa42680c75d6fe0d09c6404b5ef6c8ab680ab1b041cd81506",
-      "size": 106477
+      "sha256": "e18a7a16de9389b4af9242660b0e87b6764534058d0b7d0ee0de8608f13fab3a",
+      "size": 108645
     },
     "js/airplanes.js": {
       "sha256": "b0c32a73e4fcbbad1f6a9eee69bca201feefb9f8bea087bc77aff442c678345f",
       "size": 53754
     },
     "js/game.js": {
-      "sha256": "ae43787ac0de4a2c975d92af5b5764de0425d0ff042f86fa5b2c9d423f871532",
-      "size": 646477
+      "sha256": "84372f557927d46ce1c7007d77c7926569619e8e7dacda31cf204baf5761c877",
+      "size": 652187
     },
     "js/map_los_santos.js": {
       "sha256": "79aeda233c4c265addc2f4ad35b9d61626eb2ab1104918321a28e4c11a762eb9",
@@ -23,6 +23,42 @@
     "models/props/golden_gate_bridge.glb": {
       "sha256": "52eea990a6faf547e587e0d682270d8e413b1bc6be2f17ba7d951ca327c73d15",
       "size": 13383452
+    },
+    "models/vehicles/audi_r8_lms_2016.glb": {
+      "sha256": "8aec2ab7b958d4f5b22a760bd87358cd79ff64b3e8c5c9c2a9ad6503e4a8fe88",
+      "size": 11789456
+    },
+    "models/vehicles/camaro_ls-dctm.glb": {
+      "sha256": "59f6bddc6261c90cade1f49e15045df79a111515ea9530d5832a702341cbcff0",
+      "size": 21131832
+    },
+    "models/vehicles/ferrari_296_gt3.glb": {
+      "sha256": "2442da547c0e3e5bfc81b0e7fb546fd7eb805d449b1ec8b84ede5434f8f9cb74",
+      "size": 15693332
+    },
+    "models/vehicles/ferrari_488_pista_widebody.glb": {
+      "sha256": "feb1fc42e0220982bda3c9c302dc786ef76c36258cd3f32eb27026b727f5395a",
+      "size": 8032568
+    },
+    "models/vehicles/ferrari_laferrari_new.glb": {
+      "sha256": "51e0bbbeed4cdd78a56f8e2e4adfa71748cea49782cd2d0b2d7447c4530c7f43",
+      "size": 11593312
+    },
+    "models/vehicles/ford_mustang_gt_drift_spec.glb": {
+      "sha256": "3dc3a6fcec69c603d7d92bcaeae95a88e57c2fa831a01490f5d240e823242f6f",
+      "size": 27010576
+    },
+    "models/vehicles/lb_works_ferrari_f40.glb": {
+      "sha256": "a44a4afaea6e5b13362c02751ed41e0e3654cb226d60c47dfa665051bdc575fc",
+      "size": 23765192
+    },
+    "models/vehicles/maserati_mc12_gt1_redbull.glb": {
+      "sha256": "0b636bf10c463e4e5ff26fb36ec0cd526e2948f3a415fa8f8d4d1a34d59be025",
+      "size": 7311844
+    },
+    "models/vehicles/mclaren_mp45.glb": {
+      "sha256": "3250055a44ec76e055abc3890c7fb24e77e9804ad06ea8146abefad1d40b1fb6",
+      "size": 8926964
     }
   },
   "deleted": []
