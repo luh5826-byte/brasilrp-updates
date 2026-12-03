@@ -4351,7 +4351,7 @@
         collectiveLoad: 0,
         autoHover: true,
         heliMixer,
-        maxTopSpeedMs: 205 / 3.6,
+        maxTopSpeedMs: 340 / 3.6,
         soundProfile: 'helicopter'
       };
       vehicles.push(hv);
@@ -10516,35 +10516,35 @@
       const rpmLiftFactor = Math.min(1.16, (rpm - 0.45) / 0.50);
       let targetLift = gravity;
       if (colCmd > 0) {
-        targetLift = gravity + 15.0;
+        targetLift = gravity + 24.0;
       } else if (colCmd < 0) {
-        targetLift = gravity - 11.5;
+        targetLift = gravity - 14.0;
       } else if (heli.autoHover !== false && !heli.grounded) {
         // Auto-hover estabiliza rapidamente a velocidade vertical em 0
-        targetLift = gravity - Math.max(-6.5, Math.min(6.5, heli.velY * 3.8));
+        targetLift = gravity - Math.max(-7.5, Math.min(7.5, heli.velY * 4.0));
       } else if (heli.grounded) {
         targetLift = gravity * 0.85;
       }
       const netAccelY = (targetLift * rpmLiftFactor * groundEffect * tiltCos) - gravity;
       heli.velY += netAccelY * dt;
-      heli.velY = Math.max(-22.0, Math.min(22.0, heli.velY));
+      heli.velY = Math.max(-26.0, Math.min(32.0, heli.velY));
     } else {
       heli.velY -= gravity * dt;
       if (heli.grounded && heli.velY < 0) heli.velY = 0;
     }
 
     // Cíclico (Pitch & Roll) e Pedais Anti-Torque (Yaw) ágeis
-    const targetPitch = (!heli.grounded && rpm >= 0.60) ? (pitchCmd * 0.48) : (pitchCmd * 0.10);
-    const targetRoll = (!heli.grounded && rpm >= 0.60) ? (rollCmd * 0.58) : (rollCmd * 0.08);
-    heli.pitch += (targetPitch - (heli.pitch || 0)) * Math.min(1, dt * 6.5);
-    heli.roll += (targetRoll - (heli.roll || 0)) * Math.min(1, dt * 7.0);
+    const targetPitch = (!heli.grounded && rpm >= 0.60) ? (pitchCmd * 0.56) : (pitchCmd * 0.10);
+    const targetRoll = (!heli.grounded && rpm >= 0.60) ? (rollCmd * 0.60) : (rollCmd * 0.08);
+    heli.pitch += (targetPitch - (heli.pitch || 0)) * Math.min(1, dt * 7.2);
+    heli.roll += (targetRoll - (heli.roll || 0)) * Math.min(1, dt * 7.5);
 
     if (!heli.grounded && rpm >= 0.60) {
       // Pedais de cauda + curva coordenada ao inclinar lateralmente
-      const yawRate = yawCmd * 2.25 + rollCmd * 0.95;
+      const yawRate = yawCmd * 2.4 + rollCmd * 1.0;
       heli.yaw += yawRate * dt;
     } else if (rpm >= 0.65 && Math.abs(yawCmd) > 0) {
-      heli.yaw += yawCmd * 1.15 * dt;
+      heli.yaw += yawCmd * 1.2 * dt;
     }
 
     // Vetor de empuxo horizontal gerado pela inclinação do disco do rotor principal
@@ -10557,9 +10557,9 @@
     const rightZ = -fwdX;
 
     if (!heli.grounded && rpm >= 0.62) {
-      const thrustMag = 58.0 * Math.min(1.15, rpm);
+      const thrustMag = 105.0 * Math.min(1.18, rpm);
       const accelFwd = Math.sin(heli.pitch) * thrustMag;
-      const accelLat = Math.sin(heli.roll) * thrustMag * 0.95;
+      const accelLat = Math.sin(heli.roll) * thrustMag * 0.92;
       heli.vel.x += (fwdX * accelFwd + rightX * accelLat) * dt;
       heli.vel.z += (fwdZ * accelFwd + rightZ * accelLat) * dt;
     }
@@ -10567,12 +10567,12 @@
     // Arrasto aerodinâmico balanceado (permite cruzeiro rápido e freio suave ao soltar o comando)
     const horizSpd = Math.hypot(heli.vel.x, heli.vel.z);
     const neutralStick = Math.abs(pitchCmd) < 0.05 && Math.abs(rollCmd) < 0.05;
-    const drag = heli.grounded ? 5.5 : ((neutralStick && heli.autoHover !== false ? 0.85 : 0.20) + horizSpd * 0.0045);
+    const drag = heli.grounded ? 5.5 : ((neutralStick && heli.autoHover !== false ? 0.85 : 0.13) + horizSpd * 0.0022);
     const dragFactor = Math.max(0, 1.0 - drag * dt);
     heli.vel.x *= dragFactor;
     heli.vel.z *= dragFactor;
 
-    const maxHoriz = heli.maxTopSpeedMs || (205 / 3.6);
+    const maxHoriz = heli.maxTopSpeedMs || (340 / 3.6);
     if (horizSpd > maxHoriz) {
       const k = maxHoriz / horizSpd;
       heli.vel.x *= k;
@@ -10619,8 +10619,8 @@
     } else {
       heli.grounded = false;
     }
-    if (heli.pos.y > 260) {
-      heli.pos.y = 260;
+    if (heli.pos.y > 1000) {
+      heli.pos.y = 1000;
       if (heli.velY > 0) heli.velY = 0;
     }
 
