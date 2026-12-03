@@ -18,15 +18,20 @@
 
   // === CONSTANTES DE STREAMING ESPACIAL EM 3 ZONAS (CALIBRAÇÃO FÁCIL) ===
   const STREAM_CFG = {
-    BOOT_RADIUS: 180,           // Boot leve: carrega o entorno imediato do spawn em HD
-    ACTIVE_RADIUS: 200,         // Zona Ativa: tiles HD visíveis (SLOD1 usa 1.45x)
-    PREFETCH_RADIUS: 450,       // Zona de Pré-carregamento: baixa/decodifica em background
-    UNLOAD_RADIUS: 580,         // Zona de Descarregamento (histerese de 130m): remove e faz dispose()
-    SLOD2_ACTIVE_RADIUS: 1150,  // Horizonte SLOD2 visível em terra
-    SLOD2_UNLOAD_RADIUS: 1500,  // Descarrega SLOD2 muito distante
-    LOOKAHEAD_SEC: 3.2,         // Antecipação direcional pelo vetor de velocidade
-    MAX_LOOKAHEAD_M: 180,       // Limite máximo de deslocamento do ponto de antecipação
-    GPU_UPLOAD_BUDGET_MS: 3.0   // Orçamento máximo por frame (ms) para upload de texturas na GPU
+    BOOT_RADIUS: 180,                  // Boot leve: carrega o entorno imediato do spawn em HD
+    ACTIVE_RADIUS: 200,                // Zona Ativa: tiles HD visíveis (SLOD1 usa 1.45x)
+    PREFETCH_RADIUS: 450,              // Zona de Pré-carregamento base (parado / a pé)
+    UNLOAD_RADIUS: 580,                // Zona de Descarregamento base
+    HYSTERESIS_GAP: 130,               // Folga mínima entre PREFETCH_RADIUS e UNLOAD_RADIUS
+    SLOD2_ACTIVE_RADIUS: 1150,         // Horizonte SLOD2 visível em terra
+    SLOD2_UNLOAD_RADIUS: 1500,         // Descarrega SLOD2 muito distante
+    LOOKAHEAD_SEC: 3.2,                // Antecipação direcional base (parado / a pé)
+    MAX_LOOKAHEAD_M: 180,              // Limite base do ponto de antecipação
+    HIGH_SPEED_LOOKAHEAD_SEC: 5.5,     // Antecipação em alta velocidade
+    HIGH_SPEED_MAX_LOOKAHEAD_M: 320,   // Limite em alta velocidade
+    HIGH_SPEED_PREFETCH_RADIUS: 650,   // Zona de prefetch em alta velocidade
+    HIGH_SPEED_THRESHOLD_MPS: 22.0,    // ~80 km/h para atingir escala máxima
+    GPU_UPLOAD_BUDGET_MS: 3.0          // Orçamento máximo por frame (ms) para upload na GPU
   };
 
   let _placeholderAtlasTex = null;
@@ -967,9 +972,17 @@
     return data;
   }
 
+  const HAS_NATIVE_HD_DISK = Boolean(
+    IS_NATIVE_ANDROID_CACHE &&
+    window.BrasilNative &&
+    typeof window.BrasilNative.hasNativeHdDiskCache === 'function' &&
+    window.BrasilNative.hasNativeHdDiskCache()
+  );
+
   async function fetchRangeCached(relUrl, offset, length, signal = null) {
+    const useIdbFallback = !IS_NATIVE_ANDROID_CACHE && !HAS_NATIVE_HD_DISK;
     const cacheKey = relUrl + ':' + offset + ':' + length;
-    if (!IS_NATIVE_ANDROID_CACHE) {
+    if (useIdbFallback) {
       const cached = await idbGet(cacheKey);
       if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
       if (cached && cached.byteLength >= 64) {
@@ -987,7 +1000,7 @@
     if (res.status === 200 && length > 0 && buf.byteLength > length) {
       buf = buf.slice(offset, offset + length);
     }
-    if (!IS_NATIVE_ANDROID_CACHE) {
+    if (useIdbFallback) {
       await idbPut(cacheKey, buf.slice(0));
     }
     return buf;
@@ -1103,9 +1116,10 @@
   }
 
   async function decodeKTX2Buffer(buf, atlasRel = '') {
-    const canNativeTexCache = IS_NATIVE_ANDROID_CACHE && atlasRel && window.BrasilNative && window.BrasilNative.saveTranscodedTex;
-    const texKey = canNativeTexCache ? (atlasRel.replace(/[^a-zA-Z0-9._-]/g, '_') + '_' + getGpuTexFormatTag() + '.texbin') : '';
-    if (canNativeTexCache && texKey) {
+    // Se já houver .texbin pré-transcodificado no cache nativo antigo, aproveita;
+    // caso contrário, decodifica no pool de Web Workers (basis_transcoder.wasm) sem bloquear a main thread com Base64!
+    if (IS_NATIVE_ANDROID_CACHE && atlasRel && !HAS_NATIVE_HD_DISK) {
+      const texKey = atlasRel.replace(/[^a-zA-Z0-9._-]/g, '_') + '_' + getGpuTexFormatTag() + '.texbin';
       try {
         const res = await fetch('https://appassets.androidplatform.net/__ls_tex_cache/' + texKey);
         if (res.ok) {
@@ -1116,22 +1130,10 @@
       } catch (e) {}
     }
 
-    const tex = await new Promise((resolve, reject) => {
+    return await new Promise((resolve, reject) => {
       if (!state.ktx2Loader) return reject(new Error('KTX2Loader indisponível'));
       state.ktx2Loader.parse(buf, resolve, reject);
     });
-
-    if (canNativeTexCache && texKey && tex && tex.isCompressedTexture) {
-      setTimeout(() => {
-        try {
-          const bin = serializeCompressedTex(tex);
-          if (bin && bin.byteLength >= 32) {
-            window.BrasilNative.saveTranscodedTex(texKey, uint8ToBase64(bin));
-          }
-        } catch (e) {}
-      }, 0);
-    }
-    return tex;
   }
 
   const pendingGpuUploads = [];
@@ -1835,14 +1837,22 @@
     const q = state.gfxQuality || 'medium';
     const qScale = state.isLowRam ? 0.80 : (q === 'low' ? 0.85 : (q === 'medium' ? 1.0 : (q === 'high' ? 1.15 : 1.30)));
 
-    // 3 Zonas com Histerese baseadas em STREAM_CFG
+    // Antecipação dinâmica conforme a velocidade do veículo
+    const speedMps = Math.hypot(velX || 0, velZ || 0);
+    const speedT = Math.max(0, Math.min(1, (speedMps - 5.0) / Math.max(1.0, STREAM_CFG.HIGH_SPEED_THRESHOLD_MPS - 5.0)));
+    const dynLookaheadSec = STREAM_CFG.LOOKAHEAD_SEC + (STREAM_CFG.HIGH_SPEED_LOOKAHEAD_SEC - STREAM_CFG.LOOKAHEAD_SEC) * speedT;
+    const dynMaxLookaheadM = STREAM_CFG.MAX_LOOKAHEAD_M + (STREAM_CFG.HIGH_SPEED_MAX_LOOKAHEAD_M - STREAM_CFG.MAX_LOOKAHEAD_M) * speedT;
+    const dynPrefetchR = STREAM_CFG.PREFETCH_RADIUS + (STREAM_CFG.HIGH_SPEED_PREFETCH_RADIUS - STREAM_CFG.PREFETCH_RADIUS) * speedT;
+    const dynUnloadR = Math.max(STREAM_CFG.UNLOAD_RADIUS, dynPrefetchR + STREAM_CFG.HYSTERESIS_GAP);
+
+    // 3 Zonas com Histerese baseadas em STREAM_CFG (ACTIVE fixo para proteger GPU; PREFETCH e UNLOAD escalam com velocidade)
     const hdActiveR = aerial ? 0 : Math.min(STREAM_CFG.ACTIVE_RADIUS, Math.round(160 * qScale));
-    const hdPrefetchR = aerial ? 0 : Math.round(STREAM_CFG.PREFETCH_RADIUS * 0.55);
-    const hdUnloadR = aerial ? 200 : Math.round(STREAM_CFG.UNLOAD_RADIUS * 0.65);
+    const hdPrefetchR = aerial ? 0 : Math.round(dynPrefetchR * 0.58);
+    const hdUnloadR = aerial ? 200 : Math.round(hdPrefetchR + STREAM_CFG.HYSTERESIS_GAP);
 
     const slod1ActiveR = aerial ? 0 : Math.round(STREAM_CFG.ACTIVE_RADIUS * 1.45 * qScale);
-    const slod1PrefetchR = aerial ? 0 : STREAM_CFG.PREFETCH_RADIUS;
-    const slod1UnloadR = STREAM_CFG.UNLOAD_RADIUS;
+    const slod1PrefetchR = aerial ? 0 : Math.round(dynPrefetchR);
+    const slod1UnloadR = Math.round(dynUnloadR);
 
     const slod2ActiveR = aerial ? (state.isLowRam ? 2000 : 3400) : Math.round(STREAM_CFG.SLOD2_ACTIVE_RADIUS * qScale);
     const slod2UnloadR = aerial ? 4000 : STREAM_CFG.SLOD2_UNLOAD_RADIUS;
@@ -1857,8 +1867,8 @@
     const slod2UnloadSq = slod2UnloadR * slod2UnloadR;
 
     // Ponto de antecipação direcional (velocidade + direção da câmera)
-    const leadX = Math.max(-STREAM_CFG.MAX_LOOKAHEAD_M, Math.min(STREAM_CFG.MAX_LOOKAHEAD_M, (velX || 0) * STREAM_CFG.LOOKAHEAD_SEC));
-    const leadZ = Math.max(-STREAM_CFG.MAX_LOOKAHEAD_M, Math.min(STREAM_CFG.MAX_LOOKAHEAD_M, (velZ || 0) * STREAM_CFG.LOOKAHEAD_SEC));
+    const leadX = Math.max(-dynMaxLookaheadM, Math.min(dynMaxLookaheadM, (velX || 0) * dynLookaheadSec));
+    const leadZ = Math.max(-dynMaxLookaheadM, Math.min(dynMaxLookaheadM, (velZ || 0) * dynLookaheadSec));
     const cLen = Math.hypot(camFwdX || 0, camFwdZ || 0) || 1;
     const cfX = (camFwdX || 0) / cLen;
     const cfZ = (camFwdZ || -1) / cLen;
@@ -2967,9 +2977,28 @@
     }
   }
 
+  async function getHdPreloadManifestItems() {
+    await ensureManifest();
+    const seen = new Set();
+    const items = [];
+    const addRel = (rel) => {
+      if (!rel || seen.has(rel)) return;
+      seen.add(rel);
+      items.push({ rel, url: BASE_URL + rel });
+    };
+    for (const t of state.levels.hd) {
+      if (t.atlases) {
+        for (const a of t.atlases) addRel(a);
+      }
+      if (t.file) addRel(t.file);
+    }
+    return items;
+  }
+
   window.BrasilLosSantos = {
     init,
     ensureManifest,
+    getHdPreloadManifestItems,
     ensureFirstLaunchCache,
     preloadAroundSpawn,
     isPreloaded,

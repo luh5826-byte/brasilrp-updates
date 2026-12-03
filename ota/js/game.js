@@ -1107,13 +1107,18 @@
 
   // === CONSTANTES DE STREAMING ESPACIAL E SOMBRAS (CALIBRAÇÃO FÁCIL) ===
   const MAP_STREAM_CFG = {
-    BOOT_RADIUS: 180,          // Boot leve: carrega só o entorno imediato do spawn
-    ACTIVE_RADIUS: 240,        // Zona Ativa: chunks visíveis e com colisão
-    PREFETCH_RADIUS: 450,      // Zona de Pré-carregamento: baixa/parseia em background
-    UNLOAD_RADIUS: 580,        // Zona de Descarregamento (histerese 130m): remove + dispose()
-    SHADOW_RADIUS: 50,         // Raio curto de sombra dinâmica (castShadow)
-    LOOKAHEAD_SEC: 3.2,        // Antecipação direcional pelo vetor de velocidade
-    MAX_LOOKAHEAD_M: 180
+    BOOT_RADIUS: 180,                  // Boot leve: carrega só o entorno imediato do spawn
+    ACTIVE_RADIUS: 240,                // Zona Ativa: chunks visíveis e com colisão
+    PREFETCH_RADIUS: 450,              // Zona de Pré-carregamento base (parado / a pé)
+    UNLOAD_RADIUS: 580,                // Zona de Descarregamento base
+    HYSTERESIS_GAP: 130,               // Folga mínima entre PREFETCH_RADIUS e UNLOAD_RADIUS
+    SHADOW_RADIUS: 50,                 // Raio curto de sombra dinâmica (castShadow)
+    LOOKAHEAD_SEC: 3.2,                // Antecipação direcional base (parado / a pé)
+    MAX_LOOKAHEAD_M: 180,              // Limite base do ponto de antecipação
+    HIGH_SPEED_LOOKAHEAD_SEC: 5.5,     // Antecipação em alta velocidade
+    HIGH_SPEED_MAX_LOOKAHEAD_M: 320,   // Limite em alta velocidade
+    HIGH_SPEED_PREFETCH_RADIUS: 650,   // Zona de prefetch em alta velocidade
+    HIGH_SPEED_THRESHOLD_MPS: 22.0     // ~80 km/h para atingir escala máxima
   };
   const _streamCamDir = new THREE.Vector3();
 
@@ -1355,11 +1360,17 @@
     }
     if (!mapManifest) return;
 
+    const speedMps = Math.hypot(vx || 0, vz || 0);
+    const speedT = Math.max(0, Math.min(1, (speedMps - 5.0) / Math.max(1.0, MAP_STREAM_CFG.HIGH_SPEED_THRESHOLD_MPS - 5.0)));
+    const dynLookaheadSec = MAP_STREAM_CFG.LOOKAHEAD_SEC + (MAP_STREAM_CFG.HIGH_SPEED_LOOKAHEAD_SEC - MAP_STREAM_CFG.LOOKAHEAD_SEC) * speedT;
+    const dynMaxLookaheadM = MAP_STREAM_CFG.MAX_LOOKAHEAD_M + (MAP_STREAM_CFG.HIGH_SPEED_MAX_LOOKAHEAD_M - MAP_STREAM_CFG.MAX_LOOKAHEAD_M) * speedT;
+    const dynPrefetchR = MAP_STREAM_CFG.PREFETCH_RADIUS + (MAP_STREAM_CFG.HIGH_SPEED_PREFETCH_RADIUS - MAP_STREAM_CFG.PREFETCH_RADIUS) * speedT;
+
     const qActiveR = isHighCam
       ? 1400
       : (isTvOrLowRam ? Math.max(qualityLevels[qualityIdx].radius, 200) : Math.max(qualityLevels[qualityIdx].radius, MAP_STREAM_CFG.ACTIVE_RADIUS));
-    const qPrefetchR = isHighCam ? 1600 : Math.max(qActiveR + 120, MAP_STREAM_CFG.PREFETCH_RADIUS);
-    const qUnloadR = isHighCam ? 2000 : Math.max(qPrefetchR + 100, MAP_STREAM_CFG.UNLOAD_RADIUS);
+    const qPrefetchR = isHighCam ? 1600 : Math.max(qActiveR + 120, Math.round(dynPrefetchR));
+    const qUnloadR = isHighCam ? 2000 : Math.max(qPrefetchR + MAP_STREAM_CFG.HYSTERESIS_GAP, MAP_STREAM_CFG.UNLOAD_RADIUS);
     const activeSq = qActiveR * qActiveR;
     const prefetchSq = qPrefetchR * qPrefetchR;
     const unloadSq = qUnloadR * qUnloadR;
@@ -1392,8 +1403,8 @@
 
     const maxConcurrent = isTvOrLowRam ? 2 : 3;
     if (activeChunkLoads < maxConcurrent) {
-      const leadX = Math.max(-MAP_STREAM_CFG.MAX_LOOKAHEAD_M, Math.min(MAP_STREAM_CFG.MAX_LOOKAHEAD_M, vx * MAP_STREAM_CFG.LOOKAHEAD_SEC));
-      const leadZ = Math.max(-MAP_STREAM_CFG.MAX_LOOKAHEAD_M, Math.min(MAP_STREAM_CFG.MAX_LOOKAHEAD_M, vz * MAP_STREAM_CFG.LOOKAHEAD_SEC));
+      const leadX = Math.max(-dynMaxLookaheadM, Math.min(dynMaxLookaheadM, vx * dynLookaheadSec));
+      const leadZ = Math.max(-dynMaxLookaheadM, Math.min(dynMaxLookaheadM, vz * dynLookaheadSec));
       const lookX = px + leadX + cfX * 55;
       const lookZ = pz + leadZ + cfZ * 55;
 
@@ -7789,6 +7800,147 @@
       persistSave();
     };
   }
+
+  // --- Gerenciador de Texturas HD Offline (Los Santos) apenas em disco ---
+  (function setupLsHdOfflineDownloader() {
+    const btnDl = el('btnLsHdDownload');
+    const btnPause = el('btnLsHdPause');
+    const btnClear = el('btnLsHdClear');
+    const diskLbl = el('lsHdDiskUsage');
+    const progWrap = el('lsHdProgressWrap');
+    const progFill = el('lsHdProgressFill');
+    const statusTxt = el('lsHdStatusText');
+    if (!btnDl || !btnPause || !btnClear) return;
+
+    let pollTimer = null;
+    let jsFallbackAbort = null;
+
+    const fmtMb = (bytes) => (Number(bytes || 0) / (1024 * 1024)).toFixed(1) + ' MB';
+
+    const refreshDiskLabel = () => {
+      if (!diskLbl) return;
+      if (window.BrasilNative && typeof window.BrasilNative.getLsHdCacheSizeBytes === 'function') {
+        try {
+          const b = window.BrasilNative.getLsHdCacheSizeBytes();
+          diskLbl.textContent = fmtMb(b) + ' em disco';
+          return;
+        } catch (e) {}
+      }
+      diskLbl.textContent = 'Cache nativo após atualizar APK';
+    };
+
+    const setDownloadingUI = (active) => {
+      btnDl.classList.toggle('hidden', active);
+      btnPause.classList.toggle('hidden', !active);
+      if (progWrap) progWrap.classList.remove('hidden');
+    };
+
+    const pollNativeStatus = () => {
+      if (!window.BrasilNative || typeof window.BrasilNative.getLsHdPreloadStatus !== 'function') return;
+      try {
+        const st = JSON.parse(window.BrasilNative.getLsHdPreloadStatus() || '{}');
+        const total = Math.max(1, st.totalFiles || 1);
+        const done = st.doneFiles || 0;
+        const pct = Math.min(100, Math.round((done / total) * 100));
+        if (progFill) progFill.style.width = pct + '%';
+        if (statusTxt) {
+          statusTxt.textContent = st.running
+            ? `Baixando para disco: ${done}/${st.totalFiles} arquivos (${pct}%) • ${fmtMb(st.downloadedBytes)}`
+            : (st.paused ? `Pausado em ${done}/${st.totalFiles} (${pct}%)` : `Concluído: ${done}/${st.totalFiles} arquivos • ${fmtMb(st.downloadedBytes)}`);
+        }
+        refreshDiskLabel();
+        if (!st.running) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+          setDownloadingUI(false);
+          if (!st.paused && done >= total && total > 1) {
+            showToast('✅ Texturas HD de Los Santos salvas em disco!', 3200);
+          }
+        }
+      } catch (e) {}
+    };
+
+    btnDl.onclick = async () => {
+      if (!window.BrasilLosSantos || !window.BrasilLosSantos.getHdPreloadManifestItems) {
+        showToast('Aguarde o módulo de Los Santos inicializar.', 2400);
+        return;
+      }
+      setDownloadingUI(true);
+      if (statusTxt) statusTxt.textContent = 'Obtendo manifesto de Los Santos...';
+      if (progFill) progFill.style.width = '2%';
+      try {
+        const items = await window.BrasilLosSantos.getHdPreloadManifestItems();
+        if (!items || items.length === 0) {
+          setDownloadingUI(false);
+          if (statusTxt) statusTxt.textContent = 'Nenhum arquivo HD encontrado no manifesto.';
+          return;
+        }
+        if (window.BrasilNative && typeof window.BrasilNative.startLsHdPreload === 'function') {
+          const ok = window.BrasilNative.startLsHdPreload(JSON.stringify(items));
+          if (ok) {
+            if (pollTimer) clearInterval(pollTimer);
+            pollTimer = setInterval(pollNativeStatus, 250);
+            pollNativeStatus();
+            return;
+          }
+        }
+        // Fallback JS (para Web/APK antigo)
+        jsFallbackAbort = new AbortController();
+        let done = 0;
+        let bytes = 0;
+        const total = items.length;
+        let cursor = 0;
+        const worker = async () => {
+          while (cursor < total && !jsFallbackAbort.signal.aborted) {
+            const it = items[cursor++];
+            try {
+              const res = await fetch(it.url, { signal: jsFallbackAbort.signal });
+              if (res.ok) {
+                const buf = await res.arrayBuffer();
+                bytes += buf.byteLength;
+              }
+            } catch (e) {}
+            done++;
+            const pct = Math.round((done / total) * 100);
+            if (progFill) progFill.style.width = pct + '%';
+            if (statusTxt) statusTxt.textContent = `Cacheando: ${done}/${total} (${pct}%) • ${fmtMb(bytes)}`;
+          }
+        };
+        await Promise.all([worker(), worker(), worker(), worker()]);
+        setDownloadingUI(false);
+        refreshDiskLabel();
+      } catch (e) {
+        setDownloadingUI(false);
+        if (statusTxt) statusTxt.textContent = 'Erro ao iniciar download.';
+      }
+    };
+
+    btnPause.onclick = () => {
+      if (window.BrasilNative && typeof window.BrasilNative.pauseLsHdPreload === 'function') {
+        window.BrasilNative.pauseLsHdPreload();
+        pollNativeStatus();
+      }
+      if (jsFallbackAbort) {
+        jsFallbackAbort.abort();
+        jsFallbackAbort = null;
+      }
+      setDownloadingUI(false);
+    };
+
+    btnClear.onclick = () => {
+      if (window.BrasilNative && typeof window.BrasilNative.clearLsHdCache === 'function') {
+        window.BrasilNative.clearLsHdCache();
+        refreshDiskLabel();
+        if (progFill) progFill.style.width = '0%';
+        if (statusTxt) statusTxt.textContent = 'Cache HD limpo!';
+        showToast('🗑️ Cache HD de Los Santos limpo!', 2400);
+      } else {
+        showToast('Instale o novo APK para gerenciar o cache nativo.', 2600);
+      }
+    };
+
+    refreshDiskLabel();
+  })();
 
   // --- Suporte Completo a Controles / Joystick Bluetooth (Gamepad API) ---
   const padState = {
