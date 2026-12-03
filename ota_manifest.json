@@ -1,8 +1,8 @@
 {
-  "otaVersion": 12,
+  "otaVersion": 13,
   "minApkCodeForOta": 48,
-  "changelog": "Eliminado travamento no renderer.render (tiles HD só ficam visíveis após upload GPU dentro do orçamento de 3ms, maxConcurrent=4, MSAA off por padrão e DPR 1.0 + trilinear 2x).",
-  "totalBytes": 921785,
+  "changelog": "Otimização pesada de Los Santos (fim do rebuildLocalGrid forçado a cada tile, Early-Z sem discard em SLOD1 com rebaixo -0.45m, sem receiveShadow em SLOD1 e raios SLOD1/SLOD2 balanceados).",
+  "totalBytes": 921247,
   "files": {
     "index.html": {
       "sha256": "504c97e696c8cf100b95840e768ebfb90401febc9c3278626df91bd20735e839",
@@ -13,8 +13,8 @@
       "size": 681864
     },
     "js/map_los_santos.js": {
-      "sha256": "a07884364c13fc66c0db84955755b6ef82dfea340b6e747fae70ddefdcbd894d",
-      "size": 125130
+      "sha256": "888479fa0338766defdfc86cb7758c3eb16c8dc13c2baffb4119c0c6dfb59528",
+      "size": 124592
     }
   },
   "deleted": []

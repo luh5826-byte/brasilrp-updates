@@ -838,8 +838,8 @@
     const dz = pz - localGrid.cz;
     const distSq = dx * dx + dz * dz;
     const tileChanged = localGrid.tileVersion !== state.tileVersion;
-    if (!force && !localGrid.dirty && distSq < 400.0 && !tileChanged) return;
-    if (!force && !localGrid.dirty && tileChanged && distSq < 400.0 && (performance.now() - localGrid.lastRebuildMs) < 350) return;
+    if (!force && !localGrid.dirty && distSq < 1600.0 && !tileChanged) return;
+    if (!force && !localGrid.dirty && tileChanged && distSq < 1600.0 && (performance.now() - localGrid.lastRebuildMs) < 600) return;
     rebuildLocalGrid(px, pz);
   }
 
@@ -1357,7 +1357,7 @@
           grp.traverse((o) => {
             if (o.isMesh) {
               o.castShadow = false;
-              o.receiveShadow = (tile.level === 'slod1');
+              o.receiveShadow = false;
               o.frustumCulled = true;
               if (o.material) {
                 const isArr = Array.isArray(o.material);
@@ -1380,22 +1380,10 @@
                   if (m.roughnessMap) texSet.add(m.roughnessMap);
                   const outM = state.convertMaterial ? state.convertMaterial(m, o) : m;
                   if (outM && tile.level === 'slod1') {
-                    if (!state.hdBoxUniform) {
-                      state.hdBoxUniform = { value: new THREE.Vector4(1e9, 1e9, -1e9, -1e9) };
-                    }
-                    const boxU = state.hdBoxUniform;
-                    outM.customProgramCacheKey = () => 'ls_slod1_clip_v1';
-                    outM.onBeforeCompile = (shader) => {
-                      shader.uniforms.uHdBox = boxU;
-                      shader.vertexShader = 'varying vec3 vLsWorld;\n' + shader.vertexShader.replace(
-                        '#include <worldpos_vertex>',
-                        '#include <worldpos_vertex>\nvLsWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;'
-                      );
-                      shader.fragmentShader = 'uniform vec4 uHdBox;\nvarying vec3 vLsWorld;\n' + shader.fragmentShader.replace(
-                        'void main() {',
-                        'void main() {\nif (vLsWorld.x > uHdBox.x && vLsWorld.z > uHdBox.y && vLsWorld.x < uHdBox.z && vLsWorld.z < uHdBox.w) discard;'
-                      );
-                    };
+                    // Sem `discard` no fragment shader para manter Early-Z/HSR 100% ativo na GPU mobile!
+                    outM.polygonOffset = true;
+                    outM.polygonOffsetFactor = 4;
+                    outM.polygonOffsetUnits = 4;
                   }
                   return outM;
                 });
@@ -1415,6 +1403,10 @@
             }
           }
           if (state.active && !state.isLoadingMode) await nextFrame();
+          if (tile.level === 'slod1') {
+            // Leve rebaixo vertical (-0.45m) garante que o HD (renderOrder 0..2) sempre vença o Z-buffer sem `discard`
+            grp.position.y = -0.45;
+          }
           grp.matrixAutoUpdate = false;
           grp.updateMatrix();
           grp.updateMatrixWorld(true);
@@ -1882,11 +1874,11 @@
     const hdPrefetchR = aerial ? 0 : Math.round(dynPrefetchR * 0.58);
     const hdUnloadR = aerial ? 200 : Math.round(hdPrefetchR + STREAM_CFG.HYSTERESIS_GAP);
 
-    const slod1ActiveR = aerial ? 0 : Math.round(STREAM_CFG.ACTIVE_RADIUS * 1.45 * qScale);
+    const slod1ActiveR = aerial ? 0 : Math.round(STREAM_CFG.ACTIVE_RADIUS * 1.15 * qScale);
     const slod1PrefetchR = aerial ? 0 : Math.round(dynPrefetchR);
     const slod1UnloadR = Math.round(dynUnloadR);
 
-    const slod2ActiveR = aerial ? (state.isLowRam ? 1350 : 1750) : Math.round(STREAM_CFG.SLOD2_ACTIVE_RADIUS * qScale);
+    const slod2ActiveR = aerial ? (state.isLowRam ? 1350 : 1750) : Math.round(900 * qScale);
     const slod2UnloadR = aerial ? 2150 : STREAM_CFG.SLOD2_UNLOAD_RADIUS;
 
     const hdActiveSq = hdActiveR * hdActiveR;
@@ -2060,7 +2052,9 @@
     for (let i = 0; i < toStart; i++) {
       loadTile(candidates[i].tile).then(() => {
         if (state.active && !state.isLoadingMode && candidates.length > toStart) {
-          updateStreaming(state.lastPx, state.lastPz, true, aerial, velX, velZ, cfX, cfZ);
+          // Reseta apenas o limiar de distância do streaming sem forçar rebuildLocalGrid()!
+          state.lastPx = 1e9;
+          updateStreaming(px, pz, false, aerial, velX, velZ, cfX, cfZ);
         }
       });
     }
