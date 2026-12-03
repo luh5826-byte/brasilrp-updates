@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "v1.0.48: Embute Ponte Golden Gate e os 9 carros do Apex Circuit no APK (OTAs voltam a ~800 KB), cache nativo em disco para tiles/atlas de Los Santos, cache de textura GPU ASTC/ETC2 pré-transcodificada (zero WASM repetido) e perfis separados Loading/Gameplay (3 ms/frame).",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.48/BrasilRP_GTA6.apk",
-  "otaVersion": 2,
+  "otaVersion": 3,
   "minApkCodeForOta": 48,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/20bd62f37c9702a7ab65030dccd457c891b9837e/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/20bd62f37c9702a7ab65030dccd457c891b9837e/ota_manifest.json",
-  "otaChangelog": "Corrige marcador de FPS para usar tempo real (performance.now) sem clamp de 20 FPS"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/419d76bbe4d0aa938f23c29adc0d25aa1635b971/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/419d76bbe4d0aa938f23c29adc0d25aa1635b971/ota_manifest.json",
+  "otaChangelog": "Adiciona telemetria de triângulos e tempo CPU+Render no marcador de FPS para diagnosticar gargalo"
 }
