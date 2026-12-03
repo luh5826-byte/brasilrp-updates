@@ -1,20 +1,20 @@
 {
-  "otaVersion": 186,
+  "otaVersion": 187,
   "minApkCodeForOta": 46,
-  "changelog": "Mostra Los Santos no horizonte Leste ao sobrevoar Liberty City e permite voar de helicóptero diretamente entre LC e LS com transição aérea contínua.",
-  "totalBytes": 890325,
+  "changelog": "Atualiza o minimapa circular e o mapa completo para exibir Liberty City e Los Santos juntas, com POIs, rótulos e GPS unificado.",
+  "totalBytes": 893464,
   "files": {
     "index.html": {
-      "sha256": "4b5f127d4532cb044dbe98f3d867b024fd60cfd7ce39d629b717d32fa7fcddbe",
-      "size": 105215
+      "sha256": "41a78564a0a6cb9c7b4310730cb47bff90ff77942fe65e8eaca4bd305754369e",
+      "size": 105598
     },
     "js/airplanes.js": {
       "sha256": "b0c32a73e4fcbbad1f6a9eee69bca201feefb9f8bea087bc77aff442c678345f",
       "size": 53754
     },
     "js/game.js": {
-      "sha256": "720c438a6d96dcdadfb76ec9acfca702d3d21550835f6f53adc5857e03d1d82e",
-      "size": 626602
+      "sha256": "158c65ff9e807a7fc9794690759535210fc053145bb17862db16e22c0c2f2d63",
+      "size": 629358
     },
     "js/map_los_santos.js": {
       "sha256": "79aeda233c4c265addc2f4ad35b9d61626eb2ab1104918321a28e4c11a762eb9",

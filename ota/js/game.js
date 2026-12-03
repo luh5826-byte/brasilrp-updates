@@ -14341,24 +14341,46 @@
     const scale = 0.52;
 
     if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.drawMinimapBackground) {
+      if (p.x < -1000 && mapAiReady && colMeta) {
+        const worldW = colMeta.W * colMeta.step;
+        const worldH = colMeta.H * colMeta.step;
+        const iw = mapAiImage.width;
+        const ih = mapAiImage.height;
+        const lcPx = p.x + LS_HORIZON_OFFSET_X;
+        const pImgX = ((lcPx - colMeta.minX) / worldW) * iw;
+        const pImgY = ih - ((-p.z - colMeta.minY) / worldH) * ih;
+        const pxPerMeter = iw / worldW;
+        const drawScale = scale / pxPerMeter;
+        ctx.save();
+        ctx.translate(R, R);
+        ctx.rotate(input.camYaw);
+        ctx.scale(drawScale, drawScale);
+        ctx.drawImage(mapAiImage, -pImgX, -pImgY);
+        ctx.restore();
+      }
       window.BrasilLosSantos.drawMinimapBackground(ctx, p.x, p.z, scale, R, input.camYaw);
-    } else if (mapAiReady && colMeta) {
-      const worldW = colMeta.W * colMeta.step;
-      const worldH = colMeta.H * colMeta.step;
-      const iw = mapAiImage.width;
-      const ih = mapAiImage.height;
-      const pImgX = ((p.x - colMeta.minX) / worldW) * iw;
-      const pImgY = ih - ((-p.z - colMeta.minY) / worldH) * ih;
-      const pxPerMeter = iw / worldW;
-      const drawScale = scale / pxPerMeter;
+    } else {
+      if (p.x > 650 && window.BrasilLosSantos && window.BrasilLosSantos.drawMinimapBackground) {
+        window.BrasilLosSantos.drawMinimapBackground(ctx, p.x - LS_HORIZON_OFFSET_X, p.z, scale, R, input.camYaw);
+      }
+      if (mapAiReady && colMeta) {
+        const worldW = colMeta.W * colMeta.step;
+        const worldH = colMeta.H * colMeta.step;
+        const iw = mapAiImage.width;
+        const ih = mapAiImage.height;
+        const pImgX = ((p.x - colMeta.minX) / worldW) * iw;
+        const pImgY = ih - ((-p.z - colMeta.minY) / worldH) * ih;
+        const pxPerMeter = iw / worldW;
+        const drawScale = scale / pxPerMeter;
 
-      ctx.save();
-      ctx.translate(R, R);
-      // Frente da câmera = -(sin yaw, cos yaw) → gira +camYaw para a frente ficar sempre para cima
-      ctx.rotate(input.camYaw);
-      ctx.scale(drawScale, drawScale);
-      ctx.drawImage(mapAiImage, -pImgX, -pImgY);
-      ctx.restore();
+        ctx.save();
+        ctx.translate(R, R);
+        // Frente da câmera = -(sin yaw, cos yaw) → gira +camYaw para a frente ficar sempre para cima
+        ctx.rotate(input.camYaw);
+        ctx.scale(drawScale, drawScale);
+        ctx.drawImage(mapAiImage, -pImgX, -pImgY);
+        ctx.restore();
+      }
     }
 
     const rotCos = Math.cos(input.camYaw);
@@ -14542,16 +14564,43 @@
     fullMapPanY = Math.max(-maxPanY, Math.min(maxPanY, fullMapPanY));
   }
 
-  function getFullMapBounds(W, H) {
-    let worldW, worldH;
-    if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.getWorldBounds) {
-      const b = window.BrasilLosSantos.getWorldBounds();
-      worldW = b.maxX - b.minX;
-      worldH = b.maxZ - b.minZ;
-    } else {
-      worldW = colMeta.W * colMeta.step;
-      worldH = colMeta.H * colMeta.step;
+  function getUnifiedWorldBounds() {
+    let lc = null;
+    if (colMeta) {
+      const lcW = colMeta.W * colMeta.step;
+      const lcH = colMeta.H * colMeta.step;
+      lc = {
+        minX: colMeta.minX,
+        maxX: colMeta.minX + lcW,
+        minZ: -(colMeta.minY + lcH),
+        maxZ: -colMeta.minY,
+        w: lcW,
+        h: lcH
+      };
     }
+    let ls = null;
+    if (window.BrasilLosSantos && window.BrasilLosSantos.getWorldBounds) {
+      const b = window.BrasilLosSantos.getWorldBounds();
+      ls = {
+        minX: b.minX + LS_HORIZON_OFFSET_X,
+        maxX: b.maxX + LS_HORIZON_OFFSET_X,
+        minZ: b.minZ,
+        maxZ: b.maxZ,
+        w: b.maxX - b.minX,
+        h: b.maxZ - b.minZ,
+        raw: b
+      };
+    }
+    const minX = (lc && ls) ? Math.min(lc.minX, ls.minX) : (ls ? ls.minX : lc.minX);
+    const maxX = (lc && ls) ? Math.max(lc.maxX, ls.maxX) : (ls ? ls.maxX : lc.maxX);
+    const minZ = (lc && ls) ? Math.min(lc.minZ, ls.minZ) : (ls ? ls.minZ : lc.minZ);
+    const maxZ = (lc && ls) ? Math.max(lc.maxZ, ls.maxZ) : (ls ? ls.maxZ : lc.maxZ);
+    return { minX, maxX, minZ, maxZ, worldW: maxX - minX, worldH: maxZ - minZ, lc, ls };
+  }
+
+  function getFullMapBounds(W, H) {
+    const ub = getUnifiedWorldBounds();
+    const { worldW, worldH } = ub;
     const aspect = worldW / worldH;
     let mapW = W;
     let mapH = W / aspect;
@@ -14561,11 +14610,11 @@
     }
     const offX = (W - mapW) * 0.5;
     const offY = (H - mapH) * 0.5;
-    return { offX, offY, mapW, mapH, worldW, worldH };
+    return { offX, offY, mapW, mapH, worldW, worldH, ub };
   }
 
   function drawFullMap() {
-    if (activeMapMode !== 'ls' && !colMeta) return;
+    if (!colMeta && !(window.BrasilLosSantos && window.BrasilLosSantos.getWorldBounds)) return;
     const fCanvas = el('fullMapCanvas');
     const rect = fCanvas.getBoundingClientRect();
     const dpr = Math.min(2.0, window.devicePixelRatio || 1);
@@ -14586,61 +14635,59 @@
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
 
-    const { offX, offY, mapW, mapH, worldW, worldH } = getFullMapBounds(W, H);
+    const { offX, offY, mapW, mapH, worldW, worldH, ub } = getFullMapBounds(W, H);
     const iconScale = dpr * 0.72;
+    const toFull = (ux, uz) => ({
+      x: offX + ((ux - ub.minX) / worldW) * mapW,
+      y: offY + ((uz - ub.minZ) / worldH) * mapH
+    });
 
     ctx.save();
     ctx.translate(W / 2 + fullMapPanX, H / 2 + fullMapPanY);
     ctx.scale(fullMapZoom, fullMapZoom);
     ctx.translate(-W / 2, -H / 2);
 
-    if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.drawFullMapBackground) {
-      const lsBView = window.BrasilLosSantos.getWorldBounds();
+    if (ub.ls && window.BrasilLosSantos && window.BrasilLosSantos.drawFullMapBackground) {
+      const lsTopLeft = toFull(ub.ls.minX, ub.ls.minZ);
+      const lsW = (ub.ls.w / worldW) * mapW;
+      const lsH = (ub.ls.h / worldH) * mapH;
       const rawLeft = (0 - W / 2 - fullMapPanX) / fullMapZoom + W / 2;
       const rawRight = (W - W / 2 - fullMapPanX) / fullMapZoom + W / 2;
       const rawTop = (0 - H / 2 - fullMapPanY) / fullMapZoom + H / 2;
       const rawBot = (H - H / 2 - fullMapPanY) / fullMapZoom + H / 2;
       const viewBox = {
-        minX: lsBView.minX + ((rawLeft - offX) / mapW) * worldW,
-        maxX: lsBView.minX + ((rawRight - offX) / mapW) * worldW,
-        minZ: lsBView.minZ + ((rawTop - offY) / mapH) * worldH,
-        maxZ: lsBView.minZ + ((rawBot - offY) / mapH) * worldH
+        minX: ub.ls.raw.minX + ((rawLeft - lsTopLeft.x) / lsW) * ub.ls.w,
+        maxX: ub.ls.raw.minX + ((rawRight - lsTopLeft.x) / lsW) * ub.ls.w,
+        minZ: ub.ls.raw.minZ + ((rawTop - lsTopLeft.y) / lsH) * ub.ls.h,
+        maxZ: ub.ls.raw.minZ + ((rawBot - lsTopLeft.y) / lsH) * ub.ls.h
       };
-      window.BrasilLosSantos.drawFullMapBackground(ctx, offX, offY, mapW, mapH, fullMapZoom, viewBox);
-    } else {
-      if (mapAiReady) {
-        ctx.drawImage(mapAiImage, offX, offY, mapW, mapH);
-      }
+      window.BrasilLosSantos.drawFullMapBackground(ctx, lsTopLeft.x, lsTopLeft.y, lsW, lsH, fullMapZoom, viewBox);
+    }
+
+    if (ub.lc && mapAiReady) {
+      const lcTopLeft = toFull(ub.lc.minX, ub.lc.minZ);
+      const lcW = (ub.lc.w / worldW) * mapW;
+      const lcH = (ub.lc.h / worldH) * mapH;
+      ctx.drawImage(mapAiImage, lcTopLeft.x, lcTopLeft.y, lcW, lcH);
       if (fullMapZoom >= 1.35) {
         const ro = getRoadOverlayCanvas();
         if (ro) {
           ctx.save();
           ctx.globalAlpha = Math.min(0.65, (fullMapZoom - 1.25) * 0.25);
-          ctx.drawImage(ro, offX, offY, mapW, mapH);
+          ctx.drawImage(ro, lcTopLeft.x, lcTopLeft.y, lcW, lcH);
           ctx.restore();
         }
       }
     }
 
-    const lsB = (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.getWorldBounds)
-      ? window.BrasilLosSantos.getWorldBounds()
-      : null;
-    const toFull = (wx, wz) => lsB
-      ? {
-          x: offX + ((wx - lsB.minX) / worldW) * mapW,
-          y: offY + ((wz - lsB.minZ) / worldH) * mapH
-        }
-      : {
-          x: offX + ((wx - colMeta.minX) / worldW) * mapW,
-          y: offY + mapH - ((-wz - colMeta.minY) / worldH) * mapH
-        };
+    const toUnifiedX = (wx) => (activeMapMode === 'ls' ? wx + LS_HORIZON_OFFSET_X : wx);
 
     if (gpsRoute.active && gpsRoute.waypoints.length > 1) {
       ctx.strokeStyle = '#d500f9';
       ctx.lineWidth = 4 / fullMapZoom;
       ctx.beginPath();
       gpsRoute.waypoints.forEach((wp, i) => {
-        const pt = toFull(wp.x, wp.z);
+        const pt = toFull(toUnifiedX(wp.x), wp.z);
         if (i === 0) ctx.moveTo(pt.x, pt.y);
         else ctx.lineTo(pt.x, pt.y);
       });
@@ -14666,23 +14713,47 @@
     };
     const zoomShrink = 1.0 / (1.0 + Math.max(0, fullMapZoom - 1.0) * 0.09);
     const poiR = Math.max(5.2, 10.2 * iconScale * zoomShrink);
-    if (activeMapMode !== 'ls') {
+    if (fullMapZoom < 3.2) {
+      ctx.save();
+      ctx.font = `800 ${Math.max(11, Math.round(13 * iconScale))}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = 'rgba(2,6,23,0.9)';
+      ctx.lineWidth = 3.5;
+      if (ub.lc) {
+        const lblLc = toScreen((ub.lc.minX + ub.lc.maxX) * 0.5, ub.lc.minZ - 140);
+        ctx.strokeText('🗽 LIBERTY CITY', lblLc.x, lblLc.y);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText('🗽 LIBERTY CITY', lblLc.x, lblLc.y);
+      }
+      if (ub.ls) {
+        const lblLs = toScreen((ub.ls.minX + ub.ls.maxX) * 0.5, ub.ls.minZ + 320);
+        ctx.strokeText('🌴 LOS SANTOS', lblLs.x, lblLs.y);
+        ctx.fillStyle = '#facc15';
+        ctx.fillText('🌴 LOS SANTOS', lblLs.x, lblLs.y);
+      }
+      ctx.restore();
+    }
+    if (ub.lc) {
       rpProps.forEach((pr) => {
         const pt = toScreen(pr.pos.x, pr.pos.z);
-        const lbl = fullMapZoom >= 1.25 ? (poiLabels[pr.type] || pr.label || '') : '';
+        if (pt.x < -40 || pt.x > W + 40 || pt.y < -40 || pt.y > H + 40) return;
+        const lbl = fullMapZoom >= 2.2 ? (poiLabels[pr.type] || pr.label || '') : '';
         drawMapPoiBadge(ctx, pt.x, pt.y, pr.type, poiR, lbl);
       });
       MAP_STATIC_POIS.forEach((spoi) => {
         const pt = toScreen(spoi.x, spoi.z);
-        drawMapPoiBadge(ctx, pt.x, pt.y, spoi.type, poiR, spoi.label);
+        if (pt.x < -40 || pt.x > W + 40 || pt.y < -40 || pt.y > H + 40) return;
+        const lbl = fullMapZoom >= 1.8 ? spoi.label : '';
+        drawMapPoiBadge(ctx, pt.x, pt.y, spoi.type, poiR, lbl);
       });
-    } else {
+    }
+    if (ub.ls) {
       const lsPois = (window.BrasilLosSantos && window.BrasilLosSantos.getPois) ? window.BrasilLosSantos.getPois() : [];
       for (let i = 0; i < lsPois.length; i++) {
         const spoi = lsPois[i];
-        const pt = toScreen(spoi.x, spoi.z);
+        const pt = toScreen(spoi.x + LS_HORIZON_OFFSET_X, spoi.z);
         if (pt.x < -40 || pt.x > W + 40 || pt.y < -40 || pt.y > H + 40) continue;
-        const showLbl = fullMapZoom >= 2.2 ? spoi.label : '';
+        const showLbl = fullMapZoom >= 3.2 ? spoi.label : '';
         drawMapPoiBadge(ctx, pt.x, pt.y, spoi.type, poiR, showLbl);
       }
     }
@@ -14690,7 +14761,7 @@
       const airM = window.BrasilAirplanes.getMinimapMarkers();
       for (let i = 0; i < airM.length; i++) {
         const am = airM[i];
-        const pt = toScreen(am.x, am.z);
+        const pt = toScreen(toUnifiedX(am.x), am.z);
         ctx.save();
         ctx.font = `bold ${Math.max(10, Math.round(14 * iconScale * zoomShrink))}px sans-serif`;
         ctx.textAlign = 'center';
@@ -14701,12 +14772,12 @@
     }
 
     vehicles.forEach((v) => {
-      const pt = toScreen(v.pos.x, v.pos.z);
+      const pt = toScreen(toUnifiedX(v.pos.x), v.pos.z);
       ctx.fillStyle = v.type === 'ford_mustang_gtd' ? '#ff1744' : v.type === 'saveiro_brasil' ? '#00e676' : '#00f0ff';
       ctx.beginPath(); ctx.arc(pt.x, pt.y, 4.5, 0, Math.PI * 2); ctx.fill();
     });
     trafficCars.forEach((tc) => {
-      const pt = toScreen(tc.pos.x, tc.pos.z);
+      const pt = toScreen(toUnifiedX(tc.pos.x), tc.pos.z);
       ctx.fillStyle = '#ffa726';
       ctx.beginPath(); ctx.arc(pt.x, pt.y, 3.0, 0, Math.PI * 2); ctx.fill();
     });
@@ -14718,7 +14789,7 @@
       ctx.textAlign = 'center';
       for (let i = 0; i < remotes.length; i++) {
         const rp = remotes[i];
-        const pt = toScreen(rp.x, rp.z);
+        const pt = toScreen(toUnifiedX(rp.x), rp.z);
         ctx.fillStyle = rp.speaking ? '#00e676' : '#00e5ff';
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 2;
@@ -14729,7 +14800,7 @@
     }
 
     if (gpsRoute.active) {
-      const pt = toScreen(gpsRoute.target.x, gpsRoute.target.z);
+      const pt = toScreen(toUnifiedX(gpsRoute.target.x), gpsRoute.target.z);
       ctx.fillStyle = '#d500f9';
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 2;
@@ -14738,7 +14809,7 @@
     if (window.BrasilMissions && typeof window.BrasilMissions.getActiveMarker === 'function') {
       const mm = window.BrasilMissions.getActiveMarker();
       if (mm) {
-        const pt = toScreen(mm.x, mm.z);
+        const pt = toScreen(toUnifiedX(mm.x), mm.z);
         ctx.fillStyle = '#' + (mm.color || 0xffd41f).toString(16).padStart(6, '0');
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 2.2;
@@ -14747,7 +14818,7 @@
     }
 
     const p = player.inCar ? player.inCar.pos : player.pos;
-    const pp = toScreen(p.x, p.z);
+    const pp = toScreen(toUnifiedX(p.x), p.z);
     ctx.fillStyle = '#ffffff';
     ctx.strokeStyle = '#00f0ff';
     ctx.lineWidth = 2;
@@ -14762,31 +14833,28 @@
   el('btnCloseFullMap').onclick = () => el('fullMapModal').classList.add('hidden');
   el('btnClearRoute').onclick = () => { clearGpsDestination(); drawFullMap(); };
   el('btnMapZoomIn').onclick = () => {
-    const maxZ = activeMapMode === 'ls' ? 90.0 : 6.0;
-    fullMapZoom = Math.min(maxZ, activeMapMode === 'ls' ? fullMapZoom * 1.55 : fullMapZoom + 0.6);
+    fullMapZoom = Math.min(90.0, fullMapZoom * 1.55);
     drawFullMap();
   };
   el('btnMapZoomOut').onclick = () => {
-    fullMapZoom = Math.max(1.0, activeMapMode === 'ls' ? fullMapZoom / 1.45 : fullMapZoom - 0.6);
+    fullMapZoom = Math.max(1.0, fullMapZoom / 1.45);
     drawFullMap();
   };
 
   function markMapPointFromClient(clientX, clientY) {
-    if (activeMapMode !== 'ls' && !colMeta) return;
+    if (!colMeta && !(window.BrasilLosSantos && window.BrasilLosSantos.getWorldBounds)) return;
     const fCanvas = el('fullMapCanvas');
     const rect = fCanvas.getBoundingClientRect();
     const cx = ((clientX - rect.left) / rect.width) * fCanvas.width;
     const cy = ((clientY - rect.top) / rect.height) * fCanvas.height;
     const rawX = (cx - fCanvas.width / 2 - fullMapPanX) / fullMapZoom + fCanvas.width / 2;
     const rawY = (cy - fCanvas.height / 2 - fullMapPanY) / fullMapZoom + fCanvas.height / 2;
-    const { offX, offY, mapW, mapH, worldW, worldH } = getFullMapBounds(fCanvas.width, fCanvas.height);
+    const { offX, offY, mapW, mapH, worldW, worldH, ub } = getFullMapBounds(fCanvas.width, fCanvas.height);
     const nx = Math.max(0, Math.min(1, (rawX - offX) / mapW));
     const ny = Math.max(0, Math.min(1, (rawY - offY) / mapH));
-    const lsB = (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.getWorldBounds)
-      ? window.BrasilLosSantos.getWorldBounds()
-      : null;
-    const wx = lsB ? (lsB.minX + nx * worldW) : (colMeta.minX + nx * worldW);
-    const wz = lsB ? (lsB.minZ + ny * worldH) : (-(colMeta.minY + (1.0 - ny) * worldH));
+    const ux = ub.minX + nx * worldW;
+    const wz = ub.minZ + ny * worldH;
+    const wx = activeMapMode === 'ls' ? (ux - LS_HORIZON_OFFSET_X) : ux;
     setGpsDestination(wx, wz, 'Destino GPS');
     drawFullMap();
     AudioFX.beep(780, 0.08, 'triangle', 0.1);
