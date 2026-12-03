@@ -1,20 +1,20 @@
 {
-  "otaVersion": 11,
+  "otaVersion": 12,
   "minApkCodeForOta": 48,
-  "changelog": "Otimização de voo com helicóptero em LC e Los Santos (sem ligar cidade inteira/SLOD2 completo nem alternar modo aéreo em baixa altitude).",
-  "totalBytes": 920515,
+  "changelog": "Eliminado travamento no renderer.render (tiles HD só ficam visíveis após upload GPU dentro do orçamento de 3ms, maxConcurrent=4, MSAA off por padrão e DPR 1.0 + trilinear 2x).",
+  "totalBytes": 921785,
   "files": {
     "index.html": {
       "sha256": "504c97e696c8cf100b95840e768ebfb90401febc9c3278626df91bd20735e839",
       "size": 114791
     },
     "js/game.js": {
-      "sha256": "abba1febd27deb9de4c235f94dac4e1df5d9eb665a76940ff26b19c3b82b7228",
-      "size": 681871
+      "sha256": "e35445cd002adda8328f30aba8f6635b74707c98699b87944882a3bcc331faff",
+      "size": 681864
     },
     "js/map_los_santos.js": {
-      "sha256": "b26ff2ed4c34059211e5e735096972074c43c2377ba371a4861f10545008b6af",
-      "size": 123853
+      "sha256": "a07884364c13fc66c0db84955755b6ef82dfea340b6e747fae70ddefdcbd894d",
+      "size": 125130
     }
   },
   "deleted": []

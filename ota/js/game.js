@@ -430,8 +430,8 @@
   const canvas = el('gameCanvas');
   let renderer;
   const useAA = (typeof save.aaLevel === 'number')
-    ? (save.aaLevel > 0)
-    : ((typeof save.antialias === 'boolean') ? save.antialias : !isTvOrLowRam);
+    ? (save.aaLevel >= 3)
+    : ((typeof save.antialias === 'boolean') ? save.antialias : false);
   try {
     renderer = new THREE.WebGLRenderer({
       canvas,
@@ -676,7 +676,7 @@
       const devDpr = window.devicePixelRatio || 1;
       const aaMinDpr = aaLv >= 4 ? Math.min(1.40, Math.max(1.20, devDpr * 0.65)) : aaLv === 3 ? Math.min(1.30, Math.max(1.12, devDpr * 0.55)) : aaLv === 2 ? Math.max(cfg.dpr, 1.05) : cfg.dpr;
       const rawDpr = aaLv === 0 ? Math.min(cfg.dpr, 0.90) : Math.max(cfg.dpr, aaMinDpr);
-      const maxDprByQ = currentGfxQuality === 'low' ? 0.90 : currentGfxQuality === 'medium' ? 1.15 : currentGfxQuality === 'high' ? 1.30 : 1.45;
+      const maxDprByQ = currentGfxQuality === 'low' ? 0.85 : currentGfxQuality === 'medium' ? 1.00 : currentGfxQuality === 'high' ? 1.15 : 1.30;
       const finalDpr = Math.min(rawDpr, maxDprByQ);
       const useShadows = (typeof save.shadowMode === 'number') ? (save.shadowMode > 0) : cfg.shadows;
       const maxTex = (renderer.capabilities && renderer.capabilities.maxTextureSize) ? renderer.capabilities.maxTextureSize : 4096;

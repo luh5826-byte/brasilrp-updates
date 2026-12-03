@@ -1226,22 +1226,48 @@
 
           const initTex = readyTex || getPlaceholderAtlasTex();
           const built = buildGTNGroup(gtn, initTex);
-          if (built.matsTex) enqueueGpuUpload(built.matsTex);
-          if (readyTex) enqueueGpuUpload(readyTex);
           buildGTNSpatialIndex(gtn);
+          // Mantém invisível até o upload GPU dentro do orçamento (evita travamento síncrono no renderer.render)
+          built.grp.visible = Boolean(state.isLoadingMode || !state.active);
           if (state.rootGroup) state.rootGroup.add(built.grp);
           entry.group = built.grp;
           entry.meshes = built.meshes;
           entry.gtn = gtn;
           entry.matsTex = built.matsTex;
-          if (readyTex) entry.atlasTex = readyTex;
+          entry.gpuReady = Boolean(state.isLoadingMode || !state.active);
+          if (readyTex) {
+            readyTex.anisotropy = state.isLowRam ? 1 : Math.min(2, state.maxAnisotropy || 2);
+            readyTex.minFilter = state.isLowRam ? THREE.LinearMipmapNearestFilter : THREE.LinearMipmapLinearFilter;
+            readyTex.magFilter = THREE.LinearFilter;
+            readyTex.needsUpdate = true;
+            entry.atlasTex = readyTex;
+          }
+          if (built.matsTex) enqueueGpuUpload(built.matsTex);
+          if (readyTex) {
+            if (state.isLoadingMode || !state.active) {
+              enqueueGpuUpload(readyTex);
+            } else {
+              pendingGpuUploads.push({
+                tex: readyTex,
+                onReady: () => {
+                  entry.gpuReady = true;
+                  if (entry.group && state.active) {
+                    const dSq = distToTileSq(tile, state.lastPx, state.lastPz);
+                    entry.group.visible = (dSq <= 200 * 200);
+                  }
+                }
+              });
+            }
+          } else {
+            entry.gpuReady = true;
+          }
           entry.loading = false;
           if (tileOverlapsLocalGrid(tile)) state.tileVersion++;
 
           // Aplica a textura KTX2 assim que ficar pronta, respeitando o orçamento de GPU por frame
           const applyAtlasTex = (atlasTex) => {
             if (!atlasTex || !entry.group || entry.empty) return;
-            atlasTex.anisotropy = state.isLowRam ? 1 : Math.min(4, state.maxAnisotropy || 4);
+            atlasTex.anisotropy = state.isLowRam ? 1 : Math.min(2, state.maxAnisotropy || 2);
             atlasTex.minFilter = state.isLowRam ? THREE.LinearMipmapNearestFilter : THREE.LinearMipmapLinearFilter;
             atlasTex.magFilter = THREE.LinearFilter;
             atlasTex.needsUpdate = true;
@@ -1275,7 +1301,7 @@
           };
 
           if (readyTex) {
-            readyTex.anisotropy = state.isLowRam ? 1 : Math.min(4, state.maxAnisotropy || 4);
+            readyTex.anisotropy = state.isLowRam ? 1 : Math.min(2, state.maxAnisotropy || 2);
             readyTex.minFilter = state.isLowRam ? THREE.LinearMipmapNearestFilter : THREE.LinearMipmapLinearFilter;
             readyTex.magFilter = THREE.LinearFilter;
             readyTex.needsUpdate = true;
@@ -1899,6 +1925,10 @@
     const loadedHd = [];
     for (const entry of state.loadedTiles.values()) {
       if (entry.level === 'hd' && entry.group && !entry.empty) {
+        if (entry.gpuReady === false) {
+          entry.group.visible = false;
+          continue;
+        }
         const dSq = distToTileSq(entry.tile, px, pz);
         if (dSq <= hdActiveSq) {
           entry.group.visible = true;
@@ -1984,7 +2014,7 @@
       }
     }
 
-    const maxConcurrent = aerial ? 2 : (state.isLowRam ? 2 : (HAS_NATIVE_HD_DISK ? 8 : 4));
+    const maxConcurrent = aerial ? 2 : (state.isLowRam ? 2 : (HAS_NATIVE_HD_DISK ? 4 : 3));
     if (state.activeLoads >= maxConcurrent) return;
 
     // Fila de prioridade direcional: 0 = no frustum/frente perto, 1 = zona de prefetch na rota, 2 = atrás da câmera
