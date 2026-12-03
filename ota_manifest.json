@@ -1,20 +1,20 @@
 {
-  "otaVersion": 180,
+  "otaVersion": 181,
   "minApkCodeForOta": 46,
-  "changelog": "Corrige renderização e neblina azul ao sobrevoar de helicóptero (far 3600, fog 0.0002, SLOD2/SLOD1 prioritários em LS e LC).",
-  "totalBytes": 876129,
+  "changelog": "Restaura helicóptero no ar ao reabrir o jogo (com rotor ligado e auto-hover) e evita queda do céu ao sair durante voo.",
+  "totalBytes": 879864,
   "files": {
     "index.html": {
-      "sha256": "866787c71708cd1ea9d4c1470ead6183e0202fd542566a267cc160a75a1917ee",
-      "size": 102842
+      "sha256": "66e05dad8f5e09990a6c7305a7486441ce1c7c3cff9d5251fea29f4876e159ef",
+      "size": 103217
     },
     "js/airplanes.js": {
       "sha256": "b0c32a73e4fcbbad1f6a9eee69bca201feefb9f8bea087bc77aff442c678345f",
       "size": 53754
     },
     "js/game.js": {
-      "sha256": "34a6a2b1b33e9b52989bcc8377bb11920cef32845287fb4328029e0165047d20",
-      "size": 619363
+      "sha256": "24a9431c6924de2f0277ca18ffcc336e9c2c3ba6ee5744bd7e648785ce46fcb5",
+      "size": 622723
     },
     "js/map_los_santos.js": {
       "sha256": "675bba705a5ad1c968a0fb2156c579a301447abcbd93bed2dbaeacab51fdf90a",

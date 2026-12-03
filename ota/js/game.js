@@ -7798,8 +7798,10 @@
     AudioFX.updateEngine(false, 0);
     if (AudioFX.ctx && AudioFX.ctx.state === 'running') AudioFX.ctx.suspend().catch(() => {});
     if (window.BrasilAudio && window.BrasilAudio.setPaused) window.BrasilAudio.setPaused(true);
-    if (gameMode === 'playing' && !isPaused) {
-      setGamePaused(true);
+    if (gameMode === 'playing') {
+      const p = player.inCar ? player.inCar.pos : player.pos;
+      saveCheckpointTick(p.x, p.y, p.z, true);
+      if (!isPaused) setGamePaused(true);
     }
   };
   window.onAppForeground = () => {
@@ -9396,13 +9398,61 @@
         if (lobbyGarageDrawer) lobbyGarageDrawer.classList.add('hidden');
         ui.modalOverlay.classList.add('hidden');
 
+        const restoreHeliAtCheckpoint = (cpObj) => {
+          const hy = Number.isFinite(cpObj.y) ? Math.max(2.0, Math.min(1000.0, cpObj.y)) : 35.0;
+          const hyaw = Number.isFinite(cpObj.yaw) ? cpObj.yaw : 0;
+          let heli = vehicles.find((v) => v && v.isHelicopter);
+          if (!heli) {
+            heli = spawnVehicle('helicopter', cpObj.x, hy, cpObj.z, hyaw);
+          } else {
+            heli.pos.set(cpObj.x, hy, cpObj.z);
+            heli.yaw = hyaw;
+          }
+          if (!heli) return false;
+          heli.vel.set(0, 0, 0);
+          heli.velY = 0;
+          heli.pitch = 0;
+          heli.roll = 0;
+          heli.speed = 0;
+          heli.grounded = false;
+          heli.engineOn = true;
+          heli.rotorRpm = 0.95;
+          heli.autoHover = true;
+          if (heli.mesh) {
+            heli.mesh.position.copy(heli.pos);
+            heli.mesh.rotation.set(0, heli.yaw, 0);
+          }
+          player.inCar = heli;
+          player.seat = { id: 'driver', label: 'Piloto', doorSide: 1, offset: (heli.parts && heli.parts.driverSeatOffset) || { x: 0.42, y: 0.88, z: 1.85 } };
+          player.pos.copy(heli.pos);
+          player.yaw = heli.yaw;
+          player.velX = 0; player.velZ = 0; player.velY = 0;
+          setSpin360Mode(false);
+          if (ui.btnSpinPlayer) ui.btnSpinPlayer.classList.add('hidden');
+          if (ui.btnFrontCam) ui.btnFrontCam.classList.add('hidden');
+          if (ui.footControls) ui.footControls.classList.add('hidden');
+          if (ui.carControls) ui.carControls.classList.add('hidden');
+          if (ui.heliControls) ui.heliControls.classList.remove('hidden');
+          if (ui.speedBox) ui.speedBox.classList.remove('hidden');
+          if (el('btnHeliLights')) el('btnHeliLights').classList.toggle('on', !!heli.lightsOn);
+          if (el('btnHeliHover')) el('btnHeliHover').classList.toggle('on', true);
+          return true;
+        };
+
         if (cp && cp.city === 'ls') {
           selectedLobbyCity = 'ls';
           lobbyCityButtons.forEach((b) => b.classList.toggle('active', b.dataset.city === 'ls'));
           if (ui.loadStatus) ui.loadStatus.textContent = 'Carregando última cena (Los Santos)...';
           const okLs = await activateLosSantosMode({ skipTeleport: true });
           if (okLs && window.BrasilLosSantos) {
-            if (cp.y < -80.0) {
+            if (cp.inCar && cp.carType === 'helicopter') {
+              window.BrasilLosSantos.setPlayerAnchor(cp.x, cp.z, true);
+              window.BrasilLosSantos.updateStreaming(cp.x, cp.z, true, true);
+              if (!restoreHeliAtCheckpoint(cp)) {
+                const safeY = window.BrasilLosSantos.getGroundHeight(cp.x, cp.z) ?? 31.0;
+                player.pos.set(cp.x, safeY + 0.08, cp.z);
+              }
+            } else if (cp.y < -80.0) {
               await ensureVanillaNightclubLoaded();
               if (vuNightclubGroup) vuNightclubGroup.visible = true;
               const vuY = getVanillaNightclubGround(cp.x, cp.z, cp.y) ?? cp.y;
@@ -9410,28 +9460,38 @@
             } else {
               window.BrasilLosSantos.setPlayerAnchor(cp.x, cp.z, true);
               window.BrasilLosSantos.updateStreaming(cp.x, cp.z, true);
-              const safeY = window.BrasilLosSantos.getGroundHeight(cp.x, cp.z, cp.y) ?? cp.y ?? 31.0;
+              const groundRef = (Number.isFinite(cp.y) && cp.y < 120) ? cp.y : null;
+              const safeY = window.BrasilLosSantos.getGroundHeight(cp.x, cp.z, groundRef) ?? window.BrasilLosSantos.getGroundHeight(cp.x, cp.z) ?? 31.0;
               player.pos.set(cp.x, safeY + 0.08, cp.z);
             }
-            player.yaw = Number.isFinite(cp.yaw) ? cp.yaw : 0;
-            reseedLosSantosTraffic(cp.x, cp.z);
-            if (vehicles[0]) {
-              const carY = (cp.y < -80.0) ? 31.0 : player.pos.y;
-              vehicles[0].pos.set(cp.x + 4.5, carY + 0.25, cp.z + 3.5);
-              if (vehicles[0].mesh) vehicles[0].mesh.position.copy(vehicles[0].pos);
+            if (!player.inCar) {
+              player.yaw = Number.isFinite(cp.yaw) ? cp.yaw : 0;
+              if (vehicles[0]) {
+                const carY = (cp.y < -80.0) ? 31.0 : player.pos.y;
+                vehicles[0].pos.set(cp.x + 4.5, carY + 0.25, cp.z + 3.5);
+                if (vehicles[0].mesh) vehicles[0].mesh.position.copy(vehicles[0].pos);
+              }
             }
+            reseedLosSantosTraffic(cp.x, cp.z);
           }
         } else if (cp && cp.city === 'lc') {
           selectedLobbyCity = 'lc';
           lobbyCityButtons.forEach((b) => b.classList.toggle('active', b.dataset.city === 'lc'));
-          const safeY = getSafeGroundForSpawn(cp.x, cp.z, cp.y ?? 1.0);
-          player.pos.set(cp.x, safeY + 0.08, cp.z);
-          player.yaw = Number.isFinite(cp.yaw) ? cp.yaw : 0;
-          updateChunkStreaming(cp.x, cp.z);
-          if (vehicles[0]) {
-            vehicles[0].pos.set(cp.x + 4.5, safeY + 0.25, cp.z + 3.5);
-            if (vehicles[0].mesh) vehicles[0].mesh.position.copy(vehicles[0].pos);
+          if (cp.inCar && cp.carType === 'helicopter') {
+            if (!restoreHeliAtCheckpoint(cp)) {
+              const safeY = getSafeGroundForSpawn(cp.x, cp.z, 1.0);
+              player.pos.set(cp.x, safeY + 0.08, cp.z);
+            }
+          } else {
+            const safeY = getSafeGroundForSpawn(cp.x, cp.z, (Number.isFinite(cp.y) && cp.y < 80) ? cp.y : 1.0);
+            player.pos.set(cp.x, safeY + 0.08, cp.z);
+            player.yaw = Number.isFinite(cp.yaw) ? cp.yaw : 0;
+            if (vehicles[0]) {
+              vehicles[0].pos.set(cp.x + 4.5, safeY + 0.25, cp.z + 3.5);
+              if (vehicles[0].mesh) vehicles[0].mesh.position.copy(vehicles[0].pos);
+            }
           }
+          updateChunkStreaming(cp.x, cp.z);
         }
 
         gameMode = 'playing';
@@ -9451,6 +9511,8 @@
   let _lastCheckpointNetMs = 0;
   function saveCheckpointTick(px, py, pz, forceNet = false) {
     if (!Number.isFinite(px) || !Number.isFinite(pz) || isOutsideIsland(px, pz)) return;
+    const aboardNow = (window.BrasilAirplanes && window.BrasilAirplanes.getShuttleState) ? window.BrasilAirplanes.getShuttleState() : null;
+    if (aboardNow && aboardNow.aboard) return;
     const now = Date.now();
     if (!forceNet && (now - _lastCheckpointSaveMs) < 3500) return;
     _lastCheckpointSaveMs = now;
@@ -9485,6 +9547,8 @@
   }
   window.addEventListener('pagehide', () => {
     if (gameMode === 'playing') {
+      const aboardNow = (window.BrasilAirplanes && window.BrasilAirplanes.getShuttleState) ? window.BrasilAirplanes.getShuttleState() : null;
+      if (aboardNow && aboardNow.aboard) return;
       const p = player.inCar ? player.inCar.pos : player.pos;
       saveCheckpointTick(p.x, p.y, p.z, true);
     }
