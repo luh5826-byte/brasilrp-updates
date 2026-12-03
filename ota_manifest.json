@@ -1,0 +1,13 @@
+{
+  "otaVersion": 1,
+  "minApkCodeForOta": 48,
+  "changelog": "Carros adicionados (Apex Circuit e Supra GT300) agora usam as mesmas configurações e física do Lexus LC 500 Wald",
+  "totalBytes": 670142,
+  "files": {
+    "js/game.js": {
+      "sha256": "d5e6bb143f372c8e3f34ee53ae00203de4ff156f3fe33fe803d647c6472d19e9",
+      "size": 670142
+    }
+  },
+  "deleted": []
+}
