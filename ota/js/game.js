@@ -13145,10 +13145,17 @@
       if (tl.axis === 'EW' && tl.state !== 'GREEN') ewRed = true;
     }
 
+    const highFlying = Boolean(
+      (player.inCar && player.inCar.isHelicopter && player.inCar.pos.y > 28) ||
+      (window.BrasilAirplanes && window.BrasilAirplanes.getShuttleState && window.BrasilAirplanes.getShuttleState()?.aboard)
+    );
+
     for (const tc of trafficCars) {
       const distP = Math.hypot(tc.pos.x - pFocus.x, tc.pos.z - pFocus.z);
       tc.mesh.visible = tc.isJobNpcCar ? (distP < 65) : (distP < 140);
       if (tc.driverMesh) tc.driverMesh.visible = distP < 50;
+
+      if (highFlying) continue;
 
       // Recicla apenas quando bem longe para circular por toda a cidade (ou ao trocar de cidade)
       if (distP > 190 || isOutsideIsland(tc.pos.x, tc.pos.z) || (activeMapMode === 'ls' && !tc.lsMode)) {

@@ -496,6 +496,7 @@
     minZ: 0,
     tileVersion: -1,
     lastRebuildMs: 0,
+    dirty: false,
     layers: new Float32Array(GRID_N * GRID_N * MAX_LAYERS),
     layerCounts: new Uint8Array(GRID_N * GRID_N),
     wallMin: new Float32Array(GRID_N * GRID_N * MAX_WALLS),
@@ -670,6 +671,7 @@
     localGrid.minX = minX;
     localGrid.minZ = minZ;
     localGrid.tileVersion = state.tileVersion;
+    localGrid.dirty = false;
     localGrid.layerCounts.fill(0);
     localGrid.wallCounts.fill(0);
     localGrid.subWallMask.fill(0);
@@ -783,14 +785,18 @@
     return !(tile.maxX < minX || tile.minX > maxX || tile.maxZ < minZ || tile.minZ > maxZ);
   }
 
-  function setPlayerAnchor(px, pz, force = false) {
+  function setPlayerAnchor(px, pz, force = false, isAerial = false) {
     if (!Number.isFinite(px) || !Number.isFinite(pz)) return;
+    if (isAerial && !force && localGrid.cx < 1e8) {
+      localGrid.dirty = true;
+      return;
+    }
     const dx = px - localGrid.cx;
     const dz = pz - localGrid.cz;
     const distSq = dx * dx + dz * dz;
     const tileChanged = localGrid.tileVersion !== state.tileVersion;
-    if (!force && distSq < 400.0 && !tileChanged) return;
-    if (!force && tileChanged && distSq < 400.0 && (performance.now() - localGrid.lastRebuildMs) < 350) return;
+    if (!force && !localGrid.dirty && distSq < 400.0 && !tileChanged) return;
+    if (!force && !localGrid.dirty && tileChanged && distSq < 400.0 && (performance.now() - localGrid.lastRebuildMs) < 350) return;
     rebuildLocalGrid(px, pz);
   }
 
@@ -979,6 +985,12 @@
   }
 
   const nextFrame = () => new Promise((r) => requestAnimationFrame(r));
+  let _slodParseChain = Promise.resolve();
+  function enqueueSlodWork(fn) {
+    const run = _slodParseChain.then(fn, fn);
+    _slodParseChain = run.catch(() => {});
+    return run;
+  }
 
   function loadTile(tile) {
     if (state.loadedTiles.has(tile.key)) {
@@ -1050,78 +1062,90 @@
           entry.loading = false;
           return entry;
         }
-        return new Promise((resolve) => {
-          state.gltfLoader.parse(
-            buf,
-            BASE_URL,
-            (gltf) => {
-              const grp = gltf.scene;
-              const meshes = [];
-              grp.traverse((o) => {
-                if (o.isMesh) {
-                  o.castShadow = false;
-                  o.receiveShadow = (tile.level === 'slod1');
-                  o.frustumCulled = true;
-                  if (o.material) {
-                    const isArr = Array.isArray(o.material);
-                    const mats = isArr ? o.material : [o.material];
-                    const nextMats = mats.map((m) => {
-                      if (!m) return m;
-                      if (m.name && m.name.includes('cutout')) {
-                        m.transparent = false;
-                        m.alphaTest = 0.45;
-                      }
-                      if (m.map) {
-                        m.map.wrapS = THREE.ClampToEdgeWrapping;
-                        m.map.wrapT = THREE.ClampToEdgeWrapping;
-                        if (m.map.colorSpace !== undefined && THREE.SRGBColorSpace) {
-                          m.map.colorSpace = THREE.SRGBColorSpace;
-                        }
-                      }
-                      const outM = state.convertMaterial ? state.convertMaterial(m, o) : m;
-                      if (outM && tile.level === 'slod1') {
-                        if (!state.hdBoxUniform) {
-                          state.hdBoxUniform = { value: new THREE.Vector4(1e9, 1e9, -1e9, -1e9) };
-                        }
-                        const boxU = state.hdBoxUniform;
-                        outM.customProgramCacheKey = () => 'ls_slod1_clip_v1';
-                        outM.onBeforeCompile = (shader) => {
-                          shader.uniforms.uHdBox = boxU;
-                          shader.vertexShader = 'varying vec3 vLsWorld;\n' + shader.vertexShader.replace(
-                            '#include <worldpos_vertex>',
-                            '#include <worldpos_vertex>\nvLsWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;'
-                          );
-                          shader.fragmentShader = 'uniform vec4 uHdBox;\nvarying vec3 vLsWorld;\n' + shader.fragmentShader.replace(
-                            'void main() {',
-                            'void main() {\nif (vLsWorld.x > uHdBox.x && vLsWorld.z > uHdBox.y && vLsWorld.x < uHdBox.z && vLsWorld.z < uHdBox.w) discard;'
-                          );
-                        };
-                      }
-                      return outM;
-                    });
-                    o.material = isArr ? nextMats : nextMats[0];
+        return enqueueSlodWork(async () => {
+          if (state.active) await nextFrame();
+          const gltf = await new Promise((resolve, reject) => {
+            state.gltfLoader.parse(buf, BASE_URL, resolve, reject);
+          }).catch(() => null);
+          if (!gltf) {
+            entry.empty = true;
+            entry.loading = false;
+            return entry;
+          }
+          if (state.active) await nextFrame();
+          const grp = gltf.scene;
+          const meshes = [];
+          const texSet = new Set();
+          grp.traverse((o) => {
+            if (o.isMesh) {
+              o.castShadow = false;
+              o.receiveShadow = (tile.level === 'slod1');
+              o.frustumCulled = true;
+              if (o.material) {
+                const isArr = Array.isArray(o.material);
+                const mats = isArr ? o.material : [o.material];
+                const nextMats = mats.map((m) => {
+                  if (!m) return m;
+                  if (m.name && m.name.includes('cutout')) {
+                    m.transparent = false;
+                    m.alphaTest = 0.45;
                   }
-                  if (tile.level === 'slod1') o.renderOrder = 3;
-                  else if (tile.level === 'slod2') o.renderOrder = 4;
-                  meshes.push(o);
-                }
-              });
-              grp.matrixAutoUpdate = false;
-              grp.updateMatrix();
-              grp.updateMatrixWorld(true);
-              if (state.rootGroup) state.rootGroup.add(grp);
-              entry.group = grp;
-              entry.meshes = meshes;
-              entry.loading = false;
-              state.tileVersion++;
-              resolve(entry);
-            },
-            () => {
-              entry.empty = true;
-              entry.loading = false;
-              resolve(entry);
+                  if (m.map) {
+                    m.map.wrapS = THREE.ClampToEdgeWrapping;
+                    m.map.wrapT = THREE.ClampToEdgeWrapping;
+                    if (m.map.colorSpace !== undefined && THREE.SRGBColorSpace) {
+                      m.map.colorSpace = THREE.SRGBColorSpace;
+                    }
+                    texSet.add(m.map);
+                  }
+                  if (m.normalMap) texSet.add(m.normalMap);
+                  if (m.roughnessMap) texSet.add(m.roughnessMap);
+                  const outM = state.convertMaterial ? state.convertMaterial(m, o) : m;
+                  if (outM && tile.level === 'slod1') {
+                    if (!state.hdBoxUniform) {
+                      state.hdBoxUniform = { value: new THREE.Vector4(1e9, 1e9, -1e9, -1e9) };
+                    }
+                    const boxU = state.hdBoxUniform;
+                    outM.customProgramCacheKey = () => 'ls_slod1_clip_v1';
+                    outM.onBeforeCompile = (shader) => {
+                      shader.uniforms.uHdBox = boxU;
+                      shader.vertexShader = 'varying vec3 vLsWorld;\n' + shader.vertexShader.replace(
+                        '#include <worldpos_vertex>',
+                        '#include <worldpos_vertex>\nvLsWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;'
+                      );
+                      shader.fragmentShader = 'uniform vec4 uHdBox;\nvarying vec3 vLsWorld;\n' + shader.fragmentShader.replace(
+                        'void main() {',
+                        'void main() {\nif (vLsWorld.x > uHdBox.x && vLsWorld.z > uHdBox.y && vLsWorld.x < uHdBox.z && vLsWorld.z < uHdBox.w) discard;'
+                      );
+                    };
+                  }
+                  return outM;
+                });
+                o.material = isArr ? nextMats : nextMats[0];
+              }
+              if (tile.level === 'slod1') o.renderOrder = 3;
+              else if (tile.level === 'slod2') o.renderOrder = 4;
+              meshes.push(o);
             }
-          );
+          });
+          if (state.renderer && state.renderer.initTexture && texSet.size > 0) {
+            let uploaded = 0;
+            for (const tex of texSet) {
+              try { state.renderer.initTexture(tex); } catch (e) {}
+              uploaded++;
+              if (state.active && uploaded % 2 === 0) await nextFrame();
+            }
+          }
+          if (state.active) await nextFrame();
+          grp.matrixAutoUpdate = false;
+          grp.updateMatrix();
+          grp.updateMatrixWorld(true);
+          if (state.rootGroup) state.rootGroup.add(grp);
+          entry.group = grp;
+          entry.meshes = meshes;
+          entry.loading = false;
+          state.tileVersion++;
+          return entry;
         });
       })
       .catch(() => {
@@ -1376,8 +1400,8 @@
 
   function updateStreaming(px, pz, force, isAerial) {
     if (!state.active || !state.manifest) return;
-    setPlayerAnchor(px, pz, !!force);
     const aerial = !!isAerial;
+    setPlayerAnchor(px, pz, !!force, aerial);
     if (!force && (px - state.lastPx) ** 2 + (pz - state.lastPz) ** 2 < (aerial ? 400 : 100)) return;
     state.lastPx = px;
     state.lastPz = pz;
