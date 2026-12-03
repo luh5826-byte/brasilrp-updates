@@ -11288,9 +11288,10 @@
       const dist = Math.hypot(dx, dz);
       const horizSpdNow = Math.hypot(heli.vel.x, heli.vel.z);
 
-      if (heli.grounded && dist < 14.0) {
+      if (heli.grounded && dist < 24.0) {
         heli.autopilot = false;
         heli.autopilotPad = null;
+        heli._apLandWait = 0;
         if (el('btnHeliAutopilot')) el('btnHeliAutopilot').classList.remove('on');
         showToast(`🛬 Pousou no heliporto: ${pad.name}!`, 3500);
       } else {
@@ -11298,17 +11299,18 @@
         let dyaw = targetYaw - heli.yaw;
         while (dyaw > Math.PI) dyaw -= Math.PI * 2;
         while (dyaw < -Math.PI) dyaw += Math.PI * 2;
-        if (dist > 10.0) {
-          yawCmd = Math.max(-1, Math.min(1, dyaw * 1.4));
+        if (dist > 6.0) {
+          yawCmd = Math.max(-1, Math.min(1, dyaw * 1.8));
         }
 
         const fSignNow = heli.forwardSign || 1;
         const fX = Math.sin(heli.yaw) * fSignNow;
         const fZ = Math.cos(heli.yaw) * fSignNow;
         const rX = fZ, rZ = -fX;
-        const desiredSpd = dist > 220 ? 85.0 : dist > 70 ? (dist * 0.36) : dist > 14 ? (dist * 0.25) : 0;
-        const dirX = dist > 0.5 ? dx / dist : 0;
-        const dirZ = dist > 0.5 ? dz / dist : 0;
+        const maxSpd = heli.maxTopSpeedMs || (400 / 3.6);
+        const desiredSpd = dist > 260 ? maxSpd : dist > 35 ? Math.min(maxSpd, dist * 0.42) : dist > 3.5 ? Math.max(2.8, dist * 0.35) : 0;
+        const dirX = dist > 0.4 ? dx / dist : 0;
+        const dirZ = dist > 0.4 ? dz / dist : 0;
         const wantVx = dirX * desiredSpd;
         const wantVz = dirZ * desiredSpd;
         const errVx = wantVx - heli.vel.x;
@@ -11317,24 +11319,33 @@
         const errLat = errVx * rX + errVz * rZ;
 
         if (rpm >= 0.65) {
-          pitchCmd = Math.max(-0.85, Math.min(0.95, errFwd * 0.045));
-          rollCmd = Math.max(-0.55, Math.min(0.55, errLat * 0.045));
+          pitchCmd = errFwd > 6.0 ? 1.0 : Math.max(-0.92, Math.min(1.0, errFwd * 0.13));
+          rollCmd = Math.max(-0.65, Math.min(0.65, errLat * 0.13));
         }
 
-        const cruiseAlt = Math.max((pad.y || 20) + 75, 155);
-        if (dist > 34) {
-          if (heli.pos.y < cruiseAlt - 6) colCmd = 1;
-          else if (heli.pos.y > cruiseAlt + 16) colCmd = -1;
+        const aheadGround = getGroundHeight(heli.pos.x + dirX * 55, heli.pos.z + dirZ * 55, heli.pos.y) ?? 0;
+        const cruiseAlt = Math.max((pad.y || 20) + 125, aheadGround + 75, 250);
+        if (dist > 45) {
+          heli._apHdPrimed = false;
+          if (heli.pos.y < cruiseAlt - 8) colCmd = 1;
+          else if (heli.pos.y > cruiseAlt + 20) colCmd = -1;
           else colCmd = 0;
         } else {
-          // Aproximação final e pouso suave no heliporto
-          const padGround = getGroundHeight(tx, tz, heli.pos.y) ?? pad.y ?? 20;
-          const altAbove = heli.pos.y - padGround;
-          if (dist < 12.0 && horizSpdNow < 7.0) {
-            const wantDescent = altAbove > 18 ? -6.5 : -2.6;
-            colCmd = heli.velY > wantDescent ? -1 : 0;
-          } else if (altAbove < 14) {
+          if (activeMapMode === 'ls' && window.BrasilLosSantos && !heli._apHdPrimed) {
+            heli._apHdPrimed = true;
+            try { window.BrasilLosSantos.updateStreaming(tx, tz, true, false); } catch (e) {}
+          }
+          const realG = getGroundHeight(tx, tz, heli.pos.y);
+          const padGround = realG !== null ? realG : (pad.y ?? 20);
+          const targetAlt = dist > 14 ? (padGround + Math.max(12, (dist - 12) * 1.6)) : padGround;
+          const altDiff = heli.pos.y - targetAlt;
+          if (dist < 16.0 && horizSpdNow < 11.0) {
+            const wantDescent = altDiff > 24 ? -11.0 : altDiff > 7 ? -5.0 : -2.2;
+            colCmd = heli.velY > wantDescent ? -1 : (heli.velY < wantDescent - 1.5 ? 1 : 0);
+          } else if (altDiff < -4) {
             colCmd = 1;
+          } else if (altDiff > 8) {
+            colCmd = -1;
           } else {
             colCmd = 0;
           }
