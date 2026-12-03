@@ -1374,19 +1374,24 @@
     state.lastPz = 1e9;
   }
 
-  function updateStreaming(px, pz, force) {
+  function updateStreaming(px, pz, force, isAerial) {
     if (!state.active || !state.manifest) return;
     setPlayerAnchor(px, pz, !!force);
-    if (!force && (px - state.lastPx) ** 2 + (pz - state.lastPz) ** 2 < 100) return;
+    const aerial = !!isAerial;
+    if (!force && (px - state.lastPx) ** 2 + (pz - state.lastPz) ** 2 < (aerial ? 400 : 100)) return;
     state.lastPx = px;
     state.lastPz = pz;
 
     const q = state.gfxQuality || 'medium';
     const hdVisR = state.isLowRam ? 95 : (q === 'low' ? 100 : (q === 'medium' ? 125 : (q === 'high' ? 145 : 165)));
-    const hdUnloadR = hdVisR + 95;
-    const slod1VisR = state.isLowRam ? 340 : (q === 'low' ? 360 : 430);
-    const slod2VisR = state.isLowRam ? 1300 : 1850;
-    const slod1UnloadR = state.isLowRam ? (slod1VisR + 340) : 99999;
+    const hdUnloadR = hdVisR + (aerial ? 180 : 95);
+    const slod1VisR = aerial
+      ? (state.isLowRam ? 650 : 950)
+      : (state.isLowRam ? 340 : (q === 'low' ? 360 : 430));
+    const slod2VisR = aerial
+      ? (state.isLowRam ? 2400 : 4500)
+      : (state.isLowRam ? 1300 : 1850);
+    const slod1UnloadR = state.isLowRam ? (slod1VisR + 400) : 99999;
 
     const hdVisSq = hdVisR * hdVisR;
     const hdUnloadSq = hdUnloadR * hdUnloadR;
@@ -1443,6 +1448,12 @@
         const dSq = distToTileSq(entry.tile, px, pz);
         if (dSq <= slod1VisSq) {
           entry.group.visible = true;
+          for (const m of entry.meshes) {
+            if (fogColor && m.material && m.material.uniforms && m.material.uniforms.uFogColor) {
+              m.material.uniforms.uFogColor.value.copy(fogColor);
+              m.material.uniforms.uFogDensity.value = fogDensity;
+            }
+          }
           loadedSlod1.push(entry.tile);
         } else if (dSq > slod1UnloadSq) {
           disposeEntry(entry);
@@ -1464,16 +1475,24 @@
           entry.tile.cz <= st.maxZ
       );
       entry.group.visible = !coveredBySlod1 && dSq <= slod2VisSq;
+      if (entry.group.visible) {
+        for (const m of entry.meshes) {
+          if (fogColor && m.material && m.material.uniforms && m.material.uniforms.uFogColor) {
+            m.material.uniforms.uFogColor.value.copy(fogColor);
+            m.material.uniforms.uFogDensity.value = fogDensity;
+          }
+        }
+      }
     }
 
-    const maxConcurrent = 1;
+    const maxConcurrent = aerial ? (state.isLowRam ? 2 : 3) : 1;
     if (state.activeLoads >= maxConcurrent) return;
 
     const candidates = [];
     for (const t of state.levels.hd) {
       if (state.loadedTiles.has(t.key)) continue;
       const dSq = distToTileSq(t, px, pz);
-      if (dSq <= hdVisSq) candidates.push({ tile: t, dSq, prio: 0 });
+      if (dSq <= hdVisSq) candidates.push({ tile: t, dSq, prio: aerial ? 2 : 0 });
     }
     for (const t of state.levels.slod1) {
       if (state.loadedTiles.has(t.key)) continue;
@@ -1483,7 +1502,7 @@
     for (const t of state.levels.slod2) {
       if (state.loadedTiles.has(t.key)) continue;
       const dSq = distToTileSq(t, px, pz);
-      if (dSq <= slod2VisSq) candidates.push({ tile: t, dSq, prio: 2 });
+      if (dSq <= slod2VisSq) candidates.push({ tile: t, dSq, prio: aerial ? 0 : 2 });
     }
 
     candidates.sort((a, b) => a.prio - b.prio || a.dSq - b.dSq);

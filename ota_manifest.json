@@ -1,24 +1,24 @@
 {
-  "otaVersion": 179,
+  "otaVersion": 180,
   "minApkCodeForOta": 46,
-  "changelog": "Remove travamento de 10-20s ao abrir o jogo (fim do preload pesado de Los Santos no boot de LC e hidratação gradual de chunks).",
-  "totalBytes": 873969,
+  "changelog": "Corrige renderização e neblina azul ao sobrevoar de helicóptero (far 3600, fog 0.0002, SLOD2/SLOD1 prioritários em LS e LC).",
+  "totalBytes": 876129,
   "files": {
     "index.html": {
-      "sha256": "ccde2fe869dfb2a018b0ed08bda2e222221fd26eaa5eef0741d5fc99a0d241e8",
-      "size": 102459
+      "sha256": "866787c71708cd1ea9d4c1470ead6183e0202fd542566a267cc160a75a1917ee",
+      "size": 102842
     },
     "js/airplanes.js": {
       "sha256": "b0c32a73e4fcbbad1f6a9eee69bca201feefb9f8bea087bc77aff442c678345f",
       "size": 53754
     },
     "js/game.js": {
-      "sha256": "29af8a2724254311c0a6f233d95d4881547a287c53dac236395062286bde6cfc",
-      "size": 618458
+      "sha256": "34a6a2b1b33e9b52989bcc8377bb11920cef32845287fb4328029e0165047d20",
+      "size": 619363
     },
     "js/map_los_santos.js": {
-      "sha256": "44e77cc300c34f2e1bf1427e0eb1597c8ad34ce33daa4d5d3ca1c968ef67a311",
-      "size": 99298
+      "sha256": "675bba705a5ad1c968a0fb2156c579a301447abcbd93bed2dbaeacab51fdf90a",
+      "size": 100170
     }
   },
   "deleted": []

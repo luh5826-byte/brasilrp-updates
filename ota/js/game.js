@@ -1294,30 +1294,56 @@
   }
 
   async function updateChunkStreaming(px, pz) {
+    const py = player.inCar ? player.inCar.pos.y : player.pos.y;
+    const isAerialView = Boolean((player.inCar && player.inCar.isHelicopter) || py > 18);
+    if (isAerialView) {
+      if (camera.far < 3600) {
+        camera.far = 3600;
+        camera.updateProjectionMatrix();
+      }
+      if (scene.fog) scene.fog.density = 0.00020;
+    } else {
+      const cfgFar = Math.max((gfxQualities[currentGfxQuality] || gfxQualities.medium).far, 1450);
+      if (camera.far !== cfgFar) {
+        camera.far = cfgFar;
+        camera.updateProjectionMatrix();
+      }
+      if (scene.fog) scene.fog.density = 0.0014;
+    }
+
     if (activeMapMode === 'ls' && window.BrasilLosSantos) {
-      window.BrasilLosSantos.updateStreaming(px, pz);
+      window.BrasilLosSantos.updateStreaming(px, pz, false, isAerialView);
       return;
     }
     if (!mapManifest) return;
-    const py = player.inCar ? player.inCar.pos.y : player.pos.y;
-    const isAerialView = Boolean((player.inCar && player.inCar.isHelicopter) || py > 18);
     if (isAerialView) {
       for (const entry of loadedChunks.values()) {
         if (entry.group) entry.group.visible = true;
       }
-      if (camera.far < 1800) {
-        camera.far = 1800;
-        camera.updateProjectionMatrix();
+      if (activeChunkLoads < 3) {
+        for (const c of mapManifest.chunks) {
+          if (activeChunkLoads >= 3) break;
+          if (loadedChunks.has(c.file)) continue;
+          activeChunkLoads++;
+          loadedChunks.set(c.file, { cx: c.cx, cz: c.cz, group: null, loading: true });
+          loadGLB('models/map/' + c.file)
+            .then((grp) => {
+              grp.visible = true;
+              grp.matrixAutoUpdate = false;
+              grp.updateMatrix();
+              scene.add(grp);
+              loadedChunks.set(c.file, { cx: c.cx, cz: c.cz, group: grp, loading: false });
+            })
+            .catch(() => {
+              loadedChunks.delete(c.file);
+            })
+            .finally(() => {
+              activeChunkLoads = Math.max(0, activeChunkLoads - 1);
+            });
+        }
       }
-      if (scene.fog) scene.fog.density = 0.00045;
       return;
     }
-    const cfgFar = Math.max((gfxQualities[currentGfxQuality] || gfxQualities.medium).far, 1450);
-    if (camera.far !== cfgFar) {
-      camera.far = cfgFar;
-      camera.updateProjectionMatrix();
-    }
-    if (scene.fog) scene.fog.density = 0.0014;
     const rad = qualityLevels[qualityIdx].radius;
     const visRadSq = (rad + 25) * (rad + 25);
     const unloadRadSq = (rad + 125) * (rad + 125);
