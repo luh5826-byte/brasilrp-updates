@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Verificação completa de integridade dos patches OTA (baixa arquivos faltantes ou corrompidos junto com novos) + todas as melhorias até OTA #171.",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.46/BrasilRP_GTA6.apk",
-  "otaVersion": 196,
+  "otaVersion": 197,
   "minApkCodeForOta": 46,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/a66b1e2e89fd684530712f7c5ab1b129be8cf6d5/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/a66b1e2e89fd684530712f7c5ab1b129be8cf6d5/ota_manifest.json",
-  "otaChangelog": "Usa a mesma configuração leve de LC ao sobrevoar Los Santos (apenas SLOD2 no ar, pausa warmup de SLOD1 e evita carregar 145 MB de supercarros durante o voo)."
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/5f5c8d834a0ea9cc63e768150319e787877f1ee8/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/5f5c8d834a0ea9cc63e768150319e787877f1ee8/ota_manifest.json",
+  "otaChangelog": "Usa o mesmo mar azul escuro de Liberty City em Los Santos e remove os planos oceânicos sobrepostos que causavam z-fighting (pisca-pisca) no mar."
 }
