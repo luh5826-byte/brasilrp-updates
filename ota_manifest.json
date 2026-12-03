@@ -1,12 +1,20 @@
 {
-  "otaVersion": 1,
+  "otaVersion": 2,
   "minApkCodeForOta": 45,
-  "changelog": "Lobby 3D: troca imediata do cenário de fundo (Liberty BR <-> Los Santos) ao selecionar a cidade no lobby",
-  "totalBytes": 578330,
+  "changelog": "Los Santos: água real do GTA V (938 áreas de mar, rios, lagos, canais e piscinas via water.json) com textura de ondas, normal map e física de nado/submersão",
+  "totalBytes": 702090,
   "files": {
     "js/game.js": {
-      "sha256": "2d2d35ad5295e7aacabdb6fe56e8777030aaea10d1e3f1b6b78c5b2085f68315",
-      "size": 578330
+      "sha256": "55c2f181acf554f065f28d2c0c921bae864444164d0aaface22489e69ca1fadd",
+      "size": 578951
+    },
+    "js/map_los_santos.js": {
+      "sha256": "65bded6af945d9f8b8d02268c8f31cce45d8959a5f4b97449b3f30e74ee3760d",
+      "size": 99150
+    },
+    "ls_base/water.json": {
+      "sha256": "73dc386745228b1147fe3aca048ec20936249a886f15f8a50bd9c09f776ba01f",
+      "size": 23989
     }
   },
   "deleted": []

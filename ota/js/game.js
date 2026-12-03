@@ -723,10 +723,17 @@
   let isCameraUnderwater = false;
 
   function getWaveHeightAt(x, z, timeSec) {
-    return WATER_Y + Math.sin(x * 0.025 + timeSec * 1.4) * 0.10;
+    const baseW = (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.getWaterLevelAt)
+      ? window.BrasilLosSantos.getWaterLevelAt(x, z)
+      : null;
+    const wy = (baseW !== null) ? baseW : WATER_Y;
+    return wy + Math.sin(x * 0.025 + timeSec * 1.4) * 0.10;
   }
 
   function isWaterAt(x, z) {
+    if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.getWaterLevelAt) {
+      return window.BrasilLosSantos.getWaterLevelAt(x, z) !== null;
+    }
     return isOutsideIsland(x, z);
   }
 
@@ -7447,6 +7454,7 @@
         scene,
         gltfLoader,
         renderer,
+        waterMaterial: waterMat,
         isLowRam: isTvOrLowRam,
         maxAnisotropy: Math.min(16, (renderer.capabilities && renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 8) || 8),
         convertMaterial: convertToFastMapMaterial
@@ -7474,6 +7482,7 @@
         scene,
         gltfLoader,
         renderer,
+        waterMaterial: waterMat,
         isLowRam: isTvOrLowRam,
         maxAnisotropy: Math.min(16, (renderer.capabilities && renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 8) || 8),
         convertMaterial: convertToFastMapMaterial
@@ -8979,6 +8988,9 @@
     updateGpsRoadIndicators();
     updateSmoke(dt);
     updateWaterWaves(now * 0.001, dt);
+    if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.tickWater) {
+      window.BrasilLosSantos.tickWater(now * 0.001);
+    }
     updateCamera(dt);
     updateDelivery(dt);
     if (window.BrasilMissions && window.BrasilMissions.tick) try { window.BrasilMissions.tick(dt); } catch (e) {}

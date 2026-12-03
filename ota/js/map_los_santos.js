@@ -1,0 +1,2471 @@
+// Streaming online HD (GTN1 + KTX2) + SLOD1/SLOD2 GLB e física O(1) de Los Santos (GTA V v5)
+(function () {
+  'use strict';
+
+  const BASE_URL = 'https://static.electron-services.com/gtav/map/v5/';
+  const IDB_NAME = 'brasilrp_ls_online_v3';
+  const IDB_STORE = 'tiles';
+
+  // Spawn na rua em frente à Casa do Protagonista (Franklin - Forum Drive, Strawberry - GTA V)
+  const DEFAULT_SPAWN = { x: -10.5, y: 31.0, z: 1422.0 };
+  const GTN_KINDS = ['opaque', 'decal', 'cutout', 'glow'];
+
+  let idbPromise = null;
+  function openDB() {
+    if (idbPromise) return idbPromise;
+    idbPromise = new Promise((resolve) => {
+      try {
+        if (navigator.storage && navigator.storage.persist) {
+          navigator.storage.persist().catch(() => {});
+        }
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) {
+            db.createObjectStore(IDB_STORE);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      } catch (e) {
+        resolve(null);
+      }
+    });
+    return idbPromise;
+  }
+
+  async function idbGet(key) {
+    const db = await openDB();
+    if (!db) return null;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).get(key);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      } catch (e) {
+        resolve(null);
+      }
+    });
+  }
+
+  async function idbPut(key, val) {
+    const db = await openDB();
+    if (!db) return false;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(val, key);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+        tx.onabort = () => resolve(false);
+      } catch (e) {
+        resolve(false);
+      }
+    });
+  }
+
+  const state = {
+    initialized: false,
+    active: false,
+    manifest: null,
+    levels: { hd: [], slod1: [], slod2: [] },
+    loadedTiles: new Map(), // key -> { tile, level, group, meshes, gtn, loading, empty }
+    activeLoads: 0,
+    tileVersion: 0,
+    rootGroup: null,
+    oceanMesh: null,
+    waterQuadsMesh: null,
+    waterQuads: null,
+    waterMat: null,
+    gltfLoader: null,
+    ktx2Loader: null,
+    renderer: null,
+    scene: null,
+    convertMaterial: null,
+    isLowRam: false,
+    maxAnisotropy: 8,
+    lastPx: 1e9,
+    lastPz: 1e9,
+    hdBoxUniform: null,
+    preloadPromise: null,
+    preloadDone: false,
+    preloadSpawn: null,
+    preloadProgressCb: null,
+    preloadLastMsg: 'Conectando a Los Santos Online...',
+    preloadLastPct: 12
+  };
+
+  // --- Decoder GTN1 (blocos HD detalhados do GTA V) ---
+  function deinterleave(bytes, count, stride) {
+    const out = new Uint8Array(count * stride);
+    for (let s = 0; s < stride; s++) {
+      const base = s * count;
+      for (let i = 0; i < count; i++) {
+        out[i * stride + s] = bytes[base + i];
+      }
+    }
+    return out;
+  }
+
+  async function gunzipIfNeeded(buf) {
+    const u8 = new Uint8Array(buf);
+    if (u8.length >= 2 && u8[0] === 0x1f && u8[1] === 0x8b && typeof DecompressionStream !== 'undefined') {
+      const ds = new DecompressionStream('gzip');
+      return await new Response(new Blob([u8]).stream().pipeThrough(ds)).arrayBuffer();
+    }
+    return buf;
+  }
+
+  function parseGTN1(buf) {
+    const dv = new DataView(buf);
+    const magic = String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3));
+    const ver = dv.getUint32(4, true);
+    if (magic !== 'GTN1' || ver < 7 || ver > 11) {
+      throw new Error('GTN1 inválido/não suportado: ' + magic + ' v' + ver);
+    }
+
+    let o = 8;
+    const f32 = () => { const v = dv.getFloat32(o, true); o += 4; return v; };
+    const u32 = () => { const v = dv.getUint32(o, true); o += 4; return v; };
+    const u16 = () => { const v = dv.getUint16(o, true); o += 2; return v; };
+
+    const origin = [f32(), f32(), f32()];
+    const scale = [f32(), f32(), f32()];
+    const matCount = u32();
+    const classCount = u32();
+    const classHeaders = [];
+    for (let i = 0; i < classCount; i++) {
+      classHeaders.push({ n: u32(), m: u32(), parts: u32() });
+    }
+
+    const matStrideFloats = ver >= 10 ? 20 : (ver === 9 ? 16 : 15);
+    const matStride4 = matStrideFloats * 4;
+    const rawMats = new Float32Array(buf.slice(o, o + matCount * matStride4 * 4));
+    o += matCount * matStride4 * 4;
+
+    let mats = rawMats;
+    if (matStride4 !== 80) {
+      mats = new Float32Array(80 * matCount);
+      for (let i = 0; i < matCount; i++) {
+        mats.set(rawMats.subarray(i * matStride4, (i + 1) * matStride4), 80 * i);
+      }
+    }
+
+    const partTables = classHeaders.map(({ parts }) => {
+      const arr = [];
+      for (let i = 0; i < parts; i++) {
+        arr.push({
+          start: u32(),
+          count: u32(),
+          uv0: [f32(), f32(), f32(), f32()],
+          uv1: [f32(), f32(), f32(), f32()]
+        });
+      }
+      return arr;
+    });
+
+    if (ver >= 8) {
+      // Pula grid/cells espaciais internos (não necessários para render)
+      o += 16; // x, y, size, side
+      for (let i = 0; i < classCount; i++) {
+        const cellCount = u32();
+        o += cellCount * 28; // 3*u32 + 4*f32
+      }
+    }
+
+    const atlasWidth = u32();
+    const atlasHeight = u32();
+    const atlasPad = u32();
+    const texCount = u32();
+    o += texCount * 20; // 3*u32 + 4*u16
+    u32();
+    const extraLen = u32();
+    o += extraLen + ((4 - (extraLen % 4)) % 4);
+
+    let needUv1 = false;
+    let needC1 = false;
+    for (let i = 0; i < matCount; i++) {
+      const type = mats[80 * i];
+      const flags = mats[80 * i + 2];
+      const isTerrain = type > 0.5 && type < 1.5;
+      const isTerrain5 = type > 4.5 && type < 5.5;
+      if ((flags % 2 >= 1) || ((isTerrain || isTerrain5) && Math.floor(flags / 2) % 2 >= 1)) needUv1 = true;
+      if (isTerrain || Math.floor(flags / 4) % 2 >= 1) needC1 = true;
+    }
+
+    const rawU8 = new Uint8Array(buf);
+    const readAligned = (len) => {
+      const sl = rawU8.subarray(o, o + len);
+      o += len + ((4 - (len % 4)) % 4);
+      return sl;
+    };
+    const readDeltaU16 = (count, channels) => {
+      const deint = deinterleave(readAligned(count * channels * 2), count * channels, 2);
+      const arr = new Uint16Array(deint.buffer);
+      for (let c = 0; c < channels; c++) {
+        let acc = 0;
+        const start = c * count;
+        const end = start + count;
+        for (let i = start; i < end; i++) {
+          acc = (acc + arr[i]) & 65535;
+          arr[i] = acc;
+        }
+      }
+      return arr;
+    };
+
+    const classes = [];
+    classHeaders.forEach(({ n, m }, cIdx) => {
+      if (n === 0) return;
+      const posRaw = readDeltaU16(n, 3);
+      const nrmRaw = new Int8Array(readAligned(3 * n).slice().buffer);
+      const uv0Raw = readDeltaU16(n, 2);
+      const uv1Raw = readDeltaU16(n, 2);
+      const c0 = readAligned(4 * n).slice();
+      const c1 = readAligned(4 * n);
+      const matIdx = new Uint16Array(deinterleave(readAligned(2 * n), n, 2).buffer);
+      const idxDelta = new Int32Array(deinterleave(readAligned(4 * m), m, 4).buffer);
+      for (let i = 1; i < m; i++) idxDelta[i] += idxDelta[i - 1];
+
+      const pos = new Uint16Array(3 * n);
+      const nrm = new Int8Array(3 * n);
+      for (let i = 0; i < n; i++) {
+        pos[3 * i] = posRaw[i];
+        pos[3 * i + 1] = posRaw[2 * n + i];
+        pos[3 * i + 2] = 65535 - posRaw[n + i];
+        nrm[3 * i] = nrmRaw[3 * i];
+        nrm[3 * i + 1] = nrmRaw[3 * i + 2];
+        nrm[3 * i + 2] = -nrmRaw[3 * i + 1];
+      }
+
+      const uv0 = new Float32Array(2 * n);
+      const uv1 = needUv1 ? new Float32Array(2 * n) : null;
+      for (const p of partTables[cIdx]) {
+        for (let i = p.start; i < p.start + p.count; i++) {
+          uv0[2 * i] = p.uv0[0] + uv0Raw[i] * p.uv0[2];
+          uv0[2 * i + 1] = p.uv0[1] + uv0Raw[n + i] * p.uv0[3];
+          if (uv1) {
+            uv1[2 * i] = p.uv1[0] + uv1Raw[i] * p.uv1[2];
+            uv1[2 * i + 1] = p.uv1[1] + uv1Raw[n + i] * p.uv1[3];
+          }
+        }
+      }
+
+      const matF = new Float32Array(n);
+      for (let i = 0; i < n; i++) matF[i] = matIdx[i];
+
+      classes.push({
+        kind: GTN_KINDS[cIdx % GTN_KINDS.length],
+        n,
+        pos,
+        nrm,
+        uv0,
+        uv1,
+        c0,
+        c1: needC1 ? c1.slice() : null,
+        mat: matF,
+        idx: n <= 65536 ? Uint16Array.from(idxDelta) : new Uint32Array(idxDelta.buffer)
+      });
+    });
+
+    return {
+      position: [origin[0], origin[2], -origin[1] - 65535 * scale[1]],
+      scale: [65535 * scale[0], 65535 * scale[2], 65535 * scale[1]],
+      materials: mats,
+      materialCount: matCount,
+      classes,
+      atlas: { width: atlasWidth, height: atlasHeight, pad: atlasPad }
+    };
+  }
+
+  // --- Shader WebGL2 (GLSL 3.00 es) otimizado para GPU Mobile (FP16 + zero sqrt + fog no vertex) ---
+  const GTN_VERT = `
+    uniform float uFogDensity;
+    in vec3 aNormal;
+    in vec2 aUv0;
+    in vec2 aUv1;
+    in vec4 aC0;
+    in vec4 aC1;
+    in float aMat;
+    out vec2 vUv0;
+    out vec2 vUv1;
+    out mediump vec4 vC0;
+    out mediump vec4 vC1;
+    flat out float vMatF;
+    out mediump float vLit;
+    out mediump float vFogF;
+    void main() {
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vec3 nrm = normalize(aNormal);
+      float ndl = max(dot(nrm, vec3(0.525, 0.783, 0.334)), 0.0);
+      vLit = (0.58 + 0.52 * ndl) * mix(0.62, 1.0, aC0.r);
+      vec3 dCam = wp.xyz - cameraPosition;
+      float distSq = dot(dCam, dCam);
+      vFogF = clamp(1.0 - exp(-uFogDensity * uFogDensity * distSq), 0.0, 1.0);
+      vUv0 = aUv0;
+      vUv1 = aUv1;
+      vC0 = aC0;
+      vC1 = aC1;
+      vMatF = aMat;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `;
+
+  const GTN_FRAG = `
+    uniform sampler2D uAtlas;
+    uniform highp sampler2D uMats;
+    uniform vec2 uAtlasSize;
+    uniform float uPadLod;
+    uniform mediump vec3 uFogColor;
+    in vec2 vUv0;
+    in vec2 vUv1;
+    in mediump vec4 vC0;
+    in mediump vec4 vC1;
+    flat in float vMatF;
+    in mediump float vLit;
+    in mediump float vFogF;
+    out mediump vec4 outFragColor;
+
+    #define vMat int(vMatF + 0.5)
+
+    mediump vec4 sampleSlot(int i, vec2 uv) {
+      highp vec4 r = texelFetch(uMats, ivec2(i, vMat), 0);
+      if (r.z <= 0.0) return vec4(0.5, 0.5, 0.5, 1.0);
+      vec2 sc = r.zw * uAtlasSize;
+      vec2 dx = dFdx(uv) * sc;
+      vec2 dy = dFdy(uv) * sc;
+      float lod = 0.5 * log2(max(max(dot(dx, dx), dot(dy, dy)), 1e-6));
+      float farLod = uPadLod + 2.5;
+      if (lod >= farLod + 2.0) return texelFetch(uMats, ivec2(i + 7, vMat), 0);
+      vec2 halfTex = 0.5 / uAtlasSize;
+      vec2 sampleUv = clamp(r.xy + fract(uv) * r.zw, r.xy + halfTex, r.xy + r.zw - halfTex);
+      mediump vec4 c = textureLod(uAtlas, sampleUv, clamp(lod, 0.0, uPadLod));
+      if (lod > farLod) {
+        c = mix(c, texelFetch(uMats, ivec2(i + 7, vMat), 0), smoothstep(farLod, farLod + 2.0, lod));
+      }
+      return c;
+    }
+
+    void main() {
+      highp vec4 head = texelFetch(uMats, ivec2(0, vMat), 0);
+      float mType = head.x;
+      float flags = head.z;
+      mediump vec3 col = vec3(0.0);
+      mediump float alpha = 1.0;
+
+      if (mType > 0.5 && mType < 1.5) {
+        mediump vec4 w = vC1;
+        mediump float ws = max(w.r + w.g + w.b + w.a, 0.001);
+        w /= ws;
+        if (w.r > 0.02) col += w.r * sampleSlot(3, vUv0).rgb;
+        if (w.g > 0.02) col += w.g * sampleSlot(4, vUv0).rgb;
+        if (w.b > 0.02) col += w.b * sampleSlot(5, vUv0).rgb;
+        if (w.a > 0.02) col += w.a * sampleSlot(6, vUv0).rgb;
+      } else if (mType > 4.5 && mType < 5.5) {
+        mediump vec4 w = vC1;
+        mediump float ws = max(w.r + w.g + w.b + w.a, 0.001);
+        w /= ws;
+        highp vec4 tile = texelFetch(uMats, ivec2(15, vMat), 0);
+        if (w.r > 0.02) col += w.r * sampleSlot(3, vUv0 * max(tile.x, 1.0)).rgb;
+        if (w.g > 0.02) col += w.g * sampleSlot(4, vUv0 * max(tile.y, 1.0)).rgb;
+        if (w.b > 0.02) col += w.b * sampleSlot(5, vUv0 * max(tile.z, 1.0)).rgb;
+        if (w.a > 0.02) col += w.a * sampleSlot(6, vUv0 * max(tile.w, 1.0)).rgb;
+      } else {
+        mediump vec4 d = sampleSlot(1, vUv0);
+        col = d.rgb;
+        alpha = d.a;
+        if (mod(flags, 2.0) > 0.5) {
+          mediump vec4 d2 = sampleSlot(2, vUv1);
+          col = mix(col, d2.rgb, d2.a);
+        }
+      }
+
+      if (mod(floor(flags / 4.0), 2.0) > 0.5) {
+        col *= vC1.rgb;
+      }
+
+      #ifdef IS_DECAL
+        alpha *= vC0.a;
+        if (alpha < 0.02) discard;
+      #endif
+      #ifdef IS_CUTOUT
+        if (alpha < 0.35) discard;
+      #endif
+
+      mediump vec3 lit = mix(col * vLit, uFogColor, vFogF);
+      outFragColor = vec4(lit, alpha);
+    }
+  `;
+
+  function createGTNMaterial(kind, atlasTex, matsTex, atlasW, atlasH, pad) {
+    const defines = {};
+    if (kind === 'cutout') defines.IS_CUTOUT = '';
+    if (kind === 'decal') defines.IS_DECAL = '';
+    const fogColor = (state.scene && state.scene.fog) ? state.scene.fog.color : new THREE.Color(0x9ec5e6);
+    const fogDensity = (state.scene && state.scene.fog && state.scene.fog.density) ? state.scene.fog.density : 0.0007;
+
+    return new THREE.ShaderMaterial({
+      glslVersion: THREE.GLSL3,
+      customProgramCacheKey: () => 'ls_gtn_v2_' + kind,
+      defines,
+      vertexShader: GTN_VERT,
+      fragmentShader: GTN_FRAG,
+      uniforms: {
+        uAtlas: { value: atlasTex },
+        uMats: { value: matsTex },
+        uAtlasSize: { value: new THREE.Vector2(atlasW, atlasH) },
+        uPadLod: { value: Math.log2(Math.max(1, pad || 8)) },
+        uFogColor: { value: fogColor },
+        uFogDensity: { value: fogDensity }
+      },
+      transparent: kind === 'decal' || kind === 'glow',
+      depthWrite: kind !== 'decal' && kind !== 'glow',
+      polygonOffset: kind === 'decal',
+      polygonOffsetFactor: kind === 'decal' ? -2 : 0,
+      polygonOffsetUnits: kind === 'decal' ? -2 : 0,
+      side: kind === 'cutout' ? THREE.DoubleSide : THREE.FrontSide
+    });
+  }
+
+  function buildGTNGroup(gtn, atlasTex) {
+    const matsTex = new THREE.DataTexture(
+      gtn.materials,
+      20,
+      gtn.materialCount,
+      THREE.RGBAFormat,
+      THREE.FloatType
+    );
+    matsTex.minFilter = THREE.NearestFilter;
+    matsTex.magFilter = THREE.NearestFilter;
+    matsTex.needsUpdate = true;
+
+    const grp = new THREE.Group();
+    grp.position.set(gtn.position[0], gtn.position[1], gtn.position[2]);
+    grp.scale.set(gtn.scale[0], gtn.scale[1], gtn.scale[2]);
+
+    const w = (atlasTex && atlasTex.image && atlasTex.image.width) || gtn.atlas.width || 2048;
+    const h = (atlasTex && atlasTex.image && atlasTex.image.height) || gtn.atlas.height || 2048;
+    const isReducedAtlas = gtn.atlas.width && w < gtn.atlas.width;
+    const padLod = Math.max(0, Math.log2(Math.max(1, gtn.atlas.pad || 8)) - (isReducedAtlas ? 1 : 0));
+
+    const meshes = [];
+    for (const cls of gtn.classes) {
+      if (cls.kind === 'glow') continue; // evita brilho excessivo/additive no dia
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(cls.pos, 3, true));
+      geo.setAttribute('aNormal', new THREE.BufferAttribute(cls.nrm, 3, true));
+      geo.setAttribute('aUv0', new THREE.BufferAttribute(cls.uv0, 2, false));
+      geo.setAttribute('aUv1', new THREE.BufferAttribute(cls.uv1 || cls.uv0, 2, false));
+      geo.setAttribute('aC0', new THREE.BufferAttribute(cls.c0, 4, true));
+      geo.setAttribute('aC1', new THREE.BufferAttribute(cls.c1 || cls.c0, 4, true));
+      geo.setAttribute('aMat', new THREE.BufferAttribute(cls.mat, 1, false));
+      geo.setIndex(new THREE.BufferAttribute(cls.idx, 1));
+      geo.computeBoundingBox();
+      geo.computeBoundingSphere();
+      if (geo.boundingSphere) geo.boundingSphere.radius *= 1.45;
+
+      const mat = createGTNMaterial(cls.kind, atlasTex, matsTex, w, h, Math.pow(2, padLod));
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.renderOrder = cls.kind === 'opaque' ? 0 : (cls.kind === 'cutout' ? 1 : 2);
+      mesh.frustumCulled = true;
+      mesh.matrixAutoUpdate = false;
+      mesh.updateMatrix();
+      grp.add(mesh);
+      meshes.push(mesh);
+    }
+
+    grp.matrixAutoUpdate = false;
+    grp.updateMatrix();
+    grp.updateMatrixWorld(true);
+    return { grp, meshes, matsTex };
+  }
+
+  // --- Grid Local Multi-Camada O(1) ancorado no jogador (160m x 160m, passo 1.25m, sub-precisão 0.625m para portas) ---
+  const GRID_N = 128;
+  const GRID_STEP = 1.25;
+  const INV_GRID_STEP = 1.0 / GRID_STEP;
+  const GRID_HALF = (GRID_N * GRID_STEP) * 0.5;
+  const EMPTY_H = -9999.0;
+  const MAX_LAYERS = 6;
+  const MAX_WALLS = 4;
+  const localGrid = {
+    cx: 1e9,
+    cz: 1e9,
+    minX: 0,
+    minZ: 0,
+    tileVersion: -1,
+    lastRebuildMs: 0,
+    layers: new Float32Array(GRID_N * GRID_N * MAX_LAYERS),
+    layerCounts: new Uint8Array(GRID_N * GRID_N),
+    wallMin: new Float32Array(GRID_N * GRID_N * MAX_WALLS),
+    wallMax: new Float32Array(GRID_N * GRID_N * MAX_WALLS),
+    wallCounts: new Uint8Array(GRID_N * GRID_N),
+    subWallMask: new Uint8Array(GRID_N * GRID_N)
+  };
+  localGrid.layers.fill(EMPTY_H);
+
+  let localGridCanvas = null;
+  let localGridCtx = null;
+  let localGridImgData = null;
+
+  function bakeLocalGridMinimapCanvas() {
+    if (!localGridCanvas) {
+      localGridCanvas = document.createElement('canvas');
+      localGridCanvas.width = GRID_N;
+      localGridCanvas.height = GRID_N;
+      localGridCtx = localGridCanvas.getContext('2d');
+      localGridImgData = localGridCtx.createImageData(GRID_N, GRID_N);
+    }
+    const data = localGridImgData.data;
+    const total = GRID_N * GRID_N;
+    for (let i = 0; i < total; i++) {
+      const cnt = localGrid.layerCounts[i];
+      const o = i * 4;
+      if (cnt === 0) {
+        data[o + 3] = 0;
+        continue;
+      }
+      const hasWall = localGrid.wallCounts[i] > 0;
+      if (hasWall) {
+        data[o] = 27; data[o + 1] = 36; data[o + 2] = 48; data[o + 3] = 235;
+      } else if (cnt > 1) {
+        data[o] = 100; data[o + 1] = 116; data[o + 2] = 139; data[o + 3] = 225;
+      } else {
+        data[o] = 71; data[o + 1] = 85; data[o + 2] = 105; data[o + 3] = 220;
+      }
+    }
+    localGridCtx.putImageData(localGridImgData, 0, 0);
+  }
+
+  function addFloorSample(cellIdx, hy) {
+    const cnt = localGrid.layerCounts[cellIdx];
+    const base = cellIdx * MAX_LAYERS;
+    for (let i = 0; i < cnt; i++) {
+      const existing = localGrid.layers[base + i];
+      if (Math.abs(hy - existing) < 0.85) {
+        if (hy > existing) localGrid.layers[base + i] = hy;
+        return;
+      }
+    }
+    if (cnt < MAX_LAYERS) {
+      localGrid.layers[base + cnt] = hy;
+      localGrid.layerCounts[cellIdx] = cnt + 1;
+    } else {
+      // Substitui a menor camada se a nova for maior
+      let minIdx = 0;
+      for (let i = 1; i < MAX_LAYERS; i++) {
+        if (localGrid.layers[base + i] < localGrid.layers[base + minIdx]) minIdx = i;
+      }
+      if (hy > localGrid.layers[base + minIdx]) {
+        localGrid.layers[base + minIdx] = hy;
+      }
+    }
+  }
+
+  function addWallSample(cellIdx, wMin, wMax, subBit = 15) {
+    if (wMax - wMin < 0.65) return;
+    localGrid.subWallMask[cellIdx] |= subBit;
+    const cnt = localGrid.wallCounts[cellIdx];
+    const base = cellIdx * MAX_WALLS;
+    for (let i = 0; i < cnt; i++) {
+      const eMin = localGrid.wallMin[base + i];
+      const eMax = localGrid.wallMax[base + i];
+      if (wMin <= eMax + 0.15 && wMax >= eMin - 0.15) {
+        if (wMin < eMin) localGrid.wallMin[base + i] = wMin;
+        if (wMax > eMax) localGrid.wallMax[base + i] = wMax;
+        return;
+      }
+    }
+    if (cnt < MAX_WALLS) {
+      localGrid.wallMin[base + cnt] = wMin;
+      localGrid.wallMax[base + cnt] = wMax;
+      localGrid.wallCounts[cellIdx] = cnt + 1;
+    }
+  }
+
+  function rasterWallSegment(minX, minZ, x0, z0, x1, z1, wMin, wMax) {
+    const dx = x1 - x0;
+    const dz = z1 - z0;
+    const len = Math.hypot(dx, dz);
+    const steps = Math.max(1, Math.min(64, Math.ceil(len / (GRID_STEP * 0.35))));
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      const px = x0 + dx * t;
+      const pz = z0 + dz * t;
+      const fx = (px - minX) * INV_GRID_STEP;
+      const fz = (pz - minZ) * INV_GRID_STEP;
+      const ix = Math.floor(fx);
+      const iz = Math.floor(fz);
+      if (ix < 0 || ix >= GRID_N || iz < 0 || iz >= GRID_N) continue;
+      const sx = (fx - ix) >= 0.5 ? 1 : 0;
+      const sz = (fz - iz) >= 0.5 ? 1 : 0;
+      const subBit = 1 << (sz * 2 + sx);
+      addWallSample(iz * GRID_N + ix, wMin, wMax, subBit);
+    }
+  }
+
+  function rasterTriangle(minX, minZ, ax, ay, az, bx, by, bz, cx, cy, cz) {
+    const ux = bx - ax, uy = by - ay, uz = bz - az;
+    const vx = cx - ax, vy = cy - ay, vz = cz - az;
+    const ny = uz * vx - ux * vz;
+    const nx = uy * vz - uz * vy;
+    const nz = ux * vy - uy * vx;
+    const nLenSq = nx * nx + ny * ny + nz * nz;
+    if (nLenSq < 1e-8) return;
+
+    const slopeRatio = (ny * ny) / nLenSq;
+    if (slopeRatio < 0.14) {
+      // Parede / muro / pilar realmente vertical (>68°): rasteriza apenas ao longo das arestas 2D (nunca AABB!)
+      const wMin = Math.min(ay, by, cy);
+      const wMax = Math.max(ay, by, cy);
+      if (wMax - wMin < 0.70) return;
+      rasterWallSegment(minX, minZ, ax, az, bx, bz, wMin, wMax);
+      rasterWallSegment(minX, minZ, bx, bz, cx, cz, wMin, wMax);
+      rasterWallSegment(minX, minZ, cx, cz, ax, az, wMin, wMax);
+      return;
+    }
+
+    const tMinX = Math.max(0, Math.floor((Math.min(ax, bx, cx) - minX) * INV_GRID_STEP));
+    const tMaxX = Math.min(GRID_N - 1, Math.floor((Math.max(ax, bx, cx) - minX) * INV_GRID_STEP));
+    const tMinZ = Math.max(0, Math.floor((Math.min(az, bz, cz) - minZ) * INV_GRID_STEP));
+    const tMaxZ = Math.min(GRID_N - 1, Math.floor((Math.max(az, bz, cz) - minZ) * INV_GRID_STEP));
+
+    const avgY = (ay + by + cy) / 3;
+    const denom = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+    if (Math.abs(denom) < 1e-6) {
+      for (let iz = tMinZ; iz <= tMaxZ; iz++) {
+        const row = iz * GRID_N;
+        for (let ix = tMinX; ix <= tMaxX; ix++) {
+          addFloorSample(row + ix, avgY);
+        }
+      }
+      return;
+    }
+    const invD = 1.0 / denom;
+    for (let iz = tMinZ; iz <= tMaxZ; iz++) {
+      const pz = minZ + (iz + 0.5) * GRID_STEP;
+      const row = iz * GRID_N;
+      for (let ix = tMinX; ix <= tMaxX; ix++) {
+        const px = minX + (ix + 0.5) * GRID_STEP;
+        const w0 = ((bz - cz) * (px - cx) + (cx - bx) * (pz - cz)) * invD;
+        const w1 = ((cz - az) * (px - cx) + (ax - cx) * (pz - cz)) * invD;
+        const w2 = 1.0 - w0 - w1;
+        if (w0 >= -0.05 && w1 >= -0.05 && w2 >= -0.05) {
+          const hy = w0 * ay + w1 * by + w2 * cy;
+          addFloorSample(row + ix, hy);
+        }
+      }
+    }
+  }
+
+  function rebuildLocalGrid(wx, wz) {
+    const minX = Math.floor(wx - GRID_HALF);
+    const minZ = Math.floor(wz - GRID_HALF);
+    const maxX = minX + GRID_N * GRID_STEP;
+    const maxZ = minZ + GRID_N * GRID_STEP;
+
+    localGrid.cx = wx;
+    localGrid.cz = wz;
+    localGrid.minX = minX;
+    localGrid.minZ = minZ;
+    localGrid.tileVersion = state.tileVersion;
+    localGrid.layerCounts.fill(0);
+    localGrid.wallCounts.fill(0);
+    localGrid.subWallMask.fill(0);
+
+    const hdEntries = [];
+    const fallbackEntries = [];
+    for (const entry of state.loadedTiles.values()) {
+      if (!entry.group || entry.empty) continue;
+      const t = entry.tile;
+      if (t.maxX < minX || t.minX > maxX || t.maxZ < minZ || t.minZ > maxZ) continue;
+      if (entry.level === 'hd' && entry.gtn) hdEntries.push(entry);
+      else if (entry.level === 'slod1') fallbackEntries.push(entry);
+    }
+
+    if (hdEntries.length > 0) {
+      for (const entry of hdEntries) {
+        const gtn = entry.gtn;
+        if (!gtn._spatialBuckets) buildGTNSpatialIndex(gtn);
+        const px0 = gtn.position[0], py0 = gtn.position[1], pz0 = gtn.position[2];
+        const sx = gtn.scale[0] / 65535, sy = gtn.scale[1] / 65535, sz = gtn.scale[2] / 65535;
+        if (gtn._spatialBuckets) {
+          const bMinX = Math.max(0, Math.min(7, Math.floor(((minX - px0) / gtn.scale[0]) * 8)));
+          const bMaxX = Math.max(0, Math.min(7, Math.floor(((maxX - px0) / gtn.scale[0]) * 8)));
+          const bMinZ = Math.max(0, Math.min(7, Math.floor(((minZ - pz0) / gtn.scale[2]) * 8)));
+          const bMaxZ = Math.max(0, Math.min(7, Math.floor(((maxZ - pz0) / gtn.scale[2]) * 8)));
+          for (const cls of gtn.classes) {
+            if (cls.kind !== 'opaque' || !cls._buckets) continue;
+            const p = cls.pos;
+            const idx = cls.idx;
+            for (let bz = bMinZ; bz <= bMaxZ; bz++) {
+              for (let bx = bMinX; bx <= bMaxX; bx++) {
+                const triList = cls._buckets[bz * 8 + bx];
+                if (!triList) continue;
+                for (let k = 0; k < triList.length; k++) {
+                  const t = triList[k];
+                  const i0 = idx[t] * 3, i1 = idx[t + 1] * 3, i2 = idx[t + 2] * 3;
+                  const ax = px0 + p[i0] * sx, bxv = px0 + p[i1] * sx, cx = px0 + p[i2] * sx;
+                  if ((ax < minX && bxv < minX && cx < minX) || (ax > maxX && bxv > maxX && cx > maxX)) continue;
+                  const az = pz0 + p[i0 + 2] * sz, bzv = pz0 + p[i1 + 2] * sz, cz = pz0 + p[i2 + 2] * sz;
+                  if ((az < minZ && bzv < minZ && cz < minZ) || (az > maxZ && bzv > maxZ && cz > maxZ)) continue;
+                  const ay = py0 + p[i0 + 1] * sy, byv = py0 + p[i1 + 1] * sy, cy = py0 + p[i2 + 1] * sy;
+                  rasterTriangle(minX, minZ, ax, ay, az, bxv, byv, bzv, cx, cy, cz);
+                }
+              }
+            }
+          }
+          continue;
+        }
+        for (const cls of gtn.classes) {
+          if (cls.kind !== 'opaque') continue;
+          const p = cls.pos;
+          const idx = cls.idx;
+          for (let t = 0; t < idx.length; t += 3) {
+            const i0 = idx[t] * 3, i1 = idx[t + 1] * 3, i2 = idx[t + 2] * 3;
+            const ax = px0 + p[i0] * sx, bx = px0 + p[i1] * sx, cx = px0 + p[i2] * sx;
+            if ((ax < minX && bx < minX && cx < minX) || (ax > maxX && bx > maxX && cx > maxX)) continue;
+            const az = pz0 + p[i0 + 2] * sz, bz = pz0 + p[i1 + 2] * sz, cz = pz0 + p[i2 + 2] * sz;
+            if ((az < minZ && bz < minZ && cz < minZ) || (az > maxZ && bz > maxZ && cz > maxZ)) continue;
+            const ay = py0 + p[i0 + 1] * sy, by = py0 + p[i1 + 1] * sy, cy = py0 + p[i2 + 1] * sy;
+            rasterTriangle(minX, minZ, ax, ay, az, bx, by, bz, cx, cy, cz);
+          }
+        }
+      }
+      localGrid.lastRebuildMs = performance.now();
+      bakeLocalGridMinimapCanvas();
+      return;
+    }
+
+    for (const entry of fallbackEntries) {
+      for (const mesh of entry.meshes) {
+        const geo = mesh.geometry;
+        if (!geo || !geo.attributes || !geo.attributes.position) continue;
+        const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+        if (mat && mat.name && mat.name.includes('cutout')) continue;
+        const m = mesh.matrixWorld.elements;
+        const m0 = m[0], m1 = m[1], m2 = m[2], m4 = m[4], m5 = m[5], m6 = m[6];
+        const m8 = m[8], m9 = m[9], m10 = m[10], m12 = m[12], m13 = m[13], m14 = m[14];
+        const posArr = geo.attributes.position.array;
+        const iArr = geo.index ? geo.index.array : null;
+        const triCount = iArr ? (iArr.length / 3) : (geo.attributes.position.count / 3);
+        for (let t = 0; t < triCount; t++) {
+          const i0 = (iArr ? iArr[t * 3] : t * 3) * 3;
+          const i1 = (iArr ? iArr[t * 3 + 1] : t * 3 + 1) * 3;
+          const i2 = (iArr ? iArr[t * 3 + 2] : t * 3 + 2) * 3;
+          const ax = m0 * posArr[i0] + m4 * posArr[i0 + 1] + m8 * posArr[i0 + 2] + m12;
+          const bx = m0 * posArr[i1] + m4 * posArr[i1 + 1] + m8 * posArr[i1 + 2] + m12;
+          const cx = m0 * posArr[i2] + m4 * posArr[i2 + 1] + m8 * posArr[i2 + 2] + m12;
+          if ((ax < minX && bx < minX && cx < minX) || (ax > maxX && bx > maxX && cx > maxX)) continue;
+          const az = m2 * posArr[i0] + m6 * posArr[i0 + 1] + m10 * posArr[i0 + 2] + m14;
+          const bz = m2 * posArr[i1] + m6 * posArr[i1 + 1] + m10 * posArr[i1 + 2] + m14;
+          const cz = m2 * posArr[i2] + m6 * posArr[i2 + 1] + m10 * posArr[i2 + 2] + m14;
+          if ((az < minZ && bz < minZ && cz < minZ) || (az > maxZ && bz > maxZ && cz > maxZ)) continue;
+          const ay = m1 * posArr[i0] + m5 * posArr[i0 + 1] + m9 * posArr[i0 + 2] + m13;
+          const by = m1 * posArr[i1] + m5 * posArr[i1 + 1] + m9 * posArr[i1 + 2] + m13;
+          const cy = m1 * posArr[i2] + m5 * posArr[i2 + 1] + m9 * posArr[i2 + 2] + m13;
+          rasterTriangle(minX, minZ, ax, ay, az, bx, by, bz, cx, cy, cz);
+        }
+      }
+    }
+    localGrid.lastRebuildMs = performance.now();
+    bakeLocalGridMinimapCanvas();
+  }
+
+  // Ancora o localGrid exclusivamente na posição do jogador (evita thrashing por NPCs/carros distantes!)
+  function tileOverlapsLocalGrid(tile) {
+    if (!tile || localGrid.cx > 1e8) return true;
+    const minX = localGrid.minX;
+    const minZ = localGrid.minZ;
+    const maxX = minX + GRID_N * GRID_STEP;
+    const maxZ = minZ + GRID_N * GRID_STEP;
+    return !(tile.maxX < minX || tile.minX > maxX || tile.maxZ < minZ || tile.minZ > maxZ);
+  }
+
+  function setPlayerAnchor(px, pz, force = false) {
+    if (!Number.isFinite(px) || !Number.isFinite(pz)) return;
+    const dx = px - localGrid.cx;
+    const dz = pz - localGrid.cz;
+    const distSq = dx * dx + dz * dz;
+    const tileChanged = localGrid.tileVersion !== state.tileVersion;
+    if (!force && distSq < 400.0 && !tileChanged) return;
+    if (!force && tileChanged && distSq < 400.0 && (performance.now() - localGrid.lastRebuildMs) < 350) return;
+    rebuildLocalGrid(px, pz);
+  }
+
+  function ensureLocalGrid(wx, wz) {
+    if (!Number.isFinite(wx) || !Number.isFinite(wz)) return;
+    // Só constrói aqui se o grid ainda não foi inicializado nenhuma vez;
+    // durante o gameplay quem move o grid é setPlayerAnchor(player.x, player.z)!
+    if (localGrid.cx > 1e8) {
+      rebuildLocalGrid(wx, wz);
+    }
+  }
+
+  function sampleCellLayer(ix, iz, refY, maxUp) {
+    if (ix < 0 || iz < 0 || ix >= GRID_N || iz >= GRID_N) return null;
+    const cellIdx = iz * GRID_N + ix;
+    const cnt = localGrid.layerCounts[cellIdx];
+    if (cnt === 0) return null;
+    const base = cellIdx * MAX_LAYERS;
+    if (!Number.isFinite(refY)) {
+      let top = localGrid.layers[base];
+      for (let i = 1; i < cnt; i++) {
+        if (localGrid.layers[base + i] > top) top = localGrid.layers[base + i];
+      }
+      return top;
+    }
+    let best = null;
+    let bestDiff = 1e9;
+    const upLimit = Number.isFinite(maxUp) ? refY + maxUp : 1e9;
+    for (let i = 0; i < cnt; i++) {
+      const h = localGrid.layers[base + i];
+      if (h > upLimit) continue;
+      const d = Math.abs(h - refY);
+      if (d < bestDiff) {
+        bestDiff = d;
+        best = h;
+      }
+    }
+    return best;
+  }
+
+  function sampleGrid(wx, wz, refY = null, maxUp = null) {
+    ensureLocalGrid(wx, wz);
+    const fx = (wx - localGrid.minX) / GRID_STEP - 0.5;
+    const fz = (wz - localGrid.minZ) / GRID_STEP - 0.5;
+    const ix = Math.floor(fx);
+    const iz = Math.floor(fz);
+    const tx = Math.max(0, Math.min(1, fx - ix));
+    const tz = Math.max(0, Math.min(1, fz - iz));
+
+    const h00 = sampleCellLayer(ix, iz, refY, maxUp);
+    if (h00 !== null) {
+      // Interpolação bilinear suave na mesma camada (elimina trepidação do boneco em rampas/ruas)
+      const h10 = sampleCellLayer(ix + 1, iz, h00, 1.1);
+      const h01 = sampleCellLayer(ix, iz + 1, h00, 1.1);
+      const h11 = sampleCellLayer(ix + 1, iz + 1, h00, 1.1);
+      const a = (h10 !== null && Math.abs(h10 - h00) <= 0.85) ? h00 + (h10 - h00) * tx : h00;
+      const b = (h01 !== null && Math.abs(h01 - h00) <= 0.85) ? h01 : h00;
+      const c = (h11 !== null && Math.abs(h11 - h00) <= 0.85) ? h11 : b;
+      const d = b + (c - b) * tx;
+      return a + (d - a) * tz;
+    }
+    for (let dz = -1; dz <= 1; dz++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (dx === 0 && dz === 0) continue;
+        const nh = sampleCellLayer(ix + dx, iz + dz, refY, maxUp);
+        if (nh !== null) return nh;
+      }
+    }
+    return null;
+  }
+
+  function normalizeTile(raw, levelName) {
+    const mn = raw.min || [0, 0, 0];
+    const mx = raw.max || [0, 0, 0];
+    const threeMinX = mn[0], threeMaxX = mx[0];
+    const threeMinY = mn[2], threeMaxY = mx[2];
+    const threeMinZ = -mx[1], threeMaxZ = -mn[1];
+    const parts = raw.parts || {};
+    const mainRange = parts.glb || parts.near || [0, raw.bytes || 0];
+    return {
+      key: levelName + ':' + raw.id,
+      id: raw.id,
+      level: levelName,
+      file: raw.file,
+      atlases: raw.atlases || null,
+      offset: mainRange[0] || 0,
+      length: mainRange[1] || 0,
+      minX: threeMinX,
+      maxX: threeMaxX,
+      minY: threeMinY,
+      maxY: threeMaxY,
+      minZ: threeMinZ,
+      maxZ: threeMaxZ,
+      cx: (threeMinX + threeMaxX) * 0.5,
+      cz: (threeMinZ + threeMaxZ) * 0.5
+    };
+  }
+
+  async function ensureManifest(onProgress) {
+    if (state.manifest) return state.manifest;
+    if (onProgress) onProgress('Carregando índice de Los Santos...', 10);
+
+    let data = null;
+    try {
+      const localRes = await fetch('ls_base/manifest.json');
+      if (localRes.ok) data = await localRes.json();
+    } catch (e) {}
+    if (!data) {
+      data = await idbGet('manifest_v5');
+    }
+    if (!data) {
+      const res = await fetch(BASE_URL + 'manifest.json');
+      if (!res.ok) throw new Error('Falha ao baixar manifest.json (' + res.status + ')');
+      data = await res.json();
+      await idbPut('manifest_v5', data);
+    }
+
+    state.manifest = data;
+    for (const lv of data.levels || []) {
+      const name = lv.name;
+      if (name !== 'hd' && name !== 'slod1' && name !== 'slod2') continue;
+      state.levels[name] = (lv.tiles || [])
+        .filter((t) => {
+          const p = t.parts || {};
+          const r = p.glb || p.near;
+          return r && r[1] >= 128;
+        })
+        .map((t) => normalizeTile(t, name));
+    }
+    return data;
+  }
+
+  async function fetchRangeCached(relUrl, offset, length) {
+    const cacheKey = relUrl + ':' + offset + ':' + length;
+    const cached = await idbGet(cacheKey);
+    if (cached && cached.byteLength >= 64) {
+      return (cached instanceof ArrayBuffer) ? cached : cached.buffer.slice(cached.byteOffset, cached.byteOffset + cached.byteLength);
+    }
+
+    const headers = (offset > 0 || length > 0)
+      ? { Range: 'bytes=' + offset + '-' + (offset + length - 1) }
+      : {};
+    const res = await fetch(BASE_URL + relUrl, { headers });
+    if (!res.ok) throw new Error('HTTP ' + res.status + ' em ' + relUrl);
+    let buf = await res.arrayBuffer();
+    if (res.status === 200 && length > 0 && buf.byteLength > length) {
+      buf = buf.slice(offset, offset + length);
+    }
+    await idbPut(cacheKey, buf.slice(0));
+    return buf;
+  }
+
+  function buildGTNSpatialIndex(gtn) {
+    if (!gtn || gtn._spatialBuckets) return;
+    for (const cls of gtn.classes) {
+      if (cls.kind !== 'opaque') continue;
+      const buckets = Array.from({ length: 64 }, () => []);
+      const p = cls.pos;
+      const idx = cls.idx;
+      for (let t = 0; t < idx.length; t += 3) {
+        const i0 = idx[t] * 3, i1 = idx[t + 1] * 3, i2 = idx[t + 2] * 3;
+        const minU = Math.min(p[i0], p[i1], p[i2]);
+        const maxU = Math.max(p[i0], p[i1], p[i2]);
+        const minV = Math.min(p[i0 + 2], p[i1 + 2], p[i2 + 2]);
+        const maxV = Math.max(p[i0 + 2], p[i1 + 2], p[i2 + 2]);
+        const bx0 = Math.max(0, Math.min(7, (minU >> 13)));
+        const bx1 = Math.max(0, Math.min(7, (maxU >> 13)));
+        const bz0 = Math.max(0, Math.min(7, (minV >> 13)));
+        const bz1 = Math.max(0, Math.min(7, (maxV >> 13)));
+        for (let bz = bz0; bz <= bz1; bz++) {
+          for (let bx = bx0; bx <= bx1; bx++) {
+            buckets[bz * 8 + bx].push(t);
+          }
+        }
+      }
+      cls._buckets = buckets;
+    }
+    gtn._spatialBuckets = true;
+  }
+
+  function decodeKTX2Buffer(buf) {
+    return new Promise((resolve, reject) => {
+      if (!state.ktx2Loader) return reject(new Error('KTX2Loader indisponível'));
+      state.ktx2Loader.parse(buf, resolve, reject);
+    });
+  }
+
+  const nextFrame = () => new Promise((r) => requestAnimationFrame(r));
+
+  function loadTile(tile) {
+    if (state.loadedTiles.has(tile.key)) {
+      return Promise.resolve(state.loadedTiles.get(tile.key));
+    }
+    const entry = { tile, level: tile.level, group: null, meshes: [], gtn: null, matsTex: null, atlasTex: null, loading: true, empty: false };
+    state.loadedTiles.set(tile.key, entry);
+    state.activeLoads++;
+
+    if (tile.level === 'hd') {
+      const atlasRel = tile.atlases && (tile.atlases[0] || tile.atlases[1]);
+      if (!atlasRel) {
+        entry.empty = true;
+        entry.loading = false;
+        state.activeLoads = Math.max(0, state.activeLoads - 1);
+        return Promise.resolve(entry);
+      }
+
+      return Promise.all([
+        fetchRangeCached(tile.file, tile.offset, tile.length).then(gunzipIfNeeded),
+        fetchRangeCached(atlasRel, 0, 0).then(decodeKTX2Buffer)
+      ])
+        .then(async ([rawGeoBuf, atlasTex]) => {
+          if (atlasTex) {
+            atlasTex.anisotropy = 1;
+            atlasTex.minFilter = THREE.LinearMipmapNearestFilter;
+            atlasTex.magFilter = THREE.LinearFilter;
+            atlasTex.needsUpdate = true;
+            if (state.renderer && state.renderer.initTexture) {
+              try { state.renderer.initTexture(atlasTex); } catch (e) {}
+            }
+          }
+          if (state.active) await nextFrame();
+          const gtn = parseGTN1(rawGeoBuf);
+          if (state.active) await nextFrame();
+          const built = buildGTNGroup(gtn, atlasTex);
+          if (state.renderer && state.renderer.initTexture && built.matsTex) {
+            try { state.renderer.initTexture(built.matsTex); } catch (e) {}
+          }
+          if (state.active) await nextFrame();
+          buildGTNSpatialIndex(gtn);
+          if (state.rootGroup) state.rootGroup.add(built.grp);
+          entry.group = built.grp;
+          entry.meshes = built.meshes;
+          entry.gtn = gtn;
+          entry.matsTex = built.matsTex;
+          entry.atlasTex = atlasTex;
+          entry.loading = false;
+          if (tileOverlapsLocalGrid(tile)) state.tileVersion++;
+          return entry;
+        })
+        .catch((err) => {
+          console.warn('Falha tile HD', tile.id, err);
+          state.loadedTiles.delete(tile.key);
+          return null;
+        })
+        .finally(() => {
+          state.activeLoads = Math.max(0, state.activeLoads - 1);
+        });
+    }
+
+    // SLOD1 / SLOD2 (prioriza arquivo embutido em ls_base/ para abertura instantânea offline)
+    return fetch('ls_base/' + tile.level + '/' + tile.id + '.glb')
+      .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error('local_miss'))))
+      .catch(() => fetchRangeCached(tile.file, tile.offset, tile.length))
+      .then((buf) => {
+        if (!buf || buf.byteLength < 128) {
+          entry.empty = true;
+          entry.loading = false;
+          return entry;
+        }
+        return new Promise((resolve) => {
+          state.gltfLoader.parse(
+            buf,
+            BASE_URL,
+            (gltf) => {
+              const grp = gltf.scene;
+              const meshes = [];
+              grp.traverse((o) => {
+                if (o.isMesh) {
+                  o.castShadow = false;
+                  o.receiveShadow = (tile.level === 'slod1');
+                  o.frustumCulled = true;
+                  if (o.material) {
+                    const isArr = Array.isArray(o.material);
+                    const mats = isArr ? o.material : [o.material];
+                    const nextMats = mats.map((m) => {
+                      if (!m) return m;
+                      if (m.name && m.name.includes('cutout')) {
+                        m.transparent = false;
+                        m.alphaTest = 0.45;
+                      }
+                      if (m.map) {
+                        m.map.wrapS = THREE.ClampToEdgeWrapping;
+                        m.map.wrapT = THREE.ClampToEdgeWrapping;
+                        if (m.map.colorSpace !== undefined && THREE.SRGBColorSpace) {
+                          m.map.colorSpace = THREE.SRGBColorSpace;
+                        }
+                      }
+                      const outM = state.convertMaterial ? state.convertMaterial(m, o) : m;
+                      if (outM && tile.level === 'slod1') {
+                        if (!state.hdBoxUniform) {
+                          state.hdBoxUniform = { value: new THREE.Vector4(1e9, 1e9, -1e9, -1e9) };
+                        }
+                        const boxU = state.hdBoxUniform;
+                        outM.customProgramCacheKey = () => 'ls_slod1_clip_v1';
+                        outM.onBeforeCompile = (shader) => {
+                          shader.uniforms.uHdBox = boxU;
+                          shader.vertexShader = 'varying vec3 vLsWorld;\n' + shader.vertexShader.replace(
+                            '#include <worldpos_vertex>',
+                            '#include <worldpos_vertex>\nvLsWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;'
+                          );
+                          shader.fragmentShader = 'uniform vec4 uHdBox;\nvarying vec3 vLsWorld;\n' + shader.fragmentShader.replace(
+                            'void main() {',
+                            'void main() {\nif (vLsWorld.x > uHdBox.x && vLsWorld.z > uHdBox.y && vLsWorld.x < uHdBox.z && vLsWorld.z < uHdBox.w) discard;'
+                          );
+                        };
+                      }
+                      return outM;
+                    });
+                    o.material = isArr ? nextMats : nextMats[0];
+                  }
+                  if (tile.level === 'slod1') o.renderOrder = 3;
+                  else if (tile.level === 'slod2') o.renderOrder = 4;
+                  meshes.push(o);
+                }
+              });
+              grp.matrixAutoUpdate = false;
+              grp.updateMatrix();
+              grp.updateMatrixWorld(true);
+              if (state.rootGroup) state.rootGroup.add(grp);
+              entry.group = grp;
+              entry.meshes = meshes;
+              entry.loading = false;
+              state.tileVersion++;
+              resolve(entry);
+            },
+            () => {
+              entry.empty = true;
+              entry.loading = false;
+              resolve(entry);
+            }
+          );
+        });
+      })
+      .catch(() => {
+        state.loadedTiles.delete(tile.key);
+        return null;
+      })
+      .finally(() => {
+        state.activeLoads = Math.max(0, state.activeLoads - 1);
+      });
+  }
+
+  function disposeEntry(entry) {
+    if (!entry || !entry.group) return;
+    if (state.rootGroup) state.rootGroup.remove(entry.group);
+    if (entry.atlasTex) entry.atlasTex.dispose();
+    if (entry.matsTex) entry.matsTex.dispose();
+    entry.group.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) {
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach((m) => {
+          if (m.map) m.map.dispose();
+          if (m.normalMap) m.normalMap.dispose();
+          if (m.roughnessMap) m.roughnessMap.dispose();
+          m.dispose();
+        });
+      }
+    });
+    entry.group = null;
+    entry.meshes = [];
+    entry.gtn = null;
+  }
+
+  function distToTileSq(tile, x, z) {
+    const dx = x < tile.minX ? tile.minX - x : (x > tile.maxX ? x - tile.maxX : 0);
+    const dz = z < tile.minZ ? tile.minZ - z : (z > tile.maxZ ? z - tile.maxZ : 0);
+    return dx * dx + dz * dz;
+  }
+
+  function init(opts) {
+    if (state.initialized) return;
+    state.scene = opts.scene;
+    state.gltfLoader = opts.gltfLoader;
+    state.ktx2Loader = opts.ktx2Loader || (opts.gltfLoader && opts.gltfLoader.ktx2Loader) || null;
+    state.renderer = opts.renderer || null;
+    state.convertMaterial = opts.convertMaterial || null;
+    state.isLowRam = !!opts.isLowRam;
+    state.maxAnisotropy = Math.min(16, Math.max(4, opts.maxAnisotropy || 8));
+
+    const grp = new THREE.Group();
+    grp.name = 'LosSantosOnlineRoot';
+    grp.visible = false;
+    state.scene.add(grp);
+    state.rootGroup = grp;
+
+    const oceanGeo = new THREE.PlaneGeometry(18000, 18000, 1, 1);
+    oceanGeo.rotateX(-Math.PI / 2);
+    const oceanMat = opts.waterMaterial || new THREE.MeshStandardMaterial({
+      color: 0x1686ba,
+      roughness: 0.12,
+      metalness: 0.65
+    });
+    if (oceanMat.transparent !== true) {
+      oceanMat.transparent = true;
+      oceanMat.opacity = 0.86;
+    }
+    state.waterMat = oceanMat;
+    const ocean = new THREE.Mesh(oceanGeo, oceanMat);
+    ocean.position.set(0, -0.18, 0);
+    ocean.receiveShadow = false;
+    ocean.visible = false;
+    state.scene.add(ocean);
+    state.oceanMesh = ocean;
+
+    loadWaterQuads();
+    state.initialized = true;
+  }
+
+  async function loadWaterQuads() {
+    if (state.waterQuads) return;
+    try {
+      let data = null;
+      try {
+        const rLocal = await fetch('ls_base/water.json');
+        if (rLocal.ok) data = await rLocal.json();
+      } catch (e) {}
+      if (!data) {
+        const rNet = await fetch(BASE_URL + 'water.json');
+        if (rNet.ok) data = await rNet.json();
+      }
+      const rawQuads = (data && Array.isArray(data.quads)) ? data.quads : [];
+      if (rawQuads.length === 0) return;
+
+      const parsed = [];
+      const pos = [];
+      const nrm = [];
+      const uv = [];
+      const idx = [];
+      let vBase = 0;
+
+      for (let i = 0; i < rawQuads.length; i++) {
+        const q = rawQuads[i];
+        const minX = q[0], maxX = q[2];
+        const minZ = -q[3], maxZ = -q[1];
+        const wy = q[4];
+        if (maxX <= minX || maxZ <= minZ) continue;
+        parsed.push({ minX, maxX, minZ, maxZ, y: wy });
+
+        const yDraw = wy === 0 ? -0.08 : wy;
+        pos.push(
+          minX, yDraw, minZ,
+          maxX, yDraw, minZ,
+          maxX, yDraw, maxZ,
+          minX, yDraw, maxZ
+        );
+        nrm.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0);
+        const uvScale = 0.04;
+        uv.push(
+          minX * uvScale, minZ * uvScale,
+          maxX * uvScale, minZ * uvScale,
+          maxX * uvScale, maxZ * uvScale,
+          minX * uvScale, maxZ * uvScale
+        );
+        idx.push(vBase, vBase + 2, vBase + 1, vBase, vBase + 3, vBase + 2);
+        vBase += 4;
+      }
+
+      state.waterQuads = parsed;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geo.setIndex(idx);
+      const mesh = new THREE.Mesh(geo, state.waterMat);
+      mesh.renderOrder = 2;
+      mesh.frustumCulled = false;
+      mesh.visible = state.active;
+      state.scene.add(mesh);
+      state.waterQuadsMesh = mesh;
+    } catch (e) {}
+  }
+
+  function getWaterLevelAt(x, z) {
+    if (state.waterQuads) {
+      for (let i = 0; i < state.waterQuads.length; i++) {
+        const q = state.waterQuads[i];
+        if (x >= q.minX && x <= q.maxX && z >= q.minZ && z <= q.maxZ) {
+          return q.y;
+        }
+      }
+    }
+    return isOutsideIsland(x, z) ? 0.0 : null;
+  }
+
+  function tickWater(timeSec) {
+    if (!state.active || !state.waterMat) return;
+    if (state.waterMat.map) {
+      state.waterMat.map.offset.x = (timeSec * 0.012) % 1;
+      state.waterMat.map.offset.y = (timeSec * 0.008) % 1;
+    }
+    if (state.waterMat.normalMap) {
+      state.waterMat.normalMap.offset.x = (-timeSec * 0.018) % 1;
+      state.waterMat.normalMap.offset.y = (timeSec * 0.014) % 1;
+    }
+  }
+
+  async function preloadAroundSpawn(onProgress) {
+    if (onProgress) state.preloadProgressCb = onProgress;
+    if (state.preloadDone && state.preloadSpawn) {
+      if (state.preloadProgressCb) state.preloadProgressCb('Los Santos pronto!', 100);
+      return state.preloadSpawn;
+    }
+    if (state.preloadPromise) {
+      if (state.preloadProgressCb) state.preloadProgressCb(state.preloadLastMsg, state.preloadLastPct);
+      return state.preloadPromise;
+    }
+
+    const notify = (msg, pct) => {
+      state.preloadLastMsg = msg;
+      state.preloadLastPct = pct;
+      if (state.preloadProgressCb) state.preloadProgressCb(msg, pct);
+    };
+
+    state.preloadPromise = (async () => {
+      await ensureManifest(notify);
+      const sx = DEFAULT_SPAWN.x;
+      const sz = DEFAULT_SPAWN.z;
+
+      // Carrega em lotes paralelos (3 por vez) e salva tudo no IndexedDB:
+      // Todos os 23 SLOD2 + todos os 81 SLOD1 (em smartphones) + HD ao redor do spawn!
+      const hdInitSq = 200 * 200;
+      const slod1InitSq = state.isLowRam ? (460 * 460) : 1e12;
+      const initialHd = state.levels.hd
+        .filter((t) => distToTileSq(t, sx, sz) <= hdInitSq)
+        .sort((a, b) => distToTileSq(a, sx, sz) - distToTileSq(b, sx, sz));
+      const initialSlod1 = state.levels.slod1
+        .filter((t) => distToTileSq(t, sx, sz) <= slod1InitSq)
+        .sort((a, b) => distToTileSq(a, sx, sz) - distToTileSq(b, sx, sz));
+      const initialSlod2 = state.levels.slod2
+        .slice()
+        .sort((a, b) => distToTileSq(a, sx, sz) - distToTileSq(b, sx, sz));
+      const queue = [...initialHd, ...initialSlod1, ...initialSlod2];
+      const total = Math.max(1, queue.length);
+      let done = 0;
+
+      const batchSize = state.isLowRam ? 1 : 3;
+      for (let i = 0; i < queue.length; i += batchSize) {
+        const batch = queue.slice(i, i + batchSize);
+        await Promise.all(batch.map((t) => loadTile(t).then(() => {
+          done++;
+          const pct = 18 + Math.round((done / total) * 78);
+          notify('Carregando e cacheando Los Santos (' + done + '/' + total + ')...', pct);
+        })));
+        await new Promise((r) => setTimeout(r, state.active ? 0 : 8));
+      }
+
+      if (state.active) updateStreaming(sx, sz, true);
+      rebuildLocalGrid(sx, sz);
+      const gy = getGroundHeight(sx, sz);
+      state.preloadSpawn = {
+        x: sx,
+        y: gy !== null ? gy : DEFAULT_SPAWN.y,
+        z: sz
+      };
+      state.preloadDone = true;
+      notify('Los Santos pronto!', 100);
+      return state.preloadSpawn;
+    })().catch((err) => {
+      state.preloadPromise = null;
+      throw err;
+    });
+
+    return state.preloadPromise;
+  }
+
+  function isPreloaded() {
+    return !!state.preloadDone;
+  }
+
+  function setActive(active) {
+    state.active = !!active;
+    if (state.rootGroup) state.rootGroup.visible = state.active;
+    if (state.oceanMesh) state.oceanMesh.visible = state.active;
+    if (state.waterQuadsMesh) state.waterQuadsMesh.visible = state.active;
+  }
+
+  function setQuality(q) {
+    state.gfxQuality = q || 'medium';
+    state.lastPx = 1e9;
+    state.lastPz = 1e9;
+  }
+
+  function updateStreaming(px, pz, force) {
+    if (!state.active || !state.manifest) return;
+    setPlayerAnchor(px, pz, !!force);
+    if (!force && (px - state.lastPx) ** 2 + (pz - state.lastPz) ** 2 < 100) return;
+    state.lastPx = px;
+    state.lastPz = pz;
+
+    const q = state.gfxQuality || 'medium';
+    const hdVisR = state.isLowRam ? 95 : (q === 'low' ? 100 : (q === 'medium' ? 125 : (q === 'high' ? 145 : 165)));
+    const hdUnloadR = hdVisR + 95;
+    const slod1VisR = state.isLowRam ? 340 : (q === 'low' ? 360 : 430);
+    const slod2VisR = state.isLowRam ? 1300 : 1850;
+    const slod1UnloadR = state.isLowRam ? (slod1VisR + 340) : 99999;
+
+    const hdVisSq = hdVisR * hdVisR;
+    const hdUnloadSq = hdUnloadR * hdUnloadR;
+    const slod1VisSq = slod1VisR * slod1VisR;
+    const slod2VisSq = slod2VisR * slod2VisR;
+    const slod1UnloadSq = slod1UnloadR * slod1UnloadR;
+
+    const fogColor = (state.scene && state.scene.fog) ? state.scene.fog.color : null;
+    const fogDensity = (state.scene && state.scene.fog && state.scene.fog.density) ? state.scene.fog.density : 0.0007;
+
+    const loadedHd = [];
+    for (const entry of state.loadedTiles.values()) {
+      if (entry.level === 'hd' && entry.group && !entry.empty) {
+        const dSq = distToTileSq(entry.tile, px, pz);
+        if (dSq <= hdVisSq) {
+          entry.group.visible = true;
+          const insideTile = dSq < 400;
+          for (const m of entry.meshes) {
+            m.frustumCulled = !insideTile;
+            if (fogColor && m.material && m.material.uniforms && m.material.uniforms.uFogColor) {
+              m.material.uniforms.uFogColor.value.copy(fogColor);
+              m.material.uniforms.uFogDensity.value = fogDensity;
+            }
+          }
+          loadedHd.push(entry.tile);
+        } else if (dSq > hdUnloadSq) {
+          disposeEntry(entry);
+          state.loadedTiles.delete(entry.tile.key);
+        } else {
+          entry.group.visible = false;
+        }
+      }
+    }
+
+    // Calcula a caixa interna contínua coberta pelos tiles HD próximos para recortar o SLOD1 (evita asfalto cinza atravessando a rua/carro)
+    if (state.hdBoxUniform) {
+      if (loadedHd.length >= 4) {
+        let minX = -1e9, minZ = -1e9, maxX = 1e9, maxZ = 1e9;
+        // Usa caixa segura ao redor do jogador coberta pelos tiles HD carregados
+        const safeR = Math.max(90, hdVisR - 45);
+        minX = px - safeR;
+        maxX = px + safeR;
+        minZ = pz - safeR;
+        maxZ = pz + safeR;
+        state.hdBoxUniform.value.set(minX, minZ, maxX, maxZ);
+      } else {
+        state.hdBoxUniform.value.set(1e9, 1e9, -1e9, -1e9);
+      }
+    }
+
+    const loadedSlod1 = [];
+    for (const entry of state.loadedTiles.values()) {
+      if (entry.level === 'slod1' && entry.group && !entry.empty) {
+        const dSq = distToTileSq(entry.tile, px, pz);
+        if (dSq <= slod1VisSq) {
+          entry.group.visible = true;
+          loadedSlod1.push(entry.tile);
+        } else if (dSq > slod1UnloadSq) {
+          disposeEntry(entry);
+          state.loadedTiles.delete(entry.tile.key);
+        } else {
+          entry.group.visible = false;
+        }
+      }
+    }
+
+    for (const entry of state.loadedTiles.values()) {
+      if (entry.level !== 'slod2' || !entry.group || entry.empty) continue;
+      const dSq = distToTileSq(entry.tile, px, pz);
+      const coveredBySlod1 = loadedSlod1.some(
+        (st) =>
+          entry.tile.cx >= st.minX &&
+          entry.tile.cx <= st.maxX &&
+          entry.tile.cz >= st.minZ &&
+          entry.tile.cz <= st.maxZ
+      );
+      entry.group.visible = !coveredBySlod1 && dSq <= slod2VisSq;
+    }
+
+    const maxConcurrent = 1;
+    if (state.activeLoads >= maxConcurrent) return;
+
+    const candidates = [];
+    for (const t of state.levels.hd) {
+      if (state.loadedTiles.has(t.key)) continue;
+      const dSq = distToTileSq(t, px, pz);
+      if (dSq <= hdVisSq) candidates.push({ tile: t, dSq, prio: 0 });
+    }
+    for (const t of state.levels.slod1) {
+      if (state.loadedTiles.has(t.key)) continue;
+      const dSq = distToTileSq(t, px, pz);
+      if (dSq <= slod1VisSq) candidates.push({ tile: t, dSq, prio: 1 });
+    }
+    for (const t of state.levels.slod2) {
+      if (state.loadedTiles.has(t.key)) continue;
+      const dSq = distToTileSq(t, px, pz);
+      if (dSq <= slod2VisSq) candidates.push({ tile: t, dSq, prio: 2 });
+    }
+
+    candidates.sort((a, b) => a.prio - b.prio || a.dSq - b.dSq);
+    const toStart = Math.min(candidates.length, maxConcurrent - state.activeLoads);
+    for (let i = 0; i < toStart; i++) {
+      loadTile(candidates[i].tile);
+    }
+  }
+
+  function getGroundHeight(x, z, refY = null) {
+    return sampleGrid(x, z, refY, refY !== null ? 2.5 : null);
+  }
+
+  function getWalkableGround(x, z, curY, maxStep = 1.15) {
+    const h = sampleGrid(x, z, curY, maxStep);
+    if (h === null) return Number.isFinite(curY) ? curY : DEFAULT_SPAWN.y;
+    if (Number.isFinite(curY) && h - curY > maxStep) {
+      return curY;
+    }
+    return h;
+  }
+
+  function getCeilingHeight(x, z, curY) {
+    if (!Number.isFinite(curY)) return null;
+    ensureLocalGrid(x, z);
+    const ix = Math.floor((x - localGrid.minX) * INV_GRID_STEP);
+    const iz = Math.floor((z - localGrid.minZ) * INV_GRID_STEP);
+    if (ix < 0 || iz < 0 || ix >= GRID_N || iz >= GRID_N) return null;
+    const cellIdx = iz * GRID_N + ix;
+    const cnt = localGrid.layerCounts[cellIdx];
+    if (cnt < 2) return null;
+    const base = cellIdx * MAX_LAYERS;
+    let ceil = null;
+    for (let i = 0; i < cnt; i++) {
+      const h = localGrid.layers[base + i];
+      if (h > curY + 1.65 && h < curY + 6.5) {
+        if (ceil === null || h < ceil) ceil = h;
+      }
+    }
+    return ceil;
+  }
+
+  function raycastWallDist(x0, z0, x1, z1, y) {
+    ensureLocalGrid(x0, z0);
+    const dx = x1 - x0;
+    const dz = z1 - z0;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 0.25) return 1.0;
+    const steps = Math.min(24, Math.ceil(dist / 0.35));
+    const yLow = y + 0.55;
+    const yHigh = y + 1.75;
+    const halfSub = GRID_STEP * 0.5;
+    for (let s = 1; s <= steps; s++) {
+      const t = s / steps;
+      const px = x0 + dx * t;
+      const pz = z0 + dz * t;
+      const fx = (px - localGrid.minX) * INV_GRID_STEP;
+      const fz = (pz - localGrid.minZ) * INV_GRID_STEP;
+      const ix = Math.floor(fx);
+      const iz = Math.floor(fz);
+      if (ix < 0 || iz < 0 || ix >= GRID_N || iz >= GRID_N) continue;
+      const cellIdx = iz * GRID_N + ix;
+      if (!hasWallAtCell(cellIdx, yLow, yHigh)) continue;
+      const mask = localGrid.subWallMask[cellIdx];
+      const sx = (fx - ix) >= 0.5 ? 1 : 0;
+      const sz = (fz - iz) >= 0.5 ? 1 : 0;
+      if (mask & (1 << (sz * 2 + sx))) {
+        return Math.max(0.15, (s - 0.8) / steps);
+      }
+    }
+    return 1.0;
+  }
+
+  function hasWallAtCell(cellIdx, yLow, yHigh) {
+    const wCnt = localGrid.wallCounts[cellIdx];
+    if (wCnt > 0) {
+      const base = cellIdx * MAX_WALLS;
+      for (let i = 0; i < wCnt; i++) {
+        if (localGrid.wallMax[base + i] > yLow && localGrid.wallMin[base + i] < yHigh) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function resolveMapWallCollision(pos, radius, vel = null, maxStep = 1.15) {
+    ensureLocalGrid(pos.x, pos.z);
+    const minIx = Math.floor((pos.x - radius - localGrid.minX) / GRID_STEP);
+    const maxIx = Math.floor((pos.x + radius - localGrid.minX) / GRID_STEP);
+    const minIz = Math.floor((pos.z - radius - localGrid.minZ) / GRID_STEP);
+    const maxIz = Math.floor((pos.z + radius - localGrid.minZ) / GRID_STEP);
+
+    const yLow = pos.y + maxStep;
+    const yHigh = pos.y + 1.95;
+
+    let hitWall = false;
+    const halfSub = GRID_STEP * 0.5;
+    for (let iz = minIz; iz <= maxIz; iz++) {
+      if (iz < 0 || iz >= GRID_N) continue;
+      const row = iz * GRID_N;
+      const cellZ = localGrid.minZ + iz * GRID_STEP;
+      for (let ix = minIx; ix <= maxIx; ix++) {
+        if (ix < 0 || ix >= GRID_N) continue;
+        const cellIdx = row + ix;
+        if (!hasWallAtCell(cellIdx, yLow, yHigh)) continue;
+        const mask = localGrid.subWallMask[cellIdx] || 15;
+        const cellX = localGrid.minX + ix * GRID_STEP;
+
+        for (let sz = 0; sz < 2; sz++) {
+          const cMinZ = cellZ + sz * halfSub;
+          const cMaxZ = cMinZ + halfSub;
+          for (let sx = 0; sx < 2; sx++) {
+            if (!(mask & (1 << (sz * 2 + sx)))) continue;
+            const cMinX = cellX + sx * halfSub;
+            const cMaxX = cMinX + halfSub;
+            const closestX = Math.max(cMinX, Math.min(pos.x, cMaxX));
+            const closestZ = Math.max(cMinZ, Math.min(pos.z, cMaxZ));
+            const dx = pos.x - closestX;
+            const dz = pos.z - closestZ;
+            const distSq = dx * dx + dz * dz;
+            if (distSq < radius * radius) {
+              const dist = Math.sqrt(distSq);
+              const nx = dist > 0.0001 ? dx / dist : 1;
+              const nz = dist > 0.0001 ? dz / dist : 0;
+              const pen = radius - dist;
+              pos.x += nx * pen;
+              pos.z += nz * pen;
+              if (vel) {
+                const vn = vel.x * nx + vel.z * nz;
+                if (vn < 0) {
+                  vel.x -= vn * nx;
+                  vel.z -= vn * nz;
+                }
+              }
+              hitWall = true;
+            }
+          }
+        }
+      }
+    }
+    return hitWall;
+  }
+
+  function isClearDriveable(wx, wz, refY) {
+    ensureLocalGrid(wx, wz);
+    const h = sampleGrid(wx, wz, refY, 2.5);
+    if (h === null || h < -40 || h > 220) return null;
+    // Verifica se há parede no raio de 2.1m ao redor
+    const ix0 = Math.floor((wx - localGrid.minX) / GRID_STEP);
+    const iz0 = Math.floor((wz - localGrid.minZ) / GRID_STEP);
+    for (let dz = -2; dz <= 2; dz++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        const ix = ix0 + dx, iz = iz0 + dz;
+        if (ix < 0 || iz < 0 || ix >= GRID_N || iz >= GRID_N) return null;
+        if (hasWallAtCell(iz * GRID_N + ix, h + 0.55, h + 2.1)) return null;
+      }
+    }
+    // Verifica inclinação suave da pista
+    const hx1 = sampleCellLayer(ix0 + 1, iz0, h, 1.5);
+    const hx2 = sampleCellLayer(ix0 - 1, iz0, h, 1.5);
+    const hz1 = sampleCellLayer(ix0, iz0 + 1, h, 1.5);
+    const hz2 = sampleCellLayer(ix0, iz0 - 1, h, 1.5);
+    if (hx1 === null || hx2 === null || hz1 === null || hz2 === null) return null;
+    if (Math.abs(hx1 - hx2) > 0.75 || Math.abs(hz1 - hz2) > 0.75) return null;
+    return h;
+  }
+
+  function findDriveablePointNear(wx, wz, refY = null, maxR = 26) {
+    ensureLocalGrid(wx, wz);
+    const h0 = isClearDriveable(wx, wz, refY);
+    if (h0 !== null) return { x: wx, y: h0, z: wz };
+    for (let r = 3; r <= maxR; r += 3) {
+      for (let a = 0; a < 12; a++) {
+        const ang = (a / 12) * Math.PI * 2;
+        const tx = wx + Math.cos(ang) * r;
+        const tz = wz + Math.sin(ang) * r;
+        const th = isClearDriveable(tx, tz, refY);
+        if (th !== null) return { x: tx, y: th, z: tz };
+      }
+    }
+    const fallbackH = sampleGrid(wx, wz, refY, 3.0);
+    return { x: wx, y: fallbackH !== null ? fallbackH : (refY ?? DEFAULT_SPAWN.y), z: wz };
+  }
+
+  function pickTrafficSpawn(px, pz, minDist = 26, maxDist = 115) {
+    ensureLocalGrid(px, pz);
+    const halfSpan = Math.min(GRID_HALF - 4, maxDist);
+    for (let t = 0; t < 48; t++) {
+      const ang = Math.random() * Math.PI * 2;
+      const dist = Math.min(halfSpan, minDist + Math.random() * Math.max(8, halfSpan - minDist));
+      const tx = px + Math.cos(ang) * dist;
+      const tz = pz + Math.sin(ang) * dist;
+      const h = isClearDriveable(tx, tz, null);
+      if (h === null) continue;
+      // Escolhe direção com corredor livre de pelo menos 12m (ruas, viadutos ou túneis)
+      let bestYaw = null;
+      for (let d = 0; d < 8; d++) {
+        const yaw = (d / 8) * Math.PI * 2;
+        const fx = Math.sin(yaw), fz = Math.cos(yaw);
+        let ok = true;
+        let curH = h;
+        for (let step = 4; step <= 12; step += 4) {
+          const sh = isClearDriveable(tx + fx * step, tz + fz * step, curH);
+          if (sh === null || Math.abs(sh - curH) > 1.4) { ok = false; break; }
+          curH = sh;
+        }
+        if (ok) { bestYaw = yaw; break; }
+      }
+      if (bestYaw !== null) return { x: tx, y: h, z: tz, yaw: bestYaw };
+    }
+    return null;
+  }
+
+  const LS_WORLD_BOUNDS = { minX: -4100, maxX: 4400, minZ: -8100, maxZ: 4100 };
+  const LS_POIS = [
+    // Casas / Interiores acessíveis
+    { type: 'safehouse', x: -14.5, z: 1441.5, label: 'Casa Franklin (Forum Dr)' },
+    { type: 'safehouse', x: 7.5, z: -536.0, label: 'Mansão Vinewood Hills' },
+    { type: 'safehouse', x: -812.0, z: -179.0, label: 'Casa Michael (Rockford)' },
+    { type: 'safehouse', x: 1972.0, z: -3816.0, label: 'Trailer Trevor' },
+    // Delegacias
+    { type: 'police_station', x: 428.0, z: 981.0, label: 'Delegacia LSPD' },
+    { type: 'police_station', x: -1096.0, z: 814.0, label: 'Delegacia Vespucci' },
+    { type: 'police_station', x: 1854.0, z: -3686.0, label: 'Delegacia Sandy Shores' },
+    { type: 'police_station', x: -447.0, z: -6012.0, label: 'Delegacia Paleto Bay' },
+    // Hospitais
+    { type: 'hospital', x: 307.0, z: 595.0, label: 'Hospital Pillbox' },
+    { type: 'hospital', x: 340.0, z: 1395.0, label: 'Hospital Central LS' },
+    { type: 'hospital', x: -450.0, z: 340.0, label: 'Hospital Mount Zonah' },
+    { type: 'hospital', x: 1839.0, z: -3672.0, label: 'Hospital Sandy Shores' },
+    // Oficinas
+    { type: 'workshop', x: -356.0, z: 134.0, label: 'LS Customs Centro' },
+    { type: 'workshop', x: -1155.0, z: 2002.0, label: 'LS Customs Aeroporto' },
+    { type: 'workshop', x: 731.0, z: 1088.0, label: 'LS Customs La Mesa' },
+    { type: 'workshop', x: -205.0, z: 1313.0, label: "Benny's Oficina" },
+    { type: 'workshop', x: 1175.0, z: -2640.0, label: 'LS Customs Harmony' },
+    // Boates
+    { type: 'job', x: 129.0, z: 1298.0, label: 'Boate Vanilla Unicorn' },
+    { type: 'nightclub', x: -564.0, z: -275.0, label: 'Boate Tequi-la-la' },
+    { type: 'nightclub', x: -1388.0, z: 588.0, label: 'Bahama Mamas' },
+    // Lojas (24/7, Armas, Roupas, Barbearia)
+    { type: 'shop', x: 26.0, z: 1347.0, label: 'Loja 24/7 Strawberry' },
+    { type: 'shop', x: 374.0, z: -326.0, label: 'Loja 24/7 Vinewood' },
+    { type: 'shop', x: -707.0, z: 914.0, label: 'Loja 24/7 Vespucci' },
+    { type: 'gunshop', x: 22.0, z: 1106.0, label: 'Loja de Armas' },
+    { type: 'gunshop', x: 810.0, z: 2157.0, label: 'Loja de Armas Porto' },
+    { type: 'clothes', x: -1193.0, z: 768.0, label: 'Loja de Roupas' },
+    { type: 'clothes', x: -710.0, z: 152.0, label: 'Ponsonbys Roupas' },
+    { type: 'barber', x: -32.0, z: 152.0, label: 'Barbearia' },
+    // Bancos, Aeroporto, Cassino, Pier
+    { type: 'atm', x: 235.0, z: -216.0, label: 'Banco Pacific' },
+    { type: 'airport', x: -1037.0, z: 2738.0, label: 'Aeroporto LSIA' },
+    { type: 'casino', x: 925.0, z: -47.0, label: 'Cassino Diamond' },
+    { type: 'stadium', x: -1668.0, z: 1122.0, label: 'Pier Del Perro' }
+  ];
+  let lsMapCacheCanvas = null;
+  let lsMapCacheVer = -1;
+
+  function getWorldBounds() {
+    return LS_WORLD_BOUNDS;
+  }
+
+  function getPois() {
+    return LS_POIS;
+  }
+
+  function ensureFullMapCanvas() {
+    let slod2Count = 0;
+    let slod1Count = 0;
+    for (const entry of state.loadedTiles.values()) {
+      if (!entry.group || entry.empty) continue;
+      if (entry.level === 'slod2') slod2Count++;
+      else if (entry.level === 'slod1') slod1Count++;
+    }
+    const cacheKey = slod2Count * 1000 + slod1Count;
+    if (lsMapCacheCanvas && lsMapCacheVer === cacheKey && cacheKey > 0) return lsMapCacheCanvas;
+    const cw = 2048, ch = 2880;
+    if (!lsMapCacheCanvas) {
+      lsMapCacheCanvas = document.createElement('canvas');
+      lsMapCacheCanvas.width = cw;
+      lsMapCacheCanvas.height = ch;
+    }
+    const ctx = lsMapCacheCanvas.getContext('2d');
+    ctx.fillStyle = '#091829';
+    ctx.fillRect(0, 0, cw, ch);
+
+    const wSpan = LS_WORLD_BOUNDS.maxX - LS_WORLD_BOUNDS.minX;
+    const zSpan = LS_WORLD_BOUNDS.maxZ - LS_WORLD_BOUNDS.minZ;
+    const toX = (wx) => ((wx - LS_WORLD_BOUNDS.minX) / wSpan) * cw;
+    const toY = (wz) => ((wz - LS_WORLD_BOUNDS.minZ) / zSpan) * ch;
+
+    // 1. Base da ilha (slod2) sem buracos
+    const paintSlod2 = (entry) => {
+      for (const mesh of entry.meshes) {
+        const geo = mesh.geometry;
+        if (!geo || !geo.attributes || !geo.attributes.position) continue;
+        const m = mesh.matrixWorld.elements;
+        const m0 = m[0], m1 = m[1], m2 = m[2], m4 = m[4], m5 = m[5], m6 = m[6];
+        const m8 = m[8], m9 = m[9], m10 = m[10], m12 = m[12], m13 = m[13], m14 = m[14];
+        const posArr = geo.attributes.position.array;
+        const iArr = geo.index ? geo.index.array : null;
+        const triCount = iArr ? (iArr.length / 3) : (geo.attributes.position.count / 3);
+        for (let t = 0; t < triCount; t++) {
+          const i0 = (iArr ? iArr[t * 3] : t * 3) * 3;
+          const i1 = (iArr ? iArr[t * 3 + 1] : t * 3 + 1) * 3;
+          const i2 = (iArr ? iArr[t * 3 + 2] : t * 3 + 2) * 3;
+          const ax = m0 * posArr[i0] + m4 * posArr[i0 + 1] + m8 * posArr[i0 + 2] + m12;
+          const ay = m1 * posArr[i0] + m5 * posArr[i0 + 1] + m9 * posArr[i0 + 2] + m13;
+          const az = m2 * posArr[i0] + m6 * posArr[i0 + 1] + m10 * posArr[i0 + 2] + m14;
+          const bx = m0 * posArr[i1] + m4 * posArr[i1 + 1] + m8 * posArr[i1 + 2] + m12;
+          const by = m1 * posArr[i1] + m5 * posArr[i1 + 1] + m9 * posArr[i1 + 2] + m13;
+          const bz = m2 * posArr[i1] + m6 * posArr[i1 + 1] + m10 * posArr[i1 + 2] + m14;
+          const cx = m0 * posArr[i2] + m4 * posArr[i2 + 1] + m8 * posArr[i2 + 2] + m12;
+          const cy = m1 * posArr[i2] + m5 * posArr[i2 + 1] + m9 * posArr[i2 + 2] + m13;
+          const cz = m2 * posArr[i2] + m6 * posArr[i2 + 1] + m10 * posArr[i2 + 2] + m14;
+          const avgY = (ay + by + cy) / 3;
+          if (avgY < 0.15) continue;
+          ctx.fillStyle = avgY < 3.2 ? '#786d52' : (avgY < 48 ? '#2b3642' : '#2c3d32');
+          ctx.beginPath();
+          ctx.moveTo(toX(ax), toY(az));
+          ctx.lineTo(toX(bx), toY(bz));
+          ctx.lineTo(toX(cx), toY(cz));
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+    };
+
+    // 2. Cidade detalhada (slod1 completo stepTri=1) em 2 passadas: prédios/terreno depois ruas planas por cima!
+    const paintSlod1Pass = (entry, roadsOnly) => {
+      for (const mesh of entry.meshes) {
+        const geo = mesh.geometry;
+        if (!geo || !geo.attributes || !geo.attributes.position) continue;
+        const m = mesh.matrixWorld.elements;
+        const m0 = m[0], m1 = m[1], m2 = m[2], m4 = m[4], m5 = m[5], m6 = m[6];
+        const m8 = m[8], m9 = m[9], m10 = m[10], m12 = m[12], m13 = m[13], m14 = m[14];
+        const posArr = geo.attributes.position.array;
+        const iArr = geo.index ? geo.index.array : null;
+        const triCount = iArr ? (iArr.length / 3) : (geo.attributes.position.count / 3);
+        for (let t = 0; t < triCount; t++) {
+          const i0 = (iArr ? iArr[t * 3] : t * 3) * 3;
+          const i1 = (iArr ? iArr[t * 3 + 1] : t * 3 + 1) * 3;
+          const i2 = (iArr ? iArr[t * 3 + 2] : t * 3 + 2) * 3;
+          const ax = m0 * posArr[i0] + m4 * posArr[i0 + 1] + m8 * posArr[i0 + 2] + m12;
+          const ay = m1 * posArr[i0] + m5 * posArr[i0 + 1] + m9 * posArr[i0 + 2] + m13;
+          const az = m2 * posArr[i0] + m6 * posArr[i0 + 1] + m10 * posArr[i0 + 2] + m14;
+          const bx = m0 * posArr[i1] + m4 * posArr[i1 + 1] + m8 * posArr[i1 + 2] + m12;
+          const by = m1 * posArr[i1] + m5 * posArr[i1 + 1] + m9 * posArr[i1 + 2] + m13;
+          const bz = m2 * posArr[i1] + m6 * posArr[i1 + 1] + m10 * posArr[i1 + 2] + m14;
+          const cx = m0 * posArr[i2] + m4 * posArr[i2 + 1] + m8 * posArr[i2 + 2] + m12;
+          const cy = m1 * posArr[i2] + m5 * posArr[i2 + 1] + m9 * posArr[i2 + 2] + m13;
+          const cz = m2 * posArr[i2] + m6 * posArr[i2 + 1] + m10 * posArr[i2 + 2] + m14;
+          const avgY = (ay + by + cy) / 3;
+          if (avgY < 0.15) continue;
+
+          const ux = bx - ax, uy = by - ay, uz = bz - az;
+          const vx = cx - ax, vy = cy - ay, vz = cz - az;
+          const ny = uz * vx - ux * vz;
+          const nx = uy * vz - uz * vy;
+          const nz = ux * vy - uy * vx;
+          const nLenSq = nx * nx + ny * ny + nz * nz;
+          if (nLenSq < 1e-8) continue;
+          const slopeSq = (ny * ny) / nLenSq;
+          const isFlat = slopeSq >= 0.94 && avgY < 62;
+          if (roadsOnly !== isFlat) continue;
+
+          ctx.fillStyle = roadsOnly
+            ? (avgY < 3.0 ? '#968868' : '#6b788a')
+            : (slopeSq < 0.40 ? '#18222e' : (avgY < 4.0 ? '#786d52' : '#314237'));
+          ctx.beginPath();
+          ctx.moveTo(toX(ax), toY(az));
+          ctx.lineTo(toX(bx), toY(bz));
+          ctx.lineTo(toX(cx), toY(cz));
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+    };
+
+    for (const entry of state.loadedTiles.values()) {
+      if (entry.level === 'slod2' && entry.group && !entry.empty) paintSlod2(entry);
+    }
+    for (const entry of state.loadedTiles.values()) {
+      if (entry.level === 'slod1' && entry.group && !entry.empty) paintSlod1Pass(entry, false);
+    }
+    for (const entry of state.loadedTiles.values()) {
+      if (entry.level === 'slod1' && entry.group && !entry.empty) paintSlod1Pass(entry, true);
+    }
+
+    lsMapCacheVer = cacheKey;
+    return lsMapCacheCanvas;
+  }
+
+  function drawFullMapBackground(ctx, offX, offY, mapW, mapH, zoom = 1.0, viewWorldBox = null) {
+    const c = ensureFullMapCanvas();
+    ctx.drawImage(c, offX, offY, mapW, mapH);
+
+    // Em zoom alto (>= 6x), renderiza vetorialmente os triângulos reais de SLOD1 dentro da janela visível (nitidez total até 90x!)
+    if (zoom >= 6.0 && viewWorldBox) {
+      const wSpan = LS_WORLD_BOUNDS.maxX - LS_WORLD_BOUNDS.minX;
+      const zSpan = LS_WORLD_BOUNDS.maxZ - LS_WORLD_BOUNDS.minZ;
+      const toFX = (wx) => offX + ((wx - LS_WORLD_BOUNDS.minX) / wSpan) * mapW;
+      const toFY = (wz) => offY + ((wz - LS_WORLD_BOUNDS.minZ) / zSpan) * mapH;
+      const vMinX = viewWorldBox.minX, vMaxX = viewWorldBox.maxX;
+      const vMinZ = viewWorldBox.minZ, vMaxZ = viewWorldBox.maxZ;
+
+      for (const passRoads of [false, true]) {
+        ctx.fillStyle = passRoads ? '#6c7a8e' : '#1b2634';
+        ctx.beginPath();
+        for (const entry of state.loadedTiles.values()) {
+          if (entry.level !== 'slod1' || !entry.group || entry.empty) continue;
+          const t = entry.tile;
+          if (t.maxX < vMinX || t.minX > vMaxX || t.maxZ < vMinZ || t.minZ > vMaxZ) continue;
+          for (const mesh of entry.meshes) {
+            const geo = mesh.geometry;
+            if (!geo || !geo.attributes || !geo.attributes.position) continue;
+            const m = mesh.matrixWorld.elements;
+            const m0 = m[0], m1 = m[1], m2 = m[2], m4 = m[4], m5 = m[5], m6 = m[6];
+            const m8 = m[8], m9 = m[9], m10 = m[10], m12 = m[12], m13 = m[13], m14 = m[14];
+            const posArr = geo.attributes.position.array;
+            const iArr = geo.index ? geo.index.array : null;
+            const triCount = iArr ? (iArr.length / 3) : (geo.attributes.position.count / 3);
+            for (let tri = 0; tri < triCount; tri++) {
+              const i0 = (iArr ? iArr[tri * 3] : tri * 3) * 3;
+              const i1 = (iArr ? iArr[tri * 3 + 1] : tri * 3 + 1) * 3;
+              const i2 = (iArr ? iArr[tri * 3 + 2] : tri * 3 + 2) * 3;
+              const ax = m0 * posArr[i0] + m4 * posArr[i0 + 1] + m8 * posArr[i0 + 2] + m12;
+              const bx = m0 * posArr[i1] + m4 * posArr[i1 + 1] + m8 * posArr[i1 + 2] + m12;
+              const cx = m0 * posArr[i2] + m4 * posArr[i2 + 1] + m8 * posArr[i2 + 2] + m12;
+              if ((ax < vMinX && bx < vMinX && cx < vMinX) || (ax > vMaxX && bx > vMaxX && cx > vMaxX)) continue;
+              const az = m2 * posArr[i0] + m6 * posArr[i0 + 1] + m10 * posArr[i0 + 2] + m14;
+              const bz = m2 * posArr[i1] + m6 * posArr[i1 + 1] + m10 * posArr[i1 + 2] + m14;
+              const cz = m2 * posArr[i2] + m6 * posArr[i2 + 1] + m10 * posArr[i2 + 2] + m14;
+              if ((az < vMinZ && bz < vMinZ && cz < vMinZ) || (az > vMaxZ && bz > vMaxZ && cz > vMaxZ)) continue;
+              const ay = m1 * posArr[i0] + m5 * posArr[i0 + 1] + m9 * posArr[i0 + 2] + m13;
+              const by = m1 * posArr[i1] + m5 * posArr[i1 + 1] + m9 * posArr[i1 + 2] + m13;
+              const cy = m1 * posArr[i2] + m5 * posArr[i2 + 1] + m9 * posArr[i2 + 2] + m13;
+              if ((ay + by + cy) < 0.45) continue;
+              const ux = bx - ax, uy = by - ay, uz = bz - az;
+              const vx = cx - ax, vy = cy - ay, vz = cz - az;
+              const ny = uz * vx - ux * vz;
+              const nx = uy * vz - uz * vy;
+              const nz = ux * vy - uy * vx;
+              const nLenSq = nx * nx + ny * ny + nz * nz;
+              if (nLenSq < 1e-8) continue;
+              const isFlat = ((ny * ny) / nLenSq) >= 0.94 && (ay + by + cy) < 186;
+              if (passRoads !== isFlat) continue;
+              ctx.moveTo(toFX(ax), toFY(az));
+              ctx.lineTo(toFX(bx), toFY(bz));
+              ctx.lineTo(toFX(cx), toFY(cz));
+            }
+          }
+        }
+        ctx.fill();
+      }
+    }
+
+    if (localGridCanvas && localGrid.cx < 1e8) {
+      const wSpan = LS_WORLD_BOUNDS.maxX - LS_WORLD_BOUNDS.minX;
+      const zSpan = LS_WORLD_BOUNDS.maxZ - LS_WORLD_BOUNDS.minZ;
+      const gridWorldSize = GRID_N * GRID_STEP;
+      const gx = offX + ((localGrid.minX - LS_WORLD_BOUNDS.minX) / wSpan) * mapW;
+      const gy = offY + ((localGrid.minZ - LS_WORLD_BOUNDS.minZ) / zSpan) * mapH;
+      const gw = (gridWorldSize / wSpan) * mapW;
+      const gh = (gridWorldSize / zSpan) * mapH;
+      ctx.save();
+      ctx.globalAlpha = 0.72;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(localGridCanvas, gx, gy, gw, gh);
+      ctx.restore();
+    }
+  }
+
+  function drawMinimapBackground(ctx, pX, pZ, scale, R, camYaw) {
+    const fullC = ensureFullMapCanvas();
+    const wSpan = LS_WORLD_BOUNDS.maxX - LS_WORLD_BOUNDS.minX;
+    const zSpan = LS_WORLD_BOUNDS.maxZ - LS_WORLD_BOUNDS.minZ;
+    const pxPerMeter = fullC.width / wSpan;
+    const drawScale = scale / pxPerMeter;
+    const pImgX = ((pX - LS_WORLD_BOUNDS.minX) / wSpan) * fullC.width;
+    const pImgY = ((pZ - LS_WORLD_BOUNDS.minZ) / zSpan) * fullC.height;
+
+    ctx.save();
+    ctx.translate(R, R);
+    ctx.rotate(camYaw);
+    ctx.scale(drawScale, drawScale);
+    ctx.drawImage(fullC, -pImgX, -pImgY);
+    ctx.restore();
+
+    // Desenho O(1) do detalhe local (1 única chamada drawImage do offscreen canvas pré-assado!)
+    if (localGridCanvas && localGrid.cx < 1e8) {
+      const gridWorldSize = GRID_N * GRID_STEP;
+      const drawW = gridWorldSize * scale;
+      const dx = (localGrid.minX - pX) * scale;
+      const dy = (localGrid.minZ - pZ) * scale;
+      ctx.save();
+      ctx.translate(R, R);
+      ctx.rotate(camYaw);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(localGridCanvas, dx, dy, drawW, drawW);
+      ctx.restore();
+    }
+  }
+
+  // --- Roteador GPS Multi-Camada A* para Los Santos (distingue ruas, pontes/viadutos e túneis) ---
+  const NAV_STEP = 32;
+  const NAV_W = Math.ceil((LS_WORLD_BOUNDS.maxX - LS_WORLD_BOUNDS.minX) / NAV_STEP);
+  const NAV_H = Math.ceil((LS_WORLD_BOUNDS.maxZ - LS_WORLD_BOUNDS.minZ) / NAV_STEP);
+  const NAV_LAYERS = 4;
+  let navGraph = null;
+  let navGraphVer = -1;
+
+  function ensureNavGraph() {
+    let slod1Count = 0;
+    for (const entry of state.loadedTiles.values()) {
+      if (entry.level === 'slod1' && entry.group && !entry.empty) slod1Count++;
+    }
+    if (navGraph && navGraphVer === slod1Count && slod1Count > 0) return navGraph;
+
+    const totalCells = NAV_W * NAV_H;
+    const heights = new Float32Array(totalCells * NAV_LAYERS).fill(-9999);
+    const slopes = new Uint8Array(totalCells * NAV_LAYERS); // 1 = plano/via, 0 = inclinado
+    const counts = new Uint8Array(totalCells);
+
+    const addNavSample = (cx, cz, hy, isFlat) => {
+      if (cx < 0 || cx >= NAV_W || cz < 0 || cz >= NAV_H) return;
+      const cIdx = cz * NAV_W + cx;
+      const cnt = counts[cIdx];
+      const base = cIdx * NAV_LAYERS;
+      for (let i = 0; i < cnt; i++) {
+        if (Math.abs(heights[base + i] - hy) < 3.2) {
+          if (isFlat && !slopes[base + i]) {
+            heights[base + i] = hy;
+            slopes[base + i] = 1;
+          }
+          return;
+        }
+      }
+      if (cnt < NAV_LAYERS) {
+        heights[base + cnt] = hy;
+        slopes[base + cnt] = isFlat ? 1 : 0;
+        counts[cIdx] = cnt + 1;
+      }
+    };
+
+    for (const entry of state.loadedTiles.values()) {
+      if (entry.level !== 'slod1' || !entry.group || entry.empty) continue;
+      for (const mesh of entry.meshes) {
+        const geo = mesh.geometry;
+        if (!geo || !geo.attributes || !geo.attributes.position) continue;
+        const m = mesh.matrixWorld.elements;
+        const m0 = m[0], m1 = m[1], m2 = m[2], m4 = m[4], m5 = m[5], m6 = m[6];
+        const m8 = m[8], m9 = m[9], m10 = m[10], m12 = m[12], m13 = m[13], m14 = m[14];
+        const posArr = geo.attributes.position.array;
+        const iArr = geo.index ? geo.index.array : null;
+        const triCount = iArr ? (iArr.length / 3) : (geo.attributes.position.count / 3);
+        for (let t = 0; t < triCount; t += 2) {
+          const i0 = (iArr ? iArr[t * 3] : t * 3) * 3;
+          const i1 = (iArr ? iArr[t * 3 + 1] : t * 3 + 1) * 3;
+          const i2 = (iArr ? iArr[t * 3 + 2] : t * 3 + 2) * 3;
+          const ax = m0 * posArr[i0] + m4 * posArr[i0 + 1] + m8 * posArr[i0 + 2] + m12;
+          const ay = m1 * posArr[i0] + m5 * posArr[i0 + 1] + m9 * posArr[i0 + 2] + m13;
+          const az = m2 * posArr[i0] + m6 * posArr[i0 + 1] + m10 * posArr[i0 + 2] + m14;
+          const bx = m0 * posArr[i1] + m4 * posArr[i1 + 1] + m8 * posArr[i1 + 2] + m12;
+          const by = m1 * posArr[i1] + m5 * posArr[i1 + 1] + m9 * posArr[i1 + 2] + m13;
+          const bz = m2 * posArr[i1] + m6 * posArr[i1 + 1] + m10 * posArr[i1 + 2] + m14;
+          const cx = m0 * posArr[i2] + m4 * posArr[i2 + 1] + m8 * posArr[i2 + 2] + m12;
+          const cy = m1 * posArr[i2] + m5 * posArr[i2 + 1] + m9 * posArr[i2 + 2] + m13;
+          const cz = m2 * posArr[i2] + m6 * posArr[i2 + 1] + m10 * posArr[i2 + 2] + m14;
+
+          const ux = bx - ax, uy = by - ay, uz = bz - az;
+          const vx = cx - ax, vy = cy - ay, vz = cz - az;
+          const ny = uz * vx - ux * vz;
+          const nx = uy * vz - uz * vy;
+          const nz = ux * vy - uy * vx;
+          const nLenSq = nx * nx + ny * ny + nz * nz;
+          if (nLenSq < 1e-6) continue;
+          const slopeSq = (ny * ny) / nLenSq;
+          if (slopeSq < 0.72) continue; // apenas superfícies trafegáveis (< 32°)
+          const avgY = (ay + by + cy) / 3;
+          if (avgY < 0.25) continue;
+          const mx = (ax + bx + cx) / 3;
+          const mz = (az + bz + cz) / 3;
+          const gx = Math.floor((mx - LS_WORLD_BOUNDS.minX) / NAV_STEP);
+          const gz = Math.floor((mz - LS_WORLD_BOUNDS.minZ) / NAV_STEP);
+          addNavSample(gx, gz, avgY, slopeSq >= 0.90);
+        }
+      }
+    }
+
+    navGraph = { heights, slopes, counts };
+    navGraphVer = slod1Count;
+    return navGraph;
+  }
+
+  function snapToNavNode(ng, wx, wz, refY) {
+    const gx0 = Math.max(0, Math.min(NAV_W - 1, Math.floor((wx - LS_WORLD_BOUNDS.minX) / NAV_STEP)));
+    const gz0 = Math.max(0, Math.min(NAV_H - 1, Math.floor((wz - LS_WORLD_BOUNDS.minZ) / NAV_STEP)));
+    let bestNode = -1;
+    let bestScore = 1e9;
+    for (let r = 0; r <= 6; r++) {
+      for (let dz = -r; dz <= r; dz++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (r > 0 && Math.abs(dx) !== r && Math.abs(dz) !== r) continue;
+          const gx = gx0 + dx, gz = gz0 + dz;
+          if (gx < 0 || gx >= NAV_W || gz < 0 || gz >= NAV_H) continue;
+          const cIdx = gz * NAV_W + gx;
+          const cnt = ng.counts[cIdx];
+          if (cnt === 0) continue;
+          const base = cIdx * NAV_LAYERS;
+          for (let l = 0; l < cnt; l++) {
+            const hy = ng.heights[base + l];
+            const yPen = Number.isFinite(refY) ? Math.abs(hy - refY) * 2.5 : 0;
+            const dPen = (dx * dx + dz * dz) * 10 + (ng.slopes[base + l] ? 0 : 12);
+            const sc = dPen + yPen;
+            if (sc < bestScore) {
+              bestScore = sc;
+              bestNode = base + l;
+            }
+          }
+        }
+      }
+      if (bestNode >= 0 && r >= 1) break;
+    }
+    return bestNode;
+  }
+
+  function computeGpsRoute(startX, startZ, endX, endZ, startY = null) {
+    const ng = ensureNavGraph();
+    if (!ng) return [{ x: startX, z: startZ }, { x: endX, z: endZ }];
+    const startNode = snapToNavNode(ng, startX, startZ, startY);
+    const endNode = snapToNavNode(ng, endX, endZ, null);
+    if (startNode < 0 || endNode < 0 || startNode === endNode) {
+      return [{ x: startX, z: startZ }, { x: endX, z: endZ }];
+    }
+
+    const totalNodes = NAV_W * NAV_H * NAV_LAYERS;
+    const gScore = new Float32Array(totalNodes).fill(1e9);
+    const prev = new Int32Array(totalNodes).fill(-1);
+    const closed = new Uint8Array(totalNodes);
+
+    const endCell = Math.floor(endNode / NAV_LAYERS);
+    const endGx = endCell % NAV_W;
+    const endGz = Math.floor(endCell / NAV_W);
+
+    gScore[startNode] = 0;
+    const startCell = Math.floor(startNode / NAV_LAYERS);
+    const startGx = startCell % NAV_W;
+    const startGz = Math.floor(startCell / NAV_W);
+    const heapN = [startNode];
+    const heapF = [Math.hypot(endGx - startGx, endGz - startGz)];
+
+    const pushH = (node, f) => {
+      heapN.push(node); heapF.push(f);
+      let i = heapN.length - 1;
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (heapF[p] <= heapF[i]) break;
+        [heapN[p], heapN[i]] = [heapN[i], heapN[p]];
+        [heapF[p], heapF[i]] = [heapF[i], heapF[p]];
+        i = p;
+      }
+    };
+    const popH = () => {
+      const top = heapN[0];
+      const ln = heapN.pop();
+      const lf = heapF.pop();
+      if (heapN.length > 0) {
+        heapN[0] = ln; heapF[0] = lf;
+        let i = 0, n = heapN.length;
+        while (true) {
+          let l = i * 2 + 1, r = l + 1, s = i;
+          if (l < n && heapF[l] < heapF[s]) s = l;
+          if (r < n && heapF[r] < heapF[s]) s = r;
+          if (s === i) break;
+          [heapN[i], heapN[s]] = [heapN[s], heapN[i]];
+          [heapF[i], heapF[s]] = [heapF[s], heapF[i]];
+          i = s;
+        }
+      }
+      return top;
+    };
+
+    const dirs = [
+      [1, 0, 1.0], [-1, 0, 1.0], [0, 1, 1.0], [0, -1, 1.0],
+      [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]
+    ];
+    let found = false;
+    let iters = 0;
+    while (heapN.length > 0 && iters < 24000) {
+      iters++;
+      const cur = popH();
+      if (cur === endNode || Math.floor(cur / NAV_LAYERS) === endCell) {
+        found = true;
+        // Se chegou na mesma célula por outra camada válida próxima, usa cur como final
+        var finalNode = cur;
+        break;
+      }
+      if (closed[cur]) continue;
+      closed[cur] = 1;
+
+      const curCell = Math.floor(cur / NAV_LAYERS);
+      const curGx = curCell % NAV_W;
+      const curGz = Math.floor(curCell / NAV_W);
+      const curY = ng.heights[cur];
+      const curG = gScore[cur];
+
+      for (let d = 0; d < 8; d++) {
+        const nx = curGx + dirs[d][0];
+        const nz = curGz + dirs[d][1];
+        if (nx < 0 || nx >= NAV_W || nz < 0 || nz >= NAV_H) continue;
+        const nCell = nz * NAV_W + nx;
+        const nCnt = ng.counts[nCell];
+        if (nCnt === 0) continue;
+        const nBase = nCell * NAV_LAYERS;
+
+        // Escolhe apenas a camada contínua (separa pontes/viadutos/túneis da rua embaixo/cima!)
+        let bestL = -1;
+        let bestDy = 1e9;
+        for (let l = 0; l < nCnt; l++) {
+          const dy = Math.abs(ng.heights[nBase + l] - curY);
+          if (dy <= 4.5 && dy < bestDy) {
+            bestDy = dy;
+            bestL = l;
+          }
+        }
+        if (bestL < 0) continue;
+
+        const nxt = nBase + bestL;
+        if (closed[nxt]) continue;
+        const slopePen = ng.slopes[nxt] ? 0 : 0.85;
+        const stepCost = dirs[d][2] + bestDy * 0.15 + slopePen;
+        const candG = curG + stepCost;
+        if (candG < gScore[nxt]) {
+          gScore[nxt] = candG;
+          prev[nxt] = cur;
+          const h = Math.hypot(endGx - nx, endGz - nz);
+          pushH(nxt, candG + h);
+        }
+      }
+    }
+
+    if (!found) {
+      return [{ x: startX, z: startZ }, { x: endX, z: endZ }];
+    }
+
+    const rawWps = [];
+    let c = finalNode;
+    while (c >= 0) {
+      const cell = Math.floor(c / NAV_LAYERS);
+      const gx = cell % NAV_W;
+      const gz = Math.floor(cell / NAV_W);
+      rawWps.push({
+        x: LS_WORLD_BOUNDS.minX + (gx + 0.5) * NAV_STEP,
+        z: LS_WORLD_BOUNDS.minZ + (gz + 0.5) * NAV_STEP
+      });
+      c = prev[c];
+    }
+    rawWps.reverse();
+
+    // Suaviza pontos intermediários mantendo curvas e transições de ponte/túnel
+    const wps = [{ x: startX, z: startZ }];
+    for (let i = 1; i < rawWps.length - 1; i += 2) {
+      wps.push(rawWps[i]);
+    }
+    wps.push({ x: endX, z: endZ });
+    return wps;
+  }
+
+  function isOutsideIsland(x, z) {
+    return x < -4200 || x > 4500 || z < -8200 || z > 4200;
+  }
+
+  const LS_INTERIOR_PORTALS = [
+    { name: 'Casa Franklin', out: { x: -14, y: 29.65, z: 1446 }, in: { x: -15, y: 30.10, z: 1442 } },
+    { name: 'Casa Michael', out: { x: -820, y: 70.63, z: -178 }, in: { x: -816, y: 71.23, z: -178 } },
+    { name: 'Trailer Trevor', out: { x: 1972, y: 31.91, z: -3820 }, in: { x: 1972, y: 31.40, z: -3816 } },
+    { name: 'Delegacia LSPD', out: { x: 420, y: 28.61, z: 981 }, in: { x: 424, y: 30.15, z: 981 } },
+    { name: 'Hospital Pillbox', out: { x: 305, y: 56.72, z: 589 }, in: { x: 309, y: 58.04, z: 591 } },
+    { name: 'LS Customs Centro', out: { x: -360, y: 37.68, z: 131 }, in: { x: -356, y: 38.43, z: 132 } },
+    { name: 'Boate Vanilla Unicorn', out: { x: 125, y: 28.23, z: 1302 }, in: { x: 129, y: 28.26, z: 1298 } },
+    { name: 'Loja 24/7 Strawberry', out: { x: 28, y: 28.34, z: 1353 }, in: { x: 27, y: 29.23, z: 1349 } },
+    { name: 'Loja de Armas', out: { x: 22, y: 37.15, z: 1100 }, in: { x: 22, y: 37.15, z: 1104 } },
+    { name: 'Barbearia', out: { x: -32, y: 62.33, z: 147 }, in: { x: -32, y: 61.31, z: 151 } }
+  ];
+  let portalMeshes = [];
+  let portalCooldown = 0;
+
+  function ensurePortalMeshes() {
+    if (portalMeshes.length > 0 || !state.rootGroup) return;
+    const ringGeo = new THREE.CylinderGeometry(0.85, 0.85, 1.35, 20, 1, true);
+    const enterMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false });
+    const exitMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false });
+    for (const p of LS_INTERIOR_PORTALS) {
+      const mOut = new THREE.Mesh(ringGeo, enterMat);
+      mOut.position.set(p.out.x, p.out.y + 0.72, p.out.z);
+      mOut.visible = false;
+      state.rootGroup.add(mOut);
+      const mIn = new THREE.Mesh(ringGeo, exitMat);
+      mIn.position.set(p.in.x, p.in.y + 0.72, p.in.z);
+      mIn.visible = false;
+      state.rootGroup.add(mIn);
+      portalMeshes.push({ portal: p, mOut, mIn });
+    }
+  }
+
+  function tickPortals(dt, playerPos, onTeleport) {
+    if (!state.active || !playerPos) return;
+    ensurePortalMeshes();
+    if (portalCooldown > 0) portalCooldown -= dt;
+    const pulse = 0.92 + Math.sin(performance.now() * 0.005) * 0.10;
+    for (let i = 0; i < portalMeshes.length; i++) {
+      const pm = portalMeshes[i];
+      const p = pm.portal;
+      const dOutSq = (playerPos.x - p.out.x) ** 2 + (playerPos.z - p.out.z) ** 2;
+      const dInSq = (playerPos.x - p.in.x) ** 2 + (playerPos.z - p.in.z) ** 2;
+      pm.mOut.visible = dOutSq < 8100;
+      pm.mIn.visible = dInSq < 8100;
+      if (pm.mOut.visible) pm.mOut.scale.set(pulse, 1, pulse);
+      if (pm.mIn.visible) pm.mIn.scale.set(pulse, 1, pulse);
+      if (portalCooldown <= 0) {
+        if (dOutSq < 1.85 && Math.abs(playerPos.y - p.out.y) < 2.5) {
+          portalCooldown = 2.4;
+          setPlayerAnchor(p.in.x, p.in.z, true);
+          updateStreaming(p.in.x, p.in.z, true);
+          if (onTeleport) onTeleport(p.in, p.name, true);
+          return;
+        }
+        if (dInSq < 1.85 && Math.abs(playerPos.y - p.in.y) < 2.5) {
+          portalCooldown = 2.4;
+          setPlayerAnchor(p.out.x, p.out.z, true);
+          updateStreaming(p.out.x, p.out.z, true);
+          if (onTeleport) onTeleport(p.out, p.name, false);
+          return;
+        }
+      }
+    }
+  }
+
+  function getLoadedCount() {
+    let cnt = 0;
+    for (const entry of state.loadedTiles.values()) {
+      if (entry.group && !entry.empty) cnt++;
+    }
+    return cnt;
+  }
+
+  function getTileVersion() {
+    return state.tileVersion;
+  }
+
+  // Coleta triângulos reais da malha 3D de Los Santos (HD/SLOD1) ao redor do veículo para física circular de pneu (rampas, calçadas e degraus)
+  function collectMeshPatch(wx, wz, halfBox, outTmp) {
+    const minX = wx - halfBox, maxX = wx + halfBox;
+    const minZ = wz - halfBox, maxZ = wz + halfBox;
+    let foundHd = false;
+
+    for (const entry of state.loadedTiles.values()) {
+      if (!entry.group || entry.empty || entry.level !== 'hd' || !entry.gtn) continue;
+      const t = entry.tile;
+      if (t.maxX < minX || t.minX > maxX || t.maxZ < minZ || t.minZ > maxZ) continue;
+      foundHd = true;
+      const gtn = entry.gtn;
+      if (!gtn._spatialBuckets) buildGTNSpatialIndex(gtn);
+      const px0 = gtn.position[0], py0 = gtn.position[1], pz0 = gtn.position[2];
+      const sx = gtn.scale[0] / 65535, sy = gtn.scale[1] / 65535, sz = gtn.scale[2] / 65535;
+      const bMinX = Math.max(0, Math.min(7, Math.floor(((minX - px0) / gtn.scale[0]) * 8)));
+      const bMaxX = Math.max(0, Math.min(7, Math.floor(((maxX - px0) / gtn.scale[0]) * 8)));
+      const bMinZ = Math.max(0, Math.min(7, Math.floor(((minZ - pz0) / gtn.scale[2]) * 8)));
+      const bMaxZ = Math.max(0, Math.min(7, Math.floor(((maxZ - pz0) / gtn.scale[2]) * 8)));
+
+      for (const cls of gtn.classes) {
+        if (cls.kind !== 'opaque' || !cls._buckets) continue;
+        const p = cls.pos;
+        const idx = cls.idx;
+        for (let bz = bMinZ; bz <= bMaxZ; bz++) {
+          for (let bx = bMinX; bx <= bMaxX; bx++) {
+            const triList = cls._buckets[bz * 8 + bx];
+            if (!triList) continue;
+            for (let k = 0; k < triList.length; k++) {
+              const tri = triList[k];
+              const i0 = idx[tri] * 3, i1 = idx[tri + 1] * 3, i2 = idx[tri + 2] * 3;
+              const ax = px0 + p[i0] * sx, bxv = px0 + p[i1] * sx, cx = px0 + p[i2] * sx;
+              if ((ax < minX && bxv < minX && cx < minX) || (ax > maxX && bxv > maxX && cx > maxX)) continue;
+              const az = pz0 + p[i0 + 2] * sz, bzv = pz0 + p[i1 + 2] * sz, cz = pz0 + p[i2 + 2] * sz;
+              if ((az < minZ && bzv < minZ && cz < minZ) || (az > maxZ && bzv > maxZ && cz > maxZ)) continue;
+              const ay = py0 + p[i0 + 1] * sy, byv = py0 + p[i1 + 1] * sy, cy = py0 + p[i2 + 1] * sy;
+              const ux = bxv - ax, uy = byv - ay, uz = bzv - az;
+              const vx = cx - ax, vy = cy - ay, vz = cz - az;
+              const nx = uy * vz - uz * vy;
+              const ny = uz * vx - ux * vz;
+              const nz = ux * vy - uy * vx;
+              const nlSq = nx * nx + ny * ny + nz * nz;
+              if (nlSq < 1e-10) continue;
+              if ((ny * ny) / nlSq < 0.27) continue; // |ny/nl| >= 0.52 (pisos, calçadas, rampas e degraus)
+              const tMinX = ax < bxv ? (ax < cx ? ax : cx) : (bxv < cx ? bxv : cx);
+              const tMaxX = ax > bxv ? (ax > cx ? ax : cx) : (bxv > cx ? bxv : cx);
+              const tMinZ = az < bzv ? (az < cz ? az : cz) : (bzv < cz ? bzv : cz);
+              const tMaxZ = az > bzv ? (az > cz ? az : cz) : (bzv > cz ? bzv : cz);
+              outTmp.push(tMinX, tMaxX, tMinZ, tMaxZ, ax, ay, az, bxv, byv, bzv, cx, cy, cz);
+            }
+          }
+        }
+      }
+    }
+
+    if (!foundHd) {
+      for (const entry of state.loadedTiles.values()) {
+        if (!entry.group || entry.empty || entry.level !== 'slod1') continue;
+        const t = entry.tile;
+        if (t.maxX < minX || t.minX > maxX || t.maxZ < minZ || t.minZ > maxZ) continue;
+        for (const mesh of entry.meshes) {
+          const geo = mesh.geometry;
+          if (!geo || !geo.attributes || !geo.attributes.position) continue;
+          const m = mesh.matrixWorld.elements;
+          const m0 = m[0], m1 = m[1], m2 = m[2], m4 = m[4], m5 = m[5], m6 = m[6];
+          const m8 = m[8], m9 = m[9], m10 = m[10], m12 = m[12], m13 = m[13], m14 = m[14];
+          const posArr = geo.attributes.position.array;
+          const iArr = geo.index ? geo.index.array : null;
+          const triCount = iArr ? (iArr.length / 3) : (geo.attributes.position.count / 3);
+          for (let tri = 0; tri < triCount; tri++) {
+            const i0 = (iArr ? iArr[tri * 3] : tri * 3) * 3;
+            const i1 = (iArr ? iArr[tri * 3 + 1] : tri * 3 + 1) * 3;
+            const i2 = (iArr ? iArr[tri * 3 + 2] : tri * 3 + 2) * 3;
+            const ax = m0 * posArr[i0] + m4 * posArr[i0 + 1] + m8 * posArr[i0 + 2] + m12;
+            const bx = m0 * posArr[i1] + m4 * posArr[i1 + 1] + m8 * posArr[i1 + 2] + m12;
+            const cx = m0 * posArr[i2] + m4 * posArr[i2 + 1] + m8 * posArr[i2 + 2] + m12;
+            if ((ax < minX && bx < minX && cx < minX) || (ax > maxX && bx > maxX && cx > maxX)) continue;
+            const az = m2 * posArr[i0] + m6 * posArr[i0 + 1] + m10 * posArr[i0 + 2] + m14;
+            const bz = m2 * posArr[i1] + m6 * posArr[i1 + 1] + m10 * posArr[i1 + 2] + m14;
+            const cz = m2 * posArr[i2] + m6 * posArr[i2 + 1] + m10 * posArr[i2 + 2] + m14;
+            if ((az < minZ && bz < minZ && cz < minZ) || (az > maxZ && bz > maxZ && cz > maxZ)) continue;
+            const ay = m1 * posArr[i0] + m5 * posArr[i0 + 1] + m9 * posArr[i0 + 2] + m13;
+            const by = m1 * posArr[i1] + m5 * posArr[i1 + 1] + m9 * posArr[i1 + 2] + m13;
+            const cy = m1 * posArr[i2] + m5 * posArr[i2 + 1] + m9 * posArr[i2 + 2] + m13;
+            const ux = bx - ax, uy = by - ay, uz = bz - az;
+            const vx = cx - ax, vy = cy - ay, vz = cz - az;
+            const nx = uy * vz - uz * vy;
+            const ny = uz * vx - ux * vz;
+            const nz = ux * vy - uy * vx;
+            const nlSq = nx * nx + ny * ny + nz * nz;
+            if (nlSq < 1e-10 || (ny * ny) / nlSq < 0.27) continue;
+            const tMinX = ax < bx ? (ax < cx ? ax : cx) : (bx < cx ? bx : cx);
+            const tMaxX = ax > bx ? (ax > cx ? ax : cx) : (bx > cx ? bx : cx);
+            const tMinZ = az < bz ? (az < cz ? az : cz) : (bz < cz ? bz : cz);
+            const tMaxZ = az > bz ? (az > cz ? az : cz) : (bz > cz ? bz : cz);
+            outTmp.push(tMinX, tMaxX, tMinZ, tMaxZ, ax, ay, az, bx, by, bz, cx, cy, cz);
+          }
+        }
+      }
+    }
+  }
+
+  window.BrasilLosSantos = {
+    init,
+    preloadAroundSpawn,
+    isPreloaded,
+    setActive,
+    setQuality,
+    setPlayerAnchor,
+    updateStreaming,
+    getGroundHeight,
+    getWalkableGround,
+    getCeilingHeight,
+    raycastWallDist,
+    resolveMapWallCollision,
+    isClearDriveable,
+    findDriveablePointNear,
+    pickTrafficSpawn,
+    getWorldBounds,
+    getPois,
+    drawFullMapBackground,
+    drawMinimapBackground,
+    computeGpsRoute,
+    isOutsideIsland,
+    getWaterLevelAt,
+    tickWater,
+    tickPortals,
+    getLoadedCount,
+    getTileVersion,
+    collectMeshPatch,
+    DEFAULT_SPAWN
+  };
+})();
