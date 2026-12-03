@@ -430,8 +430,8 @@
   const canvas = el('gameCanvas');
   let renderer;
   const useAA = (typeof save.aaLevel === 'number')
-    ? (save.aaLevel > 0)
-    : ((typeof save.antialias === 'boolean') ? save.antialias : !isTvOrLowRam);
+    ? (save.aaLevel >= 3)
+    : ((typeof save.antialias === 'boolean') ? save.antialias : false);
   try {
     renderer = new THREE.WebGLRenderer({
       canvas,
@@ -445,10 +445,10 @@
   }
   const tvSafeDpr = Math.min(0.65, 1152 / Math.max(window.innerWidth || 1280, 1));
   const gfxQualities = {
-    low: { dpr: isTvOrLowRam ? tvSafeDpr : 0.75, shadows: false, shadowSize: 512, far: isTvOrLowRam ? 220 : 260 },
-    medium: { dpr: Math.min(window.devicePixelRatio || 1, isTvOrLowRam ? 0.75 : 1.0), shadows: !isTvOrLowRam, shadowSize: 1024, far: 380 },
-    high: { dpr: Math.min(window.devicePixelRatio || 1, 1.25), shadows: true, shadowSize: 1024, far: 500 },
-    ultra: { dpr: Math.min(window.devicePixelRatio || 1, 1.50), shadows: true, shadowSize: 2048, far: 650 }
+    low: { dpr: isTvOrLowRam ? tvSafeDpr : 0.72, shadows: false, shadowSize: 512, far: isTvOrLowRam ? 220 : 250 },
+    medium: { dpr: Math.min(window.devicePixelRatio || 1, isTvOrLowRam ? 0.72 : 0.90), shadows: !isTvOrLowRam, shadowSize: 1024, far: 360 },
+    high: { dpr: Math.min(window.devicePixelRatio || 1, 1.10), shadows: true, shadowSize: 1024, far: 480 },
+    ultra: { dpr: Math.min(window.devicePixelRatio || 1, 1.25), shadows: true, shadowSize: 2048, far: 620 }
   };
   let currentGfxQuality = isTvOrLowRam ? 'low' : 'medium';
   let targetFps = isTvOrLowRam ? 30 : 120;
@@ -672,11 +672,11 @@
     try {
       currentGfxQuality = gfxQualities[q] ? q : 'medium';
       const cfg = gfxQualities[currentGfxQuality];
-      const aaLv = (typeof save.aaLevel === 'number') ? save.aaLevel : (isTvOrLowRam ? 0 : 2);
+      const aaLv = (typeof save.aaLevel === 'number') ? save.aaLevel : (isTvOrLowRam ? 0 : 1);
       const devDpr = window.devicePixelRatio || 1;
-      const aaMinDpr = aaLv >= 4 ? Math.min(1.50, Math.max(1.25, devDpr * 0.75)) : aaLv === 3 ? Math.min(1.35, Math.max(1.15, devDpr * 0.65)) : aaLv === 2 ? Math.max(cfg.dpr, 1.05) : cfg.dpr;
-      const rawDpr = aaLv === 0 ? Math.min(cfg.dpr, 0.90) : Math.max(cfg.dpr, aaMinDpr);
-      const maxDprByQ = currentGfxQuality === 'low' ? 0.90 : currentGfxQuality === 'medium' ? 1.15 : currentGfxQuality === 'high' ? 1.35 : 1.50;
+      const aaMinDpr = aaLv >= 4 ? Math.min(1.25, Math.max(1.10, devDpr * 0.55)) : aaLv === 3 ? Math.min(1.15, Math.max(1.00, devDpr * 0.45)) : aaLv === 2 ? Math.max(cfg.dpr, 0.95) : cfg.dpr;
+      const rawDpr = aaLv === 0 ? Math.min(cfg.dpr, 0.80) : Math.max(cfg.dpr, aaMinDpr);
+      const maxDprByQ = currentGfxQuality === 'low' ? 0.80 : currentGfxQuality === 'medium' ? 0.95 : currentGfxQuality === 'high' ? 1.12 : 1.28;
       const finalDpr = Math.min(rawDpr, maxDprByQ);
       const useShadows = (typeof save.shadowMode === 'number') ? (save.shadowMode > 0) : cfg.shadows;
       const maxTex = (renderer.capabilities && renderer.capabilities.maxTextureSize) ? renderer.capabilities.maxTextureSize : 4096;
@@ -2628,13 +2628,15 @@
     }
 
     if (banner) {
-      banner.classList.remove('hidden');
+      if (banner.classList.contains('hidden')) banner.classList.remove('hidden');
       const lblEl = el('gpsHudLabel');
       const dstEl = el('gpsHudDist');
       const arrEl = el('gpsTurnArrow');
-      if (lblEl) lblEl.textContent = gpsRoute.label || 'Destino GPS';
-      if (dstEl) dstEl.textContent = remDist >= 1000 ? (remDist / 1000).toFixed(2) + ' km' : Math.round(remDist) + ' m';
-      if (arrEl) arrEl.textContent = turnIcon;
+      const nextLbl = gpsRoute.label || 'Destino GPS';
+      const nextDst = remDist >= 1000 ? (remDist / 1000).toFixed(2) + ' km' : Math.round(remDist) + ' m';
+      if (lblEl && lblEl.textContent !== nextLbl) lblEl.textContent = nextLbl;
+      if (dstEl && dstEl.textContent !== nextDst) dstEl.textContent = nextDst;
+      if (arrEl && arrEl.textContent !== turnIcon) arrEl.textContent = turnIcon;
     }
 
     // Posiciona 22 chevrons animados ao longo dos próximos ~95m da rota sobre o asfalto!
@@ -3770,8 +3772,9 @@
   }
 
   // Perfil circular do pneu (R≈0.34m): rola suavemente sobre quinas de degraus e meio-fios sem saltos quadrados!
-  function sampleCircularWheelGround(wx, wz, fwdX, fwdZ, refY) {
+  function sampleCircularWheelGround(wx, wz, fwdX, fwdZ, refY, fastSingle) {
     const h0 = sampleExactMeshGround(wx, wz, refY, 0.55, 1.8);
+    if (fastSingle) return h0;
     const hF = sampleExactMeshGround(wx + fwdX * 0.24, wz + fwdZ * 0.24, refY, 0.55, 1.8);
     const hB = sampleExactMeshGround(wx - fwdX * 0.24, wz - fwdZ * 0.24, refY, 0.55, 1.8);
     let best = h0;
@@ -6521,11 +6524,16 @@
     applyLightingForHour(gameClockHours);
   }
 
+  let _dayNightSyncTimer = 0;
   function updateDayNightCycle(dt) {
     if (envMode === 'auto') {
       // 1 hora do jogo a cada 18s reais (~7.2 min para 24h completas)
       gameClockHours = (gameClockHours + dt / 18.0) % 24.0;
-      applyLightingForHour(gameClockHours);
+      _dayNightSyncTimer += dt;
+      if (_dayNightSyncTimer >= 0.15) {
+        _dayNightSyncTimer = 0;
+        applyLightingForHour(gameClockHours);
+      }
     }
   }
 
@@ -10411,7 +10419,7 @@
       _nextFrameAt = now;
     }
     if (renderer.shadowMap.enabled) {
-      const rate = Math.max(1, save.shadowThrottle || 3);
+      const rate = Math.max(1, save.shadowThrottle || 5);
       shadowFrameSkip = (shadowFrameSkip + 1) % rate;
       if (shadowFrameSkip === 0) renderer.shadowMap.needsUpdate = true;
     }
@@ -10602,8 +10610,11 @@
       } catch (e) {}
     }
     updateWanted(dt);
-    minimapTimer = 0;
-    drawMinimap();
+    minimapTimer += dt;
+    if (minimapTimer >= 0.066) {
+      minimapTimer = 0;
+      drawMinimap();
+    }
 
     // Atualiza sombra solar real acompanhando a posição do Sol (ou Lua à noite) no céu!
     const spFocus = player.inCar ? player.inCar.pos : player.pos;
@@ -11991,14 +12002,41 @@
 
   const _steerWheelAxis = new THREE.Vector3(0, 0.3746, 0.9272);
   const _steerWheelQuat = new THREE.Quaternion();
+  let _vehVisTick = 0;
   function updateVehiclesVisuals(dt) {
+    _vehVisTick = (_vehVisTick + 1) & 1023;
     const t = performance.now() * 0.008;
+    const focusP = player.inCar ? player.inCar.pos : player.pos;
+    const shadowsOn = Boolean(renderer && renderer.shadowMap && renderer.shadowMap.enabled);
     let activeSpotUsed = false;
     let activeDomeUsed = false;
-    for (const v of vehicles) {
+    for (let vi = 0; vi < vehicles.length; vi++) {
+      const v = vehicles[vi];
       if (v.isHelicopter) {
         updateHelicopterVisuals(v, dt);
         continue;
+      }
+      const isPlayerCar = (v === player.inCar);
+      const dxFocus = v.pos.x - focusP.x;
+      const dzFocus = v.pos.z - focusP.z;
+      const distFocusSq = dxFocus * dxFocus + dzFocus * dzFocus;
+      if (v.mesh) {
+        const shouldVis = isPlayerCar || distFocusSq < (145 * 145);
+        if (v.mesh.visible !== shouldVis) v.mesh.visible = shouldVis;
+        if (shadowsOn) {
+          const wantShadow = isPlayerCar || distFocusSq < (36 * 36);
+          if (v._shadowOn !== wantShadow) {
+            v._shadowOn = wantShadow;
+            v.mesh.traverse((o) => { if (o.isMesh && o.castShadow !== wantShadow) o.castShadow = wantShadow; });
+          }
+        }
+      }
+      if (!isPlayerCar && !v.burning && !v.exploded) {
+        if (distFocusSq > (95 * 95)) continue;
+        const spdNow = Math.abs(v.speed || 0);
+        if (v.grounded && spdNow < 0.08 && Math.abs(v.vel.y || 0) < 0.08 && ((_vehVisTick + vi) & 7) !== 0) {
+          continue;
+        }
       }
       if (v.burning && !v.exploded) {
         v.burnTimer = (v.burnTimer || 0) - dt;
@@ -12042,7 +12080,7 @@
         if (bridgeH !== null && wheelRefY >= bridgeH - 3.5) {
           return { wx, wz, h: bridgeH, fromMesh: true };
         }
-        const exact = useExactMesh ? sampleCircularWheelGround(wx, wz, fwdX, fwdZ, wheelRefY) : null;
+        const exact = useExactMesh ? sampleCircularWheelGround(wx, wz, fwdX, fwdZ, wheelRefY, absSpd < 0.35) : null;
         let h = exact !== null ? exact : getWalkableGround(wx, wz, wheelRefY, 1.15);
         // Trava picos absurdos isolados de mureta/corrimão lateral para nunca arremessar o carro para cima
         if (h !== null && h - wheelRefY > 0.58) h = wheelRefY + 0.58;

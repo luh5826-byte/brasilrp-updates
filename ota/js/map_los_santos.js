@@ -1236,22 +1236,11 @@
                   if (m.roughnessMap) texSet.add(m.roughnessMap);
                   const outM = state.convertMaterial ? state.convertMaterial(m, o) : m;
                   if (outM && tile.level === 'slod1') {
-                    if (!state.hdBoxUniform) {
-                      state.hdBoxUniform = { value: new THREE.Vector4(1e9, 1e9, -1e9, -1e9) };
-                    }
-                    const boxU = state.hdBoxUniform;
-                    outM.customProgramCacheKey = () => 'ls_slod1_clip_v1';
-                    outM.onBeforeCompile = (shader) => {
-                      shader.uniforms.uHdBox = boxU;
-                      shader.vertexShader = 'varying vec3 vLsWorld;\n' + shader.vertexShader.replace(
-                        '#include <worldpos_vertex>',
-                        '#include <worldpos_vertex>\nvLsWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;'
-                      );
-                      shader.fragmentShader = 'uniform vec4 uHdBox;\nvarying vec3 vLsWorld;\n' + shader.fragmentShader.replace(
-                        'void main() {',
-                        'void main() {\nif (vLsWorld.x > uHdBox.x && vLsWorld.z > uHdBox.y && vLsWorld.x < uHdBox.z && vLsWorld.z < uHdBox.w) discard;'
-                      );
-                    };
+                    // Evita `discard` no fragment shader (que desativa Early-Z/HSR em GPUs mobile Mali/Adreno)
+                    // Usa polygonOffset leve para que tiles HD (renderOrder 0..2) sempre vençam o Z-buffer sem z-fighting
+                    outM.polygonOffset = true;
+                    outM.polygonOffsetFactor = 2;
+                    outM.polygonOffsetUnits = 2;
                   }
                   return outM;
                 });
@@ -1716,15 +1705,15 @@
     state.lastPz = pz;
 
     const q = state.gfxQuality || 'medium';
-    const hdVisR = aerial ? 0 : (state.isLowRam ? 85 : (q === 'low' ? 85 : (q === 'medium' ? 105 : (q === 'high' ? 125 : 145))));
-    const hdUnloadR = (state.isLowRam ? 85 : 145) + (aerial ? 220 : 95);
+    const hdVisR = aerial ? 0 : (state.isLowRam ? 70 : (q === 'low' ? 75 : (q === 'medium' ? 88 : (q === 'high' ? 105 : 125))));
+    const hdUnloadR = (state.isLowRam ? 75 : 130) + (aerial ? 200 : 85);
     const slod1VisR = aerial
       ? 0
-      : (state.isLowRam ? 260 : (q === 'low' ? 280 : (q === 'medium' ? 340 : 400)));
+      : (state.isLowRam ? 220 : (q === 'low' ? 240 : (q === 'medium' ? 290 : (q === 'high' ? 350 : 410))));
     const slod2VisR = aerial
-      ? (state.isLowRam ? 2200 : 3800)
-      : (state.isLowRam ? 850 : (q === 'low' ? 950 : (q === 'medium' ? 1200 : 1550)));
-    const slod1UnloadR = slod1VisR + 350;
+      ? (state.isLowRam ? 2000 : 3400)
+      : (state.isLowRam ? 800 : (q === 'low' ? 880 : (q === 'medium' ? 1100 : 1400)));
+    const slod1UnloadR = slod1VisR + 300;
 
     const hdVisSq = hdVisR * hdVisR;
     const hdUnloadSq = hdUnloadR * hdUnloadR;
@@ -2099,6 +2088,7 @@
   ];
   let lsMapCacheCanvas = null;
   let lsMapCacheVer = -1;
+  let lsMapCacheLastBakeMs = 0;
 
   function getWorldBounds() {
     return LS_WORLD_BOUNDS;
@@ -2117,8 +2107,12 @@
       else if (entry.level === 'slod1') slod1Count++;
     }
     const cacheKey = slod2Count * 1000 + slod1Count;
-    if (lsMapCacheCanvas && lsMapCacheVer === cacheKey && cacheKey > 0) return lsMapCacheCanvas;
-    const cw = 2048, ch = 2880;
+    const nowMs = performance.now();
+    if (lsMapCacheCanvas && (lsMapCacheVer === cacheKey || (nowMs - lsMapCacheLastBakeMs) < 4000) && cacheKey > 0) {
+      return lsMapCacheCanvas;
+    }
+    lsMapCacheLastBakeMs = nowMs;
+    const cw = 1024, ch = 1440;
     if (!lsMapCacheCanvas) {
       lsMapCacheCanvas = document.createElement('canvas');
       lsMapCacheCanvas.width = cw;
