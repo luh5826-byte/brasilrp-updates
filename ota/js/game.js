@@ -831,13 +831,17 @@
   // Mar removido: nenhum painel de água ou fundo oceânico é criado/adicionado à cena
   void seaPanels; void waterMat; void seaGroup;
 
+  const LS_HORIZON_OFFSET_X = 5200;
+  const LC_TO_LS_CROSS_X = 3250;
+  const LS_TO_LC_CROSS_X = -2350;
   let oceanWarnCooldown = 0;
   function clampOceanBounds(pos, vel = null) {
     const isLS = activeMapMode === 'ls';
+    const isFlyingHeli = Boolean(player && player.inCar && player.inCar.isHelicopter && !player.inCar.grounded);
     const minX = isLS ? -4200 : -1120;
-    const maxX = isLS ? 4500 : 980;
+    const maxX = isLS ? 4500 : (isFlyingHeli ? 5600 : 980);
     const minZ = isLS ? -8200 : -1620;
-    const maxZ = isLS ? 4200 : 380;
+    const maxZ = isLS ? 4200 : (isFlyingHeli ? 2600 : 380);
     let clamped = false;
     if (pos.x < minX) { pos.x = minX; clamped = true; }
     if (pos.x > maxX) { pos.x = maxX; clamped = true; }
@@ -1297,11 +1301,12 @@
     const py = player.inCar ? player.inCar.pos.y : player.pos.y;
     const isAerialView = Boolean((player.inCar && player.inCar.isHelicopter) || py > 18);
     if (isAerialView) {
-      if (camera.far < 3600) {
-        camera.far = 3600;
+      const wantFar = activeMapMode === 'lc' ? 7800 : 3600;
+      if (camera.far < wantFar) {
+        camera.far = wantFar;
         camera.updateProjectionMatrix();
       }
-      if (scene.fog) scene.fog.density = 0.00020;
+      if (scene.fog) scene.fog.density = activeMapMode === 'lc' ? 0.00014 : 0.00020;
     } else {
       const cfgFar = Math.max((gfxQualities[currentGfxQuality] || gfxQualities.medium).far, 1450);
       if (camera.far !== cfgFar) {
@@ -1314,6 +1319,24 @@
     if (activeMapMode === 'ls' && window.BrasilLosSantos) {
       window.BrasilLosSantos.updateStreaming(px, pz, false, isAerialView);
       return;
+    }
+    if (activeMapMode === 'lc' && window.BrasilLosSantos && window.BrasilLosSantos.setHorizonPreview) {
+      if (isAerialView) {
+        try {
+          window.BrasilLosSantos.init({
+            scene,
+            gltfLoader,
+            renderer,
+            waterMaterial: waterMat,
+            isLowRam: isTvOrLowRam,
+            maxAnisotropy: Math.min(16, (renderer.capabilities && renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 8) || 8),
+            convertMaterial: convertToFastMapMaterial
+          });
+          window.BrasilLosSantos.setHorizonPreview(true, LS_HORIZON_OFFSET_X, 0);
+        } catch (e) {}
+      } else {
+        window.BrasilLosSantos.setHorizonPreview(false);
+      }
     }
     if (!mapManifest) return;
     if (isAerialView) {
@@ -7953,8 +7976,54 @@
     } catch (e) {}
   }
 
+  let _seamlessCitySwitching = false;
+  async function checkSeamlessFlightCitySwitch() {
+    if (_seamlessCitySwitching) return;
+    const heli = player && player.inCar;
+    if (!heli || !heli.isHelicopter || heli.grounded) return;
+    if (activeMapMode === 'lc' && heli.pos.x >= LC_TO_LS_CROSS_X && window.BrasilLosSantos) {
+      _seamlessCitySwitching = true;
+      try {
+        if (window.BrasilLosSantos.setHorizonPreview) window.BrasilLosSantos.setHorizonPreview(false);
+        const ok = await activateLosSantosMode({ skipTeleport: true, flightSeamless: true });
+        if (ok) {
+          heli.pos.x -= LS_HORIZON_OFFSET_X;
+          player.pos.copy(heli.pos);
+          if (heli.mesh) heli.mesh.position.copy(heli.pos);
+          camFollowInit = false;
+          window.BrasilLosSantos.updateStreaming(heli.pos.x, heli.pos.z, true, true);
+          showToast('🏙️ Bem-vindo ao espaço aéreo de Los Santos!', 3200);
+        }
+      } finally {
+        _seamlessCitySwitching = false;
+      }
+    } else if (activeMapMode === 'ls' && heli.pos.x <= LS_TO_LC_CROSS_X && window.BrasilLosSantos) {
+      _seamlessCitySwitching = true;
+      try {
+        window.BrasilLosSantos.setActive(false);
+        activeMapMode = 'lc';
+        for (const entry of loadedChunks.values()) {
+          if (entry.group) entry.group.visible = true;
+        }
+        if (typeof lsiaGroup !== 'undefined' && lsiaGroup) lsiaGroup.visible = true;
+        heli.pos.x += LS_HORIZON_OFFSET_X;
+        player.pos.copy(heli.pos);
+        if (heli.mesh) heli.mesh.position.copy(heli.pos);
+        camFollowInit = false;
+        if (window.BrasilLosSantos.setHorizonPreview) {
+          window.BrasilLosSantos.setHorizonPreview(true, LS_HORIZON_OFFSET_X, 0);
+        }
+        updateChunkStreaming(heli.pos.x, heli.pos.z);
+        showToast('🗽 Bem-vindo ao espaço aéreo de Liberty City!', 3200);
+      } finally {
+        _seamlessCitySwitching = false;
+      }
+    }
+  }
+
   async function activateLosSantosMode(opts) {
     const skipTeleport = !!(opts && opts.skipTeleport);
+    const flightSeamless = !!(opts && opts.flightSeamless);
     if (!window.BrasilLosSantos) {
       showToast('Módulo Los Santos Online indisponível.', 3000);
       return false;
@@ -7987,11 +8056,15 @@
       if (window.BrasilLosSantos.setQuality) window.BrasilLosSantos.setQuality(currentGfxQuality);
       activeMapMode = 'ls';
 
-      const sp = await window.BrasilLosSantos.preloadAroundSpawn((msg, pct) => {
-        if (ui.loadStatus) ui.loadStatus.textContent = msg;
-        if (ui.loadFill) ui.loadFill.style.width = pct + '%';
-      });
-      window.BrasilLosSantos.updateStreaming(sp.x, sp.z, true);
+      if (!flightSeamless) {
+        const sp = await window.BrasilLosSantos.preloadAroundSpawn((msg, pct) => {
+          if (ui.loadStatus) ui.loadStatus.textContent = msg;
+          if (ui.loadFill) ui.loadFill.style.width = pct + '%';
+        });
+        window.BrasilLosSantos.updateStreaming(sp.x, sp.z, true);
+      } else {
+        await window.BrasilLosSantos.ensureManifest();
+      }
       if (!skipTeleport) {
         const carPt = findClearRoadPointNear(sp.x - 4.0, sp.z - 4.0, sp.y);
         SAFEHOUSE_POS.x = sp.x;
@@ -10721,6 +10794,7 @@
       heli.pos.y = 1000;
       if (heli.velY > 0) heli.velY = 0;
     }
+    if (!heli.grounded) checkSeamlessFlightCitySwitch();
 
     heli.speed = Math.hypot(heli.vel.x, heli.vel.z);
     heli.steerAngle = rollCmd * 0.7;

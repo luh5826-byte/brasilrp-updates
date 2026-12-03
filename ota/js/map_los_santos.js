@@ -1427,8 +1427,62 @@
     setTimeout(stepNext, 1800);
   }
 
+  let _horizonPreviewActive = false;
+  let _horizonPreviewLoading = false;
+  async function setHorizonPreview(active, offsetX = 5200, offsetZ = 0) {
+    const want = !!active;
+    if (state.active) {
+      _horizonPreviewActive = false;
+      if (state.rootGroup) state.rootGroup.position.set(0, 0, 0);
+      return;
+    }
+    _horizonPreviewActive = want;
+    if (!want) {
+      if (state.rootGroup && !state.active) state.rootGroup.visible = false;
+      return;
+    }
+    if (!state.rootGroup || !state.scene) return;
+    state.rootGroup.position.set(offsetX, 0, offsetZ);
+    state.rootGroup.visible = true;
+    const fogColor = (state.scene && state.scene.fog) ? state.scene.fog.color : null;
+    const fogDensity = (state.scene && state.scene.fog && state.scene.fog.density) ? state.scene.fog.density : 0.00014;
+    for (const entry of state.loadedTiles.values()) {
+      if (!entry.group || entry.empty) continue;
+      const isSlod2 = (entry.level === 'slod2');
+      entry.group.visible = isSlod2;
+      if (isSlod2) {
+        for (const m of entry.meshes) {
+          if (fogColor && m.material && m.material.uniforms && m.material.uniforms.uFogColor) {
+            m.material.uniforms.uFogColor.value.copy(fogColor);
+            m.material.uniforms.uFogDensity.value = fogDensity;
+          }
+        }
+      }
+    }
+    if (_horizonPreviewLoading) return;
+    _horizonPreviewLoading = true;
+    try {
+      await ensureManifest();
+      for (const t of state.levels.slod2) {
+        if (!_horizonPreviewActive || state.active) break;
+        if (state.loadedTiles.has(t.key)) continue;
+        await loadTile(t).catch(() => {});
+        const entry = state.loadedTiles.get(t.key);
+        if (entry && entry.group && !entry.empty && _horizonPreviewActive && !state.active) {
+          entry.group.visible = true;
+        }
+      }
+    } finally {
+      _horizonPreviewLoading = false;
+    }
+  }
+
   function setActive(active) {
     state.active = !!active;
+    if (state.active) {
+      _horizonPreviewActive = false;
+      if (state.rootGroup) state.rootGroup.position.set(0, 0, 0);
+    }
     if (state.rootGroup) state.rootGroup.visible = state.active;
     if (state.oceanMesh) state.oceanMesh.visible = state.active;
     if (state.waterQuadsMesh) state.waterQuadsMesh.visible = state.active;
@@ -2533,9 +2587,11 @@
 
   window.BrasilLosSantos = {
     init,
+    ensureManifest,
     preloadAroundSpawn,
     isPreloaded,
     setActive,
+    setHorizonPreview,
     setQuality,
     setPlayerAnchor,
     updateStreaming,

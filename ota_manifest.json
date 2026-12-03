@@ -1,24 +1,24 @@
 {
-  "otaVersion": 185,
+  "otaVersion": 186,
   "minApkCodeForOta": 46,
-  "changelog": "Pré-carrega gradualmente em segundo plano (no solo) todos os tiles SLOD1 restantes de Los Santos para sobrevoo sem travamentos.",
-  "totalBytes": 884529,
+  "changelog": "Mostra Los Santos no horizonte Leste ao sobrevoar Liberty City e permite voar de helicóptero diretamente entre LC e LS com transição aérea contínua.",
+  "totalBytes": 890325,
   "files": {
     "index.html": {
-      "sha256": "b51f4fe3633f8cfb3355b73605f79f4383c7c1a2c70038883396566bac7cb631",
-      "size": 104807
+      "sha256": "4b5f127d4532cb044dbe98f3d867b024fd60cfd7ce39d629b717d32fa7fcddbe",
+      "size": 105215
     },
     "js/airplanes.js": {
       "sha256": "b0c32a73e4fcbbad1f6a9eee69bca201feefb9f8bea087bc77aff442c678345f",
       "size": 53754
     },
     "js/game.js": {
-      "sha256": "5bd82108b150d3395c51820b0c6cf581f47bf4b967f76ce0ca8c21e72896c27e",
-      "size": 623298
+      "sha256": "720c438a6d96dcdadfb76ec9acfca702d3d21550835f6f53adc5857e03d1d82e",
+      "size": 626602
     },
     "js/map_los_santos.js": {
-      "sha256": "5f64f4746e9d41efad41d21f33d713e8d95900308e6684f536e1d7bac0a47ce0",
-      "size": 102670
+      "sha256": "79aeda233c4c265addc2f4ad35b9d61626eb2ab1104918321a28e4c11a762eb9",
+      "size": 104754
     }
   },
   "deleted": []
