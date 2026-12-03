@@ -1,0 +1,21 @@
+{
+  "otaVersion": 172,
+  "minApkCodeForOta": 46,
+  "changelog": "Botão e zona de compra de passagem Adios Airlines (raio 28m + anel 5m na porta do avião em LS).",
+  "totalBytes": 773241,
+  "files": {
+    "index.html": {
+      "sha256": "d253515f49223dacdc22286ff340e401a7533411f39c98e874e56f257bea2ada",
+      "size": 99928
+    },
+    "js/airplanes.js": {
+      "sha256": "19c2bf3459e4de885cb0093f377e2b0d927886a39d3e54729749c5cbc60bafaf",
+      "size": 53198
+    },
+    "js/game.js": {
+      "sha256": "ecbccabe001e665fc8376ccfb152f6a7f24086303a77bec7c7246b444239380f",
+      "size": 620115
+    }
+  },
+  "deleted": []
+}
