@@ -1,20 +1,20 @@
 {
-  "otaVersion": 194,
+  "otaVersion": 195,
   "minApkCodeForOta": 46,
-  "changelog": "Remove o quadrado azul escuro ao redor de Liberty City no minimapa circular e no mapa completo.",
-  "totalBytes": 149565124,
+  "changelog": "Corrige rotas GPS entre Liberty City e Los Santos passando pela Ponte Golden Gate, evita snap errado de chevrons em LS/ponte, amplia snapNode3D e adiciona recálculo automático ao sair da rota.",
+  "totalBytes": 149571748,
   "files": {
     "index.html": {
-      "sha256": "921d6f2fd9258d505cd4104f84bb91353eddb6044062ce137a69a357124542a6",
-      "size": 110234
+      "sha256": "8db21103e1e771ed4132f9916a6ab9175521bda4c4e3a527a32b6f14b5f5244d",
+      "size": 110683
     },
     "js/airplanes.js": {
       "sha256": "7734b1e450e4a337f7279ef43bd1db092f61077ed067e6a14ee9a88ffa43d195",
       "size": 55093
     },
     "js/game.js": {
-      "sha256": "ef1398ebfbc14e8c5aa212ec8e15a6feb08f86cfcafc51316f8cd36a2e20abc5",
-      "size": 655846
+      "sha256": "5cc2fc52fa371d1b76ad72f5b7e25ca6fdb97598b597067c2d56e2a614d88759",
+      "size": 662021
     },
     "js/map_los_santos.js": {
       "sha256": "f9f37ded19f6a9d4e3367102d0ff6435df7c1587a19b7e98dac9a2680348befd",

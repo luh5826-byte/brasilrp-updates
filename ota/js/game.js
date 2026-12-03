@@ -2165,8 +2165,8 @@
   function computeGpsRoute3D(startX, startZ, endX, endZ, startY, endY) {
     const g = roadGraph3d;
     if (!g || !roadGraph3dCells || !colMeta || !g.n) return null;
-    const sIdx = snapNode3D(startX, startY, startZ, 50);
-    const tIdx = snapNode3D(endX, endY, endZ, 50);
+    const sIdx = snapNode3D(startX, startY, startZ, 140);
+    const tIdx = snapNode3D(endX, endY, endZ, 140);
     if (sIdx < 0 || tIdx < 0) return null;
     if (sIdx === tIdx) {
       return [
@@ -2338,13 +2338,7 @@
     return [gx0, gy0];
   }
 
-  function computeGpsRoute(startX, startZ, endX, endZ, startY = null, endY = null) {
-    const syRef = (startY !== null && startY !== undefined && Number.isFinite(startY))
-      ? startY
-      : (player.inCar ? player.inCar.pos.y : player.pos.y);
-    if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.computeGpsRoute) {
-      return window.BrasilLosSantos.computeGpsRoute(startX, startZ, endX, endZ, syRef);
-    }
+  function computeLcOnlyRoute(startX, startZ, endX, endZ, syRef, endY = null) {
     if (roadGraph3d && roadGraph3dCells && colMeta) {
       const route3d = computeGpsRoute3D(startX, startZ, endX, endZ, syRef, endY);
       if (route3d && route3d.length >= 2) return route3d;
@@ -2572,6 +2566,14 @@
       if (dSq < bestDistSq) { bestDistSq = dSq; bestSeg = i; bestT = t; }
     }
 
+    if (bestDistSq > 3600 && (performance.now() - _lastGpsRerouteMs) > 2500) {
+      _lastGpsRerouteMs = performance.now();
+      gpsRoute.waypoints = computeGpsRoute(refPos.x, refPos.z, gpsRoute.target.x, gpsRoute.target.z, refPos.y, gpsRoute.target.y);
+      if (gpsRoute.waypoints.length < 2) return;
+      bestSeg = 0;
+      bestT = 0;
+    }
+
     // Calcula distância restante total rua por rua e próxima curva
     let remDist = Math.hypot(
       wps[bestSeg + 1].x - (wps[bestSeg].x + (wps[bestSeg + 1].x - wps[bestSeg].x) * bestT),
@@ -2627,7 +2629,7 @@
         segX += dx * r;
         segZ += dz * r;
         let cx = segX, cz = segZ;
-        if (colMeta && roadGrid && getRoadCellAt(cx, cz) !== 1 && getRoadCellAt(cx, cz) !== 3) {
+        if (activeMapMode === 'lc' && !isOnBridge(cx, cz) && colMeta && roadGrid && getRoadCellAt(cx, cz) !== 1 && getRoadCellAt(cx, cz) !== 3) {
           const N = roadGridN;
           const worldW = colMeta.W * colMeta.step, worldH = colMeta.H * colMeta.step;
           const gx0 = Math.max(0, Math.min(N - 1, Math.floor(((cx - colMeta.minX) / worldW) * N)));
@@ -2684,6 +2686,136 @@
     showToast(`📍 ${label} marcado no GPS!`);
   }
 
+  function sampleBridgeWaypointsUnified(xFrom, xTo) {
+    const pts = [];
+    const dir = xTo >= xFrom ? 1 : -1;
+    const step = 120;
+    for (let ux = xFrom; dir > 0 ? ux < xTo : ux > xTo; ux += dir * step) {
+      const clampedX = Math.max(BRIDGE_START_X, Math.min(BRIDGE_END_X, ux));
+      const wx = activeMapMode === 'ls' ? (clampedX - LS_HORIZON_OFFSET_X) : clampedX;
+      const wz = activeMapMode === 'ls' ? (BRIDGE_Z - LS_HORIZON_OFFSET_Z) : BRIDGE_Z;
+      const wy = getBridgeGroundY(wx, wz) ?? BRIDGE_DECK_Y;
+      pts.push({ x: wx, y: wy, z: wz });
+    }
+    const endWx = activeMapMode === 'ls' ? (xTo - LS_HORIZON_OFFSET_X) : xTo;
+    const endWz = activeMapMode === 'ls' ? (BRIDGE_Z - LS_HORIZON_OFFSET_Z) : BRIDGE_Z;
+    pts.push({ x: endWx, y: getBridgeGroundY(endWx, endWz) ?? BRIDGE_DECK_Y, z: endWz });
+    return pts;
+  }
+
+  function computeGpsRoute(startX, startZ, endX, endZ, startY = null, endY = null) {
+    const syRef = (startY !== null && startY !== undefined && Number.isFinite(startY))
+      ? startY
+      : (player.inCar ? player.inCar.pos.y : player.pos.y);
+    const uStart = toUnifiedCoords(startX, startZ);
+    const uEnd = toUnifiedCoords(endX, endZ);
+    const startInLc = uStart.x < BRIDGE_START_X + 80;
+    const startInLs = uStart.x > BRIDGE_END_X - 80;
+    const endInLc = uEnd.x < BRIDGE_START_X + 80;
+    const endInLs = uEnd.x > BRIDGE_END_X - 80;
+    const crossesBridge = (startInLc && !endInLc) || (startInLs && !endInLs) || isOnBridge(startX, startZ) || isOnBridge(endX, endZ);
+
+    if (!crossesBridge) {
+      if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.computeGpsRoute) {
+        return window.BrasilLosSantos.computeGpsRoute(startX, startZ, endX, endZ, syRef);
+      }
+      return computeLcOnlyRoute(startX, startZ, endX, endZ, syRef, endY);
+    }
+
+    const out = [];
+    const lcEntryX = activeMapMode === 'ls' ? (BRIDGE_START_X - 4 - LS_HORIZON_OFFSET_X) : (BRIDGE_START_X - 4);
+    const lcEntryZ = activeMapMode === 'ls' ? (BRIDGE_Z - LS_HORIZON_OFFSET_Z) : BRIDGE_Z;
+    const lsEntryX = activeMapMode === 'ls' ? (BRIDGE_END_X + 4 - LS_HORIZON_OFFSET_X) : (BRIDGE_END_X + 4);
+    const lsEntryZ = activeMapMode === 'ls' ? (BRIDGE_Z - LS_HORIZON_OFFSET_Z) : BRIDGE_Z;
+
+    // 1. Trecho inicial até a ponte
+    if (uStart.x < BRIDGE_START_X) {
+      const seg1 = computeLcOnlyRoute(
+        activeMapMode === 'ls' ? uStart.x : startX,
+        activeMapMode === 'ls' ? uStart.z : startZ,
+        BRIDGE_START_X - 4,
+        BRIDGE_Z,
+        syRef,
+        12.1
+      );
+      for (const p of seg1) {
+        out.push({
+          x: activeMapMode === 'ls' ? p.x - LS_HORIZON_OFFSET_X : p.x,
+          y: p.y,
+          z: activeMapMode === 'ls' ? p.z - LS_HORIZON_OFFSET_Z : p.z
+        });
+      }
+    } else if (uStart.x > BRIDGE_END_X && window.BrasilLosSantos && window.BrasilLosSantos.computeGpsRoute) {
+      const lsStartX = uStart.x - LS_HORIZON_OFFSET_X;
+      const lsStartZ = uStart.z - LS_HORIZON_OFFSET_Z;
+      const seg1 = window.BrasilLosSantos.computeGpsRoute(
+        lsStartX,
+        lsStartZ,
+        BRIDGE_END_X + 4 - LS_HORIZON_OFFSET_X,
+        BRIDGE_Z - LS_HORIZON_OFFSET_Z,
+        syRef
+      );
+      for (const p of seg1) {
+        out.push({
+          x: activeMapMode === 'lc' ? p.x + LS_HORIZON_OFFSET_X : p.x,
+          y: p.y,
+          z: activeMapMode === 'lc' ? p.z + LS_HORIZON_OFFSET_Z : p.z
+        });
+      }
+    } else {
+      out.push({ x: startX, y: syRef, z: startZ });
+    }
+
+    // 2. Travessia sobre a Ponte Golden Gate
+    const bStart = Math.max(BRIDGE_START_X, Math.min(BRIDGE_END_X, uStart.x));
+    const bEnd = Math.max(BRIDGE_START_X, Math.min(BRIDGE_END_X, uEnd.x));
+    const bridgePts = sampleBridgeWaypointsUnified(bStart, bEnd);
+    for (const bp of bridgePts) out.push(bp);
+
+    // 3. Trecho final da saída da ponte até o destino
+    if (uEnd.x > BRIDGE_END_X) {
+      if (window.BrasilLosSantos && window.BrasilLosSantos.computeGpsRoute) {
+        const seg3 = window.BrasilLosSantos.computeGpsRoute(
+          BRIDGE_END_X + 4 - LS_HORIZON_OFFSET_X,
+          BRIDGE_Z - LS_HORIZON_OFFSET_Z,
+          uEnd.x - LS_HORIZON_OFFSET_X,
+          uEnd.z - LS_HORIZON_OFFSET_Z,
+          8.0
+        );
+        for (const p of seg3) {
+          out.push({
+            x: activeMapMode === 'lc' ? p.x + LS_HORIZON_OFFSET_X : p.x,
+            y: p.y,
+            z: activeMapMode === 'lc' ? p.z + LS_HORIZON_OFFSET_Z : p.z
+          });
+        }
+      } else {
+        out.push({ x: endX, y: endY ?? 8.0, z: endZ });
+      }
+    } else if (uEnd.x < BRIDGE_START_X) {
+      const seg3 = computeLcOnlyRoute(
+        BRIDGE_START_X - 4,
+        BRIDGE_Z,
+        uEnd.x,
+        uEnd.z,
+        12.1,
+        endY
+      );
+      for (const p of seg3) {
+        out.push({
+          x: activeMapMode === 'ls' ? p.x - LS_HORIZON_OFFSET_X : p.x,
+          y: p.y,
+          z: activeMapMode === 'ls' ? p.z - LS_HORIZON_OFFSET_Z : p.z
+        });
+      }
+    } else {
+      out.push({ x: endX, y: endY ?? getBridgeGroundY(endX, endZ) ?? BRIDGE_DECK_Y, z: endZ });
+    }
+    void lcEntryX; void lcEntryZ; void lsEntryX; void lsEntryZ;
+    return out.length >= 2 ? out : [{ x: startX, z: startZ }, { x: endX, z: endZ }];
+  }
+
+  let _lastGpsRerouteMs = 0;
   function clearGpsDestination() {
     gpsRoute.active = false;
     gpsRoute.waypoints = [];
@@ -8245,6 +8377,15 @@
             if (player.mesh) player.mesh.position.copy(player.pos);
           }
           player.pos.copy(player.inCar ? player.inCar.pos : player.pos);
+          if (gpsRoute.active) {
+            gpsRoute.target.x -= LS_HORIZON_OFFSET_X;
+            gpsRoute.target.z -= LS_HORIZON_OFFSET_Z;
+            if (gpsRoute.beacon) gpsRoute.beacon.position.set(gpsRoute.target.x, gpsRoute.target.y + 15, gpsRoute.target.z);
+            for (const wp of gpsRoute.waypoints) {
+              wp.x -= LS_HORIZON_OFFSET_X;
+              wp.z -= LS_HORIZON_OFFSET_Z;
+            }
+          }
           syncBridgePosition();
           camFollowInit = false;
           const isAir = Boolean(player.inCar && player.inCar.isHelicopter && !player.inCar.grounded);
@@ -8273,6 +8414,15 @@
           if (player.mesh) player.mesh.position.copy(player.pos);
         }
         player.pos.copy(player.inCar ? player.inCar.pos : player.pos);
+        if (gpsRoute.active) {
+          gpsRoute.target.x += LS_HORIZON_OFFSET_X;
+          gpsRoute.target.z += LS_HORIZON_OFFSET_Z;
+          if (gpsRoute.beacon) gpsRoute.beacon.position.set(gpsRoute.target.x, gpsRoute.target.y + 15, gpsRoute.target.z);
+          for (const wp of gpsRoute.waypoints) {
+            wp.x += LS_HORIZON_OFFSET_X;
+            wp.z += LS_HORIZON_OFFSET_Z;
+          }
+        }
         syncBridgePosition();
         camFollowInit = false;
         if (window.BrasilLosSantos.setHorizonPreview) {
