@@ -1,12 +1,12 @@
 {
-  "otaVersion": 12,
+  "otaVersion": 170,
   "minApkCodeForOta": 45,
-  "changelog": "Correções e melhorias leves via OTA no Brasil RP.",
-  "totalBytes": 10430198,
+  "changelog": "Sincronização contínua da numeração OTA (#170) + voos LS->LC, tráfego LS e dança na boate.",
+  "totalBytes": 10430553,
   "files": {
     "index.html": {
-      "sha256": "7140e4af71ff707a00a7cc083eabfa5b9a05b53c08e159f35747c8deb906c4c0",
-      "size": 98852
+      "sha256": "e75f55e4636b56035796c04dc5280d8ce48efd2e76ef49eb03b35868a5a21c5c",
+      "size": 99207
     },
     "js/airplanes.js": {
       "sha256": "dc0aced0e9dab72a6a24a022e8183958c46689553469168b48996cd756d33e5f",
