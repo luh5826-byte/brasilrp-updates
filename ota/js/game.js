@@ -831,15 +831,50 @@
   // Mar removido: nenhum painel de água ou fundo oceânico é criado/adicionado à cena
   void seaPanels; void waterMat; void seaGroup;
 
-  const LS_HORIZON_OFFSET_X = 5200;
+  const LS_HORIZON_OFFSET_X = 5800;
+  const LS_HORIZON_OFFSET_Z = -1350;
   const LC_TO_LS_CROSS_X = 3250;
-  const LS_TO_LC_CROSS_X = -2350;
+  const LS_TO_LC_CROSS_X = -2550;
+  const BRIDGE_Z = -630;
+  const BRIDGE_HALF_W = 10.6;
+  const BRIDGE_START_X = 600;
+  const BRIDGE_DECK_START_X = 760;
+  const BRIDGE_DECK_END_X = 4060;
+  const BRIDGE_END_X = 4260;
+  const BRIDGE_DECK_Y = 20.2;
+
+  function toUnifiedCoords(x, z) {
+    return activeMapMode === 'ls'
+      ? { x: x + LS_HORIZON_OFFSET_X, z: z + LS_HORIZON_OFFSET_Z }
+      : { x, z };
+  }
+
+  function getBridgeGroundY(x, z) {
+    const u = toUnifiedCoords(x, z);
+    if (u.x < BRIDGE_START_X - 4 || u.x > BRIDGE_END_X + 4) return null;
+    if (Math.abs(u.z - BRIDGE_Z) > BRIDGE_HALF_W) return null;
+    if (u.x < BRIDGE_DECK_START_X) {
+      const t = Math.max(0, Math.min(1, (u.x - BRIDGE_START_X) / (BRIDGE_DECK_START_X - BRIDGE_START_X)));
+      const s = t * t * (3 - 2 * t);
+      return 12.1 + (BRIDGE_DECK_Y - 12.1) * s;
+    }
+    if (u.x <= BRIDGE_DECK_END_X) return BRIDGE_DECK_Y;
+    const t = Math.max(0, Math.min(1, (u.x - BRIDGE_DECK_END_X) / (BRIDGE_END_X - BRIDGE_DECK_END_X)));
+    const s = t * t * (3 - 2 * t);
+    return BRIDGE_DECK_Y + (8.0 - BRIDGE_DECK_Y) * s;
+  }
+
+  function isOnBridge(x, z) {
+    return getBridgeGroundY(x, z) !== null;
+  }
+
   let oceanWarnCooldown = 0;
   function clampOceanBounds(pos, vel = null) {
     const isLS = activeMapMode === 'ls';
     const isFlyingHeli = Boolean(player && player.inCar && player.inCar.isHelicopter && !player.inCar.grounded);
+    const onBridge = isOnBridge(pos.x, pos.z);
     const minX = isLS ? -4200 : -1120;
-    const maxX = isLS ? 4500 : (isFlyingHeli ? 5600 : 980);
+    const maxX = isLS ? 4500 : ((isFlyingHeli || onBridge) ? 6200 : 980);
     const minZ = isLS ? -8200 : -1620;
     const maxZ = isLS ? 4200 : (isFlyingHeli ? 2600 : 380);
     let clamped = false;
@@ -1332,7 +1367,7 @@
             maxAnisotropy: Math.min(16, (renderer.capabilities && renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 8) || 8),
             convertMaterial: convertToFastMapMaterial
           });
-          window.BrasilLosSantos.setHorizonPreview(true, LS_HORIZON_OFFSET_X, 0);
+          window.BrasilLosSantos.setHorizonPreview(true, LS_HORIZON_OFFSET_X, LS_HORIZON_OFFSET_Z);
         } catch (e) {}
       } else {
         window.BrasilLosSantos.setHorizonPreview(false);
@@ -1479,6 +1514,160 @@
   const _lsiaRayOrig = new THREE.Vector3();
   const _lsiaRayDir = new THREE.Vector3(0, -1, 0);
 
+  const bridgeGroup = new THREE.Group();
+  bridgeGroup.name = 'GoldenGateBridgeConnection';
+  scene.add(bridgeGroup);
+  let _bridgeInitialized = false;
+
+  function syncBridgePosition() {
+    if (activeMapMode === 'ls') {
+      bridgeGroup.position.set(-LS_HORIZON_OFFSET_X, 0, -LS_HORIZON_OFFSET_Z);
+    } else {
+      bridgeGroup.position.set(0, 0, 0);
+    }
+  }
+
+  function buildBridgeRoadAndLights() {
+    // Cria textura de asfalto rodoviário com faixa dupla amarela central e bordas brancas
+    const rc = document.createElement('canvas');
+    rc.width = 256; rc.height = 256;
+    const rctx = rc.getContext('2d');
+    rctx.fillStyle = '#2b303a';
+    rctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 650; i++) {
+      rctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.05)';
+      rctx.fillRect((i * 73) % 256, (i * 137) % 256, 2, 2);
+    }
+    rctx.fillStyle = '#e2e8f0';
+    rctx.fillRect(0, 14, 256, 5);
+    rctx.fillRect(0, 237, 256, 5);
+    rctx.fillStyle = '#facc15';
+    rctx.fillRect(0, 121, 256, 4);
+    rctx.fillRect(0, 131, 256, 4);
+    const roadTex = new THREE.CanvasTexture(rc);
+    roadTex.wrapS = THREE.RepeatWrapping;
+    roadTex.wrapT = THREE.ClampToEdgeWrapping;
+    roadTex.repeat.set(95, 1);
+    const roadMat = new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.85, metalness: 0.05 });
+
+    // Tabuleiro principal contínuo (x = 760..4060)
+    const deckLen = BRIDGE_DECK_END_X - BRIDGE_DECK_START_X;
+    const deckGeo = new THREE.BoxGeometry(deckLen, 1.4, BRIDGE_HALF_W * 2);
+    const deckMesh = new THREE.Mesh(deckGeo, roadMat);
+    deckMesh.position.set((BRIDGE_DECK_START_X + BRIDGE_DECK_END_X) * 0.5, BRIDGE_DECK_Y - 0.7, BRIDGE_Z);
+    deckMesh.receiveShadow = true;
+    bridgeGroup.add(deckMesh);
+
+    // Guarda-corpos vermelho Golden Gate ao longo do tabuleiro
+    const railMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.55, metalness: 0.35 });
+    const railGeo = new THREE.BoxGeometry(deckLen, 1.35, 0.55);
+    for (const side of [-1, 1]) {
+      const rail = new THREE.Mesh(railGeo, railMat);
+      rail.position.set((BRIDGE_DECK_START_X + BRIDGE_DECK_END_X) * 0.5, BRIDGE_DECK_Y + 0.65, BRIDGE_Z + side * (BRIDGE_HALF_W - 0.25));
+      bridgeGroup.add(rail);
+    }
+
+    // Rampas suaves segmentadas nas duas extremidades (LC e LS)
+    const buildRamp = (x0, y0, x1, y1, steps) => {
+      const segW = (x1 - x0) / steps;
+      for (let i = 0; i < steps; i++) {
+        const t0 = i / steps;
+        const t1 = (i + 1) / steps;
+        const s0 = t0 * t0 * (3 - 2 * t0);
+        const s1 = t1 * t1 * (3 - 2 * t1);
+        const ya = y0 + (y1 - y0) * s0;
+        const yb = y0 + (y1 - y0) * s1;
+        const xm = x0 + (i + 0.5) * segW;
+        const ym = (ya + yb) * 0.5;
+        const ang = Math.atan2(yb - ya, segW);
+        const len = Math.hypot(segW, yb - ya) + 0.35;
+        const seg = new THREE.Mesh(new THREE.BoxGeometry(len, 1.4, BRIDGE_HALF_W * 2), roadMat);
+        seg.position.set(xm, ym - 0.7, BRIDGE_Z);
+        seg.rotation.z = ang;
+        bridgeGroup.add(seg);
+        for (const side of [-1, 1]) {
+          const r = new THREE.Mesh(new THREE.BoxGeometry(len, 1.25, 0.55), railMat);
+          r.position.set(xm, ym + 0.6, BRIDGE_Z + side * (BRIDGE_HALF_W - 0.25));
+          r.rotation.z = ang;
+          bridgeGroup.add(r);
+        }
+      }
+    };
+    buildRamp(BRIDGE_START_X, 12.1, BRIDGE_DECK_START_X, BRIDGE_DECK_Y, 10);
+    buildRamp(BRIDGE_DECK_END_X, BRIDGE_DECK_Y, BRIDGE_END_X, 8.0, 12);
+
+    // Postes de iluminação com brilho âmbar (InstancedMesh = apenas 2 draw calls)
+    const postPositions = [];
+    for (let px = BRIDGE_START_X + 35; px <= BRIDGE_END_X - 35; px += 75) {
+      const py = getBridgeGroundY(px, BRIDGE_Z) || BRIDGE_DECK_Y;
+      postPositions.push({ x: px, y: py, z: BRIDGE_Z - (BRIDGE_HALF_W - 0.4) });
+      postPositions.push({ x: px, y: py, z: BRIDGE_Z + (BRIDGE_HALF_W - 0.4) });
+    }
+    const poleGeo = new THREE.CylinderGeometry(0.14, 0.18, 6.2, 6);
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.5, metalness: 0.5 });
+    const poleInst = new THREE.InstancedMesh(poleGeo, poleMat, postPositions.length);
+    const bulbGeo = new THREE.SphereGeometry(0.45, 6, 6);
+    const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd166 });
+    const bulbInst = new THREE.InstancedMesh(bulbGeo, bulbMat, postPositions.length);
+    const m4 = new THREE.Matrix4();
+    postPositions.forEach((pp, idx) => {
+      m4.makeTranslation(pp.x, pp.y + 3.1, pp.z);
+      poleInst.setMatrixAt(idx, m4);
+      m4.makeTranslation(pp.x, pp.y + 6.3, pp.z);
+      bulbInst.setMatrixAt(idx, m4);
+    });
+    poleInst.instanceMatrix.needsUpdate = true;
+    bulbInst.instanceMatrix.needsUpdate = true;
+    bridgeGroup.add(poleInst);
+    bridgeGroup.add(bulbInst);
+  }
+
+  function initGoldenGateBridge() {
+    if (_bridgeInitialized) return;
+    _bridgeInitialized = true;
+    syncBridgePosition();
+    buildBridgeRoadAndLights();
+    gltfLoader.load('models/props/golden_gate_bridge.glb', (gltf) => {
+      const base = gltf.scene;
+      base.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(base);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+
+      const spanCount = 11;
+      const spanLen = (BRIDGE_DECK_END_X - BRIDGE_DECK_START_X) / spanCount; // 300m cada vão
+      const sx = spanLen / Math.max(1, size.x);
+      const sy = 2.35;
+      const sz = 2.35;
+
+      base.traverse((o) => {
+        if (o.isMesh) {
+          o.castShadow = false;
+          o.receiveShadow = true;
+          o.frustumCulled = true;
+        }
+      });
+
+      for (let i = 0; i < spanCount; i++) {
+        const span = i === 0 ? base : base.clone();
+        span.scale.set(sx, sy, sz);
+        const cx = BRIDGE_DECK_START_X + (i + 0.5) * spanLen;
+        span.position.set(
+          cx - center.x * sx,
+          -box.min.y * sy - 0.5,
+          BRIDGE_Z - center.z * sz
+        );
+        span.matrixAutoUpdate = false;
+        span.updateMatrix();
+        bridgeGroup.add(span);
+      }
+    }, undefined, (err) => {
+      console.warn('Falha ao carregar Golden Gate Bridge:', err);
+    });
+  }
+
   function isInLsiaArea(x, z) {
     return x >= 1800 && x <= 3550 && z >= -1350 && z <= 450;
   }
@@ -1528,6 +1717,7 @@
   }
 
   function isOutsideIsland(x, z) {
+    if (isOnBridge(x, z)) return false;
     if (activeMapMode === 'ls' && window.BrasilLosSantos) {
       return window.BrasilLosSantos.isOutsideIsland(x, z);
     }
@@ -2478,6 +2668,8 @@
   }
 
   function getGroundHeight(x, z, refY = null) {
+    const bridgeY = getBridgeGroundY(x, z);
+    if (bridgeY !== null && (refY === null || refY >= bridgeY - 3.5)) return bridgeY;
     if (activeMapMode === 'ls' && window.BrasilLosSantos) {
       return window.BrasilLosSantos.getGroundHeight(x, z, refY);
     }
@@ -3015,6 +3207,18 @@
   }
 
   function resolveMapWallCollision(pos, radius, vel = null, maxStep = 1.15) {
+    if (pos && pos.y >= 10.0) {
+      const u = toUnifiedCoords(pos.x, pos.z);
+      if (u.x >= BRIDGE_START_X + 12 && u.x <= BRIDGE_END_X - 12 && Math.abs(u.z - BRIDGE_Z) <= BRIDGE_HALF_W + 2.5) {
+        const minZ = (activeMapMode === 'ls' ? BRIDGE_Z - LS_HORIZON_OFFSET_Z : BRIDGE_Z) - (BRIDGE_HALF_W - radius - 0.55);
+        const maxZ = (activeMapMode === 'ls' ? BRIDGE_Z - LS_HORIZON_OFFSET_Z : BRIDGE_Z) + (BRIDGE_HALF_W - radius - 0.55);
+        let hit = false;
+        if (pos.z < minZ) { pos.z = minZ; hit = true; }
+        if (pos.z > maxZ) { pos.z = maxZ; hit = true; }
+        if (hit && vel) vel.z *= -0.2;
+        return hit;
+      }
+    }
     if (pos && pos.y < -80.0 && vuNightclubBounds) {
       const pad = radius + 0.6;
       const minX = vuNightclubBounds.min.x + pad;
@@ -3172,6 +3376,8 @@
   }
 
   function getWalkableGround(x, z, curY, maxStep = 1.25) {
+    const bridgeY = getBridgeGroundY(x, z);
+    if (bridgeY !== null && (!Number.isFinite(curY) || curY >= bridgeY - 3.5)) return bridgeY;
     if (Number.isFinite(curY) && curY < -80.0 && vuNightclubGroup && vuNightclubGroup.visible) {
       return getVanillaNightclubGround(x, z, curY);
     }
@@ -7979,25 +8185,36 @@
   let _seamlessCitySwitching = false;
   async function checkSeamlessFlightCitySwitch() {
     if (_seamlessCitySwitching) return;
-    const heli = player && player.inCar;
-    if (!heli || !heli.isHelicopter || heli.grounded) return;
-    if (activeMapMode === 'lc' && heli.pos.x >= LC_TO_LS_CROSS_X && window.BrasilLosSantos) {
+    const actorPos = player.inCar ? player.inCar.pos : player.pos;
+    if (!actorPos) return;
+    const onBridgeOrAir = (player.inCar && player.inCar.isHelicopter && !player.inCar.grounded) || isOnBridge(actorPos.x, actorPos.z);
+    if (!onBridgeOrAir) return;
+    if (activeMapMode === 'lc' && actorPos.x >= LC_TO_LS_CROSS_X && window.BrasilLosSantos) {
       _seamlessCitySwitching = true;
       try {
         if (window.BrasilLosSantos.setHorizonPreview) window.BrasilLosSantos.setHorizonPreview(false);
         const ok = await activateLosSantosMode({ skipTeleport: true, flightSeamless: true });
         if (ok) {
-          heli.pos.x -= LS_HORIZON_OFFSET_X;
-          player.pos.copy(heli.pos);
-          if (heli.mesh) heli.mesh.position.copy(heli.pos);
+          if (player.inCar) {
+            player.inCar.pos.x -= LS_HORIZON_OFFSET_X;
+            player.inCar.pos.z -= LS_HORIZON_OFFSET_Z;
+            if (player.inCar.mesh) player.inCar.mesh.position.copy(player.inCar.pos);
+          } else {
+            player.pos.x -= LS_HORIZON_OFFSET_X;
+            player.pos.z -= LS_HORIZON_OFFSET_Z;
+            if (player.mesh) player.mesh.position.copy(player.pos);
+          }
+          player.pos.copy(player.inCar ? player.inCar.pos : player.pos);
+          syncBridgePosition();
           camFollowInit = false;
-          window.BrasilLosSantos.updateStreaming(heli.pos.x, heli.pos.z, true, true);
-          showToast('🏙️ Bem-vindo ao espaço aéreo de Los Santos!', 3200);
+          const isAir = Boolean(player.inCar && player.inCar.isHelicopter && !player.inCar.grounded);
+          window.BrasilLosSantos.updateStreaming(player.pos.x, player.pos.z, true, isAir);
+          showToast(isAir ? '🏙️ Bem-vindo ao espaço aéreo de Los Santos!' : '🌉 Bem-vindo a Los Santos pela Ponte Golden Gate!', 3200);
         }
       } finally {
         _seamlessCitySwitching = false;
       }
-    } else if (activeMapMode === 'ls' && heli.pos.x <= LS_TO_LC_CROSS_X && window.BrasilLosSantos) {
+    } else if (activeMapMode === 'ls' && actorPos.x <= LS_TO_LC_CROSS_X && window.BrasilLosSantos) {
       _seamlessCitySwitching = true;
       try {
         window.BrasilLosSantos.setActive(false);
@@ -8006,15 +8223,24 @@
           if (entry.group) entry.group.visible = true;
         }
         if (typeof lsiaGroup !== 'undefined' && lsiaGroup) lsiaGroup.visible = true;
-        heli.pos.x += LS_HORIZON_OFFSET_X;
-        player.pos.copy(heli.pos);
-        if (heli.mesh) heli.mesh.position.copy(heli.pos);
+        if (player.inCar) {
+          player.inCar.pos.x += LS_HORIZON_OFFSET_X;
+          player.inCar.pos.z += LS_HORIZON_OFFSET_Z;
+          if (player.inCar.mesh) player.inCar.mesh.position.copy(player.inCar.pos);
+        } else {
+          player.pos.x += LS_HORIZON_OFFSET_X;
+          player.pos.z += LS_HORIZON_OFFSET_Z;
+          if (player.mesh) player.mesh.position.copy(player.pos);
+        }
+        player.pos.copy(player.inCar ? player.inCar.pos : player.pos);
+        syncBridgePosition();
         camFollowInit = false;
         if (window.BrasilLosSantos.setHorizonPreview) {
-          window.BrasilLosSantos.setHorizonPreview(true, LS_HORIZON_OFFSET_X, 0);
+          window.BrasilLosSantos.setHorizonPreview(true, LS_HORIZON_OFFSET_X, LS_HORIZON_OFFSET_Z);
         }
-        updateChunkStreaming(heli.pos.x, heli.pos.z);
-        showToast('🗽 Bem-vindo ao espaço aéreo de Liberty City!', 3200);
+        updateChunkStreaming(player.pos.x, player.pos.z);
+        const isAir = Boolean(player.inCar && player.inCar.isHelicopter && !player.inCar.grounded);
+        showToast(isAir ? '🗽 Bem-vindo ao espaço aéreo de Liberty City!' : '🌉 Bem-vindo a Liberty City pela Ponte Golden Gate!', 3200);
       } finally {
         _seamlessCitySwitching = false;
       }
@@ -8055,6 +8281,7 @@
       window.BrasilLosSantos.setActive(true);
       if (window.BrasilLosSantos.setQuality) window.BrasilLosSantos.setQuality(currentGfxQuality);
       activeMapMode = 'ls';
+      syncBridgePosition();
 
       if (!flightSeamless) {
         const sp = await window.BrasilLosSantos.preloadAroundSpawn((msg, pct) => {
@@ -9872,6 +10099,8 @@
     streamTimer += dt;
     if (streamTimer > 0.45) {
       streamTimer = 0;
+      initGoldenGateBridge();
+      checkSeamlessFlightCitySwitch();
       const px = player.inCar ? player.inCar.pos.x : player.pos.x;
       const pz = player.inCar ? player.inCar.pos.z : player.pos.z;
       updateChunkStreaming(px, pz);
@@ -14347,8 +14576,9 @@
         const iw = mapAiImage.width;
         const ih = mapAiImage.height;
         const lcPx = p.x + LS_HORIZON_OFFSET_X;
+        const lcPz = p.z + LS_HORIZON_OFFSET_Z;
         const pImgX = ((lcPx - colMeta.minX) / worldW) * iw;
-        const pImgY = ih - ((-p.z - colMeta.minY) / worldH) * ih;
+        const pImgY = ih - ((-lcPz - colMeta.minY) / worldH) * ih;
         const pxPerMeter = iw / worldW;
         const drawScale = scale / pxPerMeter;
         ctx.save();
@@ -14361,7 +14591,7 @@
       window.BrasilLosSantos.drawMinimapBackground(ctx, p.x, p.z, scale, R, input.camYaw);
     } else {
       if (p.x > 650 && window.BrasilLosSantos && window.BrasilLosSantos.drawMinimapBackground) {
-        window.BrasilLosSantos.drawMinimapBackground(ctx, p.x - LS_HORIZON_OFFSET_X, p.z, scale, R, input.camYaw);
+        window.BrasilLosSantos.drawMinimapBackground(ctx, p.x - LS_HORIZON_OFFSET_X, p.z - LS_HORIZON_OFFSET_Z, scale, R, input.camYaw);
       }
       if (mapAiReady && colMeta) {
         const worldW = colMeta.W * colMeta.step;
@@ -14389,6 +14619,30 @@
       const dx = (wx - p.x) * scale;
       const dz = (wz - p.z) * scale;
       return { x: R + dx * rotCos - dz * rotSin, y: R + dx * rotSin + dz * rotCos };
+    }
+
+    // Desenha a Ponte Golden Gate no minimapa circular
+    {
+      const bx0 = activeMapMode === 'ls' ? BRIDGE_START_X - LS_HORIZON_OFFSET_X : BRIDGE_START_X;
+      const bx1 = activeMapMode === 'ls' ? BRIDGE_END_X - LS_HORIZON_OFFSET_X : BRIDGE_END_X;
+      const bz = activeMapMode === 'ls' ? BRIDGE_Z - LS_HORIZON_OFFSET_Z : BRIDGE_Z;
+      const pA = toMini(bx0, bz);
+      const pB = toMini(bx1, bz);
+      ctx.save();
+      ctx.lineCap = 'butt';
+      ctx.strokeStyle = '#b91c1c';
+      ctx.lineWidth = Math.max(4, BRIDGE_HALF_W * 2 * scale);
+      ctx.beginPath();
+      ctx.moveTo(pA.x, pA.y);
+      ctx.lineTo(pB.x, pB.y);
+      ctx.stroke();
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = Math.max(2.5, (BRIDGE_HALF_W * 2 - 2.5) * scale);
+      ctx.beginPath();
+      ctx.moveTo(pA.x, pA.y);
+      ctx.lineTo(pB.x, pB.y);
+      ctx.stroke();
+      ctx.restore();
     }
 
     if (gpsRoute.active && gpsRoute.waypoints.length > 1) {
@@ -14584,8 +14838,8 @@
       ls = {
         minX: b.minX + LS_HORIZON_OFFSET_X,
         maxX: b.maxX + LS_HORIZON_OFFSET_X,
-        minZ: b.minZ,
-        maxZ: b.maxZ,
+        minZ: b.minZ + LS_HORIZON_OFFSET_Z,
+        maxZ: b.maxZ + LS_HORIZON_OFFSET_Z,
         w: b.maxX - b.minX,
         h: b.maxZ - b.minZ,
         raw: b
@@ -14681,13 +14935,35 @@
     }
 
     const toUnifiedX = (wx) => (activeMapMode === 'ls' ? wx + LS_HORIZON_OFFSET_X : wx);
+    const toUnifiedZ = (wz) => (activeMapMode === 'ls' ? wz + LS_HORIZON_OFFSET_Z : wz);
+
+    // Desenha a Ponte Golden Gate conectando LC <-> LS no Mapa Completo
+    {
+      const bA = toFull(BRIDGE_START_X, BRIDGE_Z);
+      const bB = toFull(BRIDGE_END_X, BRIDGE_Z);
+      ctx.save();
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = Math.max(3.5, 6 / Math.sqrt(fullMapZoom));
+      ctx.beginPath();
+      ctx.moveTo(bA.x, bA.y);
+      ctx.lineTo(bB.x, bB.y);
+      ctx.stroke();
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = Math.max(1.2, 2 / Math.sqrt(fullMapZoom));
+      ctx.setLineDash([6 / fullMapZoom, 4 / fullMapZoom]);
+      ctx.beginPath();
+      ctx.moveTo(bA.x, bA.y);
+      ctx.lineTo(bB.x, bB.y);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     if (gpsRoute.active && gpsRoute.waypoints.length > 1) {
       ctx.strokeStyle = '#d500f9';
       ctx.lineWidth = 4 / fullMapZoom;
       ctx.beginPath();
       gpsRoute.waypoints.forEach((wp, i) => {
-        const pt = toFull(toUnifiedX(wp.x), wp.z);
+        const pt = toFull(toUnifiedX(wp.x), toUnifiedZ(wp.z));
         if (i === 0) ctx.moveTo(pt.x, pt.y);
         else ctx.lineTo(pt.x, pt.y);
       });
@@ -14751,7 +15027,7 @@
       const lsPois = (window.BrasilLosSantos && window.BrasilLosSantos.getPois) ? window.BrasilLosSantos.getPois() : [];
       for (let i = 0; i < lsPois.length; i++) {
         const spoi = lsPois[i];
-        const pt = toScreen(spoi.x + LS_HORIZON_OFFSET_X, spoi.z);
+        const pt = toScreen(spoi.x + LS_HORIZON_OFFSET_X, spoi.z + LS_HORIZON_OFFSET_Z);
         if (pt.x < -40 || pt.x > W + 40 || pt.y < -40 || pt.y > H + 40) continue;
         const showLbl = fullMapZoom >= 3.2 ? spoi.label : '';
         drawMapPoiBadge(ctx, pt.x, pt.y, spoi.type, poiR, showLbl);
@@ -14761,7 +15037,7 @@
       const airM = window.BrasilAirplanes.getMinimapMarkers();
       for (let i = 0; i < airM.length; i++) {
         const am = airM[i];
-        const pt = toScreen(toUnifiedX(am.x), am.z);
+        const pt = toScreen(toUnifiedX(am.x), toUnifiedZ(am.z));
         ctx.save();
         ctx.font = `bold ${Math.max(10, Math.round(14 * iconScale * zoomShrink))}px sans-serif`;
         ctx.textAlign = 'center';
@@ -14772,12 +15048,12 @@
     }
 
     vehicles.forEach((v) => {
-      const pt = toScreen(toUnifiedX(v.pos.x), v.pos.z);
+      const pt = toScreen(toUnifiedX(v.pos.x), toUnifiedZ(v.pos.z));
       ctx.fillStyle = v.type === 'ford_mustang_gtd' ? '#ff1744' : v.type === 'saveiro_brasil' ? '#00e676' : '#00f0ff';
       ctx.beginPath(); ctx.arc(pt.x, pt.y, 4.5, 0, Math.PI * 2); ctx.fill();
     });
     trafficCars.forEach((tc) => {
-      const pt = toScreen(toUnifiedX(tc.pos.x), tc.pos.z);
+      const pt = toScreen(toUnifiedX(tc.pos.x), toUnifiedZ(tc.pos.z));
       ctx.fillStyle = '#ffa726';
       ctx.beginPath(); ctx.arc(pt.x, pt.y, 3.0, 0, Math.PI * 2); ctx.fill();
     });
@@ -14789,7 +15065,7 @@
       ctx.textAlign = 'center';
       for (let i = 0; i < remotes.length; i++) {
         const rp = remotes[i];
-        const pt = toScreen(toUnifiedX(rp.x), rp.z);
+        const pt = toScreen(toUnifiedX(rp.x), toUnifiedZ(rp.z));
         ctx.fillStyle = rp.speaking ? '#00e676' : '#00e5ff';
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 2;
@@ -14800,7 +15076,7 @@
     }
 
     if (gpsRoute.active) {
-      const pt = toScreen(toUnifiedX(gpsRoute.target.x), gpsRoute.target.z);
+      const pt = toScreen(toUnifiedX(gpsRoute.target.x), toUnifiedZ(gpsRoute.target.z));
       ctx.fillStyle = '#d500f9';
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 2;
@@ -14809,7 +15085,7 @@
     if (window.BrasilMissions && typeof window.BrasilMissions.getActiveMarker === 'function') {
       const mm = window.BrasilMissions.getActiveMarker();
       if (mm) {
-        const pt = toScreen(toUnifiedX(mm.x), mm.z);
+        const pt = toScreen(toUnifiedX(mm.x), toUnifiedZ(mm.z));
         ctx.fillStyle = '#' + (mm.color || 0xffd41f).toString(16).padStart(6, '0');
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 2.2;
@@ -14818,7 +15094,7 @@
     }
 
     const p = player.inCar ? player.inCar.pos : player.pos;
-    const pp = toScreen(toUnifiedX(p.x), p.z);
+    const pp = toScreen(toUnifiedX(p.x), toUnifiedZ(p.z));
     ctx.fillStyle = '#ffffff';
     ctx.strokeStyle = '#00f0ff';
     ctx.lineWidth = 2;
@@ -14853,8 +15129,9 @@
     const nx = Math.max(0, Math.min(1, (rawX - offX) / mapW));
     const ny = Math.max(0, Math.min(1, (rawY - offY) / mapH));
     const ux = ub.minX + nx * worldW;
-    const wz = ub.minZ + ny * worldH;
+    const uz = ub.minZ + ny * worldH;
     const wx = activeMapMode === 'ls' ? (ux - LS_HORIZON_OFFSET_X) : ux;
+    const wz = activeMapMode === 'ls' ? (uz - LS_HORIZON_OFFSET_Z) : uz;
     setGpsDestination(wx, wz, 'Destino GPS');
     drawFullMap();
     AudioFX.beep(780, 0.08, 'triangle', 0.1);

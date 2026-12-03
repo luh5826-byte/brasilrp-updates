@@ -1,24 +1,28 @@
 {
-  "otaVersion": 187,
+  "otaVersion": 188,
   "minApkCodeForOta": 46,
-  "changelog": "Atualiza o minimapa circular e o mapa completo para exibir Liberty City e Los Santos juntas, com POIs, rótulos e GPS unificado.",
-  "totalBytes": 893464,
+  "changelog": "Conecta Liberty City e Los Santos por terra com a Ponte Golden Gate (san_francisco__bridge_of_san_francisco.glb), rampas asfaltadas, postes iluminados, transição automática carro/a pé/voo e traçado no minimapa.",
+  "totalBytes": 14289233,
   "files": {
     "index.html": {
-      "sha256": "41a78564a0a6cb9c7b4310730cb47bff90ff77942fe65e8eaca4bd305754369e",
-      "size": 105598
+      "sha256": "8d62e851f74948d083d35f2bbb1a0ba238cb3f3edb0ce4764d0c110b2bb7d37a",
+      "size": 106068
     },
     "js/airplanes.js": {
       "sha256": "b0c32a73e4fcbbad1f6a9eee69bca201feefb9f8bea087bc77aff442c678345f",
       "size": 53754
     },
     "js/game.js": {
-      "sha256": "158c65ff9e807a7fc9794690759535210fc053145bb17862db16e22c0c2f2d63",
-      "size": 629358
+      "sha256": "a20bef84fc2ee8f526b87c44f4fe01e966fd1c666b02cfc67bb933cb83905273",
+      "size": 641205
     },
     "js/map_los_santos.js": {
       "sha256": "79aeda233c4c265addc2f4ad35b9d61626eb2ab1104918321a28e4c11a762eb9",
       "size": 104754
+    },
+    "models/props/golden_gate_bridge.glb": {
+      "sha256": "52eea990a6faf547e587e0d682270d8e413b1bc6be2f17ba7d951ca327c73d15",
+      "size": 13383452
     }
   },
   "deleted": []
