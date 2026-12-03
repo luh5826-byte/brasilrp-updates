@@ -204,6 +204,12 @@
           <div class="config-title">LOG DE ATUALIZAÇÕES</div>
           <div class="changelog-list">
             <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #199</span></div>
+              <ul class="changelog-items">
+                <li>Atualiza o minimapa circular para 60 FPS e adiciona Piloto Automático ao helicóptero com voo até o destino GPS e pouso automático no heliporto mais próximo.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
               <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #198</span></div>
               <ul class="changelog-items">
                 <li>Corrige renderização HD/SLOD1 ao pousar em heliporto/prédio alto (sem tela azul) e salva em cache IndexedDB na primeira abertura os mapas SLOD2, SLOD1 e áreas centrais/heliportos de LS para abertura direta nas próximas vezes.</li>
@@ -1396,6 +1402,7 @@
         <button id="btnHeliLights" class="mini-pill">💡 LUZES</button>
         <button id="btnHeliCam" class="mini-pill">📷 INTERIOR</button>
         <button id="btnHeliHover" class="mini-pill">⚖️ PAIRAR</button>
+        <button id="btnHeliAutopilot" class="mini-pill">🧭 PILOTO AUTO</button>
       </div>
       <div class="drive-pad heli-drive-pad">
         <button id="btnHeliYawL" class="act-btn">⟲<span>ESQ</span></button>

@@ -5588,6 +5588,53 @@
       showToast(c.autoHover ? '⚖️ Auto-Hover ATIVADO (Estabilização)' : '⚖️ Auto-Hover DESATIVADO (Manual)');
     };
   }
+  const HELIPADS_UNIFIED = [
+    // Liberty City
+    { city: 'lc', name: 'Aeroporto Francis (LC)', ux: -610, uz: -380, y: -7.56 },
+    { city: 'lc', name: 'Heliporto Centro (LC)', ux: 110, uz: -420, y: 12.0 },
+    { city: 'lc', name: 'Heliporto Porto/Ponte (LC)', ux: 540, uz: -610, y: 12.1 },
+    { city: 'lc', name: 'Heliporto Estádio (LC)', ux: -52, uz: -690, y: 10.0 },
+    // Los Santos (coordenadas unificadas = LS + offset)
+    { city: 'ls', name: 'Maze Bank Tower (LS)', ux: -75 + LS_HORIZON_OFFSET_X, uz: 818 + LS_HORIZON_OFFSET_Z, y: 315.0 },
+    { city: 'ls', name: 'Hospital Central (LS)', ux: 315 + LS_HORIZON_OFFSET_X, uz: 1410 + LS_HORIZON_OFFSET_Z, y: 42.0 },
+    { city: 'ls', name: 'Delegacia LSPD (LS)', ux: 448 + LS_HORIZON_OFFSET_X, uz: 985 + LS_HORIZON_OFFSET_Z, y: 40.0 },
+    { city: 'ls', name: 'Aeroporto LSIA (LS)', ux: -1150 + LS_HORIZON_OFFSET_X, uz: 2880 + LS_HORIZON_OFFSET_Z, y: 13.94 },
+    { city: 'ls', name: 'Del Perro / Praia (LS)', ux: -1480 + LS_HORIZON_OFFSET_X, uz: 710 + LS_HORIZON_OFFSET_Z, y: 12.0 },
+    { city: 'ls', name: 'Sandy Shores (LS)', ux: 1770 + LS_HORIZON_OFFSET_X, uz: -3240 + LS_HORIZON_OFFSET_Z, y: 32.0 },
+    { city: 'ls', name: 'Paleto Bay (LS)', ux: -475 + LS_HORIZON_OFFSET_X, uz: -5980 + LS_HORIZON_OFFSET_Z, y: 24.0 }
+  ];
+  function findNearestHelipad(ux, uz) {
+    let best = HELIPADS_UNIFIED[0];
+    let bestD2 = Infinity;
+    for (const h of HELIPADS_UNIFIED) {
+      const d2 = (h.ux - ux) * (h.ux - ux) + (h.uz - uz) * (h.uz - uz);
+      if (d2 < bestD2) { bestD2 = d2; best = h; }
+    }
+    return best;
+  }
+  if (el('btnHeliAutopilot')) {
+    el('btnHeliAutopilot').onclick = () => {
+      const c = player.inCar;
+      if (!c || !c.isHelicopter) return;
+      if (c.autopilot) {
+        c.autopilot = false;
+        c.autopilotPad = null;
+        el('btnHeliAutopilot').classList.remove('on');
+        showToast('🧭 Piloto Automático DESATIVADO');
+        return;
+      }
+      const refU = gpsRoute.active
+        ? toUnifiedCoords(gpsRoute.target.x, gpsRoute.target.z)
+        : toUnifiedCoords(c.pos.x, c.pos.z);
+      const pad = findNearestHelipad(refU.x, refU.z);
+      c.autopilot = true;
+      c.autopilotPad = pad;
+      c.autoHover = true;
+      if (el('btnHeliHover')) el('btnHeliHover').classList.add('on');
+      el('btnHeliAutopilot').classList.add('on');
+      showToast(`🧭 Piloto Automático: rumo ao ${pad.name}`, 3200);
+    };
+  }
 
   ui.btnCarDoors.onclick = () => {
     const c = player.inCar;
@@ -5874,6 +5921,7 @@
       if (el('btnHeliLights')) el('btnHeliLights').classList.toggle('on', car.lightsOn);
       if (el('btnHeliCam')) el('btnHeliCam').classList.toggle('on', player.firstPersonCar);
       if (el('btnHeliHover')) el('btnHeliHover').classList.toggle('on', car.autoHover !== false);
+      if (el('btnHeliAutopilot')) el('btnHeliAutopilot').classList.toggle('on', !!car.autopilot);
     } else {
       ui.carControls.classList.remove('hidden');
       if (ui.heliControls) ui.heliControls.classList.add('hidden');
@@ -10527,11 +10575,8 @@
       } catch (e) {}
     }
     updateWanted(dt);
-    minimapTimer += dt;
-    if (minimapTimer >= 0.16) {
-      minimapTimer = 0;
-      drawMinimap();
-    }
+    minimapTimer = 0;
+    drawMinimap();
 
     // Atualiza sombra solar real acompanhando a posição do Sol (ou Lua à noite) no céu!
     const spFocus = player.inCar ? player.inCar.pos : player.pos;
@@ -11204,12 +11249,84 @@
     const yawL = input.heliYawL || keys['KeyQ'];
     const yawR = input.heliYawR || keys['KeyZ'];
 
+    const manualInput = up || down || fwd || back || left || right || yawL || yawR ||
+      (padState.active && (Math.abs(padState.heliPitch || 0) > 0.15 || Math.abs(padState.heliRoll || 0) > 0.15));
+    if (heli.autopilot && manualInput) {
+      heli.autopilot = false;
+      heli.autopilotPad = null;
+      if (el('btnHeliAutopilot')) el('btnHeliAutopilot').classList.remove('on');
+      showToast('🧭 Piloto Automático: controle manual assumido', 2000);
+    }
+
     const rpm = heli.rotorRpm || 0;
-    const pitchCmd = Math.max(-1, Math.min(1, ((fwd ? 1 : 0) - (back ? 1 : 0)) + (padState.active ? (padState.heliPitch || 0) : 0)));
-    const rollCmd = Math.max(-1, Math.min(1, ((left ? 1 : 0) - (right ? 1 : 0)) + (padState.active ? (padState.heliRoll || 0) : 0)));
-    const yawCmd = Math.max(-1, Math.min(1, ((yawL ? 1 : 0) - (yawR ? 1 : 0)) + (padState.active ? (padState.heliYaw || 0) : 0)));
-    const colCmd = (up ? 1 : 0) - (down ? 1 : 0);
-    heli.collectiveLoad = up ? 1.0 : (down ? 0.15 : (heli.grounded ? 0.25 : 0.65));
+    let pitchCmd = Math.max(-1, Math.min(1, ((fwd ? 1 : 0) - (back ? 1 : 0)) + (padState.active ? (padState.heliPitch || 0) : 0)));
+    let rollCmd = Math.max(-1, Math.min(1, ((left ? 1 : 0) - (right ? 1 : 0)) + (padState.active ? (padState.heliRoll || 0) : 0)));
+    let yawCmd = Math.max(-1, Math.min(1, ((yawL ? 1 : 0) - (yawR ? 1 : 0)) + (padState.active ? (padState.heliYaw || 0) : 0)));
+    let colCmd = (up ? 1 : 0) - (down ? 1 : 0);
+
+    if (heli.autopilot && heli.autopilotPad && !heli.broken) {
+      const pad = heli.autopilotPad;
+      const tx = activeMapMode === 'ls' ? (pad.ux - LS_HORIZON_OFFSET_X) : pad.ux;
+      const tz = activeMapMode === 'ls' ? (pad.uz - LS_HORIZON_OFFSET_Z) : pad.uz;
+      const dx = tx - heli.pos.x;
+      const dz = tz - heli.pos.z;
+      const dist = Math.hypot(dx, dz);
+      const horizSpdNow = Math.hypot(heli.vel.x, heli.vel.z);
+
+      if (heli.grounded && dist < 14.0) {
+        heli.autopilot = false;
+        heli.autopilotPad = null;
+        if (el('btnHeliAutopilot')) el('btnHeliAutopilot').classList.remove('on');
+        showToast(`🛬 Pousou no heliporto: ${pad.name}!`, 3500);
+      } else {
+        const targetYaw = Math.atan2(dx, dz);
+        let dyaw = targetYaw - heli.yaw;
+        while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+        while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+        if (dist > 10.0) {
+          yawCmd = Math.max(-1, Math.min(1, dyaw * 1.4));
+        }
+
+        const fSignNow = heli.forwardSign || 1;
+        const fX = Math.sin(heli.yaw) * fSignNow;
+        const fZ = Math.cos(heli.yaw) * fSignNow;
+        const rX = fZ, rZ = -fX;
+        const desiredSpd = dist > 220 ? 85.0 : dist > 70 ? (dist * 0.36) : dist > 14 ? (dist * 0.25) : 0;
+        const dirX = dist > 0.5 ? dx / dist : 0;
+        const dirZ = dist > 0.5 ? dz / dist : 0;
+        const wantVx = dirX * desiredSpd;
+        const wantVz = dirZ * desiredSpd;
+        const errVx = wantVx - heli.vel.x;
+        const errVz = wantVz - heli.vel.z;
+        const errFwd = errVx * fX + errVz * fZ;
+        const errLat = errVx * rX + errVz * rZ;
+
+        if (rpm >= 0.65) {
+          pitchCmd = Math.max(-0.85, Math.min(0.95, errFwd * 0.045));
+          rollCmd = Math.max(-0.55, Math.min(0.55, errLat * 0.045));
+        }
+
+        const cruiseAlt = Math.max((pad.y || 20) + 75, 155);
+        if (dist > 34) {
+          if (heli.pos.y < cruiseAlt - 6) colCmd = 1;
+          else if (heli.pos.y > cruiseAlt + 16) colCmd = -1;
+          else colCmd = 0;
+        } else {
+          // Aproximação final e pouso suave no heliporto
+          const padGround = getGroundHeight(tx, tz, heli.pos.y) ?? pad.y ?? 20;
+          const altAbove = heli.pos.y - padGround;
+          if (dist < 12.0 && horizSpdNow < 7.0) {
+            const wantDescent = altAbove > 18 ? -6.5 : -2.6;
+            colCmd = heli.velY > wantDescent ? -1 : 0;
+          } else if (altAbove < 14) {
+            colCmd = 1;
+          } else {
+            colCmd = 0;
+          }
+        }
+      }
+    }
+    heli.collectiveLoad = colCmd > 0 ? 1.0 : (colCmd < 0 ? 0.15 : (heli.grounded ? 0.25 : 0.65));
 
     // Coletivo & Sustentação Realista (só decola com rotor >= 72% RPM)
     const gravity = 9.81;

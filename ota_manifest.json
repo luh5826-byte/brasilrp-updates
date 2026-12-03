@@ -1,20 +1,20 @@
 {
-  "otaVersion": 198,
+  "otaVersion": 199,
   "minApkCodeForOta": 46,
-  "changelog": "Corrige renderização HD/SLOD1 ao pousar em heliporto/prédio alto (sem tela azul) e salva em cache IndexedDB na primeira abertura os mapas SLOD2, SLOD1 e áreas centrais/heliportos de LS para abertura direta nas próximas vezes.",
-  "totalBytes": 149576949,
+  "changelog": "Atualiza o minimapa circular para 60 FPS e adiciona Piloto Automático ao helicóptero com voo até o destino GPS e pouso automático no heliporto mais próximo.",
+  "totalBytes": 149582953,
   "files": {
     "index.html": {
-      "sha256": "8a0368228e88c48e4f2f376325d7e105ce2635c28af0363659a5b00180826af8",
-      "size": 111982
+      "sha256": "1635b36097932b371c2d26752e9e8216e52b0af0189e8dd961647fd984522619",
+      "size": 112480
     },
     "js/airplanes.js": {
       "sha256": "7734b1e450e4a337f7279ef43bd1db092f61077ed067e6a14ee9a88ffa43d195",
       "size": 55093
     },
     "js/game.js": {
-      "sha256": "5ed6467c27389c47e8be279802da6e096b1c509fa640ef3f1b2b3d9dd927f451",
-      "size": 663399
+      "sha256": "e3d0f5290dc465162ba7decb2efda40ddb93777ed42d4b969a09d79d44f2e16a",
+      "size": 668905
     },
     "js/map_los_santos.js": {
       "sha256": "8d20fcbdf2be689c22c9e0e10717b984c1f8f0b2d77800761e4ab464045d2ab2",
