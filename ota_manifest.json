@@ -1,8 +1,8 @@
 {
-  "otaVersion": 6,
+  "otaVersion": 7,
   "minApkCodeForOta": 45,
-  "changelog": "Corrigido avião GOL Ponte Aérea visível parado na pista tanto em Liberty City quanto em Los Santos (carregamento independente + ajuste automático pela cidade atual)",
-  "totalBytes": 859536,
+  "changelog": "Boate Vanilla Unicorn: interior 3D completo (nightclub_bloom_unit.glb) com luzes neon, piso/paredes/câmera internos e teleporte Entrada/Saída em Los Santos",
+  "totalBytes": 5601017,
   "files": {
     "index.html": {
       "sha256": "7140e4af71ff707a00a7cc083eabfa5b9a05b53c08e159f35747c8deb906c4c0",
@@ -13,16 +13,20 @@
       "size": 43840
     },
     "js/game.js": {
-      "sha256": "749558316874dbaf2d44da1c37267ef3438bdedbc553e19de7a8c0c27505b4bd",
-      "size": 593705
+      "sha256": "78ed6804ba2d0ea975672386a5d1bd995776a4eb2e4a813c2f7804f6537d2ea8",
+      "size": 598121
     },
     "js/map_los_santos.js": {
-      "sha256": "65bded6af945d9f8b8d02268c8f31cce45d8959a5f4b97449b3f30e74ee3760d",
-      "size": 99150
+      "sha256": "5dcd931cfa346bf94ab2e2bfdfb49fccfafcb9f6a93baa300e103eae7716238f",
+      "size": 99291
     },
     "ls_base/water.json": {
       "sha256": "73dc386745228b1147fe3aca048ec20936249a886f15f8a50bd9c09f776ba01f",
       "size": 23989
+    },
+    "models/props/nightclub_bloom_unit.glb": {
+      "sha256": "62cb0a650f8781f9606f7bed3c8cd739879e4febfe8a8b5c3578e8db4fad9c49",
+      "size": 4736924
     }
   },
   "deleted": []

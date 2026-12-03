@@ -2265,7 +2265,7 @@
     { name: 'Delegacia LSPD', out: { x: 420, y: 28.61, z: 981 }, in: { x: 424, y: 30.15, z: 981 } },
     { name: 'Hospital Pillbox', out: { x: 305, y: 56.72, z: 589 }, in: { x: 309, y: 58.04, z: 591 } },
     { name: 'LS Customs Centro', out: { x: -360, y: 37.68, z: 131 }, in: { x: -356, y: 38.43, z: 132 } },
-    { name: 'Boate Vanilla Unicorn', out: { x: 125, y: 28.23, z: 1302 }, in: { x: 129, y: 28.26, z: 1298 } },
+    { name: 'Boate Vanilla Unicorn', out: { x: 125, y: 28.23, z: 1302 }, in: { x: 129, y: -120.0, z: 1298 }, customInterior: 'vanilla_nightclub' },
     { name: 'Loja 24/7 Strawberry', out: { x: 28, y: 28.34, z: 1353 }, in: { x: 27, y: 29.23, z: 1349 } },
     { name: 'Loja de Armas', out: { x: 22, y: 37.15, z: 1100 }, in: { x: 22, y: 37.15, z: 1104 } },
     { name: 'Barbearia', out: { x: -32, y: 62.33, z: 147 }, in: { x: -32, y: 61.31, z: 151 } }
@@ -2308,16 +2308,18 @@
       if (portalCooldown <= 0) {
         if (dOutSq < 1.85 && Math.abs(playerPos.y - p.out.y) < 2.5) {
           portalCooldown = 2.4;
-          setPlayerAnchor(p.in.x, p.in.z, true);
-          updateStreaming(p.in.x, p.in.z, true);
-          if (onTeleport) onTeleport(p.in, p.name, true);
+          if (!p.customInterior) {
+            setPlayerAnchor(p.in.x, p.in.z, true);
+            updateStreaming(p.in.x, p.in.z, true);
+          }
+          if (onTeleport) onTeleport(p.in, p.name, true, p.customInterior || null);
           return;
         }
         if (dInSq < 1.85 && Math.abs(playerPos.y - p.in.y) < 2.5) {
           portalCooldown = 2.4;
           setPlayerAnchor(p.out.x, p.out.z, true);
           updateStreaming(p.out.x, p.out.z, true);
-          if (onTeleport) onTeleport(p.out, p.name, false);
+          if (onTeleport) onTeleport(p.out, p.name, false, p.customInterior || null);
           return;
         }
       }

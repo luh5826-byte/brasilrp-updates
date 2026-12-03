@@ -731,6 +731,7 @@
   }
 
   function isWaterAt(x, z) {
+    if (player && player.pos && player.pos.y < -80.0) return false;
     if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.getWaterLevelAt) {
       return window.BrasilLosSantos.getWaterLevelAt(x, z) !== null;
     }
@@ -2545,7 +2546,94 @@
     return isRealWallCell(ix, iy, raw, posY, maxStep, x, z);
   }
 
+  // --- Interior Instanciado da Boate Vanilla Unicorn (nightclub_bloom_unit.glb) ---
+  const VU_INTERIOR_ORIGIN = { x: 129.0, y: -120.0, z: 1298.0 };
+  let vuNightclubGroup = null;
+  let vuNightclubLoading = null;
+  let vuNightclubMeshes = [];
+  let vuNightclubBounds = null;
+  const _vuRay = new THREE.Raycaster();
+  const _vuRayOrig = new THREE.Vector3();
+  const _vuRayDir = new THREE.Vector3(0, -1, 0);
+
+  async function ensureVanillaNightclubLoaded() {
+    if (vuNightclubGroup) return vuNightclubGroup;
+    if (vuNightclubLoading) return vuNightclubLoading;
+    vuNightclubLoading = (async () => {
+      const gltf = await loadGLB('models/props/nightclub_bloom_unit.glb');
+      const root = new THREE.Group();
+      root.name = 'VanillaUnicornInterior';
+      const inner = gltf;
+      inner.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(inner);
+      const sz = new THREE.Vector3();
+      const ct = new THREE.Vector3();
+      b.getSize(sz);
+      b.getCenter(ct);
+      const sc = 4.6 / Math.max(0.1, sz.y);
+      inner.scale.setScalar(sc);
+      inner.updateMatrixWorld(true);
+      b.setFromObject(inner);
+      b.getCenter(ct);
+      inner.position.set(-ct.x, -b.min.y, -ct.z);
+      root.add(inner);
+      mergeStaticMeshesByMaterial(root);
+
+      root.traverse((o) => {
+        if (o.isMesh) {
+          o.castShadow = false;
+          o.receiveShadow = false;
+          o.frustumCulled = false;
+          if (o.material) {
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            mats.forEach((m) => { if (m) m.side = THREE.DoubleSide; });
+          }
+          vuNightclubMeshes.push(o);
+        }
+      });
+
+      const pinkLight = new THREE.PointLight(0xff2d95, 2.4, 28);
+      pinkLight.position.set(0, 3.4, -2.5);
+      root.add(pinkLight);
+      const cyanLight = new THREE.PointLight(0x00e5ff, 2.0, 26);
+      cyanLight.position.set(0, 3.4, 3.5);
+      root.add(cyanLight);
+
+      root.position.set(VU_INTERIOR_ORIGIN.x, VU_INTERIOR_ORIGIN.y, VU_INTERIOR_ORIGIN.z);
+      root.visible = false;
+      scene.add(root);
+      root.updateMatrixWorld(true);
+      vuNightclubBounds = new THREE.Box3().setFromObject(root);
+      vuNightclubGroup = root;
+      return root;
+    })();
+    return vuNightclubLoading;
+  }
+
+  function getVanillaNightclubGround(x, z, curY) {
+    if (!vuNightclubGroup || !vuNightclubGroup.visible || vuNightclubMeshes.length === 0) return null;
+    _vuRayOrig.set(x, Math.min(VU_INTERIOR_ORIGIN.y + 4.3, (curY || VU_INTERIOR_ORIGIN.y) + 1.4), z);
+    _vuRay.set(_vuRayOrig, _vuRayDir);
+    _vuRay.far = 6.5;
+    const hits = _vuRay.intersectObjects(vuNightclubMeshes, false);
+    if (hits.length > 0) return hits[0].point.y;
+    return VU_INTERIOR_ORIGIN.y;
+  }
+
   function resolveMapWallCollision(pos, radius, vel = null, maxStep = 1.15) {
+    if (pos && pos.y < -80.0 && vuNightclubBounds) {
+      const pad = radius + 0.6;
+      const minX = vuNightclubBounds.min.x + pad;
+      const maxX = vuNightclubBounds.max.x - pad;
+      const minZ = vuNightclubBounds.min.z + pad;
+      const maxZ = vuNightclubBounds.max.z - pad;
+      let hit = false;
+      if (pos.x < minX) { pos.x = minX; hit = true; }
+      if (pos.x > maxX) { pos.x = maxX; hit = true; }
+      if (pos.z < minZ) { pos.z = minZ; hit = true; }
+      if (pos.z > maxZ) { pos.z = maxZ; hit = true; }
+      return hit;
+    }
     if (activeMapMode === 'ls' && window.BrasilLosSantos) {
       return window.BrasilLosSantos.resolveMapWallCollision(pos, radius, vel, maxStep);
     }
@@ -2690,6 +2778,9 @@
   }
 
   function getWalkableGround(x, z, curY, maxStep = 1.25) {
+    if (Number.isFinite(curY) && curY < -80.0 && vuNightclubGroup && vuNightclubGroup.visible) {
+      return getVanillaNightclubGround(x, z, curY);
+    }
     if (activeMapMode === 'ls' && window.BrasilLosSantos) {
       return window.BrasilLosSantos.getWalkableGround(x, z, curY, maxStep);
     }
@@ -9084,8 +9175,21 @@
       const anchorP = player.inCar ? player.inCar.pos : player.pos;
       window.BrasilLosSantos.setPlayerAnchor(anchorP.x, anchorP.z);
       if (!player.inCar && window.BrasilLosSantos.tickPortals) {
-        window.BrasilLosSantos.tickPortals(dt, player.pos, (dest, name, isEnter) => {
-          player.pos.set(dest.x, dest.y + 0.08, dest.z);
+        window.BrasilLosSantos.tickPortals(dt, player.pos, async (dest, name, isEnter, customInterior) => {
+          if (customInterior === 'vanilla_nightclub') {
+            if (isEnter) {
+              showToast('💃 Entrando na Boate Vanilla Unicorn...', 1800);
+              await ensureVanillaNightclubLoaded();
+              if (vuNightclubGroup) vuNightclubGroup.visible = true;
+              const floorY = getVanillaNightclubGround(dest.x, dest.z, dest.y) ?? dest.y;
+              player.pos.set(dest.x, floorY + 0.08, dest.z);
+            } else {
+              if (vuNightclubGroup) vuNightclubGroup.visible = false;
+              player.pos.set(dest.x, dest.y + 0.08, dest.z);
+            }
+          } else {
+            player.pos.set(dest.x, dest.y + 0.08, dest.z);
+          }
           player.velX = 0; player.velZ = 0; player.velY = 0;
           camFollowInit = false;
           AudioFX.beep(isEnter ? 880 : 620, 0.09, 'triangle', 0.12);
@@ -13470,17 +13574,22 @@
     if (player.inCar && cy < target.y + 0.26) cy = target.y + 0.26;
 
     if (activeMapMode === 'ls' && window.BrasilLosSantos && !isHeliCam) {
-      if (!player.inCar && window.BrasilLosSantos.getCeilingHeight) {
-        const ceilY = window.BrasilLosSantos.getCeilingHeight(target.x, target.z, target.y);
-        if (ceilY !== null && cy > ceilY - 0.32) cy = ceilY - 0.32;
-      }
-      if (window.BrasilLosSantos.raycastWallDist) {
-        const frac = window.BrasilLosSantos.raycastWallDist(target.x, target.z, cx, cz, target.y);
-        if (frac < 0.99) {
-          cx = target.x + (cx - target.x) * frac;
-          cz = target.z + (cz - target.z) * frac;
-          if (!player.inCar) {
-            cy = target.y + (height - (1 - frac) * 0.22) + Math.sin(input.camPitch) * (dist * frac);
+      if (target.y < -80.0 && vuNightclubGroup && vuNightclubGroup.visible) {
+        const clubCeil = VU_INTERIOR_ORIGIN.y + 4.1;
+        if (cy > clubCeil) cy = clubCeil;
+      } else {
+        if (!player.inCar && window.BrasilLosSantos.getCeilingHeight) {
+          const ceilY = window.BrasilLosSantos.getCeilingHeight(target.x, target.z, target.y);
+          if (ceilY !== null && cy > ceilY - 0.32) cy = ceilY - 0.32;
+        }
+        if (window.BrasilLosSantos.raycastWallDist) {
+          const frac = window.BrasilLosSantos.raycastWallDist(target.x, target.z, cx, cz, target.y);
+          if (frac < 0.99) {
+            cx = target.x + (cx - target.x) * frac;
+            cz = target.z + (cz - target.z) * frac;
+            if (!player.inCar) {
+              cy = target.y + (height - (1 - frac) * 0.22) + Math.sin(input.camPitch) * (dist * frac);
+            }
           }
         }
       }
