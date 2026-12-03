@@ -1,20 +1,20 @@
 {
-  "otaVersion": 190,
+  "otaVersion": 191,
   "minApkCodeForOta": 46,
-  "changelog": "Importa todos os 9 supercarros restantes do Apex Circuit (LaFerrari, 488 Pista, 296 GT3, F40 LB-Works, McLaren MP4/5, Maserati MC12, Audi R8 LMS, Camaro DCTM e Mustang Drift) nos bairros ricos de Los Santos e garagem com física Apex.",
-  "totalBytes": 149557868,
+  "changelog": "Corrige pouso na Ponte Golden Gate (sem afundar no mar) e conecta os voos aleatórios TAM/GOL de Liberty City direto na pista real de Los Santos.",
+  "totalBytes": 149560077,
   "files": {
     "index.html": {
-      "sha256": "e18a7a16de9389b4af9242660b0e87b6764534058d0b7d0ee0de8608f13fab3a",
-      "size": 108645
+      "sha256": "0e7a59a24f9a9d56b5f6a5d776a85c5a608b92a69bb11ad64b101a619a2c6f74",
+      "size": 109045
     },
     "js/airplanes.js": {
-      "sha256": "b0c32a73e4fcbbad1f6a9eee69bca201feefb9f8bea087bc77aff442c678345f",
-      "size": 53754
+      "sha256": "7734b1e450e4a337f7279ef43bd1db092f61077ed067e6a14ee9a88ffa43d195",
+      "size": 55093
     },
     "js/game.js": {
-      "sha256": "84372f557927d46ce1c7007d77c7926569619e8e7dacda31cf204baf5761c877",
-      "size": 652187
+      "sha256": "da721d2818e65d776e8f4c60db54eb0d71d8b8ae7e507c7bf481d876dd1b02c6",
+      "size": 652657
     },
     "js/map_los_santos.js": {
       "sha256": "79aeda233c4c265addc2f4ad35b9d61626eb2ab1104918321a28e4c11a762eb9",

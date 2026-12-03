@@ -741,6 +741,8 @@
 
   function isWaterAt(x, z) {
     if (player && player.pos && player.pos.y < -80.0) return false;
+    const refY = player ? (player.inCar ? player.inCar.pos.y : player.pos.y) : 0;
+    if (refY >= 9.0 && isOnBridge(x, z)) return false;
     if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.getWaterLevelAt) {
       return window.BrasilLosSantos.getWaterLevelAt(x, z) !== null;
     }
@@ -836,7 +838,7 @@
   const LC_TO_LS_CROSS_X = 3250;
   const LS_TO_LC_CROSS_X = -2550;
   const BRIDGE_Z = -630;
-  const BRIDGE_HALF_W = 10.6;
+  const BRIDGE_HALF_W = 11.8;
   const BRIDGE_START_X = 600;
   const BRIDGE_DECK_START_X = 760;
   const BRIDGE_DECK_END_X = 4060;
@@ -2669,7 +2671,7 @@
 
   function getGroundHeight(x, z, refY = null) {
     const bridgeY = getBridgeGroundY(x, z);
-    if (bridgeY !== null && (refY === null || refY >= bridgeY - 3.5)) return bridgeY;
+    if (bridgeY !== null && (refY === null || refY >= bridgeY - 6.0)) return bridgeY;
     if (activeMapMode === 'ls' && window.BrasilLosSantos) {
       return window.BrasilLosSantos.getGroundHeight(x, z, refY);
     }
@@ -3381,7 +3383,7 @@
 
   function getWalkableGround(x, z, curY, maxStep = 1.25) {
     const bridgeY = getBridgeGroundY(x, z);
-    if (bridgeY !== null && (!Number.isFinite(curY) || curY >= bridgeY - 3.5)) return bridgeY;
+    if (bridgeY !== null && (!Number.isFinite(curY) || curY >= bridgeY - 6.0)) return bridgeY;
     if (Number.isFinite(curY) && curY < -80.0 && vuNightclubGroup && vuNightclubGroup.visible) {
       return getVanillaNightclubGround(x, z, curY);
     }
@@ -11087,9 +11089,16 @@
       heli.vel.z *= -0.25;
     }
 
-    // Movimento vertical & pouso em chão, telhados, heliporto ou superfície da água
+    // Movimento vertical & pouso em chão, telhados, heliporto, ponte ou superfície da água
     heli.pos.y += heli.velY * dt;
-    const rawGroundY = getGroundHeight(heli.pos.x, heli.pos.z);
+    let rawGroundY = getGroundHeight(heli.pos.x, heli.pos.z, heli.pos.y);
+    if (rawGroundY === null) {
+      const skidOffsets = [[2.2, 0], [-2.2, 0], [0, 2.2], [0, -2.2]];
+      for (const [ox, oz] of skidOffsets) {
+        const by = getBridgeGroundY(heli.pos.x + ox, heli.pos.z + oz);
+        if (by !== null && (rawGroundY === null || by > rawGroundY)) rawGroundY = by;
+      }
+    }
     const waterSurfY = getWaveHeightAt(heli.pos.x, heli.pos.z, performance.now() * 0.001);
     const overWater = rawGroundY === null;
     const newGroundY = overWater ? (waterSurfY - 0.15) : rawGroundY;

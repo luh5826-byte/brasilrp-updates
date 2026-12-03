@@ -41,6 +41,19 @@
     zEnd: 2943.0,
     yaw: Math.atan2(-1060.0 - (-1560.0), 2943.0 - 2668.0) // ~1.068 rad rumo ao horizonte Leste (LC)
   };
+  const LS_AIR_OFFSET_X = 5800;
+  const LS_AIR_OFFSET_Z = -1350;
+  function getActiveLsRealRunway() {
+    if (_activeMapMode === 'ls') return LS_REAL_RUNWAY;
+    return {
+      y: LS_REAL_RUNWAY.y,
+      xStart: LS_REAL_RUNWAY.xStart + LS_AIR_OFFSET_X,
+      zStart: LS_REAL_RUNWAY.zStart + LS_AIR_OFFSET_Z,
+      xEnd: LS_REAL_RUNWAY.xEnd + LS_AIR_OFFSET_X,
+      zEnd: LS_REAL_RUNWAY.zEnd + LS_AIR_OFFSET_Z,
+      yaw: LS_REAL_RUNWAY.yaw
+    };
+  }
   let _activeMapMode = 'lc';
 
   // Escala realista (modelo bruto ~14.2m -> ~32m de comprimento / ~31m de envergadura)
@@ -169,13 +182,13 @@
     };
   }
 
-  // Pontos panorâmicos bem altos acima de qualquer prédio da cidade (Ida: LC -> LSIA)
+  // Pontos panorâmicos bem altos acima de qualquer prédio (Ida: LC -> Ponte Golden Gate -> Pista Real de LS)
   const DEPARTURE_WAYPOINTS = [
     { x: -220, y: 125, z: -260 },
     { x: 240, y: 185, z: -340 },
-    { x: 960, y: 220, z: -480 },
-    { x: 1750, y: 140, z: -560 },
-    { x: 2040, y: 65, z: -430 }
+    { x: 1150, y: 210, z: -560 },
+    { x: 2650, y: 185, z: -320 },
+    { x: 3750, y: 95, z: 980 }
   ];
 
   // Pontos panorâmicos de retorno pelo céu da cidade (Volta: LSIA -> LC)
@@ -397,8 +410,8 @@
           if (p.routeIdx < DEPARTURE_WAYPOINTS.length - 1) {
             p.routeIdx++;
           } else {
-            // Chegou na aproximação final do Aeroporto UHD de Los Santos (LSIA)!
-            p.state = 'LSIA_APPROACH';
+            // Chegou na aproximação final da pista real de Los Santos!
+            p.state = 'LS_MAP_APPROACH';
             p.stateTime = 0;
             p.targetGear = 1.0;
           }
@@ -538,15 +551,16 @@
 
       case 'LS_MAP_APPROACH': {
         // Aproxima e pousa na pista do Aeroporto de Los Santos antes de iniciar voo para LC
+        const lsRw = getActiveLsRealRunway();
         p.throttle = 0.45;
         p.targetGear = 1.0;
-        const dx = LS_REAL_RUNWAY.xStart - p.pos.x;
-        const dz = LS_REAL_RUNWAY.zStart - p.pos.z;
+        const dx = lsRw.xStart - p.pos.x;
+        const dz = lsRw.zStart - p.pos.z;
         const dist = Math.hypot(dx, dz);
         p.yaw = lerpAngle(p.yaw, Math.atan2(dx, dz), dt * 3.0);
         p.roll = 0;
         p.speed = Math.max(V_APPROACH, p.speed - 8.0 * dt);
-        const groundY = LS_REAL_RUNWAY.y + WHEEL_OFFSET_Y;
+        const groundY = lsRw.y + WHEEL_OFFSET_Y;
         const targetY = groundY + Math.max(0, dist * 0.10);
         p.pos.y += (targetY - p.pos.y) * Math.min(1, dt * 3.2);
         p.pitch = Math.max(-0.08, Math.min(0.04, (targetY - p.pos.y) * 0.018));
@@ -565,18 +579,19 @@
 
       case 'LS_MAP_ROLL': {
         // Rola na pista de Los Santos desacelerando e alinha para decolagem rumo a LC
+        const lsRw = getActiveLsRealRunway();
         p.throttle = 0.35;
         p.targetGear = 1.0;
         p.pitch = 0;
         p.roll = 0;
-        p.yaw = lerpAngle(p.yaw, LS_REAL_RUNWAY.yaw, dt * 3.0);
+        p.yaw = lerpAngle(p.yaw, lsRw.yaw, dt * 3.0);
         p.speed = Math.max(20.0, p.speed - 9.0 * dt);
         p.pos.x += Math.sin(p.yaw) * p.speed * dt;
         p.pos.z += Math.cos(p.yaw) * p.speed * dt;
-        p.pos.y = LS_REAL_RUNWAY.y + WHEEL_OFFSET_Y;
+        p.pos.y = lsRw.y + WHEEL_OFFSET_Y;
         if (p.smokeTrailTimer > 0 && _spawnSmoke) {
           p.smokeTrailTimer -= dt;
-          if (Math.random() < 0.5) _spawnSmoke(p.pos.x, LS_REAL_RUNWAY.y + 0.25, p.pos.z, 1.5);
+          if (Math.random() < 0.5) _spawnSmoke(p.pos.x, lsRw.y + 0.25, p.pos.z, 1.5);
         }
         if (p.stateTime > 2.2) {
           p.state = 'LS_MAP_TAKEOFF';
@@ -586,13 +601,14 @@
       }
 
       case 'LS_MAP_TAKEOFF': {
-        // Decola do Aeroporto de Los Santos rumo ao horizonte Leste (Liberty City)
+        // Decola do Aeroporto de Los Santos rumo a Liberty City
+        const lsRw = getActiveLsRealRunway();
         p.throttle = 1.0;
         p.targetGear = 1.0;
         p.roll = 0;
-        p.yaw = lerpAngle(p.yaw, LS_REAL_RUNWAY.yaw, dt * 3.5);
+        p.yaw = lerpAngle(p.yaw, lsRw.yaw + Math.PI, dt * 3.5);
         p.speed = Math.min(V_CRUISE, p.speed + 18.0 * dt);
-        const groundY = LS_REAL_RUNWAY.y + WHEEL_OFFSET_Y;
+        const groundY = lsRw.y + WHEEL_OFFSET_Y;
         if (p.speed >= V_ROTATE) {
           p.pitch = Math.min(0.24, p.pitch + 0.16 * dt);
           p.targetGear = 0.0;
@@ -605,8 +621,14 @@
         p.pos.x += Math.sin(p.yaw) * cosP * p.speed * dt;
         p.pos.z += Math.cos(p.yaw) * cosP * p.speed * dt;
         if (p.pos.y > groundY + 18.0 && p.stateTime > 4.0) {
-          p.state = 'LS_MAP_CRUISE_TO_LC';
-          p.stateTime = 0;
+          if (_activeMapMode === 'lc') {
+            p.state = 'RETURN_CITY';
+            p.stateTime = 0;
+            p.routeIdx = 0;
+          } else {
+            p.state = 'LS_MAP_CRUISE_TO_LC';
+            p.stateTime = 0;
+          }
         }
         break;
       }
@@ -622,7 +644,7 @@
         p.pos.x += Math.sin(p.yaw) * cosP * p.speed * dt;
         p.pos.z += Math.cos(p.yaw) * cosP * p.speed * dt;
         p.pos.y += Math.sin(p.pitch) * p.speed * dt;
-        if (p.stateTime > 12.0 || p.pos.x > 1600.0) {
+        if (p.stateTime > 12.0 || p.pos.x < -2500.0) {
           p.group.visible = false;
           p.state = 'OFFSCREEN_CRUISE';
           p.stateTime = 0;
@@ -1173,6 +1195,19 @@
 
     const nextMode = (activeMapMode === 'ls') ? 'ls' : 'lc';
     if (_activeMapMode !== nextMode) {
+      const dxShift = nextMode === 'ls' ? -LS_AIR_OFFSET_X : LS_AIR_OFFSET_X;
+      const dzShift = nextMode === 'ls' ? -LS_AIR_OFFSET_Z : LS_AIR_OFFSET_Z;
+      for (let i = 0; i < planes.length; i++) {
+        const pl = planes[i];
+        if (!pl) continue;
+        pl.pos.x += dxShift;
+        pl.pos.z += dzShift;
+        pl.prevPos.copy(pl.pos);
+        if (pl.group) pl.group.position.copy(pl.pos);
+        if (nextMode === 'ls' && (pl.state === 'HOLDING_SHORT' || pl.state === 'TAKEOFF_ROLL' || pl.state === 'TAXI_RETURN' || pl.state === 'LANDING_ROLL' || pl.state === 'FLARE_TOUCHDOWN')) {
+          resetToLsCycle(pl, true);
+        }
+      }
       _activeMapMode = nextMode;
       for (let i = 0; i < planes.length; i++) {
         if (nextMode === 'ls') {
