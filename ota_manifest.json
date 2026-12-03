@@ -1,16 +1,16 @@
 {
-  "otaVersion": 6,
+  "otaVersion": 7,
   "minApkCodeForOta": 48,
-  "changelog": "Streaming espacial em 3 zonas com histerese, boot leve, pré-carregamento direcional (AbortController), lazy loading de veículos/Apex e sombras por distância.",
-  "totalBytes": 795144,
+  "changelog": "Correção de texturas no spawn/checkpoint de Los Santos (uHasAtlas, recorte uHdBox, BOOT_RADIUS 180m e preloadAroundSpawn no checkpoint).",
+  "totalBytes": 796977,
   "files": {
     "js/game.js": {
-      "sha256": "80bd7481605a715164bbcb859e1b7b89913e3258dc87f785ed1ac7da3ee160c6",
-      "size": 675124
+      "sha256": "05ccda3a930043ce74863fde4ed937676f5edb922cd7f61b737ec8cd160421de",
+      "size": 675324
     },
     "js/map_los_santos.js": {
-      "sha256": "6f216c5cb3a4ce739df8b4a4759a751a8c67c668f89e3241b01fec5b4c57d261",
-      "size": 120020
+      "sha256": "c3ac8e6aa0786e95247ae0109224a59476f879b35b9829ece56fbc2067244b9e",
+      "size": 121653
     }
   },
   "deleted": []

@@ -8544,10 +8544,12 @@
       syncBridgePosition();
 
       if (!flightSeamless) {
+        const spX = (opts && Number.isFinite(opts.spawnX)) ? opts.spawnX : null;
+        const spZ = (opts && Number.isFinite(opts.spawnZ)) ? opts.spawnZ : null;
         const sp = await window.BrasilLosSantos.preloadAroundSpawn((msg, pct) => {
           if (ui.loadStatus) ui.loadStatus.textContent = msg;
           if (ui.loadFill) ui.loadFill.style.width = pct + '%';
-        });
+        }, spX, spZ);
         window.BrasilLosSantos.updateStreaming(sp.x, sp.z, true);
       } else {
         await window.BrasilLosSantos.ensureManifest();
@@ -10152,7 +10154,7 @@
           selectedLobbyCity = 'ls';
           lobbyCityButtons.forEach((b) => b.classList.toggle('active', b.dataset.city === 'ls'));
           if (ui.loadStatus) ui.loadStatus.textContent = 'Carregando última cena (Los Santos)...';
-          const okLs = await activateLosSantosMode({ skipTeleport: true });
+          const okLs = await activateLosSantosMode({ skipTeleport: true, spawnX: cp.x, spawnZ: cp.z });
           if (okLs && window.BrasilLosSantos) {
             if (cp.inCar && cp.carType === 'helicopter') {
               window.BrasilLosSantos.setPlayerAnchor(cp.x, cp.z, true);

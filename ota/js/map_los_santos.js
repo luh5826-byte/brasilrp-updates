@@ -18,7 +18,7 @@
 
   // === CONSTANTES DE STREAMING ESPACIAL EM 3 ZONAS (CALIBRAÇÃO FÁCIL) ===
   const STREAM_CFG = {
-    BOOT_RADIUS: 110,           // Boot leve: carrega apenas o entorno imediato do spawn
+    BOOT_RADIUS: 180,           // Boot leve: carrega o entorno imediato do spawn em HD
     ACTIVE_RADIUS: 200,         // Zona Ativa: tiles HD visíveis (SLOD1 usa 1.45x)
     PREFETCH_RADIUS: 450,       // Zona de Pré-carregamento: baixa/decodifica em background
     UNLOAD_RADIUS: 580,         // Zona de Descarregamento (histerese de 130m): remove e faz dispose()
@@ -352,6 +352,7 @@
     uniform highp sampler2D uMats;
     uniform vec2 uAtlasSize;
     uniform float uPadLod;
+    uniform float uHasAtlas;
     uniform mediump vec3 uFogColor;
     in vec2 vUv0;
     in vec2 vUv1;
@@ -367,6 +368,7 @@
     mediump vec4 sampleSlot(int i, vec2 uv) {
       highp vec4 r = texelFetch(uMats, ivec2(i, vMat), 0);
       if (r.z <= 0.0) return vec4(0.5, 0.5, 0.5, 1.0);
+      if (uHasAtlas < 0.5) return texelFetch(uMats, ivec2(i + 7, vMat), 0);
       vec2 sc = r.zw * uAtlasSize;
       vec2 dx = dFdx(uv) * sc;
       vec2 dy = dFdy(uv) * sc;
@@ -442,7 +444,7 @@
 
     return new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3,
-      customProgramCacheKey: () => 'ls_gtn_v2_' + kind,
+      customProgramCacheKey: () => 'ls_gtn_v3_' + kind,
       defines,
       vertexShader: GTN_VERT,
       fragmentShader: GTN_FRAG,
@@ -451,6 +453,7 @@
         uMats: { value: matsTex },
         uAtlasSize: { value: new THREE.Vector2(atlasW, atlasH) },
         uPadLod: { value: Math.log2(Math.max(1, pad || 8)) },
+        uHasAtlas: { value: (atlasTex && atlasTex !== _placeholderAtlasTex) ? 1.0 : 0.0 },
         uFogColor: { value: fogColor },
         uFogDensity: { value: fogDensity }
       },
@@ -1251,6 +1254,7 @@
                   m.material.uniforms.uAtlas.value = tex;
                   if (m.material.uniforms.uAtlasSize) m.material.uniforms.uAtlasSize.value.set(w, h);
                   if (m.material.uniforms.uPadLod) m.material.uniforms.uPadLod.value = padLod;
+                  if (m.material.uniforms.uHasAtlas) m.material.uniforms.uHasAtlas.value = 1.0;
                 }
               }
             };
@@ -1342,11 +1346,22 @@
                   if (m.roughnessMap) texSet.add(m.roughnessMap);
                   const outM = state.convertMaterial ? state.convertMaterial(m, o) : m;
                   if (outM && tile.level === 'slod1') {
-                    // Evita `discard` no fragment shader (que desativa Early-Z/HSR em GPUs mobile Mali/Adreno)
-                    // Usa polygonOffset leve para que tiles HD (renderOrder 0..2) sempre vençam o Z-buffer sem z-fighting
-                    outM.polygonOffset = true;
-                    outM.polygonOffsetFactor = 2;
-                    outM.polygonOffsetUnits = 2;
+                    if (!state.hdBoxUniform) {
+                      state.hdBoxUniform = { value: new THREE.Vector4(1e9, 1e9, -1e9, -1e9) };
+                    }
+                    const boxU = state.hdBoxUniform;
+                    outM.customProgramCacheKey = () => 'ls_slod1_clip_v1';
+                    outM.onBeforeCompile = (shader) => {
+                      shader.uniforms.uHdBox = boxU;
+                      shader.vertexShader = 'varying vec3 vLsWorld;\n' + shader.vertexShader.replace(
+                        '#include <worldpos_vertex>',
+                        '#include <worldpos_vertex>\nvLsWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;'
+                      );
+                      shader.fragmentShader = 'uniform vec4 uHdBox;\nvarying vec3 vLsWorld;\n' + shader.fragmentShader.replace(
+                        'void main() {',
+                        'void main() {\nif (vLsWorld.x > uHdBox.x && vLsWorld.z > uHdBox.y && vLsWorld.x < uHdBox.z && vLsWorld.z < uHdBox.w) discard;'
+                      );
+                    };
                   }
                   return outM;
                 });
@@ -1537,11 +1552,17 @@
     }
   }
 
-  async function preloadAroundSpawn(onProgress) {
+  async function preloadAroundSpawn(onProgress, targetX = null, targetZ = null) {
     if (onProgress) state.preloadProgressCb = onProgress;
+    const sx = Number.isFinite(targetX) ? targetX : DEFAULT_SPAWN.x;
+    const sz = Number.isFinite(targetZ) ? targetZ : DEFAULT_SPAWN.z;
     if (state.preloadDone && state.preloadSpawn) {
-      if (state.preloadProgressCb) state.preloadProgressCb('Los Santos pronto!', 100);
-      return state.preloadSpawn;
+      if (Math.hypot(state.preloadSpawn.x - sx, state.preloadSpawn.z - sz) < 40) {
+        if (state.preloadProgressCb) state.preloadProgressCb('Los Santos pronto!', 100);
+        return state.preloadSpawn;
+      }
+      state.preloadDone = false;
+      state.preloadPromise = null;
     }
     if (state.preloadPromise) {
       if (state.preloadProgressCb) state.preloadProgressCb(state.preloadLastMsg, state.preloadLastPct);
@@ -1558,8 +1579,6 @@
       state.isLoadingMode = true;
       try {
       await ensureManifest(notify);
-      const sx = DEFAULT_SPAWN.x;
-      const sz = DEFAULT_SPAWN.z;
 
       // Boot leve: carrega apenas o entorno imediato do spawn e libera o gameplay
       const bootHdSq = STREAM_CFG.BOOT_RADIUS * STREAM_CFG.BOOT_RADIUS;
@@ -1817,7 +1836,7 @@
     const qScale = state.isLowRam ? 0.80 : (q === 'low' ? 0.85 : (q === 'medium' ? 1.0 : (q === 'high' ? 1.15 : 1.30)));
 
     // 3 Zonas com Histerese baseadas em STREAM_CFG
-    const hdActiveR = aerial ? 0 : Math.min(STREAM_CFG.ACTIVE_RADIUS, Math.round(130 * qScale));
+    const hdActiveR = aerial ? 0 : Math.min(STREAM_CFG.ACTIVE_RADIUS, Math.round(160 * qScale));
     const hdPrefetchR = aerial ? 0 : Math.round(STREAM_CFG.PREFETCH_RADIUS * 0.55);
     const hdUnloadR = aerial ? 200 : Math.round(STREAM_CFG.UNLOAD_RADIUS * 0.65);
 
@@ -1883,6 +1902,16 @@
           // Zona de Pré-carregamento / Histerese: mantido em memória, oculto fora do ACTIVE_RADIUS
           entry.group.visible = false;
         }
+      }
+    }
+
+    // Recorta o SLOD1 dentro da caixa coberta pelos tiles HD próximos para não cobrir ruas/prédios HD
+    if (state.hdBoxUniform) {
+      if (loadedHd.length >= 4) {
+        const safeR = Math.max(90, hdActiveR - 45);
+        state.hdBoxUniform.value.set(px - safeR, pz - safeR, px + safeR, pz + safeR);
+      } else {
+        state.hdBoxUniform.value.set(1e9, 1e9, -1e9, -1e9);
       }
     }
 
