@@ -2606,6 +2606,7 @@
       vuNightclubBounds = new THREE.Box3().setFromObject(root);
       vuNightclubGroup = root;
       loadVanillaNightclubNpc().catch(() => {});
+      loadVanillaClubJobDancers().catch(() => {});
       return root;
     })();
     return vuNightclubLoading;
@@ -2707,9 +2708,212 @@
     }
   }
 
+  let vuJobDancers = [];
+  let vuJobDancersLoading = false;
+  async function loadVanillaClubJobDancers() {
+    if (vuJobDancers.length > 0 || vuJobDancersLoading) return vuJobDancers;
+    vuJobDancersLoading = true;
+    try {
+      const specs = [
+        { key: 'npc1', path: 'models/chars/npc_outer_plane.glb', isDoa: false, dx: -2.35, dz: -1.35, yaw: 0.42, danceOffset: 0.0 },
+        { key: 'npc2', path: 'models/chars/doa_npc_fighter.glb', isDoa: true, dx: 2.35, dz: -1.35, yaw: -0.42, danceOffset: 1.75 }
+      ];
+      for (const sp of specs) {
+        let mesh = null;
+        if (!sp.isDoa && typeof npcJobTemplate !== 'undefined' && npcJobTemplate) {
+          mesh = cloneSkinnedObject(npcJobTemplate);
+        } else if (sp.isDoa && typeof npcDoaTemplate !== 'undefined' && npcDoaTemplate) {
+          mesh = cloneSkinnedObject(npcDoaTemplate);
+        } else {
+          const loaded = await loadGLB(sp.path);
+          mesh = sp.isDoa ? wrapDoaNpcScene(loaded) : loaded;
+        }
+        if (!mesh) continue;
+
+        mesh.updateMatrixWorld(true);
+        const boneArr = [];
+        const bones = {};
+        const boneInitQ = {};
+        const boneWorldInitQ = {};
+        const extraHair = [];
+        const skirtBones = [];
+        const skirtInfo = {};
+        const _wq = new THREE.Quaternion();
+        const invMeshQ = mesh.quaternion.clone().invert();
+        let hipPos = new THREE.Vector3();
+
+        mesh.traverse((obj) => {
+          if (obj.isMesh) {
+            obj.castShadow = true;
+            obj.receiveShadow = true;
+            obj.frustumCulled = false;
+          }
+          if (obj.isBone) {
+            boneArr.push(obj);
+            bones[obj.name] = obj;
+            boneInitQ[obj.name] = obj.quaternion.clone();
+            obj.getWorldQuaternion(_wq);
+            boneWorldInitQ[obj.name] = invMeshQ.clone().multiply(_wq);
+            const low = (obj.name || '').toLowerCase();
+            if (low.includes('hair')) extraHair.push(obj.name);
+            if (low.includes('pelvis_07') || low === 'hips') obj.getWorldPosition(hipPos);
+            if (low.includes('skirt')) skirtBones.push(obj.name);
+          }
+        });
+        for (const sb of skirtBones) {
+          const p = new THREE.Vector3();
+          bones[sb].getWorldPosition(p);
+          skirtInfo[sb] = { dx: p.x - hipPos.x, dz: p.z - hipPos.z };
+        }
+
+        const wx = VU_INTERIOR_ORIGIN.x + sp.dx;
+        const wz = VU_INTERIOR_ORIGIN.z + sp.dz;
+        const wy = getVanillaNightclubGround(wx, wz, VU_INTERIOR_ORIGIN.y) ?? VU_INTERIOR_ORIGIN.y;
+        mesh.position.set(wx, wy, wz);
+        mesh.rotation.y = sp.yaw;
+        mesh.visible = !!(vuNightclubGroup && vuNightclubGroup.visible);
+        scene.add(mesh);
+
+        const rootNode = mesh.children[0] || mesh;
+        const customRig = sp.isDoa ? null : buildCustomRigMap(boneArr, { armDownZ: 0.62 }, extraHair);
+        vuJobDancers.push({
+          mesh,
+          pos: mesh.position,
+          yaw: sp.yaw,
+          bones,
+          boneInitQ,
+          boneWorldInitQ,
+          skirtBones,
+          skirtInfo,
+          customRoot: sp.isDoa ? null : rootNode,
+          customBaseY: sp.isDoa ? 0 : rootNode.position.y,
+          doaRoot: sp.isDoa ? rootNode : null,
+          doaBaseY: sp.isDoa ? rootNode.position.y : 0,
+          customRig,
+          isCustomChar: !sp.isDoa,
+          isDoa: sp.isDoa,
+          danceOffset: sp.danceOffset,
+          blinkTimer: 1.4 + sp.danceOffset * 0.4,
+          springPos: 0,
+          springVel: 0,
+          hairSway: 0,
+          hairVel: 0,
+          velY: 0,
+          grounded: true
+        });
+      }
+      return vuJobDancers;
+    } catch (e) {
+      console.warn('[VanillaClub] Falha ao carregar dançarinas do Job:', e);
+      return vuJobDancers;
+    } finally {
+      vuJobDancersLoading = false;
+    }
+  }
+
+  function animateClubDanceBones(n, dt) {
+    const t = performance.now() * 0.001;
+    const beat = t * 6.2 + (n.danceOffset || 0);
+    const s = Math.sin(beat);
+    const c = Math.cos(beat);
+    const s2 = Math.sin(beat * 0.5);
+    const c2 = Math.cos(beat * 0.5);
+
+    // Mola-amortecedor dos seios e cabelo no ritmo da dança
+    const targetBounce = Math.abs(s) * 0.22 + Math.sin(beat * 2) * 0.06;
+    n.springVel = (n.springVel || 0) + ((targetBounce - (n.springPos || 0)) * 48 - (n.springVel || 0) * 4.4) * dt;
+    n.springPos = Math.max(-0.42, Math.min(0.42, (n.springPos || 0) + n.springVel * dt));
+
+    const targetHair = 0.08 + Math.abs(c) * 0.16 + s2 * 0.08;
+    n.hairVel = (n.hairVel || 0) + ((targetHair - (n.hairSway || 0)) * 32 - (n.hairVel || 0) * 4.6) * dt;
+    n.hairSway = Math.max(-0.42, Math.min(0.42, (n.hairSway || 0) + n.hairVel * dt));
+
+    const stepBob = Math.abs(s) * 0.045;
+    if (n.isDoa && n.doaRoot) n.doaRoot.position.y = n.doaBaseY - stepBob * 0.6;
+    if (!n.isDoa && n.customRoot) n.customRoot.position.y = n.customBaseY - stepBob * 0.6;
+
+    const hipWx = Math.sin(beat * 2) * 0.08;
+    const hipWy = c * 0.24;
+    const hipWz = s * 0.18;
+    const spWx = 0.06 + Math.sin(beat * 2) * 0.05;
+    const spWy = -c * 0.16;
+    const spWz = -s * 0.10;
+
+    if (n.isDoa && n.bones && n.bones['pelvis_07']) {
+      setBoneWorldDelta(n, 'pelvis_07', hipWx, hipWy, hipWz);
+      setBoneWorldDelta(n, 'spine_lower_0168', spWx, spWy, spWz);
+      setBoneWorldDelta(n, 'spine_upper_0169', spWx * 0.6, -c * 0.10, -s * 0.06);
+
+      const bustL = n.springPos + s * 0.05;
+      const bustR = n.springPos - s * 0.05;
+      ['breast_left_base_0317', 'breast_left_a_0319', 'breast_left_b_0300', 'breast_left_tip_0318'].forEach((bn, bi) => {
+        const m = bi === 0 ? 1.0 : 0.35;
+        setBoneWorldDelta(n, bn, -bustL * m, 0, c * 0.06 * m);
+      });
+      ['breast_right_base_0323', 'breast_right_a_0325', 'breast_right_b_0326', 'breast_right_tip_0324'].forEach((bn, bi) => {
+        const m = bi === 0 ? 1.0 : 0.35;
+        setBoneWorldDelta(n, bn, -bustR * m, 0, -c * 0.06 * m);
+      });
+
+      const kneeBendL = Math.max(0, s) * 0.36 + 0.08;
+      const kneeBendR = Math.max(0, -s) * 0.36 + 0.08;
+      setBoneWorldDelta(n, 'leg_left_thigh', -kneeBendL * 0.55, 0.06, 0.06);
+      setBoneWorldDelta(n, 'leg_right_thigh', -kneeBendR * 0.55, -0.06, -0.06);
+      setBoneWorldDelta(n, 'leg_left_knee', kneeBendL, 0, 0);
+      setBoneWorldDelta(n, 'leg_right_knee', kneeBendR, 0, 0);
+
+      // Braços erguidos e ondulando no ritmo
+      setBoneWorldDelta(n, 'arm_left_shoulder_2', -0.75 + s2 * 0.38, c2 * 0.18, 0.25 + c * 0.22);
+      setBoneWorldDelta(n, 'arm_right_shoulder_2', -0.75 - s2 * 0.38, -c2 * 0.18, -0.25 - c * 0.22);
+      setBoneWorldDelta(n, 'arm_left_elbow', -0.95 + c2 * 0.35, 0, 0);
+      setBoneWorldDelta(n, 'arm_right_elbow', -0.95 - c2 * 0.35, 0, 0);
+      setBoneWorldDelta(n, 'head_neck_upper', Math.sin(beat) * 0.10, c2 * 0.24, s2 * 0.08);
+
+      if (n.skirtBones) {
+        const skBounce = Math.abs(n.springPos) * 0.55;
+        for (const sb of n.skirtBones) {
+          const info = (n.skirtInfo && n.skirtInfo[sb]) || { dx: 0, dz: 0 };
+          setBoneWorldDelta(n, sb, info.dz * (1.2 + skBounce), 0, -info.dx * (1.2 + skBounce));
+        }
+      }
+    } else if (n.customRig) {
+      const r = n.customRig;
+      if (r.hips) setBoneWorldDelta(n, r.hips, hipWx, hipWy, hipWz);
+      if (r.spine) setBoneWorldDelta(n, r.spine, spWx, spWy, spWz);
+      if (r.chest) setBoneWorldDelta(n, r.chest, spWx * 0.6, -c * 0.10, -s * 0.06);
+      if (r.bustL) setBoneWorldDelta(n, r.bustL, -(n.springPos + s * 0.05), 0, c * 0.06);
+      if (r.bustR) setBoneWorldDelta(n, r.bustR, -(n.springPos - s * 0.05), 0, -c * 0.06);
+      if (r.extraHair) {
+        for (let i = 0; i < r.extraHair.length; i++) {
+          setBoneWorldDelta(n, r.extraHair[i], n.hairSway * 0.75, 0, c * 0.10);
+        }
+      }
+
+      const kneeBendL = Math.max(0, s) * 0.36 + 0.08;
+      const kneeBendR = Math.max(0, -s) * 0.36 + 0.08;
+      if (r.thighL) setBoneWorldDelta(n, r.thighL, -kneeBendL * 0.55, 0.06, 0.06);
+      if (r.thighR) setBoneWorldDelta(n, r.thighR, -kneeBendR * 0.55, -0.06, -0.06);
+      if (r.calfL) setBoneWorldDelta(n, r.calfL, kneeBendL, 0, 0);
+      if (r.calfR) setBoneWorldDelta(n, r.calfR, kneeBendR, 0, 0);
+
+      if (r.armL) setBoneWorldDelta(n, r.armL, -0.75 + s2 * 0.38, c2 * 0.18, 0.25 + c * 0.22);
+      if (r.armR) setBoneWorldDelta(n, r.armR, -0.75 - s2 * 0.38, -c2 * 0.18, -0.25 - c * 0.22);
+      if (r.foreL) setBoneWorldDelta(n, r.foreL, -0.95 + c2 * 0.35, 0, 0);
+      if (r.foreR) setBoneWorldDelta(n, r.foreR, -0.95 - c2 * 0.35, 0, 0);
+      if (r.head) setBoneWorldDelta(n, r.head, Math.sin(beat) * 0.10, c2 * 0.24, s2 * 0.08);
+    }
+  }
+
   function updateVanillaNightclubNpc(dt) {
-    if (!vuClubNpc || !vuClubNpc.mesh) return;
     const vis = !!(vuNightclubGroup && vuNightclubGroup.visible);
+    if (vuJobDancers.length > 0) {
+      for (const d of vuJobDancers) {
+        if (!d || !d.mesh) continue;
+        d.mesh.visible = vis;
+        if (vis) animateClubDanceBones(d, dt);
+      }
+    }
+    if (!vuClubNpc || !vuClubNpc.mesh) return;
     vuClubNpc.mesh.visible = vis;
     if (!vis) return;
 
@@ -13090,49 +13294,95 @@
       }
 
       if (activeMapMode === 'ls' && window.BrasilLosSantos) {
-        const stepDist = tc.speed * dt;
-        const fx = Math.sin(tc.yaw), fz = Math.cos(tc.yaw);
-        tc._lsCheckTimer = (tc._lsCheckTimer || 0) - dt;
-        if (tc._lsCheckTimer <= 0) {
-          tc._lsCheckTimer = 0.16;
-          const aheadH = window.BrasilLosSantos.isClearDriveable(tc.pos.x + fx * 5.0, tc.pos.z + fz * 5.0, tc.pos.y);
-          if (aheadH !== null && Math.abs(aheadH - tc.pos.y) <= 2.2) {
-            tc._lsBlocked = false;
-            tc.segStartX = tc.pos.x;
-            tc.segStartZ = tc.pos.z;
-            tc.segEndX = tc.pos.x + fx * 10;
-            tc.segEndZ = tc.pos.z + fz * 10;
-          } else {
-            // Procura desvio livre (curva de rua, rampa de viaduto ou retorno)
-            const candOffsets = [Math.PI * 0.25, -Math.PI * 0.25, Math.PI * 0.5, -Math.PI * 0.5, Math.PI];
-            let turned = false;
-            for (const off of candOffsets) {
-              const tryYaw = tc.yaw + off;
-              const tx = Math.sin(tryYaw), tz = Math.cos(tryYaw);
-              const th = window.BrasilLosSantos.isClearDriveable(tc.pos.x + tx * 6.0, tc.pos.z + tz * 6.0, tc.pos.y);
-              if (th !== null && Math.abs(th - tc.pos.y) <= 2.2) {
-                tc.yaw = tryYaw;
-                tc.segStartX = tc.pos.x;
-                tc.segStartZ = tc.pos.z;
-                tc.segEndX = tc.pos.x + tx * 10;
-                tc.segEndZ = tc.pos.z + tz * 10;
-                turned = true;
-                break;
+        const ls = window.BrasilLosSantos;
+        const lsCheckCorridor = (sx, sz, sy, tryYaw, steps) => {
+          const fx = Math.sin(tryYaw), fz = Math.cos(tryYaw);
+          let curH = sy;
+          for (const d of steps) {
+            const h = ls.isClearDriveable(sx + fx * d, sz + fz * d, curH);
+            if (h === null || Math.abs(h - curH) > 1.35) return false;
+            curH = h;
+          }
+          return true;
+        };
+
+        tc.segProgress += tc.speed * dt;
+        if (!tc.segLen || tc.segLen < 1.0 || tc.segProgress >= tc.segLen) {
+          const baseYaw = tc.yaw;
+          let nextYaw = baseYaw;
+          let foundPath = false;
+          const canStraight = lsCheckCorridor(tc.pos.x, tc.pos.z, tc.pos.y, baseYaw, [3, 6, 9, 12]);
+          if (canStraight) {
+            tc.straightSteps = (tc.straightSteps || 0) + 1;
+            foundPath = true;
+            tc.turning = false;
+            if (tc.straightSteps >= 4) {
+              const crossDirs = [];
+              if (lsCheckCorridor(tc.pos.x, tc.pos.z, tc.pos.y, baseYaw + Math.PI * 0.5, [4, 8, 12, 16])) crossDirs.push(baseYaw + Math.PI * 0.5);
+              if (lsCheckCorridor(tc.pos.x, tc.pos.z, tc.pos.y, baseYaw - Math.PI * 0.5, [4, 8, 12, 16])) crossDirs.push(baseYaw - Math.PI * 0.5);
+              if (crossDirs.length > 0 && Math.random() < 0.28) {
+                nextYaw = crossDirs[Math.floor(Math.random() * crossDirs.length)];
+                tc.straightSteps = 0;
+                tc.turning = true;
               }
             }
-            tc._lsBlocked = !turned;
-            if (!turned) tc.pos.x = 99999; // força reciclagem em via limpa
+          } else {
+            tc.straightSteps = 0;
+            const turnCands = [Math.PI * 0.25, -Math.PI * 0.25, Math.PI * 0.5, -Math.PI * 0.5];
+            const validTurns = turnCands.filter((off) => lsCheckCorridor(tc.pos.x, tc.pos.z, tc.pos.y, baseYaw + off, [3, 6, 9, 12]));
+            if (validTurns.length > 0) {
+              nextYaw = baseYaw + validTurns[Math.floor(Math.random() * validTurns.length)];
+              foundPath = true;
+              tc.turning = true;
+            } else if (lsCheckCorridor(tc.pos.x, tc.pos.z, tc.pos.y, baseYaw + Math.PI, [3, 6, 9])) {
+              nextYaw = baseYaw + Math.PI;
+              foundPath = true;
+              tc.turning = true;
+            }
+          }
+
+          if (foundPath) {
+            const nfx = Math.sin(nextYaw), nfz = Math.cos(nextYaw);
+            tc.segStartX = tc.pos.x;
+            tc.segStartZ = tc.pos.z;
+            tc.segEndX = tc.pos.x + nfx * 9.0;
+            tc.segEndZ = tc.pos.z + nfz * 9.0;
+            tc.segLen = 9.0;
+            tc.segProgress = 0;
+          } else {
+            tc.segStartX = tc.pos.x;
+            tc.segStartZ = tc.pos.z;
+            tc.segEndX = tc.pos.x;
+            tc.segEndZ = tc.pos.z;
+            tc.segLen = 1.0;
+            tc.segProgress = 0;
+            tc.speed = 0;
+            if (distP > 95) { tc.pos.x = 99999; continue; }
           }
         }
-        if (!tc._lsBlocked && stepDist > 0.0001) {
-          const mfx = Math.sin(tc.yaw), mfz = Math.cos(tc.yaw);
-          tc.pos.x += mfx * stepDist;
-          tc.pos.z += mfz * stepDist;
-          resolveMapWallCollision(tc.pos, tc.radius * 0.8, null, 0.55);
-          const lsGy = window.BrasilLosSantos.getWalkableGround(tc.pos.x, tc.pos.z, tc.pos.y, 1.35);
-          if (Number.isFinite(lsGy)) {
-            tc.pos.y += ((lsGy + 0.08) - tc.pos.y) * Math.min(1, dt * 14);
-          }
+
+        const prevTx = tc.pos.x, prevTz = tc.pos.z;
+        const u = Math.min(1, tc.segProgress / Math.max(0.5, tc.segLen));
+        const nextTx = tc.segStartX + (tc.segEndX - tc.segStartX) * u;
+        const nextTz = tc.segStartZ + (tc.segEndZ - tc.segStartZ) * u;
+        if (ls.isClearDriveable(nextTx, nextTz, tc.pos.y) !== null) {
+          tc.pos.x = nextTx;
+          tc.pos.z = nextTz;
+        } else {
+          tc.pos.x = prevTx;
+          tc.pos.z = prevTz;
+          tc.segProgress = tc.segLen;
+          tc.speed *= 0.3;
+        }
+        if (distP < 70 && resolveMapWallCollision(tc.pos, tc.radius * 0.78, null, 0.42)) {
+          tc.segStartX = tc.pos.x;
+          tc.segStartZ = tc.pos.z;
+          tc.segProgress = tc.segLen;
+          tc.speed *= 0.35;
+        }
+        const lsGy = ls.getWalkableGround(tc.pos.x, tc.pos.z, tc.pos.y, 1.35);
+        if (Number.isFinite(lsGy)) {
+          tc.pos.y += ((lsGy + 0.08) - tc.pos.y) * Math.min(1, dt * 14);
         }
       } else {
         const stepCells = roadGridN >= 512 ? 3 : 1;
@@ -13261,7 +13511,10 @@
           const px2 = tc.pos.x + (odx / od) * push;
           const pz2 = tc.pos.z + (odz / od) * push;
           // Nunca empurra o carro para cima da calçada ou escada!
-          if (getRoadCellAt(px2, pz2) === 1) {
+          const onRoad = (activeMapMode === 'ls' && window.BrasilLosSantos)
+            ? (window.BrasilLosSantos.isClearDriveable(px2, pz2, tc.pos.y) !== null)
+            : (getRoadCellAt(px2, pz2) === 1);
+          if (onRoad) {
             tc.pos.x = px2;
             tc.pos.z = pz2;
           } else {
