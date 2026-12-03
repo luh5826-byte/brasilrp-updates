@@ -9760,7 +9760,14 @@
 
     if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.setPlayerAnchor) {
       const anchorP = player.inCar ? player.inCar.pos : player.pos;
-      window.BrasilLosSantos.setPlayerAnchor(anchorP.x, anchorP.z);
+      const heliMoving = Boolean(
+        player.inCar &&
+        player.inCar.isHelicopter &&
+        !player.inCar.grounded &&
+        Math.hypot(player.inCar.vel.x, player.inCar.vel.z) > 10
+      );
+      const isAerialNow = heliMoving || (!player.inCar && anchorP.y > 24);
+      window.BrasilLosSantos.setPlayerAnchor(anchorP.x, anchorP.z, false, isAerialNow);
       if (!player.inCar && window.BrasilLosSantos.tickPortals) {
         window.BrasilLosSantos.tickPortals(dt, player.pos, async (dest, name, isEnter, customInterior) => {
           if (customInterior === 'vanilla_nightclub') {

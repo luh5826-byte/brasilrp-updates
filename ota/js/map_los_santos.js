@@ -1410,7 +1410,7 @@
     const hdVisR = aerial ? 0 : (state.isLowRam ? 95 : (q === 'low' ? 100 : (q === 'medium' ? 125 : (q === 'high' ? 145 : 165))));
     const hdUnloadR = (state.isLowRam ? 95 : 165) + (aerial ? 220 : 95);
     const slod1VisR = aerial
-      ? (state.isLowRam ? 650 : 950)
+      ? (state.isLowRam ? 480 : 620)
       : (state.isLowRam ? 340 : (q === 'low' ? 360 : 430));
     const slod2VisR = aerial
       ? (state.isLowRam ? 2400 : 4500)
