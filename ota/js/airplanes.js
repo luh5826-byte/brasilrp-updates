@@ -42,7 +42,7 @@
     yaw: Math.atan2(-1060.0 - (-1560.0), 2943.0 - 2668.0) // ~1.068 rad rumo ao horizonte Leste (LC)
   };
   const LS_AIR_OFFSET_X = 5800;
-  const LS_AIR_OFFSET_Z = -1350;
+  const LS_AIR_OFFSET_Z = -1280;
   function getActiveLsRealRunway() {
     if (_activeMapMode === 'ls') return LS_REAL_RUNWAY;
     return {

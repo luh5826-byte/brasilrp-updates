@@ -834,16 +834,16 @@
   void seaPanels; void waterMat; void seaGroup;
 
   const LS_HORIZON_OFFSET_X = 5800;
-  const LS_HORIZON_OFFSET_Z = -1350;
+  const LS_HORIZON_OFFSET_Z = -1280;
   const LC_TO_LS_CROSS_X = 3250;
   const LS_TO_LC_CROSS_X = -2550;
-  const BRIDGE_Z = -630;
+  const BRIDGE_Z = -560;
   const BRIDGE_HALF_W = 11.8;
   const BRIDGE_START_X = 600;
   const BRIDGE_DECK_START_X = 760;
   const BRIDGE_DECK_END_X = 4060;
   const BRIDGE_END_X = 4260;
-  const BRIDGE_DECK_Y = 20.2;
+  const BRIDGE_DECK_Y = 20.55;
 
   function toUnifiedCoords(x, z) {
     return activeMapMode === 'ls'
@@ -858,7 +858,7 @@
     if (u.x < BRIDGE_DECK_START_X) {
       const t = Math.max(0, Math.min(1, (u.x - BRIDGE_START_X) / (BRIDGE_DECK_START_X - BRIDGE_START_X)));
       const s = t * t * (3 - 2 * t);
-      return 12.1 + (BRIDGE_DECK_Y - 12.1) * s;
+      return 11.8 + (BRIDGE_DECK_Y - 11.8) * s;
     }
     if (u.x <= BRIDGE_DECK_END_X) return BRIDGE_DECK_Y;
     const t = Math.max(0, Math.min(1, (u.x - BRIDGE_DECK_END_X) / (BRIDGE_END_X - BRIDGE_DECK_END_X)));
@@ -1565,33 +1565,47 @@
   }
 
   function buildBridgeRoadAndLights() {
-    // Cria textura de asfalto rodoviário com faixa dupla amarela central e bordas brancas
-    const rc = document.createElement('canvas');
-    rc.width = 256; rc.height = 256;
-    const rctx = rc.getContext('2d');
-    rctx.fillStyle = '#2b303a';
-    rctx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 650; i++) {
-      rctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.05)';
-      rctx.fillRect((i * 73) % 256, (i * 137) % 256, 2, 2);
-    }
-    rctx.fillStyle = '#e2e8f0';
-    rctx.fillRect(0, 14, 256, 5);
-    rctx.fillRect(0, 237, 256, 5);
-    rctx.fillStyle = '#facc15';
-    rctx.fillRect(0, 121, 256, 4);
-    rctx.fillRect(0, 131, 256, 4);
-    const roadTex = new THREE.CanvasTexture(rc);
+    // Usa textura real 2x2 (2 pistas vão, 2 pistas voltam) extraída do pack_de_ruas_by_lw3d_mods_e_edits.glb
+    const texLoader = new THREE.TextureLoader();
+    const roadTex = texLoader.load('images/bridge_road_2x2.jpg');
     roadTex.wrapS = THREE.RepeatWrapping;
     roadTex.wrapT = THREE.ClampToEdgeWrapping;
-    roadTex.repeat.set(95, 1);
-    const roadMat = new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.85, metalness: 0.05 });
+    roadTex.anisotropy = Math.min(8, maxAniso || 4);
+    if (roadTex.colorSpace !== undefined && THREE.SRGBColorSpace) {
+      roadTex.colorSpace = THREE.SRGBColorSpace;
+    }
+    roadTex.repeat.set(96, 1);
+    const roadMat = new THREE.MeshStandardMaterial({
+      map: roadTex,
+      roughness: 0.85,
+      metalness: 0.04,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2
+    });
 
-    // Tabuleiro principal contínuo (x = 760..4060)
+    const rampTex = texLoader.load('images/bridge_road_2x2.jpg');
+    rampTex.wrapS = THREE.RepeatWrapping;
+    rampTex.wrapT = THREE.ClampToEdgeWrapping;
+    rampTex.anisotropy = Math.min(8, maxAniso || 4);
+    if (rampTex.colorSpace !== undefined && THREE.SRGBColorSpace) {
+      rampTex.colorSpace = THREE.SRGBColorSpace;
+    }
+    rampTex.repeat.set(0.65, 1);
+    const rampMat = new THREE.MeshStandardMaterial({
+      map: rampTex,
+      roughness: 0.85,
+      metalness: 0.04,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2
+    });
+
+    // Tabuleiro principal contínuo (x = 760..4060) com face superior exatamente em BRIDGE_DECK_Y
     const deckLen = BRIDGE_DECK_END_X - BRIDGE_DECK_START_X;
-    const deckGeo = new THREE.BoxGeometry(deckLen, 1.4, BRIDGE_HALF_W * 2);
+    const deckGeo = new THREE.BoxGeometry(deckLen, 0.9, BRIDGE_HALF_W * 2);
     const deckMesh = new THREE.Mesh(deckGeo, roadMat);
-    deckMesh.position.set((BRIDGE_DECK_START_X + BRIDGE_DECK_END_X) * 0.5, BRIDGE_DECK_Y - 0.7, BRIDGE_Z);
+    deckMesh.position.set((BRIDGE_DECK_START_X + BRIDGE_DECK_END_X) * 0.5, BRIDGE_DECK_Y - 0.45, BRIDGE_Z);
     deckMesh.receiveShadow = true;
     bridgeGroup.add(deckMesh);
 
@@ -1618,8 +1632,8 @@
         const ym = (ya + yb) * 0.5;
         const ang = Math.atan2(yb - ya, segW);
         const len = Math.hypot(segW, yb - ya) + 0.35;
-        const seg = new THREE.Mesh(new THREE.BoxGeometry(len, 1.4, BRIDGE_HALF_W * 2), roadMat);
-        seg.position.set(xm, ym - 0.7, BRIDGE_Z);
+        const seg = new THREE.Mesh(new THREE.BoxGeometry(len, 1.2, BRIDGE_HALF_W * 2), rampMat);
+        seg.position.set(xm, ym - 0.6, BRIDGE_Z);
         seg.rotation.z = ang;
         bridgeGroup.add(seg);
         for (const side of [-1, 1]) {
@@ -1630,7 +1644,7 @@
         }
       }
     };
-    buildRamp(BRIDGE_START_X, 12.1, BRIDGE_DECK_START_X, BRIDGE_DECK_Y, 10);
+    buildRamp(BRIDGE_START_X, 11.8, BRIDGE_DECK_START_X, BRIDGE_DECK_Y, 10);
     buildRamp(BRIDGE_DECK_END_X, BRIDGE_DECK_Y, BRIDGE_END_X, 8.0, 12);
 
     // Postes de iluminação com brilho âmbar (InstancedMesh = apenas 2 draw calls)
@@ -13680,7 +13694,8 @@
         ux = BRIDGE_START_X + 24 + Math.random() * (BRIDGE_END_X - BRIDGE_START_X - 48);
       }
       const bridgeDir = Math.random() < 0.5 ? 1 : -1;
-      const uz = BRIDGE_Z + (bridgeDir > 0 ? 4.6 : -4.6);
+      const laneOff = Math.random() < 0.5 ? 2.8 : 6.0;
+      const uz = BRIDGE_Z + (bridgeDir > 0 ? laneOff : -laneOff);
       const wx = activeMapMode === 'ls' ? (ux - LS_HORIZON_OFFSET_X) : ux;
       const wz = activeMapMode === 'ls' ? (uz - LS_HORIZON_OFFSET_Z) : uz;
       const dPlayer = Math.hypot(wx - px, wz - pz);

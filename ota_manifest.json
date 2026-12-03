@@ -1,20 +1,24 @@
 {
-  "otaVersion": 199,
+  "otaVersion": 200,
   "minApkCodeForOta": 46,
-  "changelog": "Atualiza o minimapa circular para 60 FPS e adiciona Piloto Automático ao helicóptero com voo até o destino GPS e pouso automático no heliporto mais próximo.",
-  "totalBytes": 149582953,
+  "changelog": "Aplica textura real de asfalto pista dupla (2 vão, 2 voltam) do pack_de_ruas_by_lw3d_mods_e_edits.glb na Ponte Golden Gate e realinha a entrada de Liberty City para z=-560 (corredor livre sem prédio na frente).",
+  "totalBytes": 149757969,
   "files": {
+    "images/bridge_road_2x2.jpg": {
+      "sha256": "9f008f929333ccaa902141e862a5c0a88e08a0c9a51cf585796e565d3616a3f1",
+      "size": 174067
+    },
     "index.html": {
-      "sha256": "1635b36097932b371c2d26752e9e8216e52b0af0189e8dd961647fd984522619",
-      "size": 112480
+      "sha256": "2e0b53618da36bfe0526ec7c115ba21e62247abd666fe004b85c5a18d305067c",
+      "size": 112947
     },
     "js/airplanes.js": {
-      "sha256": "7734b1e450e4a337f7279ef43bd1db092f61077ed067e6a14ee9a88ffa43d195",
+      "sha256": "ea01c5f36fa137574fa75e091ae2d00e89f6c293c562adc3aeb84d217e503211",
       "size": 55093
     },
     "js/game.js": {
-      "sha256": "e3d0f5290dc465162ba7decb2efda40ddb93777ed42d4b969a09d79d44f2e16a",
-      "size": 668905
+      "sha256": "d48c27387b9d364b51ca8af57df165ef02578fe752fee135b790ad06bde53e69",
+      "size": 669387
     },
     "js/map_los_santos.js": {
       "sha256": "8d20fcbdf2be689c22c9e0e10717b984c1f8f0b2d77800761e4ab464045d2ab2",
