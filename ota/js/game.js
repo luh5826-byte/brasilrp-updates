@@ -4989,116 +4989,7 @@
 
   function setSpin360Mode(enabled) {
     player.spin360Mode = Boolean(enabled);
-    let tpLsiaBusy = false;
-  function teleportToCityAirport() {
-    if (activeMapMode === 'ls') {
-      const tx = -1111.0, tz = 2921.0;
-      const ty = (window.BrasilLosSantos && window.BrasilLosSantos.getGroundHeight(tx, tz, 14.0)) ?? 14.0;
-      if (player.inCar) {
-        player.inCar.pos.set(tx, ty + 0.25, tz);
-        player.inCar.vel.set(0, 0, 0);
-        player.inCar.speed = 0;
-        player.pos.copy(player.inCar.pos);
-      } else {
-        player.pos.set(tx, ty + 0.1, tz);
-        player.velX = 0; player.velZ = 0; player.velY = 0;
-        if (vehicles[0]) {
-          vehicles[0].pos.set(tx + 5.0, ty + 0.25, tz + 3.0);
-          vehicles[0].vel.set(0, 0, 0);
-          vehicles[0].speed = 0;
-          if (vehicles[0].mesh) vehicles[0].mesh.position.copy(vehicles[0].pos);
-        }
-      }
-      if (window.BrasilLosSantos) {
-        window.BrasilLosSantos.setPlayerAnchor(tx, tz, true);
-        window.BrasilLosSantos.updateStreaming(tx, tz, true);
-      }
-      camFollowInit = false;
-      AudioFX.beep(860, 0.1, 'triangle', 0.13);
-      showToast('✈️ Aeroporto de Los Santos — aproxime-se do avião amarelo Adios Airlines!', 3400);
-    } else {
-      const tx = -766.0, tz = -305.0;
-      const ty = getSafeGroundForSpawn(tx, tz, -7.56);
-      if (player.inCar) {
-        player.inCar.pos.set(tx, ty + 0.25, tz);
-        player.inCar.vel.set(0, 0, 0);
-        player.inCar.speed = 0;
-        player.pos.copy(player.inCar.pos);
-      } else {
-        player.pos.set(tx, ty + 0.1, tz);
-        player.velX = 0; player.velZ = 0; player.velY = 0;
-        if (vehicles[0]) {
-          vehicles[0].pos.set(tx + 5.0, ty + 0.25, tz + 3.0);
-          vehicles[0].vel.set(0, 0, 0);
-          vehicles[0].speed = 0;
-          if (vehicles[0].mesh) vehicles[0].mesh.position.copy(vehicles[0].pos);
-        }
-      }
-      updateChunkStreaming(tx, tz);
-      camFollowInit = false;
-      AudioFX.beep(860, 0.1, 'triangle', 0.13);
-      showToast('✈️ Aeroporto de Liberty City — entre no anel ciano do avião GOL!', 3200);
-    }
-  }
-  if (el('btnTpAirport')) el('btnTpAirport').onclick = teleportToCityAirport;
-  if (el('phTpAirport')) {
-    el('phTpAirport').onclick = () => {
-      if (el('phoneModal')) el('phoneModal').classList.add('hidden');
-      teleportToCityAirport();
-    };
-  }
-
-  if (ui.btnTpLsia) {
-    ui.btnTpLsia.onclick = async () => {
-      if (tpLsiaBusy || gameMode !== 'playing') return;
-      const atLsia = isInLsiaArea(player.pos.x, player.pos.z);
-      if (!atLsia) {
-        tpLsiaBusy = true;
-        showToast('🛫 Carregando Aeroporto UHD (LSIA)...', 3000);
-        await ensureLsiaLoaded();
-        lsiaGroup.visible = true;
-        const tx = 2595.0, tz = -110.0;
-        const ty = getLsiaGroundY(tx, tz, 22) ?? 13.94;
-        if (player.inCar) {
-          player.inCar.pos.set(tx, ty + 0.15, tz);
-          player.inCar.vel.set(0, 0, 0);
-          player.inCar.speed = 0;
-          player.pos.copy(player.inCar.pos);
-        } else {
-          player.pos.set(tx, ty + 0.12, tz);
-          player.vel.set(0, 0, 0);
-          player.velY = 0;
-        }
-        camFollowInit = false;
-        ui.btnTpLsia.textContent = '🏙️';
-        ui.btnTpLsia.title = 'Voltar para Liberty City (LC)';
-        AudioFX.beep(880, 0.1, 'triangle', 0.09);
-        showToast('✈️ Bem-vindo ao Aeroporto UHD de Los Santos (LSIA)!', 3500);
-        tpLsiaBusy = false;
-      } else {
-        lsiaGroup.visible = false;
-        const lx = -180.0, lz = -179.0;
-        const ly = getSafeGroundForSpawn(lx, lz, 1.0);
-        if (player.inCar) {
-          player.inCar.pos.set(lx, ly + 0.15, lz);
-          player.inCar.vel.set(0, 0, 0);
-          player.inCar.speed = 0;
-          player.pos.copy(player.inCar.pos);
-        } else {
-          player.pos.set(lx, ly + 0.12, lz);
-          player.vel.set(0, 0, 0);
-          player.velY = 0;
-        }
-        camFollowInit = false;
-        ui.btnTpLsia.textContent = '🛫';
-        ui.btnTpLsia.title = 'Teletransportar para Aeroporto UHD (LSIA)';
-        AudioFX.beep(720, 0.1, 'triangle', 0.09);
-        showToast('🏙️ De volta a Liberty City (LC)!', 3000);
-      }
-    };
-  }
-
-  if (ui.btnSpinPlayer) {
+    if (ui.btnSpinPlayer) {
       ui.btnSpinPlayer.classList.toggle('active', player.spin360Mode);
       ui.btnSpinPlayer.textContent = player.spin360Mode ? '🔒 CENÁRIO' : '🔄 360°';
     }
@@ -8395,6 +8286,10 @@
   function teleportToCityAirport() {
     if (activeMapMode === 'ls') {
       const tx = -1111.0, tz = 2921.0;
+      if (window.BrasilLosSantos) {
+        window.BrasilLosSantos.setPlayerAnchor(tx, tz, true);
+        window.BrasilLosSantos.updateStreaming(tx, tz, true);
+      }
       const ty = (window.BrasilLosSantos && window.BrasilLosSantos.getGroundHeight(tx, tz, 14.0)) ?? 14.0;
       if (player.inCar) {
         player.inCar.pos.set(tx, ty + 0.25, tz);
@@ -8411,13 +8306,9 @@
           if (vehicles[0].mesh) vehicles[0].mesh.position.copy(vehicles[0].pos);
         }
       }
-      if (window.BrasilLosSantos) {
-        window.BrasilLosSantos.setPlayerAnchor(tx, tz, true);
-        window.BrasilLosSantos.updateStreaming(tx, tz, true);
-      }
       camFollowInit = false;
       AudioFX.beep(860, 0.1, 'triangle', 0.13);
-      showToast('✈️ Aeroporto de Los Santos — aproxime-se do avião amarelo Adios Airlines!', 3400);
+      showToast('✈️ Aeroporto de Los Santos — compre sua passagem no botão Adios Airlines!', 3400);
     } else {
       const tx = -766.0, tz = -305.0;
       const ty = getSafeGroundForSpawn(tx, tz, -7.56);
@@ -8453,6 +8344,10 @@
   if (ui.btnTpLsia) {
     ui.btnTpLsia.onclick = async () => {
       if (tpLsiaBusy || gameMode !== 'playing') return;
+      if (activeMapMode === 'ls') {
+        teleportToCityAirport();
+        return;
+      }
       const atLsia = isInLsiaArea(player.pos.x, player.pos.z);
       if (!atLsia) {
         tpLsiaBusy = true;
@@ -9549,7 +9444,7 @@
     if (!_adiosNearBtn) {
       _adiosNearBtn = document.createElement('button');
       _adiosNearBtn.id = 'btnAdiosNearPrompt';
-      _adiosNearBtn.style.cssText = 'position:fixed;left:50%;bottom:88px;transform:translateX(-50%);z-index:9990;padding:11px 18px;border-radius:14px;border:2px solid #facc15;background:rgba(15,23,42,0.92);color:#facc15;font-weight:800;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,0.55);backdrop-filter:blur(6px);cursor:pointer;white-space:nowrap;';
+      _adiosNearBtn.style.cssText = 'position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:10040;padding:11px 18px;border-radius:14px;border:2px solid #facc15;background:rgba(15,23,42,0.92);color:#facc15;font-weight:800;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,0.55);backdrop-filter:blur(6px);cursor:pointer;white-space:nowrap;';
       document.body.appendChild(_adiosNearBtn);
       _adiosNearBtn.onclick = () => {
         if (activeMapMode === 'ls') {
@@ -9577,7 +9472,7 @@
     if (!_adiosTicketModal) {
       _adiosTicketModal = document.createElement('div');
       _adiosTicketModal.id = 'adios-ticket-modal';
-      _adiosTicketModal.style.cssText = 'position:fixed;inset:0;z-index:9998;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,0.72);backdrop-filter:blur(6px);padding:16px;';
+      _adiosTicketModal.style.cssText = 'position:fixed;inset:0;z-index:10050;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,0.72);backdrop-filter:blur(6px);padding:16px;';
       _adiosTicketModal.innerHTML = `
         <div style="width:min(360px,92vw);background:linear-gradient(160deg,#0f172a,#1e293b);border:2px solid #facc15;border-radius:16px;padding:18px 20px;color:#f8fafc;box-shadow:0 18px 48px rgba(0,0,0,0.65);font-family:inherit;">
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
@@ -9636,6 +9531,14 @@
       },
       onBoard: (_sh, fromCity) => {
         setAdiosNearButtonVisible(false, fromCity);
+        if (player.inCar) {
+          player.inCar.driver = null;
+          player.inCar = null;
+          player.seat = null;
+          if (ui.carControls) ui.carControls.classList.add('hidden');
+          if (ui.heliControls) ui.heliControls.classList.add('hidden');
+          if (ui.footControls) ui.footControls.classList.remove('hidden');
+        }
         if (player.mesh) player.mesh.visible = false;
         player.velX = 0; player.velZ = 0; player.velY = 0;
         AudioFX.beep(880, 0.12, 'triangle', 0.15);

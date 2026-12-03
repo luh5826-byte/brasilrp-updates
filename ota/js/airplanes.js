@@ -1027,6 +1027,7 @@
   // --- Ponte Aérea Embarcável (Liberty City <-> Los Santos) ---
   const SHUTTLE_LC_PARK = { x: -775.0, y: -7.56, z: -317.5, yaw: Math.PI / 2 };
   const SHUTTLE_LS_PARK = { x: -1120.0, y: 13.94, z: 2910.0, yaw: 0.45 };
+  const LSIA_TERMINAL_KIOSK = { x: -1037.0, z: 2738.0 };
   let shuttle = null;
   let shuttleRing = null;
   let shuttleCooldown = 0;
@@ -1188,22 +1189,31 @@
       if (shuttle.city !== wantCity) {
         placeShuttleParked(wantCity);
       }
+      if (wantCity === 'ls' && _getGroundHeight) {
+        const hLive = _getGroundHeight(SHUTTLE_LS_PARK.x, SHUTTLE_LS_PARK.z);
+        if (typeof hLive === 'number' && Number.isFinite(hLive) && hLive > -5 && hLive < 60) {
+          SHUTTLE_LS_PARK.y = hLive;
+          shuttle.pos.y = hLive + WHEEL_OFFSET_Y;
+        }
+      }
       shuttle.group.visible = true;
       applyPlaneTransform(shuttle);
       const bp = getShuttleBoardPos();
       if (shuttleRing) {
-        shuttleRing.visible = !isInCar;
-        if (shuttleRing.visible) {
-          shuttleRing.position.set(bp.x, bp.y + 1.1, bp.z);
-          const pulse = 0.92 + Math.sin(_simTime * 5.0) * 0.12;
-          shuttleRing.scale.set(pulse, 1, pulse);
-        }
+        shuttleRing.visible = true;
+        shuttleRing.position.set(bp.x, bp.y + 1.1, bp.z);
+        const pulse = 0.92 + Math.sin(_simTime * 5.0) * 0.12;
+        shuttleRing.scale.set(pulse, 1, pulse);
       }
       const dSq = (playerPos.x - bp.x) ** 2 + (playerPos.z - bp.z) ** 2;
-      const nearZone = !isInCar && (dSq < 784.0) && Math.abs(playerPos.y - bp.y) < 6.0;
+      const nearPlane = (dSq < 1225.0) && Math.abs(playerPos.y - bp.y) < 12.0;
+      const dTermSq = wantCity === 'ls'
+        ? (playerPos.x - LSIA_TERMINAL_KIOSK.x) ** 2 + (playerPos.z - LSIA_TERMINAL_KIOSK.z) ** 2
+        : Infinity;
+      const nearZone = nearPlane || (wantCity === 'ls' && dTermSq < 900.0);
       if (callbacks && callbacks.onNearBoardZone) callbacks.onNearBoardZone(nearZone, wantCity);
       if (!isInCar && shuttleCooldown <= 0) {
-        if (dSq < 25.0 && Math.abs(playerPos.y - bp.y) < 4.5) {
+        if (dSq < 25.0 && Math.abs(playerPos.y - bp.y) < 6.0) {
           if (wantCity === 'ls' && callbacks && callbacks.onRequestTicket) {
             shuttleCooldown = 1.5;
             callbacks.onRequestTicket(shuttle, wantCity);
