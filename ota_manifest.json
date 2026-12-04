@@ -1,16 +1,16 @@
 {
-  "otaVersion": 22,
+  "otaVersion": 23,
   "minApkCodeForOta": 48,
-  "changelog": "Gráficos no Máximo reais (Full HD+ / Ultra): DPR desbloqueado até 2.45-nativo com MSAA 4x on-chip, shader GTN v4 com iluminação hemisférica GTA V (sol dourado + sombra azulada + AO real + contraste ACES) e alcance HD ampliado para 310m no Ultra.",
-  "totalBytes": 996383,
+  "changelog": "Rodas girando e esterçando em todos os 9 carros importados do Apex (classificação por material + quadrante 3D + divisão automática de meshes fundidos) e ajuste completo de altura/escala/postura do motorista dentro da cabine sem partes do corpo saindo para fora.",
+  "totalBytes": 1003815,
   "files": {
     "index.html": {
       "sha256": "847363c3dc78740c8e92085e8eb8085947addd68f091353fb78b44f1ab96f540",
       "size": 116135
     },
     "js/game.js": {
-      "sha256": "b5e8418a09fb122ff2cf80584710d895835631d672ff0b72a88d2d531519a55d",
-      "size": 688832
+      "sha256": "959bb9962dbdca6c071fded69f659d3c5f201eacda2f0c71e5ac70dc284255ba",
+      "size": 696264
     },
     "js/map_los_santos.js": {
       "sha256": "b5a77b867c5f7b2edb58492934b8a26f419cc30074c8b215748386c10a0efc67",

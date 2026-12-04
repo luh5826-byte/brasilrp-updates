@@ -4314,17 +4314,27 @@
     if (parts.doorL) parts.doorLSign = computeOutwardSign(parts.doorL);
     if (parts.doorR) parts.doorRSign = computeOutwardSign(parts.doorR);
 
-    // Determina posição exata do assento do motorista DENTRO da cabine (abaixo do teto!) e qual porta é a do motorista
-    const roofY = Math.max(1.18, localBox.max.y);
-    const seatCharHeight = 1.38; // Mesma altura adulta dentro e fora do carro (sem encolher para 0.76!)
-    const maxSeatOriginY = (roofY - 0.14) - seatCharHeight;
+    // Determina posição e escala exatas do assento DENTRO da cabine (nunca atravessa teto, portas ou assoalho!)
+    const actualRoofY = Math.max(0.92, localBox.max.y);
+    const actualWidth = Math.max(1.4, localBox.max.x - localBox.min.x);
+    let seatScale = Math.max(0.62, Math.min(0.86, (actualRoofY - 0.24) / 1.24));
+    // Garante folga simultânea no teto (top <= actualRoofY - 0.16) e no assoalho (pés dobrados >= 0.14)
+    if ((actualRoofY - 0.16) - (1.36 * seatScale) < (0.14 - 0.36 * seatScale)) {
+      seatScale = Math.max(0.56, (actualRoofY - 0.30) / 1.00);
+    }
+    parts.driverSeatScale = seatScale;
+    const maxSeatOriginY = (actualRoofY - 0.16) - (1.36 * seatScale);
+    const minSeatOriginY = 0.14 - (0.36 * seatScale);
+    const safeSeatY = Math.max(minSeatOriginY, Math.min(maxSeatOriginY, (minSeatOriginY + maxSeatOriginY) * 0.55));
+    const maxSafeX = Math.min(0.32, actualWidth * 0.19);
     if (parts.steeringWheel) {
       parts.steeringWheel.getWorldPosition(_wp);
       _wp.applyMatrix4(invRoot);
-      const idealY = Math.min(_wp.y - 1.12, maxSeatOriginY);
-      parts.driverSeatOffset.set(_wp.x, idealY, _wp.z - 0.48);
+      const clampedX = Math.max(-maxSafeX, Math.min(maxSafeX, _wp.x));
+      const idealY = Math.max(minSeatOriginY, Math.min(_wp.y - (1.06 * seatScale), maxSeatOriginY));
+      parts.driverSeatOffset.set(clampedX, idealY, _wp.z - 0.42);
     } else {
-      parts.driverSeatOffset.set(0.35, Math.min(-0.34, maxSeatOriginY), -0.22);
+      parts.driverSeatOffset.set(maxSafeX, safeSeatY, -0.22);
     }
     parts.driverIsLeftNode = true;
     if (parts.doorL && parts.doorR) {
@@ -4335,6 +4345,7 @@
     }
 
     // Posições locais exatas das 2 lentes dos faróis dianteiros (+Z) e 2 lanternas traseiras (-Z)
+    const roofY = Math.max(1.05, localBox.max.y);
     const fSign = forwardPlusZ ? 1 : -1;
     const frontZ = (fSign > 0 ? localBox.max.z : localBox.min.z) - fSign * 0.14;
     const rearZ = (fSign > 0 ? localBox.min.z : localBox.max.z) + fSign * 0.05;
@@ -4614,7 +4625,7 @@
     chassis.add(root);
     chassis.updateMatrixWorld(true);
 
-    // Re-ancora rodas e portas de modelos Assetto Corsa / Sketchfab (ex: Lexus LC 500 Wald e Toyota GR Supra GT300)
+    // Re-ancora rodas e portas de modelos Assetto Corsa / Sketchfab / Apex Circuit (todos os 9 supercarros!)
     const partRules = [
       { re: /^WHEEL_LF/i, target: 'WheelFL', mode: 'wheel' },
       { re: /^WHEEL_RF/i, target: 'WheelFR', mode: 'wheel' },
@@ -4631,42 +4642,157 @@
       { re: /^Hood/i, target: 'CarHood', mode: 'hood' }
     ];
     const matWheelRules = [
-      { re: /^(rim|tire)_FL$/i, target: 'WheelFL' },
-      { re: /^(rim|tire)_FR$/i, target: 'WheelFR' },
-      { re: /^(rim|tire)_RL$/i, target: 'WheelRL' },
-      { re: /^(rim|tire)_RR$/i, target: 'WheelRR' }
+      { re: /(rim|tire|tyre|brakedisc|brakedisk|wheel)[_.\-\s]*(FL|LF)(?:[_.\-\s\d]|$)/i, target: 'WheelFL' },
+      { re: /(rim|tire|tyre|brakedisc|brakedisk|wheel)[_.\-\s]*(FR|RF)(?:[_.\-\s\d]|$)/i, target: 'WheelFR' },
+      { re: /(rim|tire|tyre|brakedisc|brakedisk|wheel)[_.\-\s]*(RL|LR)(?:[_.\-\s\d]|$)/i, target: 'WheelRL' },
+      { re: /(rim|tire|tyre|brakedisc|brakedisk|wheel)[_.\-\s]*(RR)(?:[_.\-\s\d]|$)/i, target: 'WheelRR' }
     ];
+    const WHEEL_HINT_RE = /(wheel|tire|tyre|rim|pneu|brakedisc|brakedisk|rotor)/i;
+    const WHEEL_EXCLUDE_RE = /(steer|steering|caliper|brake_?pad|bracket|mirror|interior|seat|rubber_?trim|dash|spoiler|wing|body|chassis|glass|light)/i;
+
     const groupedParts = new Map(); // targetName -> { objs: [], mode }
+    const addGrouped = (target, obj, mode) => {
+      if (!groupedParts.has(target)) groupedParts.set(target, { objs: [], mode });
+      const entry = groupedParts.get(target);
+      let hasAncestor = false;
+      let curP = obj.parent;
+      while (curP) {
+        if (entry.objs.includes(curP)) { hasAncestor = true; break; }
+        curP = curP.parent;
+      }
+      if (!hasAncestor && !entry.objs.includes(obj)) entry.objs.push(obj);
+    };
+
+    const chassisBox = new THREE.Box3().setFromObject(chassis);
+    const carH = Math.max(0.85, chassisBox.max.y - chassisBox.min.y);
+    const invChassis = new THREE.Matrix4().copy(chassis.matrixWorld).invert();
+    const spatialCandidates = [];
+
     root.traverse((obj) => {
       if (obj.name) {
         for (const rule of partRules) {
           if (rule.re.test(obj.name)) {
-            if (!groupedParts.has(rule.target)) groupedParts.set(rule.target, { objs: [], mode: rule.mode });
-            const entry = groupedParts.get(rule.target);
-            let hasAncestor = false;
-            let curP = obj.parent;
-            while (curP) {
-              if (entry.objs.includes(curP)) { hasAncestor = true; break; }
-              curP = curP.parent;
-            }
-            if (!hasAncestor && !entry.objs.includes(obj)) entry.objs.push(obj);
+            addGrouped(rule.target, obj, rule.mode);
             return;
           }
         }
       }
       if (obj.isMesh && obj.material) {
         const matName = Array.isArray(obj.material) ? (obj.material[0] && obj.material[0].name) : obj.material.name;
-        if (matName) {
+        const objName = obj.name || '';
+        const parName = (obj.parent && obj.parent.name) ? obj.parent.name : '';
+        if (matName && !WHEEL_EXCLUDE_RE.test(matName) && !WHEEL_EXCLUDE_RE.test(objName)) {
           for (const mr of matWheelRules) {
             if (mr.re.test(matName)) {
-              if (!groupedParts.has(mr.target)) groupedParts.set(mr.target, { objs: [], mode: 'wheel' });
-              groupedParts.get(mr.target).objs.push(obj);
+              addGrouped(mr.target, obj, 'wheel');
               return;
             }
           }
         }
+        const combined = `${objName} ${parName} ${matName || ''}`;
+        if (WHEEL_HINT_RE.test(combined) && !WHEEL_EXCLUDE_RE.test(objName) && !WHEEL_EXCLUDE_RE.test(matName || '')) {
+          spatialCandidates.push(obj);
+        }
       }
     });
+
+    // Divide um mesh que contenha 2 ou 4 rodas fundidas numa mesma geometria pelos 4 quadrantes (FL/FR/RL/RR)
+    const splitWheelMeshByQuadrant = (mesh) => {
+      const geo = mesh.geometry;
+      if (!geo || !geo.attributes || !geo.attributes.position) return false;
+      const posAttr = geo.attributes.position;
+      const nrmAttr = geo.attributes.normal || null;
+      const uvAttr = geo.attributes.uv || null;
+      const idxAttr = geo.index || null;
+      const toChassis = new THREE.Matrix4().multiplyMatrices(invChassis, mesh.matrixWorld);
+      const nrmMat = new THREE.Matrix3().getNormalMatrix(toChassis);
+      const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
+      const nTmp = new THREE.Vector3();
+      const buckets = { WheelFL: [], WheelFR: [], WheelRL: [], WheelRR: [] };
+      const bNrms = { WheelFL: [], WheelFR: [], WheelRL: [], WheelRR: [] };
+      const bUvs = { WheelFL: [], WheelFR: [], WheelRL: [], WheelRR: [] };
+      const triCount = idxAttr ? Math.floor(idxAttr.count / 3) : Math.floor(posAttr.count / 3);
+      for (let t = 0; t < triCount; t++) {
+        const i0 = idxAttr ? idxAttr.getX(t * 3) : t * 3;
+        const i1 = idxAttr ? idxAttr.getX(t * 3 + 1) : t * 3 + 1;
+        const i2 = idxAttr ? idxAttr.getX(t * 3 + 2) : t * 3 + 2;
+        vA.fromBufferAttribute(posAttr, i0).applyMatrix4(toChassis);
+        vB.fromBufferAttribute(posAttr, i1).applyMatrix4(toChassis);
+        vC.fromBufferAttribute(posAttr, i2).applyMatrix4(toChassis);
+        const cx = (vA.x + vB.x + vC.x) / 3;
+        const cz = (vA.z + vB.z + vC.z) / 3;
+        const key = (cz >= 0 ? (cx >= 0 ? 'WheelFL' : 'WheelFR') : (cx >= 0 ? 'WheelRL' : 'WheelRR'));
+        buckets[key].push(vA.x, vA.y, vA.z, vB.x, vB.y, vB.z, vC.x, vC.y, vC.z);
+        if (nrmAttr) {
+          for (const vi of [i0, i1, i2]) {
+            nTmp.fromBufferAttribute(nrmAttr, vi).applyMatrix3(nrmMat).normalize();
+            bNrms[key].push(nTmp.x, nTmp.y, nTmp.z);
+          }
+        }
+        if (uvAttr) {
+          for (const vi of [i0, i1, i2]) {
+            bUvs[key].push(uvAttr.getX(vi), uvAttr.getY(vi));
+          }
+        }
+      }
+      let created = 0;
+      for (const key of ['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR']) {
+        if (buckets[key].length < 9) continue;
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(buckets[key], 3));
+        if (bNrms[key].length === buckets[key].length) g.setAttribute('normal', new THREE.Float32BufferAttribute(bNrms[key], 3));
+        else g.computeVertexNormals();
+        if (bUvs[key].length > 0) g.setAttribute('uv', new THREE.Float32BufferAttribute(bUvs[key], 2));
+        const subMesh = new THREE.Mesh(g, mesh.material);
+        subMesh.name = (mesh.name || 'wheel') + '_' + key;
+        subMesh.castShadow = mesh.castShadow;
+        subMesh.receiveShadow = mesh.receiveShadow;
+        chassis.add(subMesh);
+        subMesh.updateMatrixWorld(true);
+        addGrouped(key, subMesh, 'wheel');
+        created++;
+      }
+      if (created > 0) {
+        if (mesh.parent) mesh.parent.remove(mesh);
+        return true;
+      }
+      return false;
+    };
+
+    // Classificação espacial para modelos cujas rodas não têm sufixo FL/FR/RL/RR (Camaro, Ferrari 488/F40/LaFerrari, Mustang Drift, Maserati MC12)
+    const hasAll4Wheels = () => ['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR'].every((k) => groupedParts.has(k));
+    if (!hasAll4Wheels() && spatialCandidates.length > 0) {
+      const mBox = new THREE.Box3();
+      const mSize = new THREE.Vector3();
+      const mCenter = new THREE.Vector3();
+      const isAlreadyGrouped = (o) => {
+        for (const { objs } of groupedParts.values()) {
+          let cur = o;
+          while (cur) {
+            if (objs.includes(cur)) return true;
+            cur = cur.parent;
+          }
+        }
+        return false;
+      };
+      for (const mesh of spatialCandidates) {
+        if (isAlreadyGrouped(mesh)) continue;
+        mBox.setFromObject(mesh);
+        if (mBox.isEmpty()) continue;
+        mBox.applyMatrix4(invChassis);
+        mBox.getSize(mSize);
+        mBox.getCenter(mCenter);
+        if (mCenter.y > carH * 0.64) continue;
+        if (mSize.x < 1.05 && mSize.z < 1.25 && Math.abs(mCenter.x) > 0.28 && Math.abs(mCenter.z) > 0.35) {
+          const target = mCenter.z >= 0
+            ? (mCenter.x >= 0 ? 'WheelFL' : 'WheelFR')
+            : (mCenter.x >= 0 ? 'WheelRL' : 'WheelRR');
+          addGrouped(target, mesh, 'wheel');
+        } else if (mSize.x >= 1.05 || mSize.z >= 1.25) {
+          splitWheelMeshByQuadrant(mesh);
+        }
+      }
+    }
     const pBox = new THREE.Box3();
     const tmpBox = new THREE.Box3();
     const pCenter = new THREE.Vector3();
@@ -5789,6 +5915,11 @@
       return [
         { id: 'driver', label: 'Piloto', x: dx, y: dy, z: dz, standX: dx + 1.55, standZ: dz - 0.15, doorSide: 1 },
         { id: 'front_pass', label: 'Copiloto', x: -0.38, y: dy, z: dz, standX: -1.95, standZ: dz - 0.15, doorSide: -1 }
+      ];
+    }
+    if (car.type === 'mclaren_mp45') {
+      return [
+        { id: 'driver', label: 'Piloto F1', x: 0, y: dy, z: dz, standX: 1.38, standZ: dz - 0.05, doorSide: 1 }
       ];
     }
     const sideSign = dx >= 0 ? 1 : -1;
@@ -10898,16 +11029,17 @@
       setBoneWorldDelta(targetEnt, 'arm_right_elbow_0293', -0.48 * s - reachR * 0.35, 0, 0);
     } else if (targetEnt.isCustomChar && targetEnt.customRig) {
       const r = targetEnt.customRig;
-      if (r.spine) setBoneWorldDelta(targetEnt, r.spine, duck * 0.6, torsoTurnDoor * 0.5, 0);
-      if (r.chest) setBoneWorldDelta(targetEnt, r.chest, duck * 0.5, torsoTurnDoor * 0.5, 0);
-      if (r.thighL) setBoneWorldDelta(targetEnt, r.thighL, -1.46 * s, 0, 0);
-      if (r.thighR) setBoneWorldDelta(targetEnt, r.thighR, -1.46 * s, 0, 0);
-      if (r.calfL) setBoneWorldDelta(targetEnt, r.calfL, 1.48 * s, 0, 0);
-      if (r.calfR) setBoneWorldDelta(targetEnt, r.calfR, 1.48 * s, 0, 0);
-      if (r.armL) setBoneWorldDelta(targetEnt, r.armL, (-0.86 + st) * s - reachL, 0, 0.12 + pullSpreadL);
-      if (r.armR) setBoneWorldDelta(targetEnt, r.armR, (-0.86 - st) * s - reachR, 0, -0.12 - pullSpreadR);
-      if (r.foreL) setBoneWorldDelta(targetEnt, r.foreL, -0.46 * s - reachL * 0.45, 0, 0);
-      if (r.foreR) setBoneWorldDelta(targetEnt, r.foreR, -0.46 * s - reachR * 0.45, 0, 0);
+      const recline = -0.15 * s;
+      if (r.spine) setBoneWorldDelta(targetEnt, r.spine, duck * 0.6 + recline * 0.6, torsoTurnDoor * 0.5, 0);
+      if (r.chest) setBoneWorldDelta(targetEnt, r.chest, duck * 0.5 + recline * 0.4, torsoTurnDoor * 0.5, 0);
+      if (r.thighL) setBoneWorldDelta(targetEnt, r.thighL, -1.52 * s, 0, -0.05 * s);
+      if (r.thighR) setBoneWorldDelta(targetEnt, r.thighR, -1.52 * s, 0, 0.05 * s);
+      if (r.calfL) setBoneWorldDelta(targetEnt, r.calfL, 1.56 * s, 0, 0);
+      if (r.calfR) setBoneWorldDelta(targetEnt, r.calfR, 1.56 * s, 0, 0);
+      if (r.armL) setBoneWorldDelta(targetEnt, r.armL, (-0.82 + st) * s - reachL, 0, -0.10 * s + pullSpreadL);
+      if (r.armR) setBoneWorldDelta(targetEnt, r.armR, (-0.82 - st) * s - reachR, 0, 0.10 * s - pullSpreadR);
+      if (r.foreL) setBoneWorldDelta(targetEnt, r.foreL, -0.52 * s - reachL * 0.45, 0, 0);
+      if (r.foreR) setBoneWorldDelta(targetEnt, r.foreR, -0.52 * s - reachR * 0.45, 0, 0);
     } else if (targetEnt.bones && targetEnt.bones.Hips) {
       setBoneDelta(targetEnt, 'Spine', duck * 0.55, torsoTurnDoor * 0.5, 0);
       setBoneDelta(targetEnt, 'Chest', duck * 0.45, torsoTurnDoor * 0.5, 0);
@@ -10992,7 +11124,8 @@
             const px = ca.startX + (standWX - ca.startX) * w;
             const py = ca.startY + (standWY - ca.startY) * w;
             const pz = ca.startZ + (standWZ - ca.startZ) * w;
-            player.mesh.scale.setScalar(1.0);
+            const targetSeatScale = (car.parts && car.parts.driverSeatScale) ? car.parts.driverSeatScale : 0.82;
+          player.mesh.scale.setScalar(targetSeatScale + (1.0 - targetSeatScale) * outW);
             player.mesh.position.set(px, py, pz);
             player.mesh.rotation.set(0, lerpAngleRad(ca.startYaw, faceDoorYaw, w), 0);
             const distMove = Math.hypot(standWX - ca.startX, standWZ - ca.startZ);
@@ -11008,7 +11141,8 @@
             const px = standWX + (seatWX - standWX) * enterW;
             const py = standWY + (seatWY - standWY) * enterW - duck * 0.14;
             const pz = standWZ + (seatWZ - standWZ) * enterW;
-            const sc = 1.0;
+            const targetSeatScale = (car.parts && car.parts.driverSeatScale) ? car.parts.driverSeatScale : 0.82;
+            const sc = 1.0 + (targetSeatScale - 1.0) * enterW;
             player.mesh.scale.setScalar(sc);
             player.mesh.position.set(px, py, pz);
             const bodyYaw = lerpAngleRad(faceDoorYaw, car.yaw, smoothStep01(0.34, 0.72, u));
@@ -11066,14 +11200,16 @@
           const px = seatWX + (standWX - seatWX) * outW;
           const py = seatWY + (standWY - seatWY) * outW - duck * 0.13;
           const pz = seatWZ + (standWZ - seatWZ) * outW;
-          player.mesh.scale.setScalar(1.0);
+          const targetSeatScale = (car.parts && car.parts.driverSeatScale) ? car.parts.driverSeatScale : 0.82;
+          player.mesh.scale.setScalar(targetSeatScale + (1.0 - targetSeatScale) * outW);
           player.mesh.position.set(px, py, pz);
           const outYaw = lerpAngleRad(car.yaw, faceDoorYaw + Math.PI, outW);
           player.mesh.rotation.set(0, outYaw, 0);
           const pushDoor = u < 0.26 ? smoothStep01(0.0, 0.24, u) : 0;
           applyDriverPoseBlend(sitBlend, duck, 0, pushDoor, sideSign, 0);
         } else if (player.mesh && u < 0.95) {
-          player.mesh.scale.setScalar(1.0);
+          const targetSeatScale = (car.parts && car.parts.driverSeatScale) ? car.parts.driverSeatScale : 0.82;
+          player.mesh.scale.setScalar(targetSeatScale + (1.0 - targetSeatScale) * outW);
           // Empurra brevemente a porta para fechar antes de liberar pose normal
           const pushBack = Math.sin(((u - 0.70) / 0.25) * Math.PI);
           applyDriverPoseBlend(0, 0, pushBack * 0.55, 0, sideSign, 0);
@@ -11101,7 +11237,8 @@
     }
     window._seatWorldPos.set(seat.x, seat.y, seat.z).applyMatrix4(bodyRef.matrixWorld);
     bodyRef.getWorldQuaternion(window._seatWorldQuat);
-    player.mesh.scale.setScalar(1.0);
+    const seatScale = (car.parts && car.parts.driverSeatScale) ? car.parts.driverSeatScale : 0.82;
+    player.mesh.scale.setScalar(seatScale);
     player.mesh.position.copy(window._seatWorldPos);
     player.mesh.quaternion.copy(window._seatWorldQuat);
     applyDriverPoseBlend(1.0, 0, 0, 0, seat.x >= 0 ? 1 : -1, (!player.seat || player.seat.id === 'driver') ? car.steerAngle : 0);
