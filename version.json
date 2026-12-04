@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "v1.0.48: Embute Ponte Golden Gate e os 9 carros do Apex Circuit no APK (OTAs voltam a ~800 KB), cache nativo em disco para tiles/atlas de Los Santos, cache de textura GPU ASTC/ETC2 pré-transcodificada (zero WASM repetido) e perfis separados Loading/Gameplay (3 ms/frame).",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.48/BrasilRP_GTA6.apk",
-  "otaVersion": 22,
+  "otaVersion": 23,
   "minApkCodeForOta": 48,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/1920e087d7f8a0e6b5b8393bc3e8229ec8977dee/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/1920e087d7f8a0e6b5b8393bc3e8229ec8977dee/ota_manifest.json",
-  "otaChangelog": "Gráficos no Máximo reais (Full HD+ / Ultra): DPR desbloqueado até 2.45-nativo com MSAA 4x on-chip, shader GTN v4 com iluminação hemisférica GTA V (sol dourado + sombra azulada + AO real + contraste ACES) e alcance HD ampliado para 310m no Ultra."
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/4f8f3dc23a2e37743a499fa742094bd750138a95/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/4f8f3dc23a2e37743a499fa742094bd750138a95/ota_manifest.json",
+  "otaChangelog": "Rodas girando e esterçando em todos os 9 carros importados do Apex (classificação por material + quadrante 3D + divisão automática de meshes fundidos) e ajuste completo de altura/escala/postura do motorista dentro da cabine sem partes do corpo saindo para fora."
 }
