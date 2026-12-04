@@ -1,8 +1,8 @@
 {
-  "otaVersion": 15,
+  "otaVersion": 16,
   "minApkCodeForOta": 48,
-  "changelog": "Engine sem travas e Gráficos Ultra: GTN1 Worker Pool (zero bloqueio no parse/gunzip/índice), grid de colisão e minimapa fatiados por frame, cache LRU residente em RAM/VRAM para o mapa baixado em disco, textureGrad com Anisotropia 8x real e histerese no modo aéreo do helicóptero.",
-  "totalBytes": 935462,
+  "changelog": "Correção de partes sem renderizar/blur em Los Santos: corrigido bug de state.lastPx=1e9 escondendo tiles HD prontos, fila de streaming ativa mesmo parado ou girando a câmera, prioridade absoluta para HD 360°, fallback automático a0->a1, farLod preservando anisotropia 8x em ângulos rasos e boot HD 230m.",
+  "totalBytes": 938136,
   "files": {
     "index.html": {
       "sha256": "504c97e696c8cf100b95840e768ebfb90401febc9c3278626df91bd20735e839",
@@ -13,8 +13,8 @@
       "size": 683113
     },
     "js/map_los_santos.js": {
-      "sha256": "ea6b30a01be205d8b9c3220694511ed1798b29d6fa180af5daf7d98c9ffc542d",
-      "size": 137558
+      "sha256": "8ee751384d5be5a9ebd12304e3c6a87105c9addcb153a2031f473cc92ff6a38f",
+      "size": 140232
     }
   },
   "deleted": []

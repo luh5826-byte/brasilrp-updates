@@ -131,6 +131,17 @@
     lastHdActiveR: 165,
     lastPx: 1e9,
     lastPz: 1e9,
+    lastCfX: 0,
+    lastCfZ: -1,
+    curPx: DEFAULT_SPAWN.x,
+    curPz: DEFAULT_SPAWN.z,
+    curVelX: 0,
+    curVelZ: 0,
+    curCfX: 0,
+    curCfZ: -1,
+    curAerial: false,
+    hasPendingStream: false,
+    streamDirty: true,
     hdBoxUniform: null,
     preloadPromise: null,
     preloadDone: false,
@@ -521,9 +532,10 @@ self.onmessage = async function(ev) {
       vec2 sc = r.zw * uAtlasSize;
       vec2 dx = dFdx(uv) * sc;
       vec2 dy = dFdy(uv) * sc;
-      float lod = 0.5 * log2(max(max(dot(dx, dx), dot(dy, dy)), 1e-6));
-      float farLod = uPadLod + 2.5;
-      if (lod >= farLod + 2.0) return texelFetch(uMats, ivec2(i + 7, vMat), 0);
+      // Usa o menor eixo para o fade de distância, preservando anisotropia 8x em ruas/paredes de ângulo raso!
+      float minLod = 0.5 * log2(max(min(dot(dx, dx), dot(dy, dy)), 1e-6));
+      float farLod = uPadLod + 3.0;
+      if (minLod >= farLod + 2.5) return texelFetch(uMats, ivec2(i + 7, vMat), 0);
       vec2 halfTex = 0.5 / uAtlasSize;
       vec2 sampleUv = clamp(r.xy + fract(uv) * r.zw, r.xy + halfTex, r.xy + r.zw - halfTex);
       // textureGrad habilita filtragem anisotrópica real de hardware (4x/8x) mantendo o clamp de mip <= uPadLod
@@ -537,8 +549,8 @@ self.onmessage = async function(ev) {
         gdy *= k;
       }
       mediump vec4 c = textureGrad(uAtlas, sampleUv, gdx / uAtlasSize, gdy / uAtlasSize);
-      if (lod > farLod) {
-        c = mix(c, texelFetch(uMats, ivec2(i + 7, vMat), 0), smoothstep(farLod, farLod + 2.0, lod));
+      if (minLod > farLod) {
+        c = mix(c, texelFetch(uMats, ivec2(i + 7, vMat), 0), smoothstep(farLod, farLod + 2.5, minLod));
       }
       return c;
     }
@@ -1437,13 +1449,13 @@ self.onmessage = async function(ev) {
 
   function tickGpuUploads() {
     if (!state.renderer || !state.renderer.initTexture || pendingGpuUploads.length === 0) return;
-    const budgetMs = STREAM_CFG.GPU_UPLOAD_BUDGET_MS || 2.2;
+    const budgetMs = STREAM_CFG.GPU_UPLOAD_BUDGET_MS || 2.5;
     const t0 = performance.now();
     let heavyUploads = 0;
     while (pendingGpuUploads.length > 0) {
       const item = pendingGpuUploads[0];
       const isHeavy = Boolean(item && item.heavy);
-      if (heavyUploads > 0 && isHeavy) break;
+      if (heavyUploads >= 2 && isHeavy) break;
       if (heavyUploads > 0 && (performance.now() - t0) >= budgetMs) break;
       pendingGpuUploads.shift();
       if (!item) continue;
@@ -1499,10 +1511,16 @@ self.onmessage = async function(ev) {
         return Promise.resolve(entry);
       }
 
-      // Textura baixa/decodifica no pool KTX2 em paralelo ao Worker GTN1
+      // Textura baixa/decodifica no pool KTX2 em paralelo ao Worker GTN1 (com fallback a0 -> a1)
+      const atlasFallback = (tile.atlases && tile.atlases[1] && tile.atlases[1] !== atlasRel) ? tile.atlases[1] : null;
       const texPromise = fetchRangeCached(atlasRel, 0, 0, signal)
         .then((b) => (signal && signal.aborted) ? null : decodeKTX2Buffer(b, atlasRel))
-        .catch(() => null);
+        .catch(() => {
+          if (!atlasFallback || (signal && signal.aborted)) return null;
+          return fetchRangeCached(atlasFallback, 0, 0, signal)
+            .then((b) => (signal && signal.aborted) ? null : decodeKTX2Buffer(b, atlasFallback))
+            .catch(() => null);
+        });
 
       return fetchRangeCached(tile.file, tile.offset, tile.length, signal)
         .then((rawGeoBuf) => parseGTN1Async(rawGeoBuf, signal))
@@ -1544,21 +1562,39 @@ self.onmessage = async function(ev) {
             if (state.isLoadingMode || !state.active) {
               enqueueGpuUpload(readyTex);
             } else {
-              pendingGpuUploads.push({
+              const actRNow = state.lastHdActiveR || 200;
+              const isNearNow = distToTileSq(tile, state.curPx, state.curPz) <= actRNow * actRNow;
+              const uploadJob = {
                 tex: readyTex,
                 heavy: true,
                 onReady: () => {
                   entry.gpuReady = true;
+                  state.streamDirty = true;
                   if (entry.group && state.active) {
-                    const actR = state.lastHdActiveR || 180;
-                    const dSq = distToTileSq(tile, state.lastPx, state.lastPz);
+                    const actR = state.lastHdActiveR || 200;
+                    const dSq = distToTileSq(tile, state.curPx, state.curPz);
                     entry.group.visible = (!_isAerialModeNow && dSq <= actR * actR);
+                    if (entry.group.visible) {
+                      const insideTile = dSq < 400;
+                      const fogColor = (state.scene && state.scene.fog) ? state.scene.fog.color : null;
+                      const fogDensity = (state.scene && state.scene.fog && state.scene.fog.density) ? state.scene.fog.density : 0.0007;
+                      for (const m of entry.meshes) {
+                        m.frustumCulled = !insideTile;
+                        if (fogColor && m.material && m.material.uniforms && m.material.uniforms.uFogColor) {
+                          m.material.uniforms.uFogColor.value.copy(fogColor);
+                          m.material.uniforms.uFogDensity.value = fogDensity;
+                        }
+                      }
+                    }
                   }
                 }
-              });
+              };
+              if (isNearNow) pendingGpuUploads.unshift(uploadJob);
+              else pendingGpuUploads.push(uploadJob);
             }
           } else {
             entry.gpuReady = true;
+            state.streamDirty = true;
           }
           entry.loading = false;
           if (tileOverlapsLocalGrid(tile)) state.tileVersion++;
@@ -1677,8 +1713,8 @@ self.onmessage = async function(ev) {
                   if (outM && tile.level === 'slod1') {
                     // Sem `discard` no fragment shader para manter Early-Z/HSR 100% ativo na GPU mobile!
                     outM.polygonOffset = true;
-                    outM.polygonOffsetFactor = 4;
-                    outM.polygonOffsetUnits = 4;
+                    outM.polygonOffsetFactor = 6;
+                    outM.polygonOffsetUnits = 6;
                   }
                   return outM;
                 });
@@ -1699,8 +1735,8 @@ self.onmessage = async function(ev) {
           }
           if (state.active && !state.isLoadingMode) await nextFrame();
           if (tile.level === 'slod1') {
-            // Leve rebaixo vertical (-0.45m) garante que o HD (renderOrder 0..2) sempre vença o Z-buffer sem `discard`
-            grp.position.y = -0.45;
+            // Rebaixo vertical (-1.10m) garante que ruas/calçadas/prédios HD (renderOrder 0..2) vençam o Z-buffer sem `discard`
+            grp.position.y = -1.10;
           }
           grp.matrixAutoUpdate = false;
           grp.updateMatrix();
@@ -1709,13 +1745,15 @@ self.onmessage = async function(ev) {
           entry.group = grp;
           entry.meshes = meshes;
           entry.loading = false;
+          entry.lastUsedMs = performance.now();
           if (tile.level === 'slod1') {
             const curR = state.isLowRam ? 480 : 620;
-            if (state.lastPx < 1e8 && distToTileSq(tile, state.lastPx, state.lastPz) > curR * curR) {
+            if (distToTileSq(tile, state.curPx, state.curPz) > curR * curR) {
               grp.visible = false;
             }
           }
           state.tileVersion++;
+          state.streamDirty = true;
           return entry;
         });
       })
@@ -1916,9 +1954,10 @@ self.onmessage = async function(ev) {
       try {
       await ensureManifest(notify);
 
-      // Boot leve: carrega apenas o entorno imediato do spawn e libera o gameplay
-      const bootHdSq = STREAM_CFG.BOOT_RADIUS * STREAM_CFG.BOOT_RADIUS;
-      const bootSlod1R = Math.max(STREAM_CFG.ACTIVE_RADIUS, 240);
+      // Boot leve: carrega todo o entorno imediato visível em HD do spawn e libera o gameplay
+      const bootHdR = state.isLowRam ? 150 : 230;
+      const bootHdSq = bootHdR * bootHdR;
+      const bootSlod1R = Math.max(STREAM_CFG.ACTIVE_RADIUS, 320);
       const bootSlod1Sq = bootSlod1R * bootSlod1R;
       const bootSlod2Sq = 950 * 950;
       const initialHd = state.levels.hd
@@ -2176,11 +2215,28 @@ self.onmessage = async function(ev) {
     const modeChanged = (_wasAerialStreaming !== aerial);
     _wasAerialStreaming = aerial;
     _isAerialModeNow = aerial;
+    const cLen0 = Math.hypot(camFwdX || 0, camFwdZ || 0) || 1;
+    const nCfX = (camFwdX || 0) / cLen0;
+    const nCfZ = (camFwdZ || -1) / cLen0;
+    state.curPx = px;
+    state.curPz = pz;
+    state.curVelX = velX || 0;
+    state.curVelZ = velZ || 0;
+    state.curCfX = nCfX;
+    state.curCfZ = nCfZ;
+    state.curAerial = aerial;
+
     // Só força rebuild síncrono do localGrid em boot/teleporte real (não na troca aéreo/terra!)
     setPlayerAnchor(px, pz, !!force, aerial);
-    if (!force && !modeChanged && (px - state.lastPx) ** 2 + (pz - state.lastPz) ** 2 < (aerial ? 400 : 100)) return;
+    const movedSq = (px - state.lastPx) ** 2 + (pz - state.lastPz) ** 2;
+    const camDot = nCfX * state.lastCfX + nCfZ * state.lastCfZ;
+    const camTurned = camDot < 0.94;
+    if (!force && !modeChanged && !state.streamDirty && !state.hasPendingStream && !camTurned && movedSq < (aerial ? 400 : 100)) return;
     state.lastPx = px;
     state.lastPz = pz;
+    state.lastCfX = nCfX;
+    state.lastCfZ = nCfZ;
+    state.streamDirty = false;
 
     const nowMs = performance.now();
     const q = state.gfxQuality || 'medium';
@@ -2369,55 +2425,60 @@ self.onmessage = async function(ev) {
       }
     }
 
-    const maxConcurrent = aerial ? 2 : (state.isLowRam ? 2 : (HAS_NATIVE_HD_DISK ? 4 : 3));
-    if (state.activeLoads >= maxConcurrent) return;
+    const maxConcurrent = aerial ? 3 : (state.isLowRam ? 2 : (HAS_NATIVE_HD_DISK ? 6 : 4));
+    if (state.activeLoads >= maxConcurrent) {
+      state.hasPendingStream = true;
+      return;
+    }
 
-    // Fila de prioridade direcional: 0 = no frustum/frente perto, 1 = zona de prefetch na rota, 2 = atrás da câmera
-    const scoreCandidate = (t, dSq, activeSq, isSlod2) => {
+    // Fila de prioridade: 0 = HD ativo na frente/muito perto, 1 = HD ativo 360°, 2 = SLOD1 ativo, 3 = HD prefetch, 4 = SLOD1 prefetch / SLOD2
+    const scoreCandidate = (t, dSq, activeSq, level) => {
       const tx = (t.minX + t.maxX) * 0.5;
       const tz = (t.minZ + t.maxZ) * 0.5;
       const vx = tx - px, vz = tz - pz;
       const vLen = Math.hypot(vx, vz) || 1;
       const dotCam = (vx / vLen) * cfX + (vz / vLen) * cfZ;
       const dLookSq = distToTileSq(t, lookX, lookZ);
-      let prio = 1;
-      if (isSlod2) {
-        prio = aerial ? 0 : 2;
-      } else if (dSq <= activeSq && dotCam > 0.15) {
-        prio = 0; // Maior prioridade: dentro do campo de visão e próximo
-      } else if (dotCam > -0.1 || dLookSq < dSq) {
-        prio = 1; // Prioridade média: na rota de movimento (prefetch)
+      let prio = 3;
+      if (level === 'hd') {
+        if (dSq <= activeSq) {
+          prio = (dSq <= 6400 || dotCam > -0.15) ? 0 : 1;
+        } else {
+          prio = (dotCam > -0.1 || dLookSq < dSq) ? 3 : 4;
+        }
+      } else if (level === 'slod1') {
+        prio = (dSq <= activeSq) ? 2 : 4;
       } else {
-        prio = 2; // Baixa prioridade: atrás da câmera
+        prio = aerial ? 0 : 4;
       }
-      return { tile: t, prio, score: dLookSq * 0.65 + dSq * 0.35 };
+      return { tile: t, prio, score: (prio <= 1 ? dSq : (dLookSq * 0.65 + dSq * 0.35)) };
     };
 
     const candidates = [];
     for (const t of state.levels.hd) {
       if (state.loadedTiles.has(t.key)) continue;
       const dSq = distToTileSq(t, px, pz);
-      if (dSq <= hdPrefetchSq) candidates.push(scoreCandidate(t, dSq, hdActiveSq, false));
+      if (dSq <= hdPrefetchSq) candidates.push(scoreCandidate(t, dSq, hdActiveSq, 'hd'));
     }
     for (const t of state.levels.slod1) {
       if (state.loadedTiles.has(t.key)) continue;
       const dSq = distToTileSq(t, px, pz);
-      if (dSq <= slod1PrefetchSq) candidates.push(scoreCandidate(t, dSq, slod1ActiveSq, false));
+      if (dSq <= slod1PrefetchSq) candidates.push(scoreCandidate(t, dSq, slod1ActiveSq, 'slod1'));
     }
     for (const t of state.levels.slod2) {
       if (state.loadedTiles.has(t.key)) continue;
       const dSq = distToTileSq(t, px, pz);
-      if (dSq <= slod2ActiveSq) candidates.push(scoreCandidate(t, dSq, slod2ActiveSq, true));
+      if (dSq <= slod2ActiveSq) candidates.push(scoreCandidate(t, dSq, slod2ActiveSq, 'slod2'));
     }
 
     candidates.sort((a, b) => a.prio - b.prio || a.score - b.score);
     const toStart = Math.min(candidates.length, maxConcurrent - state.activeLoads);
+    state.hasPendingStream = candidates.length > toStart;
     for (let i = 0; i < toStart; i++) {
       loadTile(candidates[i].tile).then(() => {
-        if (state.active && !state.isLoadingMode && candidates.length > toStart) {
-          // Reseta apenas o limiar de distância do streaming sem forçar rebuildLocalGrid()!
-          state.lastPx = 1e9;
-          updateStreaming(px, pz, false, aerial, velX, velZ, cfX, cfZ);
+        if (state.active && !state.isLoadingMode) {
+          state.streamDirty = true;
+          updateStreaming(state.curPx, state.curPz, false, state.curAerial, state.curVelX, state.curVelZ, state.curCfX, state.curCfZ);
         }
       });
     }
