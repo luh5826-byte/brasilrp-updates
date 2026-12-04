@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "v1.0.48: Embute Ponte Golden Gate e os 9 carros do Apex Circuit no APK (OTAs voltam a ~800 KB), cache nativo em disco para tiles/atlas de Los Santos, cache de textura GPU ASTC/ETC2 pré-transcodificada (zero WASM repetido) e perfis separados Loading/Gameplay (3 ms/frame).",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.48/BrasilRP_GTA6.apk",
-  "otaVersion": 18,
+  "otaVersion": 19,
   "minApkCodeForOta": 48,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/6bc9c551e3715b9c5c201366c19bb7e9aa5800ec/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/6bc9c551e3715b9c5c201366c19bb7e9aa5800ec/ota_manifest.json",
-  "otaChangelog": "Correção crítica em áreas remotas e montanhas de Los Santos: removido modo aéreo falso a pé (y>45m), modo aéreo do helicóptero agora usa altura acima do solo (AGL), proteção contra queda/morte enquanto terreno remoto carrega, limites da ilha expandidos para todo o mapa e rebuild do grid sempre fatiado ao descer do helicóptero."
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/e60b2d1b5af64497bc6708269e200c48b541d69b/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/e60b2d1b5af64497bc6708269e200c48b541d69b/ota_manifest.json",
+  "otaChangelog": "Nova interface de Configurações: cabeçalho fixo com título e botões Atualizar, Spawn, Ir p/ Cidade e Voltar sempre visíveis, área rolável dedicada, botões compactos sem vazamento e ajustes organizados em 4 categorias limpas."
 }
