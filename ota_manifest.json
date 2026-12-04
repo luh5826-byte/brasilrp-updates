@@ -1,12 +1,12 @@
 {
-  "otaVersion": 19,
+  "otaVersion": 20,
   "minApkCodeForOta": 48,
-  "changelog": "Nova interface de Configurações: cabeçalho fixo com título e botões Atualizar, Spawn, Ir p/ Cidade e Voltar sempre visíveis, área rolável dedicada, botões compactos sem vazamento e ajustes organizados em 4 categorias limpas.",
-  "totalBytes": 994813,
+  "changelog": "Correção de fechamento das tags HTML do novo modal de Configurações (balanceamento 100% verificado).",
+  "totalBytes": 994839,
   "files": {
     "index.html": {
-      "sha256": "e1768aea22103f1226c9e1dc9e772c08454d3ca69942e23755f908c2413d4067",
-      "size": 116109
+      "sha256": "847363c3dc78740c8e92085e8eb8085947addd68f091353fb78b44f1ab96f540",
+      "size": 116135
     },
     "js/game.js": {
       "sha256": "9bddec1370eee296b82e31ded933fd923b1dee93d0fa6687a0c9afc3ad4e2ad5",
