@@ -50,7 +50,7 @@
   if (!save.items || typeof save.items !== 'object') save.items = { medkit: 1, energy: 1, armor: 0, taser: 0 };
   if (!Array.isArray(save.collectedPackages)) save.collectedPackages = [];
   if (!save.radarRecords || typeof save.radarRecords !== 'object') save.radarRecords = {};
-  if (save.playerChar !== 'cool_man') save.playerChar = 'cool_man';
+  if (!['cool_man', 'gta5_p1', 'gta5_p2', 'gta5_p3'].includes(save.playerChar)) save.playerChar = 'cool_man';
   if (!save.starterCar || save.starterCar === 'volkswagen_saveiro' || save.starterCar === 'car_pm') save.starterCar = 'saveiro_brasil';
   function persistSave() {
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
@@ -7358,7 +7358,7 @@
     if (player.isCustomChar && Object.keys(player.bones).length > 4) {
       const extraHair = Object.keys(player.bones).filter((k) => {
         const lk = k.toLowerCase();
-        return lk.includes('hair') || lk.includes('cat_ears') || lk.includes('ponytail') || lk.includes('skirt') || lk.includes('ribbon');
+        return lk.includes('hair') || lk.includes('cloth') || lk.includes('coat') || lk.includes('jacket') || lk.includes('cat_ears') || lk.includes('ponytail') || lk.includes('skirt') || lk.includes('ribbon');
       });
       player.customRig = buildCustomRigMap(player.bones, info, extraHair);
     }
@@ -7639,15 +7639,18 @@
     bCalfR.add(bFootR);
 
     // Índices: 0:Hips, 1:Spine, 2:Chest, 3:Neck, 4:Head, 5:ArmL, 6:ForeL, 7:ArmR, 8:ForeR, 9:ThighL, 10:CalfL, 11:FootL, 12:ThighR, 13:CalfR, 14:FootR
-    const bones = [bHips, bSpine, bChest, bNeck, bHead, bArmL, bForeL, bArmR, bForeR, bThighL, bCalfL, bFootL, bThighR, bCalfR, bFootR];
+    // + 15:HairBack, 16:ClothCoatBack, 17:ClothCoatFront (+ 18:CC_Base_L_Breast, 19:CC_Base_R_Breast se femaleRig)
+    const bHairBack = new THREE.Bone(); bHairBack.name = 'HairBack'; bHairBack.position.set(0, -H * 0.02, -D * 0.14);
+    const bClothBack = new THREE.Bone(); bClothBack.name = 'ClothCoatBack'; bClothBack.position.set(0, -H * 0.06, -D * 0.14);
+    const bClothFront = new THREE.Bone(); bClothFront.name = 'ClothCoatFront'; bClothFront.position.set(0, -H * 0.06, D * 0.14);
+    bHead.add(bHairBack);
+    bSpine.add(bClothBack, bClothFront);
+    const bones = [bHips, bSpine, bChest, bNeck, bHead, bArmL, bForeL, bArmR, bForeR, bThighL, bCalfL, bFootL, bThighR, bCalfR, bFootR, bHairBack, bClothBack, bClothFront];
     if (femaleRig) {
       const bBustL = new THREE.Bone(); bBustL.name = 'CC_Base_L_Breast'; bBustL.position.set(shoulderX * 0.44, -H * 0.05, D * 0.22);
       const bBustR = new THREE.Bone(); bBustR.name = 'CC_Base_R_Breast'; bBustR.position.set(-shoulderX * 0.44, -H * 0.05, D * 0.22);
-      const bHairBack = new THREE.Bone(); bHairBack.name = 'HairBack'; bHairBack.position.set(0, -H * 0.03, -D * 0.15);
       bChest.add(bBustL, bBustR);
-      bHead.add(bHairBack);
-      // 15: CC_Base_L_Breast, 16: CC_Base_R_Breast, 17: HairBack
-      bones.push(bBustL, bBustR, bHairBack);
+      bones.push(bBustL, bBustR);
     }
     const skeleton = new THREE.Skeleton(bones);
 
@@ -7737,37 +7740,45 @@
         } else if (y < ySpine) {
           const t = (y - yHip) / Math.max(0.01, ySpine - yHip);
           b0 = 0; w0 = 1 - t; b1 = 1; w1 = t;
+          // Física da barra de roupas/jaqueta na cintura (frente e costas)
+          if (dz < -D * 0.06) {
+            const cw = Math.min(0.65, (-dz - D * 0.06) / Math.max(0.01, D * 0.18));
+            b0 = 1; w0 = 1 - cw; b1 = 16; w1 = cw;
+          } else if (dz > D * 0.10) {
+            const cw = Math.min(0.55, (dz - D * 0.10) / Math.max(0.01, D * 0.18));
+            b0 = 1; w0 = 1 - cw; b1 = 17; w1 = cw;
+          }
         } else if (y < yChest) {
           const t = (y - ySpine) / Math.max(0.01, yChest - ySpine);
           b0 = 1; w0 = 1 - t; b1 = 2; w1 = t;
           if (femaleRig && y >= minY + H * 0.65 && y <= minY + H * 0.78 && absX <= torsoHalfW && dz > D * 0.08) {
             const bw = Math.min(0.92, (dz - D * 0.08) / Math.max(0.01, D * 0.22));
             b0 = 2; w0 = 1 - bw;
-            b1 = dx >= 0 ? 15 : 16; w1 = bw;
+            b1 = dx >= 0 ? 18 : 19; w1 = bw;
           } else if (femaleRig && y >= minY + H * 0.63 && dz < -D * 0.04) {
             const hw = Math.min(0.85, (-dz - D * 0.04) / Math.max(0.01, D * 0.20));
             b0 = 2; w0 = 1 - hw;
-            b1 = 17; w1 = hw;
+            b1 = 15; w1 = hw;
           }
         } else if (y < yNeck) {
           const t = (y - yChest) / Math.max(0.01, yNeck - yChest);
           b0 = 2; w0 = 1 - t; b1 = 3; w1 = t;
           if (femaleRig && dz < -D * 0.04) {
             const hw = Math.min(0.85, (-dz - D * 0.04) / Math.max(0.01, D * 0.20));
-            b0 = 3; w0 = 1 - hw; b1 = 17; w1 = hw;
+            b0 = 3; w0 = 1 - hw; b1 = 15; w1 = hw;
           }
         } else if (y < yHead) {
           const t = (y - yNeck) / Math.max(0.01, yHead - yNeck);
           b0 = 3; w0 = 1 - t; b1 = 4; w1 = t;
-          if (femaleRig && dz < -D * 0.04) {
-            const hw = Math.min(0.85, (-dz - D * 0.04) / Math.max(0.01, D * 0.20));
-            b0 = 4; w0 = 1 - hw; b1 = 17; w1 = hw;
+          if (dz < -D * 0.04) {
+            const hw = Math.min(femaleRig ? 0.85 : 0.45, (-dz - D * 0.04) / Math.max(0.01, D * 0.20));
+            b0 = 4; w0 = 1 - hw; b1 = 15; w1 = hw;
           }
         } else {
           b0 = 4; w0 = 1;
-          if (femaleRig && dz < -D * 0.03) {
-            const hw = Math.min(0.85, (-dz - D * 0.03) / Math.max(0.01, D * 0.20));
-            b0 = 4; w0 = 1 - hw; b1 = 17; w1 = hw;
+          if (dz < -D * 0.03 || y > minY + H * 0.955) {
+            const hw = Math.min(femaleRig ? 0.85 : 0.55, Math.max(0.25, (-dz - D * 0.02) / Math.max(0.01, D * 0.18)));
+            b0 = 4; w0 = 1 - hw; b1 = 15; w1 = hw;
           }
         }
 
@@ -7778,7 +7789,16 @@
 
       geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIdx, 4));
       geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWgt, 4));
-      const skMesh = new THREE.SkinnedMesh(geo, m.material);
+      // OBRIGATÓRIO no Three.js r128: material.skinning = true para o shader deformar pelos ossos!
+      const enableSkinMat = (mat) => {
+        if (!mat) return mat;
+        const cloned = mat.clone ? mat.clone() : mat;
+        cloned.skinning = true;
+        cloned.needsUpdate = true;
+        return cloned;
+      };
+      const skMat = Array.isArray(m.material) ? m.material.map(enableSkinMat) : enableSkinMat(m.material);
+      const skMesh = new THREE.SkinnedMesh(geo, skMat);
       skMesh.castShadow = m.castShadow;
       skMesh.receiveShadow = m.receiveShadow;
       skMesh.frustumCulled = false;
@@ -7806,11 +7826,11 @@
       outGroup.userData.eyelids = { eyelidL, eyelidR };
     }
 
-    // Abaixa os braços da T-pose para a pose neutra idêntica ao Cool Man (após bind na geometria T-pose!)
-    bArmL.rotation.z = -1.18;
-    bArmR.rotation.z = 1.18;
-    bForeL.rotation.y = 0.14;
-    bForeR.rotation.y = -0.14;
+    // Pose neutra A-pose idêntica ao Cool Man (armDownZ=0.62 do animateJobNpcBones fecha perfeitamente rente ao corpo!)
+    bArmL.rotation.z = -0.58;
+    bArmR.rotation.z = 0.58;
+    bForeL.rotation.y = 0.10;
+    bForeR.rotation.y = -0.10;
     outGroup.updateMatrixWorld(true);
     return outGroup;
   }
@@ -13246,10 +13266,19 @@
         if (r.bustL) setBoneWorldDelta(n, r.bustL, -bustL, 0, bustRz);
         if (r.bustR) setBoneWorldDelta(n, r.bustR, -bustR, 0, -bustRz);
 
-        // Cabelo / Orelhas / Saia extras balançando com mola
+        // Cabelo / Roupas (jaqueta/casaco) / Orelhas / Saia balançando com física de mola e vento
         if (r.extraHair && r.extraHair.length > 0) {
           for (let i = 0; i < r.extraHair.length; i++) {
-            setBoneWorldDelta(n, r.extraHair[i], n.hairSway * 0.65, 0, (isWalking ? c * 0.07 : Math.sin(t * 1.6 + i) * 0.03));
+            const bName = r.extraHair[i];
+            const lb = bName.toLowerCase();
+            if (lb.includes('cloth') || lb.includes('coat') || lb.includes('jacket')) {
+              const dirSign = lb.includes('front') ? -1 : 1;
+              const clothPitch = (n.hairSway * 0.45 + (isWalking ? Math.abs(s) * (0.12 + 0.14 * sb) : Math.sin(t * 1.9) * 0.025)) * dirSign;
+              const clothRoll = isWalking ? (c * (0.09 + 0.06 * sb)) : Math.sin(t * 1.5 + i) * 0.02;
+              setBoneWorldDelta(n, bName, clothPitch, 0, clothRoll);
+            } else {
+              setBoneWorldDelta(n, bName, n.hairSway * 0.68, 0, (isWalking ? c * 0.08 : Math.sin(t * 1.6 + i) * 0.03));
+            }
           }
         }
 

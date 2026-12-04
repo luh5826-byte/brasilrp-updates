@@ -1,16 +1,16 @@
 {
-  "otaVersion": 23,
+  "otaVersion": 24,
   "minApkCodeForOta": 48,
-  "changelog": "Rodas girando e esterçando em todos os 9 carros importados do Apex (classificação por material + quadrante 3D + divisão automática de meshes fundidos) e ajuste completo de altura/escala/postura do motorista dentro da cabine sem partes do corpo saindo para fora.",
-  "totalBytes": 1003815,
+  "changelog": "Protagonistas 1, 2 e 3 fora da T-pose com articulações idênticas ao Cool Man (material.skinning=true no Three.js r128), física de mola nas roupas (ClothCoatBack/ClothCoatFront) e cabelos (HairBack), e persistência do protagonista escolhido no save.",
+  "totalBytes": 1005825,
   "files": {
     "index.html": {
       "sha256": "847363c3dc78740c8e92085e8eb8085947addd68f091353fb78b44f1ab96f540",
       "size": 116135
     },
     "js/game.js": {
-      "sha256": "959bb9962dbdca6c071fded69f659d3c5f201eacda2f0c71e5ac70dc284255ba",
-      "size": 696264
+      "sha256": "f8edeada4718843a40a59a9719d2c829c8d258fd636b209ce4b1d321d1e10755",
+      "size": 698274
     },
     "js/map_los_santos.js": {
       "sha256": "b5a77b867c5f7b2edb58492934b8a26f419cc30074c8b215748386c10a0efc67",
