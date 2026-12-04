@@ -442,12 +442,20 @@
     save.shadowThrottle = 3;
     persistSave();
   }
+  if (isHighEndDevice && !save._ota21MsaaAuto) {
+    save._ota21MsaaAuto = true;
+    if (typeof save.aaLevel !== 'number' || save.aaLevel < 2) {
+      save.aaLevel = 3;
+      save.antialias = true;
+      persistSave();
+    }
+  }
 
   const canvas = el('gameCanvas');
   let renderer;
   const useAA = (typeof save.aaLevel === 'number')
-    ? (save.aaLevel >= 3)
-    : ((typeof save.antialias === 'boolean') ? save.antialias : false);
+    ? (save.aaLevel >= 2)
+    : ((typeof save.antialias === 'boolean') ? save.antialias : !isTvOrLowRam);
   try {
     renderer = new THREE.WebGLRenderer({
       canvas,
@@ -462,9 +470,9 @@
   const tvSafeDpr = Math.min(0.65, 1152 / Math.max(window.innerWidth || 1280, 1));
   const gfxQualities = {
     low: { dpr: isTvOrLowRam ? tvSafeDpr : 0.78, shadows: false, shadowSize: 512, far: isTvOrLowRam ? 220 : 280 },
-    medium: { dpr: Math.min(window.devicePixelRatio || 1, isTvOrLowRam ? 0.78 : 1.08), shadows: !isTvOrLowRam, shadowSize: 1024, far: 450 },
-    high: { dpr: Math.min(window.devicePixelRatio || 1, 1.32), shadows: true, shadowSize: 2048, far: 720 },
-    ultra: { dpr: Math.min(window.devicePixelRatio || 1, 1.55), shadows: true, shadowSize: 2048, far: 1200 }
+    medium: { dpr: Math.min(window.devicePixelRatio || 1, isTvOrLowRam ? 0.78 : 1.05), shadows: !isTvOrLowRam, shadowSize: 1024, far: 450 },
+    high: { dpr: Math.min(window.devicePixelRatio || 1, 1.25), shadows: true, shadowSize: 2048, far: 720 },
+    ultra: { dpr: Math.min(window.devicePixelRatio || 1, 1.38), shadows: true, shadowSize: 2048, far: 1200 }
   };
   let currentGfxQuality = isTvOrLowRam ? 'low' : (save.gfxQuality && gfxQualities[save.gfxQuality] ? save.gfxQuality : (isHighEndDevice ? 'ultra' : 'medium'));
   let targetFps = isTvOrLowRam ? 30 : 120;
@@ -690,9 +698,9 @@
       const cfg = gfxQualities[currentGfxQuality];
       const aaLv = (typeof save.aaLevel === 'number') ? save.aaLevel : (isTvOrLowRam ? 0 : 2);
       const devDpr = window.devicePixelRatio || 1;
-      const aaMinDpr = aaLv >= 4 ? Math.min(1.55, Math.max(1.30, devDpr * 0.65)) : aaLv === 3 ? Math.min(1.42, Math.max(1.18, devDpr * 0.55)) : aaLv === 2 ? Math.max(cfg.dpr, 1.08) : cfg.dpr;
+      const aaMinDpr = aaLv >= 4 ? Math.min(1.42, Math.max(1.25, devDpr * 0.58)) : aaLv === 3 ? Math.min(1.38, Math.max(1.18, devDpr * 0.52)) : aaLv === 2 ? Math.max(cfg.dpr, 1.05) : cfg.dpr;
       const rawDpr = aaLv === 0 ? Math.min(cfg.dpr, 0.90) : Math.max(cfg.dpr, aaMinDpr);
-      const maxDprByQ = currentGfxQuality === 'low' ? 0.85 : currentGfxQuality === 'medium' ? 1.08 : currentGfxQuality === 'high' ? 1.32 : 1.55;
+      const maxDprByQ = currentGfxQuality === 'low' ? 0.85 : currentGfxQuality === 'medium' ? 1.05 : currentGfxQuality === 'high' ? 1.25 : 1.40;
       const finalDpr = Math.min(devDpr, Math.min(rawDpr, maxDprByQ));
       const useShadows = (typeof save.shadowMode === 'number') ? (save.shadowMode > 0) : cfg.shadows;
       const maxTex = (renderer.capabilities && renderer.capabilities.maxTextureSize) ? renderer.capabilities.maxTextureSize : 4096;

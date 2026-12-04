@@ -534,14 +534,16 @@ self.onmessage = async function(ev) {
       vec2 dy = dFdy(uv) * sc;
       // Usa o menor eixo para o fade de distância, preservando anisotropia 8x em ruas/paredes de ângulo raso!
       float minLod = 0.5 * log2(max(min(dot(dx, dx), dot(dy, dy)), 1e-6));
-      float farLod = uPadLod + 3.0;
-      if (minLod >= farLod + 2.5) return texelFetch(uMats, ivec2(i + 7, vMat), 0);
-      vec2 halfTex = 0.5 / uAtlasSize;
+      float farLod = uPadLod + 2.2;
+      if (minLod >= farLod + 2.0) return texelFetch(uMats, ivec2(i + 7, vMat), 0);
+      // Recua halfTex proporcionalmente ao nível de mip para ZERO sangramento/linhas brilhantes nas emendas do atlas!
+      float effLod = clamp(minLod + 0.35, 0.0, uPadLod);
+      vec2 halfTex = min(r.zw * 0.45, (0.55 * exp2(effLod)) / uAtlasSize);
       vec2 sampleUv = clamp(r.xy + fract(uv) * r.zw, r.xy + halfTex, r.xy + r.zw - halfTex);
-      // textureGrad habilita filtragem anisotrópica real de hardware (4x/8x) mantendo o clamp de mip <= uPadLod
+      // textureGrad com leve bias anti-shimmer (1.25x) habilita anisotropia 8x real e elimina linhas brilhantes cintilantes
       float maxGrad = exp2(uPadLod);
-      vec2 gdx = dx;
-      vec2 gdy = dy;
+      vec2 gdx = dx * 1.25;
+      vec2 gdy = dy * 1.25;
       float gMax = max(length(gdx), length(gdy));
       if (gMax > maxGrad) {
         float k = maxGrad / gMax;
@@ -549,8 +551,12 @@ self.onmessage = async function(ev) {
         gdy *= k;
       }
       mediump vec4 c = textureGrad(uAtlas, sampleUv, gdx / uAtlasSize, gdy / uAtlasSize);
-      if (minLod > farLod) {
-        c = mix(c, texelFetch(uMats, ivec2(i + 7, vMat), 0), smoothstep(farLod, farLod + 2.5, minLod));
+      // Suaviza sub-pixel aliasing quando o gradiente excede o padding do atlas
+      float clampBlend = smoothstep(maxGrad * 1.15, maxGrad * 3.8, gMax) * 0.65;
+      float distBlend = smoothstep(farLod, farLod + 2.0, minLod);
+      float avgMix = max(clampBlend, distBlend);
+      if (avgMix > 0.005) {
+        c = mix(c, texelFetch(uMats, ivec2(i + 7, vMat), 0), avgMix);
       }
       return c;
     }
@@ -1697,6 +1703,9 @@ self.onmessage = async function(ev) {
                   if (m.map) {
                     m.map.wrapS = THREE.ClampToEdgeWrapping;
                     m.map.wrapT = THREE.ClampToEdgeWrapping;
+                    m.map.anisotropy = state.isLowRam ? 1 : Math.min(4, state.anisotropyLevel || 4);
+                    m.map.minFilter = state.isLowRam ? THREE.LinearMipmapNearestFilter : THREE.LinearMipmapLinearFilter;
+                    m.map.magFilter = THREE.LinearFilter;
                     if (m.map.colorSpace !== undefined && THREE.SRGBColorSpace) {
                       m.map.colorSpace = THREE.SRGBColorSpace;
                     }
