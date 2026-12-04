@@ -116,107 +116,137 @@
     </div>
   </div>
 
-  <!-- MODAL DE CONFIGURAÇÕES (IDÊNTICO AO LAYOUT DE REFERÊNCIA) -->
+  <!-- MODAL DE CONFIGURAÇÕES (CABEÇALHO FIXO + CATEGORIAS ROLÁVEIS COMPACTAS) -->
   <div id="modal-overlay" class="hidden">
-    <div class="modal-card">
-      <div class="modal-header">
-        <div>
+    <div class="modal-card settings-card">
+      <div class="modal-header settings-sticky-header">
+        <div class="settings-title-wrap">
           <div class="game-title">CONFIGURAÇÕES</div>
-          <div class="game-subtitle">BRASIL RP: GRÁFICOS, AMBIENTAÇÃO E ÁUDIO</div>
+          <div class="game-subtitle">BRASIL RP • AJUSTES</div>
         </div>
-        <button class="btn-secondary" id="btnCloseSettings">VOLTAR</button>
+        <div class="settings-top-actions">
+          <button class="btn-secondary cfg-top-btn" id="btn-check-update">ATUALIZAR</button>
+          <button class="btn-secondary cfg-top-btn" id="btn-lobby-respawn">SPAWN</button>
+          <button class="btn-primary cfg-top-btn cfg-top-play" id="btn-cfg-play">IR P/ CIDADE &#10132;</button>
+          <button class="btn-secondary cfg-top-btn cfg-top-close" id="btnCloseSettings">VOLTAR</button>
+        </div>
       </div>
-      <div class="config-grid">
-        <div class="config-group">
-          <div class="config-title">AMBIENTAÇÃO &amp; CLIMA</div>
-          <div class="pill-row" id="env-pills">
-            <div class="pill-btn active" data-env="auto">AUTO 24H</div>
-            <div class="pill-btn" data-env="day">DIA</div>
-            <div class="pill-btn" data-env="sunset">TARDE</div>
-            <div class="pill-btn" data-env="night">NOITE</div>
-          </div>
-        </div>
-        <div class="config-group">
-          <div class="config-title">QUALIDADE GRÁFICA</div>
-          <div class="pill-row" id="gfx-quality-pills">
-            <div class="pill-btn" data-quality="low">BAIXA</div>
-            <div class="pill-btn active" data-quality="medium">MÉDIA</div>
-            <div class="pill-btn" data-quality="high">ALTA</div>
-            <div class="pill-btn" data-quality="ultra">ULTRA</div>
-          </div>
-        </div>
-        <div class="config-group">
-          <div class="config-title">GRÁFICOS AVANÇADOS (TOQUE P/ ALTERNAR)</div>
-          <div class="pill-row">
-            <div class="pill-btn active" id="btnCycleAA">ANTI-SERRILHADO: MÉDIO</div>
-            <div class="pill-btn active" id="btnCycleAniso">FILTRO: 8X</div>
-            <div class="pill-btn active" id="btnCycleShadow">SOMBRAS: 1024PX</div>
-            <div class="pill-btn active" id="btnCycleShadowRate">ATUALIZ. SOMBRA: 1/3</div>
-          </div>
-        </div>
-        <div class="config-group">
-          <div class="config-title">TAXA DE FPS (INDEPENDENTE)</div>
-          <div class="pill-row" id="fps-pills">
-            <div class="pill-btn" data-fps="30">30 FPS</div>
-            <div class="pill-btn" data-fps="60">60 FPS</div>
-            <div class="pill-btn active" data-fps="90">90 FPS</div>
-            <div class="pill-btn" data-fps="120">120 FPS</div>
-          </div>
-        </div>
-        <div class="config-group">
-          <div class="config-title">DISTÂNCIA DE VISÃO</div>
-          <div class="pill-row" id="dist-pills">
-            <div class="pill-btn" data-dist="0">CURTA</div>
-            <div class="pill-btn active" data-dist="1">MÉDIA</div>
-            <div class="pill-btn" data-dist="2">LONGA</div>
-          </div>
-        </div>
-        <div class="config-group config-group-full">
-          <div class="config-title">TEXTURAS HD OFFLINE (LOS SANTOS) • <span id="lsHdDiskUsage">0.0 MB em disco</span></div>
-          <div class="pill-row">
-            <div class="pill-btn active" id="btnLsHdDownload">BAIXAR TEXTURAS HD</div>
-            <div class="pill-btn hidden" id="btnLsHdPause">PAUSAR / CANCELAR</div>
-            <div class="pill-btn" id="btnLsHdClear">LIMPAR CACHE HD</div>
-          </div>
-          <div id="lsHdProgressWrap" class="hidden" style="margin-top:8px;">
-            <div style="height:8px;background:rgba(255,255,255,0.12);border-radius:6px;overflow:hidden;">
-              <div id="lsHdProgressFill" style="height:100%;width:0%;background:linear-gradient(90deg,#22c55e,#38bdf8);transition:width 0.2s;"></div>
+
+      <div class="settings-scroll">
+        <!-- CATEGORIA 1: GRÁFICOS & DESEMPENHO -->
+        <div class="config-section">
+          <div class="config-section-label">🎨 GRÁFICOS &amp; DESEMPENHO</div>
+          <div class="config-grid">
+            <div class="config-group">
+              <div class="config-title">QUALIDADE GRÁFICA</div>
+              <div class="pill-row" id="gfx-quality-pills">
+                <div class="pill-btn" data-quality="low">BAIXA</div>
+                <div class="pill-btn active" data-quality="medium">MÉDIA</div>
+                <div class="pill-btn" data-quality="high">ALTA</div>
+                <div class="pill-btn" data-quality="ultra">ULTRA</div>
+              </div>
             </div>
-            <div id="lsHdStatusText" style="margin-top:4px;font-size:11px;color:#cbd5e1;">Aguardando...</div>
+            <div class="config-group">
+              <div class="config-title">TAXA DE FPS</div>
+              <div class="pill-row" id="fps-pills">
+                <div class="pill-btn" data-fps="30">30 FPS</div>
+                <div class="pill-btn" data-fps="60">60 FPS</div>
+                <div class="pill-btn active" data-fps="90">90 FPS</div>
+                <div class="pill-btn" data-fps="120">120 FPS</div>
+              </div>
+            </div>
+            <div class="config-group">
+              <div class="config-title">AMBIENTAÇÃO &amp; CLIMA</div>
+              <div class="pill-row" id="env-pills">
+                <div class="pill-btn active" data-env="auto">AUTO 24H</div>
+                <div class="pill-btn" data-env="day">DIA</div>
+                <div class="pill-btn" data-env="sunset">TARDE</div>
+                <div class="pill-btn" data-env="night">NOITE</div>
+              </div>
+            </div>
+            <div class="config-group">
+              <div class="config-title">DISTÂNCIA DE VISÃO</div>
+              <div class="pill-row" id="dist-pills">
+                <div class="pill-btn" data-dist="0">CURTA</div>
+                <div class="pill-btn active" data-dist="1">MÉDIA</div>
+                <div class="pill-btn" data-dist="2">LONGA</div>
+              </div>
+            </div>
+            <div class="config-group config-group-full">
+              <div class="config-title">GRÁFICOS AVANÇADOS (TOQUE P/ ALTERNAR)</div>
+              <div class="pill-row pill-row-adv">
+                <div class="pill-btn active" id="btnCycleAA">ANTI-SERRILHADO: MÉDIO</div>
+                <div class="pill-btn active" id="btnCycleAniso">FILTRO: 8X</div>
+                <div class="pill-btn active" id="btnCycleShadow">SOMBRAS: 1024PX</div>
+                <div class="pill-btn active" id="btnCycleShadowRate">ATUALIZ. SOMBRA: 1/3</div>
+              </div>
+            </div>
           </div>
         </div>
-        <div class="config-group">
-          <div class="config-title">DIREÇÃO DO VEÍCULO</div>
-          <div class="pill-row" id="steer-mode-pills">
-            <div class="pill-btn active" data-steer="buttons">BOTÕES</div>
-            <div class="pill-btn" data-steer="gyro">GIROSCÓPIO</div>
+
+        <!-- CATEGORIA 2: CONTROLES, ÁUDIO & VEÍCULO -->
+        <div class="config-section">
+          <div class="config-section-label">🎮 CONTROLES, ÁUDIO &amp; VEÍCULO</div>
+          <div class="config-grid">
+            <div class="config-group">
+              <div class="config-title">DIREÇÃO DO VEÍCULO</div>
+              <div class="pill-row" id="steer-mode-pills">
+                <div class="pill-btn active" data-steer="buttons">BOTÕES</div>
+                <div class="pill-btn" data-steer="gyro">GIROSCÓPIO</div>
+              </div>
+            </div>
+            <div class="config-group">
+              <div class="config-title">SISTEMA &amp; VEÍCULO</div>
+              <div class="pill-row">
+                <div class="pill-btn active" id="lobby-audio-btn">ÁUDIO: ON</div>
+                <div class="pill-btn active" id="lobby-burnout-btn">BURNOUT: ON</div>
+                <div class="pill-btn" id="lobby-doors-btn">PORTAS</div>
+                <div class="pill-btn active" id="lobby-lights-btn">LUZES: ON</div>
+              </div>
+            </div>
+            <div class="config-group config-group-full">
+              <div class="config-title">SENSIBILIDADE (TOQUE &amp; CONTROLE BLUETOOTH)</div>
+              <div class="sens-grid">
+                <label class="sens-item">
+                  <span>Toque / Câmera: <b id="camSensVal">1.0x</b></span>
+                  <input id="camSensSlider" class="gta-slider" type="range" min="0.4" max="2.5" step="0.1" value="1.0" />
+                </label>
+                <label class="sens-item">
+                  <span>Joystick Bluetooth: <b id="padSensVal">1.0x</b></span>
+                  <input id="padSensSlider" class="gta-slider" type="range" min="0.4" max="2.5" step="0.1" value="1.0" />
+                </label>
+              </div>
+            </div>
           </div>
         </div>
-        <div class="config-group">
-          <div class="config-title">SISTEMA &amp; VEÍCULO</div>
-          <div class="pill-row">
-            <div class="pill-btn active" id="lobby-audio-btn">ÁUDIO: ON</div>
-            <div class="pill-btn active" id="lobby-burnout-btn">BURNOUT: ON</div>
-            <div class="pill-btn" id="lobby-doors-btn">PORTAS</div>
-            <div class="pill-btn active" id="lobby-lights-btn">LUZES: ON</div>
+
+        <!-- CATEGORIA 3: MAPA & ARMAZENAMENTO -->
+        <div class="config-section">
+          <div class="config-section-label">🗺️ MAPA &amp; ARMAZENAMENTO</div>
+          <div class="config-grid">
+            <div class="config-group config-group-full">
+              <div class="config-title">TEXTURAS HD OFFLINE (LOS SANTOS) • <span id="lsHdDiskUsage">0.0 MB em disco</span></div>
+              <div class="pill-row">
+                <div class="pill-btn active" id="btnLsHdDownload">BAIXAR TEXTURAS HD</div>
+                <div class="pill-btn hidden" id="btnLsHdPause">PAUSAR / CANCELAR</div>
+                <div class="pill-btn" id="btnLsHdClear">LIMPAR CACHE HD</div>
+              </div>
+              <div id="lsHdProgressWrap" class="hidden" style="margin-top:6px;">
+                <div style="height:6px;background:rgba(255,255,255,0.12);border-radius:6px;overflow:hidden;">
+                  <div id="lsHdProgressFill" style="height:100%;width:0%;background:linear-gradient(90deg,#22c55e,#38bdf8);transition:width 0.2s;"></div>
+                </div>
+                <div id="lsHdStatusText" style="margin-top:3px;font-size:10px;color:#cbd5e1;">Aguardando...</div>
+              </div>
+            </div>
           </div>
         </div>
-        <div class="config-group config-group-full">
-          <div class="config-title">SENSIBILIDADE (TOQUE &amp; CONTROLE BLUETOOTH)</div>
-          <div class="sens-grid">
-            <label class="sens-item">
-              <span>Toque / Câmera: <b id="camSensVal">1.0x</b></span>
-              <input id="camSensSlider" class="gta-slider" type="range" min="0.4" max="2.5" step="0.1" value="1.0" />
-            </label>
-            <label class="sens-item">
-              <span>Joystick Bluetooth: <b id="padSensVal">1.0x</b></span>
-              <input id="padSensSlider" class="gta-slider" type="range" min="0.4" max="2.5" step="0.1" value="1.0" />
-            </label>
-          </div>
-        </div>
-        <div class="config-group config-group-full">
-          <div class="config-title">LOG DE ATUALIZAÇÕES</div>
-          <div class="changelog-list">
+
+        <!-- CATEGORIA 4: ATUALIZAÇÕES -->
+        <div class="config-section">
+          <div class="config-section-label">📋 HISTÓRICO DE ATUALIZAÇÕES</div>
+          <div class="config-grid">
+            <div class="config-group config-group-full">
+              <div class="changelog-list">
             <div class="changelog-entry">
               <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #202</span></div>
               <ul class="changelog-items">
@@ -1255,13 +1285,6 @@
             </div>
           </div>
         </div>
-      </div>
-      <div class="modal-actions">
-        <div class="modal-actions-left">
-          <button class="btn-secondary" id="btn-check-update">ATUALIZAR APP</button>
-          <button class="btn-secondary" id="btn-lobby-respawn">REPOSICIONAR SPAWN</button>
-        </div>
-        <button class="btn-primary" id="btn-cfg-play">IR PARA A CIDADE &#10132;</button>
       </div>
     </div>
   </div>

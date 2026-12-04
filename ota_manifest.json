@@ -1,12 +1,12 @@
 {
-  "otaVersion": 18,
+  "otaVersion": 19,
   "minApkCodeForOta": 48,
-  "changelog": "Correção crítica em áreas remotas e montanhas de Los Santos: removido modo aéreo falso a pé (y>45m), modo aéreo do helicóptero agora usa altura acima do solo (AGL), proteção contra queda/morte enquanto terreno remoto carrega, limites da ilha expandidos para todo o mapa e rebuild do grid sempre fatiado ao descer do helicóptero.",
-  "totalBytes": 943415,
+  "changelog": "Nova interface de Configurações: cabeçalho fixo com título e botões Atualizar, Spawn, Ir p/ Cidade e Voltar sempre visíveis, área rolável dedicada, botões compactos sem vazamento e ajustes organizados em 4 categorias limpas.",
+  "totalBytes": 994813,
   "files": {
     "index.html": {
-      "sha256": "504c97e696c8cf100b95840e768ebfb90401febc9c3278626df91bd20735e839",
-      "size": 114791
+      "sha256": "e1768aea22103f1226c9e1dc9e772c08454d3ca69942e23755f908c2413d4067",
+      "size": 116109
     },
     "js/game.js": {
       "sha256": "9bddec1370eee296b82e31ded933fd923b1dee93d0fa6687a0c9afc3ad4e2ad5",
@@ -15,6 +15,10 @@
     "js/map_los_santos.js": {
       "sha256": "7779e3cdcadaf31ed3c4a741146c7a481315d63de46865c02760ea73d6d76373",
       "size": 140056
+    },
+    "style.css": {
+      "sha256": "97f2672b5f982f7023e339161ae3cf9c96fea85d378a68be298ee1e18dc8c260",
+      "size": 50080
     }
   },
   "deleted": []
