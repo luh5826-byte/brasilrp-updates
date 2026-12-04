@@ -412,20 +412,36 @@
   }
 
   // --- Three.js Setup (Visual Nível GTA V + Performance Mobile / Android TV) ---
+  const deviceRamMb = (() => {
+    try {
+      if (window.BrasilNative && typeof window.BrasilNative.getTotalRamMb === 'function') {
+        const ramMb = window.BrasilNative.getTotalRamMb();
+        if (ramMb > 0) return ramMb;
+      }
+      if (navigator.deviceMemory) return navigator.deviceMemory * 1024;
+    } catch (e) {}
+    return 0;
+  })();
   const isTvOrLowRam = (() => {
     try {
       if (window.location && window.location.search && window.location.search.includes('lowmem=1')) return true;
       if (window.BrasilNative) {
         if (typeof window.BrasilNative.isTvDevice === 'function' && window.BrasilNative.isTvDevice()) return true;
-        if (typeof window.BrasilNative.getTotalRamMb === 'function') {
-          const ramMb = window.BrasilNative.getTotalRamMb();
-          if (ramMb > 0 && ramMb <= 2600) return true;
-        }
+        if (deviceRamMb > 0 && deviceRamMb <= 2600) return true;
       }
       if (navigator.deviceMemory && navigator.deviceMemory <= 2) return true;
     } catch (e) {}
     return false;
   })();
+  const isHighEndDevice = !isTvOrLowRam && deviceRamMb >= 5500;
+  if (isHighEndDevice && !save._ota15UltraAuto) {
+    save._ota15UltraAuto = true;
+    save.gfxQuality = 'ultra';
+    save.anisotropy = 8;
+    save.shadowMode = 2048;
+    save.shadowThrottle = 3;
+    persistSave();
+  }
 
   const canvas = el('gameCanvas');
   let renderer;
@@ -445,12 +461,12 @@
   }
   const tvSafeDpr = Math.min(0.65, 1152 / Math.max(window.innerWidth || 1280, 1));
   const gfxQualities = {
-    low: { dpr: isTvOrLowRam ? tvSafeDpr : 0.78, shadows: false, shadowSize: 512, far: isTvOrLowRam ? 220 : 260 },
-    medium: { dpr: Math.min(window.devicePixelRatio || 1, isTvOrLowRam ? 0.78 : 1.05), shadows: !isTvOrLowRam, shadowSize: 1024, far: 380 },
-    high: { dpr: Math.min(window.devicePixelRatio || 1, 1.25), shadows: true, shadowSize: 1024, far: 500 },
-    ultra: { dpr: Math.min(window.devicePixelRatio || 1, 1.40), shadows: true, shadowSize: 2048, far: 650 }
+    low: { dpr: isTvOrLowRam ? tvSafeDpr : 0.78, shadows: false, shadowSize: 512, far: isTvOrLowRam ? 220 : 280 },
+    medium: { dpr: Math.min(window.devicePixelRatio || 1, isTvOrLowRam ? 0.78 : 1.08), shadows: !isTvOrLowRam, shadowSize: 1024, far: 450 },
+    high: { dpr: Math.min(window.devicePixelRatio || 1, 1.32), shadows: true, shadowSize: 2048, far: 720 },
+    ultra: { dpr: Math.min(window.devicePixelRatio || 1, 1.55), shadows: true, shadowSize: 2048, far: 1200 }
   };
-  let currentGfxQuality = isTvOrLowRam ? 'low' : 'medium';
+  let currentGfxQuality = isTvOrLowRam ? 'low' : (save.gfxQuality && gfxQualities[save.gfxQuality] ? save.gfxQuality : (isHighEndDevice ? 'ultra' : 'medium'));
   let targetFps = isTvOrLowRam ? 30 : 120;
   let targetFrameMs = targetFps >= 120 ? 0 : (1000 / targetFps);
   renderer.setPixelRatio(gfxQualities[currentGfxQuality].dpr);
@@ -674,10 +690,10 @@
       const cfg = gfxQualities[currentGfxQuality];
       const aaLv = (typeof save.aaLevel === 'number') ? save.aaLevel : (isTvOrLowRam ? 0 : 2);
       const devDpr = window.devicePixelRatio || 1;
-      const aaMinDpr = aaLv >= 4 ? Math.min(1.40, Math.max(1.20, devDpr * 0.65)) : aaLv === 3 ? Math.min(1.30, Math.max(1.12, devDpr * 0.55)) : aaLv === 2 ? Math.max(cfg.dpr, 1.05) : cfg.dpr;
+      const aaMinDpr = aaLv >= 4 ? Math.min(1.55, Math.max(1.30, devDpr * 0.65)) : aaLv === 3 ? Math.min(1.42, Math.max(1.18, devDpr * 0.55)) : aaLv === 2 ? Math.max(cfg.dpr, 1.08) : cfg.dpr;
       const rawDpr = aaLv === 0 ? Math.min(cfg.dpr, 0.90) : Math.max(cfg.dpr, aaMinDpr);
-      const maxDprByQ = currentGfxQuality === 'low' ? 0.85 : currentGfxQuality === 'medium' ? 1.00 : currentGfxQuality === 'high' ? 1.15 : 1.30;
-      const finalDpr = Math.min(rawDpr, maxDprByQ);
+      const maxDprByQ = currentGfxQuality === 'low' ? 0.85 : currentGfxQuality === 'medium' ? 1.08 : currentGfxQuality === 'high' ? 1.32 : 1.55;
+      const finalDpr = Math.min(devDpr, Math.min(rawDpr, maxDprByQ));
       const useShadows = (typeof save.shadowMode === 'number') ? (save.shadowMode > 0) : cfg.shadows;
       const maxTex = (renderer.capabilities && renderer.capabilities.maxTextureSize) ? renderer.capabilities.maxTextureSize : 4096;
       const targetShadowSize = (typeof save.shadowMode === 'number' && save.shadowMode > 0) ? Math.min(maxTex, save.shadowMode) : cfg.shadowSize;
@@ -709,7 +725,8 @@
       camera.updateProjectionMatrix();
       renderer.shadowMap.needsUpdate = true;
       if (window.BrasilLosSantos && window.BrasilLosSantos.setQuality) {
-        window.BrasilLosSantos.setQuality(currentGfxQuality);
+        const anVal = (typeof save.anisotropy === 'number') ? save.anisotropy : (isTvOrLowRam ? 1 : (currentGfxQuality === 'low' ? 1 : (currentGfxQuality === 'medium' ? 4 : 8)));
+        window.BrasilLosSantos.setQuality(currentGfxQuality, anVal);
       }
     } catch (e) {
       console.warn('applyGfxQuality fallback:', e);
@@ -1303,16 +1320,20 @@
     try { renderer.compile(scene, camera); } catch (e) {}
   }
 
+  let _lsFastFlyingLatch = false;
   async function updateChunkStreaming(px, pz) {
     const py = player.inCar ? player.inCar.pos.y : player.pos.y;
     const isHighCam = Boolean((player.inCar && player.inCar.isHelicopter && py > 22) || py > 26);
-    const isFastFlying = Boolean(
-      player.inCar &&
-      player.inCar.isHelicopter &&
-      !player.inCar.grounded &&
-      py > 55 &&
-      Math.hypot(player.inCar.vel.x, player.inCar.vel.z) > 26
-    );
+    const isHeliAir = Boolean(player.inCar && player.inCar.isHelicopter && !player.inCar.grounded);
+    const heliSpeed = isHeliAir ? Math.hypot(player.inCar.vel.x, player.inCar.vel.z) : 0;
+    if (!isHeliAir) {
+      _lsFastFlyingLatch = false;
+    } else if (_lsFastFlyingLatch) {
+      if (py < 48 || heliSpeed < 16) _lsFastFlyingLatch = false;
+    } else {
+      if (py > 70 && heliSpeed > 28) _lsFastFlyingLatch = true;
+    }
+    const isFastFlying = _lsFastFlyingLatch;
     if (isHighCam) {
       const wantFar = 2400;
       if (camera.far < wantFar) {
@@ -6586,6 +6607,9 @@
         }
       });
     });
+    if (window.BrasilLosSantos && window.BrasilLosSantos.setQuality) {
+      window.BrasilLosSantos.setQuality(currentGfxQuality, an);
+    }
   }
 
   document.querySelectorAll('#gfx-quality-pills .pill-btn').forEach((btn) => {

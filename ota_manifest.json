@@ -1,20 +1,20 @@
 {
-  "otaVersion": 14,
+  "otaVersion": 15,
   "minApkCodeForOta": 48,
-  "changelog": "Redução de carga CPU/GPU em Los Santos (hdPrefetchR até 270m, slod1ActiveR 185m, slod2ActiveR 750m e patch de colisão 3D a cada 6m).",
-  "totalBytes": 921247,
+  "changelog": "Engine sem travas e Gráficos Ultra: GTN1 Worker Pool (zero bloqueio no parse/gunzip/índice), grid de colisão e minimapa fatiados por frame, cache LRU residente em RAM/VRAM para o mapa baixado em disco, textureGrad com Anisotropia 8x real e histerese no modo aéreo do helicóptero.",
+  "totalBytes": 935462,
   "files": {
     "index.html": {
       "sha256": "504c97e696c8cf100b95840e768ebfb90401febc9c3278626df91bd20735e839",
       "size": 114791
     },
     "js/game.js": {
-      "sha256": "af3686030685c3d0765211ac2dd2629e72b929db203c1c2c5e0448b4751bb646",
-      "size": 681864
+      "sha256": "d5e4c685b9d4fac65d0a9d4a14be7cb7bf1d9a321e2ad025f07bfbb0220022a6",
+      "size": 683113
     },
     "js/map_los_santos.js": {
-      "sha256": "ec0c6d8c8b94ae33862ffb5132673bdb25fb7643dd58f48cbe049bd6779cb3c5",
-      "size": 124592
+      "sha256": "ea6b30a01be205d8b9c3220694511ed1798b29d6fa180af5daf7d98c9ffc542d",
+      "size": 137558
     }
   },
   "deleted": []

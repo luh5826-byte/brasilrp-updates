@@ -16,22 +16,22 @@
   const DEFAULT_SPAWN = { x: -10.5, y: 31.0, z: 1422.0 };
   const GTN_KINDS = ['opaque', 'decal', 'cutout', 'glow'];
 
-  // === CONSTANTES DE STREAMING ESPACIAL EM 3 ZONAS (CALIBRAÇÃO FÁCIL) ===
+  // === CONSTANTES DE STREAMING ESPACIAL EM 3 ZONAS + CACHE LRU EM RAM/VRAM ===
   const STREAM_CFG = {
-    BOOT_RADIUS: 180,                  // Boot leve: carrega o entorno imediato do spawn em HD
-    ACTIVE_RADIUS: 200,                // Zona Ativa: tiles HD visíveis (SLOD1 usa 1.45x)
-    PREFETCH_RADIUS: 450,              // Zona de Pré-carregamento base (parado / a pé)
-    UNLOAD_RADIUS: 580,                // Zona de Descarregamento base
-    HYSTERESIS_GAP: 130,               // Folga mínima entre PREFETCH_RADIUS e UNLOAD_RADIUS
-    SLOD2_ACTIVE_RADIUS: 1150,         // Horizonte SLOD2 visível em terra
-    SLOD2_UNLOAD_RADIUS: 1500,         // Descarrega SLOD2 muito distante
-    LOOKAHEAD_SEC: 3.2,                // Antecipação direcional base (parado / a pé)
+    BOOT_RADIUS: 185,                  // Boot leve: carrega o entorno imediato do spawn em HD
+    ACTIVE_RADIUS: 255,                // Teto da Zona Ativa HD (escalado por qualidade: 120..250m)
+    PREFETCH_RADIUS: 420,              // Zona de Pré-carregamento base (parado / a pé)
+    UNLOAD_RADIUS: 580,                // Zona mínima antes de ficar elegível para eviction LRU
+    HYSTERESIS_GAP: 150,               // Folga mínima entre PREFETCH_RADIUS e UNLOAD_RADIUS
+    SLOD2_ACTIVE_RADIUS: 1450,         // Horizonte SLOD2 visível em terra
+    SLOD2_UNLOAD_RADIUS: 2400,         // Em aparelhos >= 4GB RAM, SLOD2 nunca é descarregado
+    LOOKAHEAD_SEC: 3.0,                // Antecipação direcional base (parado / a pé)
     MAX_LOOKAHEAD_M: 180,              // Limite base do ponto de antecipação
     HIGH_SPEED_LOOKAHEAD_SEC: 5.5,     // Antecipação em alta velocidade
-    HIGH_SPEED_MAX_LOOKAHEAD_M: 320,   // Limite em alta velocidade
-    HIGH_SPEED_PREFETCH_RADIUS: 650,   // Zona de prefetch em alta velocidade
+    HIGH_SPEED_MAX_LOOKAHEAD_M: 340,   // Limite em alta velocidade
+    HIGH_SPEED_PREFETCH_RADIUS: 660,   // Zona de prefetch em alta velocidade
     HIGH_SPEED_THRESHOLD_MPS: 22.0,    // ~80 km/h para atingir escala máxima
-    GPU_UPLOAD_BUDGET_MS: 3.0          // Orçamento máximo por frame (ms) para upload na GPU
+    GPU_UPLOAD_BUDGET_MS: 2.2          // Orçamento máximo por frame (ms) para upload na GPU
   };
 
   let _placeholderAtlasTex = null;
@@ -123,8 +123,12 @@
     scene: null,
     convertMaterial: null,
     isLowRam: false,
+    ramMb: 4096,
+    isHighRam: false,
     isLoadingMode: false,
     maxAnisotropy: 8,
+    anisotropyLevel: 4,
+    lastHdActiveR: 165,
     lastPx: 1e9,
     lastPz: 1e9,
     hdBoxUniform: null,
@@ -270,10 +274,21 @@
 
       const pos = new Uint16Array(3 * n);
       const nrm = new Int8Array(3 * n);
+      let bMinX = 65535, bMinY = 65535, bMinZ = 65535;
+      let bMaxX = 0, bMaxY = 0, bMaxZ = 0;
       for (let i = 0; i < n; i++) {
-        pos[3 * i] = posRaw[i];
-        pos[3 * i + 1] = posRaw[2 * n + i];
-        pos[3 * i + 2] = 65535 - posRaw[n + i];
+        const px = posRaw[i];
+        const py = posRaw[2 * n + i];
+        const pz = 65535 - posRaw[n + i];
+        pos[3 * i] = px;
+        pos[3 * i + 1] = py;
+        pos[3 * i + 2] = pz;
+        if (px < bMinX) bMinX = px;
+        if (px > bMaxX) bMaxX = px;
+        if (py < bMinY) bMinY = py;
+        if (py > bMaxY) bMaxY = py;
+        if (pz < bMinZ) bMinZ = pz;
+        if (pz > bMaxZ) bMaxZ = pz;
         nrm[3 * i] = nrmRaw[3 * i];
         nrm[3 * i + 1] = nrmRaw[3 * i + 2];
         nrm[3 * i + 2] = -nrmRaw[3 * i + 1];
@@ -305,7 +320,9 @@
         c0,
         c1: needC1 ? c1.slice() : null,
         mat: matF,
-        idx: n <= 65536 ? Uint16Array.from(idxDelta) : new Uint32Array(idxDelta.buffer)
+        idx: n <= 65536 ? Uint16Array.from(idxDelta) : new Uint32Array(idxDelta.buffer),
+        bbMin: [bMinX / 65535, bMinY / 65535, bMinZ / 65535],
+        bbMax: [bMaxX / 65535, bMaxY / 65535, bMaxZ / 65535]
       });
     });
 
@@ -317,6 +334,133 @@
       classes,
       atlas: { width: atlasWidth, height: atlasHeight, pad: atlasPad }
     };
+  }
+
+  // --- Pool de Web Workers para gunzip + parseGTN1 + buildGTNSpatialIndex (ZERO bloqueio na main thread!) ---
+  const _gtnWorkerPool = {
+    workers: [],
+    idle: [],
+    queue: [],
+    pending: new Map(),
+    nextId: 1,
+    blobUrl: null,
+    disabled: false
+  };
+
+  function buildGtnWorkerSource() {
+    return `'use strict';
+const GTN_KINDS = ['opaque', 'decal', 'cutout', 'glow'];
+${deinterleave.toString()}
+${gunzipIfNeeded.toString()}
+${parseGTN1.toString()}
+${buildGTNSpatialIndex.toString()}
+self.onmessage = async function(ev) {
+  const msg = ev.data;
+  if (!msg || !msg.buf) return;
+  try {
+    const raw = await gunzipIfNeeded(msg.buf);
+    const gtn = parseGTN1(raw);
+    buildGTNSpatialIndex(gtn);
+    const transfers = new Set();
+    if (gtn.materials && gtn.materials.buffer) transfers.add(gtn.materials.buffer);
+    for (let i = 0; i < gtn.classes.length; i++) {
+      const c = gtn.classes[i];
+      if (c.pos) transfers.add(c.pos.buffer);
+      if (c.nrm) transfers.add(c.nrm.buffer);
+      if (c.uv0) transfers.add(c.uv0.buffer);
+      if (c.uv1) transfers.add(c.uv1.buffer);
+      if (c.c0) transfers.add(c.c0.buffer);
+      if (c.c1) transfers.add(c.c1.buffer);
+      if (c.mat) transfers.add(c.mat.buffer);
+      if (c.idx) transfers.add(c.idx.buffer);
+      if (c._bucketOffsets) transfers.add(c._bucketOffsets.buffer);
+      if (c._bucketTris) transfers.add(c._bucketTris.buffer);
+    }
+    self.postMessage({ id: msg.id, ok: true, gtn }, Array.from(transfers));
+  } catch (err) {
+    self.postMessage({ id: msg.id, ok: false, error: String(err && err.message || err) });
+  }
+};`;
+  }
+
+  function pumpGtnWorkerQueue() {
+    while (_gtnWorkerPool.idle.length > 0 && _gtnWorkerPool.queue.length > 0) {
+      const job = _gtnWorkerPool.queue.shift();
+      if (job.signal && job.signal.aborted) {
+        job.reject(new DOMException('Aborted', 'AbortError'));
+        continue;
+      }
+      const worker = _gtnWorkerPool.idle.pop();
+      _gtnWorkerPool.pending.set(job.id, { resolve: job.resolve, reject: job.reject, worker, signal: job.signal });
+      try {
+        worker.postMessage({ id: job.id, buf: job.buf }, [job.buf]);
+      } catch (e) {
+        _gtnWorkerPool.pending.delete(job.id);
+        _gtnWorkerPool.idle.push(worker);
+        job.reject(e);
+      }
+    }
+  }
+
+  function initGtnWorkerPool() {
+    if (_gtnWorkerPool.disabled || _gtnWorkerPool.workers.length > 0) return;
+    if (typeof Worker === 'undefined' || typeof Blob === 'undefined' || typeof URL === 'undefined') {
+      _gtnWorkerPool.disabled = true;
+      return;
+    }
+    try {
+      const src = buildGtnWorkerSource();
+      _gtnWorkerPool.blobUrl = URL.createObjectURL(new Blob([src], { type: 'application/javascript' }));
+      const count = state.isLowRam ? 1 : Math.max(2, Math.min(3, (navigator.hardwareConcurrency || 4) - 2));
+      for (let i = 0; i < count; i++) {
+        const w = new Worker(_gtnWorkerPool.blobUrl);
+        w.onmessage = (ev) => {
+          const data = ev.data || {};
+          const p = _gtnWorkerPool.pending.get(data.id);
+          if (p) {
+            _gtnWorkerPool.pending.delete(data.id);
+            _gtnWorkerPool.idle.push(p.worker);
+            if (p.signal && p.signal.aborted) {
+              p.reject(new DOMException('Aborted', 'AbortError'));
+            } else if (data.ok) {
+              p.resolve(data.gtn);
+            } else {
+              p.reject(new Error(data.error || 'GTN Worker error'));
+            }
+          } else {
+            _gtnWorkerPool.idle.push(w);
+          }
+          pumpGtnWorkerQueue();
+        };
+        w.onerror = () => {
+          // Em caso de falha no WebView, desabilita pool e cai no fallback local
+          _gtnWorkerPool.disabled = true;
+        };
+        _gtnWorkerPool.workers.push(w);
+        _gtnWorkerPool.idle.push(w);
+      }
+    } catch (e) {
+      _gtnWorkerPool.disabled = true;
+    }
+  }
+
+  async function parseGTN1Async(rawBuf, signal = null) {
+    if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
+    if (!_gtnWorkerPool.disabled && _gtnWorkerPool.workers.length === 0) {
+      initGtnWorkerPool();
+    }
+    if (!_gtnWorkerPool.disabled && _gtnWorkerPool.workers.length > 0) {
+      return await new Promise((resolve, reject) => {
+        const id = _gtnWorkerPool.nextId++;
+        _gtnWorkerPool.queue.push({ id, buf: rawBuf, resolve, reject, signal });
+        pumpGtnWorkerQueue();
+      });
+    }
+    const unzipped = await gunzipIfNeeded(rawBuf);
+    if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
+    const gtn = parseGTN1(unzipped);
+    buildGTNSpatialIndex(gtn);
+    return gtn;
   }
 
   // --- Shader WebGL2 (GLSL 3.00 es) otimizado para GPU Mobile (FP16 + zero sqrt + fog no vertex) ---
@@ -382,7 +526,17 @@
       if (lod >= farLod + 2.0) return texelFetch(uMats, ivec2(i + 7, vMat), 0);
       vec2 halfTex = 0.5 / uAtlasSize;
       vec2 sampleUv = clamp(r.xy + fract(uv) * r.zw, r.xy + halfTex, r.xy + r.zw - halfTex);
-      mediump vec4 c = textureLod(uAtlas, sampleUv, clamp(lod, 0.0, uPadLod));
+      // textureGrad habilita filtragem anisotrópica real de hardware (4x/8x) mantendo o clamp de mip <= uPadLod
+      float maxGrad = exp2(uPadLod);
+      vec2 gdx = dx;
+      vec2 gdy = dy;
+      float gMax = max(length(gdx), length(gdy));
+      if (gMax > maxGrad) {
+        float k = maxGrad / gMax;
+        gdx *= k;
+        gdy *= k;
+      }
+      mediump vec4 c = textureGrad(uAtlas, sampleUv, gdx / uAtlasSize, gdy / uAtlasSize);
       if (lod > farLod) {
         c = mix(c, texelFetch(uMats, ivec2(i + 7, vMat), 0), smoothstep(farLod, farLod + 2.0, lod));
       }
@@ -504,8 +658,16 @@
       geo.setAttribute('aC1', new THREE.BufferAttribute(cls.c1 || cls.c0, 4, true));
       geo.setAttribute('aMat', new THREE.BufferAttribute(cls.mat, 1, false));
       geo.setIndex(new THREE.BufferAttribute(cls.idx, 1));
-      geo.computeBoundingBox();
-      geo.computeBoundingSphere();
+      if (cls.bbMin && cls.bbMax) {
+        geo.boundingBox = new THREE.Box3(
+          new THREE.Vector3(cls.bbMin[0], cls.bbMin[1], cls.bbMin[2]),
+          new THREE.Vector3(cls.bbMax[0], cls.bbMax[1], cls.bbMax[2])
+        );
+        geo.boundingSphere = geo.boundingBox.getBoundingSphere(new THREE.Sphere());
+      } else {
+        geo.computeBoundingBox();
+        geo.computeBoundingSphere();
+      }
       if (geo.boundingSphere) geo.boundingSphere.radius *= 1.45;
 
       const mat = createGTNMaterial(cls.kind, atlasTex, matsTex, w, h, Math.pow(2, padLod));
@@ -549,6 +711,18 @@
   };
   localGrid.layers.fill(EMPTY_H);
 
+  // Buffer secundário para reconstrução assíncrona fatiada (double-buffering: 0ms de trava no gameplay!)
+  const stagingGrid = {
+    layers: new Float32Array(GRID_N * GRID_N * MAX_LAYERS),
+    layerCounts: new Uint8Array(GRID_N * GRID_N),
+    wallMin: new Float32Array(GRID_N * GRID_N * MAX_WALLS),
+    wallMax: new Float32Array(GRID_N * GRID_N * MAX_WALLS),
+    wallCounts: new Uint8Array(GRID_N * GRID_N),
+    subWallMask: new Uint8Array(GRID_N * GRID_N)
+  };
+  let activeWriteGrid = localGrid;
+  let _gridJob = null;
+
   let localGridCanvas = null;
   let localGridCtx = null;
   let localGridImgData = null;
@@ -583,48 +757,49 @@
   }
 
   function addFloorSample(cellIdx, hy) {
-    const cnt = localGrid.layerCounts[cellIdx];
+    const g = activeWriteGrid;
+    const cnt = g.layerCounts[cellIdx];
     const base = cellIdx * MAX_LAYERS;
     for (let i = 0; i < cnt; i++) {
-      const existing = localGrid.layers[base + i];
+      const existing = g.layers[base + i];
       if (Math.abs(hy - existing) < 0.85) {
-        if (hy > existing) localGrid.layers[base + i] = hy;
+        if (hy > existing) g.layers[base + i] = hy;
         return;
       }
     }
     if (cnt < MAX_LAYERS) {
-      localGrid.layers[base + cnt] = hy;
-      localGrid.layerCounts[cellIdx] = cnt + 1;
+      g.layers[base + cnt] = hy;
+      g.layerCounts[cellIdx] = cnt + 1;
     } else {
-      // Substitui a menor camada se a nova for maior
       let minIdx = 0;
       for (let i = 1; i < MAX_LAYERS; i++) {
-        if (localGrid.layers[base + i] < localGrid.layers[base + minIdx]) minIdx = i;
+        if (g.layers[base + i] < g.layers[base + minIdx]) minIdx = i;
       }
-      if (hy > localGrid.layers[base + minIdx]) {
-        localGrid.layers[base + minIdx] = hy;
+      if (hy > g.layers[base + minIdx]) {
+        g.layers[base + minIdx] = hy;
       }
     }
   }
 
   function addWallSample(cellIdx, wMin, wMax, subBit = 15) {
     if (wMax - wMin < 0.65) return;
-    localGrid.subWallMask[cellIdx] |= subBit;
-    const cnt = localGrid.wallCounts[cellIdx];
+    const g = activeWriteGrid;
+    g.subWallMask[cellIdx] |= subBit;
+    const cnt = g.wallCounts[cellIdx];
     const base = cellIdx * MAX_WALLS;
     for (let i = 0; i < cnt; i++) {
-      const eMin = localGrid.wallMin[base + i];
-      const eMax = localGrid.wallMax[base + i];
+      const eMin = g.wallMin[base + i];
+      const eMax = g.wallMax[base + i];
       if (wMin <= eMax + 0.15 && wMax >= eMin - 0.15) {
-        if (wMin < eMin) localGrid.wallMin[base + i] = wMin;
-        if (wMax > eMax) localGrid.wallMax[base + i] = wMax;
+        if (wMin < eMin) g.wallMin[base + i] = wMin;
+        if (wMax > eMax) g.wallMax[base + i] = wMax;
         return;
       }
     }
     if (cnt < MAX_WALLS) {
-      localGrid.wallMin[base + cnt] = wMin;
-      localGrid.wallMax[base + cnt] = wMax;
-      localGrid.wallCounts[cellIdx] = cnt + 1;
+      g.wallMin[base + cnt] = wMin;
+      g.wallMax[base + cnt] = wMax;
+      g.wallCounts[cellIdx] = cnt + 1;
     }
   }
 
@@ -703,99 +878,110 @@
     }
   }
 
-  function rebuildLocalGrid(wx, wz) {
+  function createGridJob(wx, wz) {
     const minX = Math.floor(wx - GRID_HALF);
     const minZ = Math.floor(wz - GRID_HALF);
     const maxX = minX + GRID_N * GRID_STEP;
     const maxZ = minZ + GRID_N * GRID_STEP;
 
-    localGrid.cx = wx;
-    localGrid.cz = wz;
-    localGrid.minX = minX;
-    localGrid.minZ = minZ;
-    localGrid.tileVersion = state.tileVersion;
-    localGrid.dirty = false;
-    localGrid.layerCounts.fill(0);
-    localGrid.wallCounts.fill(0);
-    localGrid.subWallMask.fill(0);
-
-    const hdEntries = [];
-    const fallbackEntries = [];
+    const hdTasks = [];
+    const fallbackTasks = [];
     for (const entry of state.loadedTiles.values()) {
       if (!entry.group || entry.empty) continue;
       const t = entry.tile;
       if (t.maxX < minX || t.minX > maxX || t.maxZ < minZ || t.minZ > maxZ) continue;
-      if (entry.level === 'hd' && entry.gtn) hdEntries.push(entry);
-      else if (entry.level === 'slod1') fallbackEntries.push(entry);
-    }
-
-    if (hdEntries.length > 0) {
-      for (const entry of hdEntries) {
+      if (entry.level === 'hd' && entry.gtn) {
         const gtn = entry.gtn;
         if (!gtn._spatialBuckets) buildGTNSpatialIndex(gtn);
         const px0 = gtn.position[0], py0 = gtn.position[1], pz0 = gtn.position[2];
         const sx = gtn.scale[0] / 65535, sy = gtn.scale[1] / 65535, sz = gtn.scale[2] / 65535;
-        if (gtn._spatialBuckets) {
-          const bMinX = Math.max(0, Math.min(7, Math.floor(((minX - px0) / gtn.scale[0]) * 8)));
-          const bMaxX = Math.max(0, Math.min(7, Math.floor(((maxX - px0) / gtn.scale[0]) * 8)));
-          const bMinZ = Math.max(0, Math.min(7, Math.floor(((minZ - pz0) / gtn.scale[2]) * 8)));
-          const bMaxZ = Math.max(0, Math.min(7, Math.floor(((maxZ - pz0) / gtn.scale[2]) * 8)));
-          for (const cls of gtn.classes) {
-            if (cls.kind !== 'opaque' || !cls._buckets) continue;
-            const p = cls.pos;
-            const idx = cls.idx;
-            for (let bz = bMinZ; bz <= bMaxZ; bz++) {
-              for (let bx = bMinX; bx <= bMaxX; bx++) {
-                const triList = cls._buckets[bz * 8 + bx];
-                if (!triList) continue;
-                for (let k = 0; k < triList.length; k++) {
-                  const t = triList[k];
-                  const i0 = idx[t] * 3, i1 = idx[t + 1] * 3, i2 = idx[t + 2] * 3;
-                  const ax = px0 + p[i0] * sx, bxv = px0 + p[i1] * sx, cx = px0 + p[i2] * sx;
-                  if ((ax < minX && bxv < minX && cx < minX) || (ax > maxX && bxv > maxX && cx > maxX)) continue;
-                  const az = pz0 + p[i0 + 2] * sz, bzv = pz0 + p[i1 + 2] * sz, cz = pz0 + p[i2 + 2] * sz;
-                  if ((az < minZ && bzv < minZ && cz < minZ) || (az > maxZ && bzv > maxZ && cz > maxZ)) continue;
-                  const ay = py0 + p[i0 + 1] * sy, byv = py0 + p[i1 + 1] * sy, cy = py0 + p[i2 + 1] * sy;
-                  rasterTriangle(minX, minZ, ax, ay, az, bxv, byv, bzv, cx, cy, cz);
-                }
+        const bMinX = Math.max(0, Math.min(7, Math.floor(((minX - px0) / gtn.scale[0]) * 8)));
+        const bMaxX = Math.max(0, Math.min(7, Math.floor(((maxX - px0) / gtn.scale[0]) * 8)));
+        const bMinZ = Math.max(0, Math.min(7, Math.floor(((minZ - pz0) / gtn.scale[2]) * 8)));
+        const bMaxZ = Math.max(0, Math.min(7, Math.floor(((maxZ - pz0) / gtn.scale[2]) * 8)));
+        for (const cls of gtn.classes) {
+          if (cls.kind !== 'opaque' || !cls._bucketOffsets || !cls._bucketTris) continue;
+          const offsets = cls._bucketOffsets;
+          const bTris = cls._bucketTris;
+          for (let bz = bMinZ; bz <= bMaxZ; bz++) {
+            const row = bz << 3;
+            for (let bx = bMinX; bx <= bMaxX; bx++) {
+              const bIdx = row + bx;
+              const start = offsets[bIdx];
+              const end = offsets[bIdx + 1];
+              if (end > start) {
+                hdTasks.push({
+                  kind: 'hd',
+                  p: cls.pos,
+                  idx: cls.idx,
+                  bTris,
+                  cursor: start,
+                  end,
+                  px0, py0, pz0, sx, sy, sz
+                });
               }
             }
           }
-          continue;
         }
-        for (const cls of gtn.classes) {
-          if (cls.kind !== 'opaque') continue;
-          const p = cls.pos;
-          const idx = cls.idx;
-          for (let t = 0; t < idx.length; t += 3) {
-            const i0 = idx[t] * 3, i1 = idx[t + 1] * 3, i2 = idx[t + 2] * 3;
-            const ax = px0 + p[i0] * sx, bx = px0 + p[i1] * sx, cx = px0 + p[i2] * sx;
-            if ((ax < minX && bx < minX && cx < minX) || (ax > maxX && bx > maxX && cx > maxX)) continue;
-            const az = pz0 + p[i0 + 2] * sz, bz = pz0 + p[i1 + 2] * sz, cz = pz0 + p[i2 + 2] * sz;
-            if ((az < minZ && bz < minZ && cz < minZ) || (az > maxZ && bz > maxZ && cz > maxZ)) continue;
-            const ay = py0 + p[i0 + 1] * sy, by = py0 + p[i1 + 1] * sy, cy = py0 + p[i2 + 1] * sy;
-            rasterTriangle(minX, minZ, ax, ay, az, bx, by, bz, cx, cy, cz);
+      } else if (entry.level === 'slod1') {
+        for (const mesh of entry.meshes) {
+          const geo = mesh.geometry;
+          if (!geo || !geo.attributes || !geo.attributes.position) continue;
+          const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+          if (mat && mat.name && mat.name.includes('cutout')) continue;
+          const posArr = geo.attributes.position.array;
+          const iArr = geo.index ? geo.index.array : null;
+          const triCount = iArr ? (iArr.length / 3) : (geo.attributes.position.count / 3);
+          if (triCount > 0) {
+            fallbackTasks.push({
+              kind: 'slod',
+              m: mesh.matrixWorld.elements,
+              posArr,
+              iArr,
+              cursor: 0,
+              end: triCount
+            });
           }
         }
       }
-      localGrid.lastRebuildMs = performance.now();
-      bakeLocalGridMinimapCanvas();
-      return;
     }
 
-    for (const entry of fallbackEntries) {
-      for (const mesh of entry.meshes) {
-        const geo = mesh.geometry;
-        if (!geo || !geo.attributes || !geo.attributes.position) continue;
-        const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
-        if (mat && mat.name && mat.name.includes('cutout')) continue;
-        const m = mesh.matrixWorld.elements;
+    return {
+      wx, wz, minX, minZ, maxX, maxZ,
+      tileVersion: state.tileVersion,
+      tasks: hdTasks.length > 0 ? hdTasks : fallbackTasks,
+      taskIdx: 0
+    };
+  }
+
+  function runGridJobSlice(job, targetGrid, budgetMs) {
+    activeWriteGrid = targetGrid;
+    const minX = job.minX, minZ = job.minZ, maxX = job.maxX, maxZ = job.maxZ;
+    const t0 = budgetMs > 0 ? performance.now() : 0;
+    const CHUNK = 192;
+
+    while (job.taskIdx < job.tasks.length) {
+      const task = job.tasks[job.taskIdx];
+      if (task.kind === 'hd') {
+        const { p, idx, bTris, px0, py0, pz0, sx, sy, sz } = task;
+        const limit = Math.min(task.end, task.cursor + CHUNK);
+        for (let k = task.cursor; k < limit; k++) {
+          const t = bTris[k];
+          const i0 = idx[t] * 3, i1 = idx[t + 1] * 3, i2 = idx[t + 2] * 3;
+          const ax = px0 + p[i0] * sx, bxv = px0 + p[i1] * sx, cx = px0 + p[i2] * sx;
+          if ((ax < minX && bxv < minX && cx < minX) || (ax > maxX && bxv > maxX && cx > maxX)) continue;
+          const az = pz0 + p[i0 + 2] * sz, bzv = pz0 + p[i1 + 2] * sz, cz = pz0 + p[i2 + 2] * sz;
+          if ((az < minZ && bzv < minZ && cz < minZ) || (az > maxZ && bzv > maxZ && cz > maxZ)) continue;
+          const ay = py0 + p[i0 + 1] * sy, byv = py0 + p[i1 + 1] * sy, cy = py0 + p[i2 + 1] * sy;
+          rasterTriangle(minX, minZ, ax, ay, az, bxv, byv, bzv, cx, cy, cz);
+        }
+        task.cursor = limit;
+      } else {
+        const { m, posArr, iArr } = task;
         const m0 = m[0], m1 = m[1], m2 = m[2], m4 = m[4], m5 = m[5], m6 = m[6];
         const m8 = m[8], m9 = m[9], m10 = m[10], m12 = m[12], m13 = m[13], m14 = m[14];
-        const posArr = geo.attributes.position.array;
-        const iArr = geo.index ? geo.index.array : null;
-        const triCount = iArr ? (iArr.length / 3) : (geo.attributes.position.count / 3);
-        for (let t = 0; t < triCount; t++) {
+        const limit = Math.min(task.end, task.cursor + CHUNK);
+        for (let t = task.cursor; t < limit; t++) {
           const i0 = (iArr ? iArr[t * 3] : t * 3) * 3;
           const i1 = (iArr ? iArr[t * 3 + 1] : t * 3 + 1) * 3;
           const i2 = (iArr ? iArr[t * 3 + 2] : t * 3 + 2) * 3;
@@ -812,8 +998,61 @@
           const cy = m1 * posArr[i2] + m5 * posArr[i2 + 1] + m9 * posArr[i2 + 2] + m13;
           rasterTriangle(minX, minZ, ax, ay, az, bx, by, bz, cx, cy, cz);
         }
+        task.cursor = limit;
+      }
+      if (task.cursor >= task.end) job.taskIdx++;
+      if (budgetMs > 0 && (performance.now() - t0) >= budgetMs) {
+        activeWriteGrid = localGrid;
+        return false;
       }
     }
+    activeWriteGrid = localGrid;
+    return true;
+  }
+
+  function startIncrementalGridJob(wx, wz) {
+    stagingGrid.layerCounts.fill(0);
+    stagingGrid.wallCounts.fill(0);
+    stagingGrid.subWallMask.fill(0);
+    _gridJob = createGridJob(wx, wz);
+    localGrid.dirty = false;
+  }
+
+  function stepLocalGridJob(budgetMs = 2.0) {
+    if (!_gridJob) return;
+    const done = runGridJobSlice(_gridJob, stagingGrid, budgetMs);
+    if (!done) return;
+    // Swap atômico O(1) entre localGrid e stagingGrid
+    let tmp;
+    tmp = localGrid.layers; localGrid.layers = stagingGrid.layers; stagingGrid.layers = tmp;
+    tmp = localGrid.layerCounts; localGrid.layerCounts = stagingGrid.layerCounts; stagingGrid.layerCounts = tmp;
+    tmp = localGrid.wallMin; localGrid.wallMin = stagingGrid.wallMin; stagingGrid.wallMin = tmp;
+    tmp = localGrid.wallMax; localGrid.wallMax = stagingGrid.wallMax; stagingGrid.wallMax = tmp;
+    tmp = localGrid.wallCounts; localGrid.wallCounts = stagingGrid.wallCounts; stagingGrid.wallCounts = tmp;
+    tmp = localGrid.subWallMask; localGrid.subWallMask = stagingGrid.subWallMask; stagingGrid.subWallMask = tmp;
+    localGrid.cx = _gridJob.wx;
+    localGrid.cz = _gridJob.wz;
+    localGrid.minX = _gridJob.minX;
+    localGrid.minZ = _gridJob.minZ;
+    localGrid.tileVersion = _gridJob.tileVersion;
+    localGrid.lastRebuildMs = performance.now();
+    _gridJob = null;
+    bakeLocalGridMinimapCanvas();
+  }
+
+  function rebuildLocalGrid(wx, wz) {
+    _gridJob = null;
+    localGrid.layerCounts.fill(0);
+    localGrid.wallCounts.fill(0);
+    localGrid.subWallMask.fill(0);
+    const job = createGridJob(wx, wz);
+    runGridJobSlice(job, localGrid, 0);
+    localGrid.cx = wx;
+    localGrid.cz = wz;
+    localGrid.minX = job.minX;
+    localGrid.minZ = job.minZ;
+    localGrid.tileVersion = job.tileVersion;
+    localGrid.dirty = false;
     localGrid.lastRebuildMs = performance.now();
     bakeLocalGridMinimapCanvas();
   }
@@ -834,13 +1073,28 @@
       localGrid.dirty = true;
       return;
     }
+    if (force || localGrid.cx > 1e8) {
+      rebuildLocalGrid(px, pz);
+      return;
+    }
     const dx = px - localGrid.cx;
     const dz = pz - localGrid.cz;
     const distSq = dx * dx + dz * dz;
     const tileChanged = localGrid.tileVersion !== state.tileVersion;
-    if (!force && !localGrid.dirty && distSq < 1600.0 && !tileChanged) return;
-    if (!force && !localGrid.dirty && tileChanged && distSq < 1600.0 && (performance.now() - localGrid.lastRebuildMs) < 600) return;
-    rebuildLocalGrid(px, pz);
+    // Se já saiu para muito perto da borda do grid (>68m), sincroniza para não cair no vazio
+    if (distSq >= 4624.0) {
+      rebuildLocalGrid(px, pz);
+      return;
+    }
+    if (_gridJob) {
+      // Já existe rebuild incremental rodando; só reinicia se o jogador se afastou muito do alvo do job
+      const jdx = px - _gridJob.wx, jdz = pz - _gridJob.wz;
+      if (jdx * jdx + jdz * jdz > 1600.0) startIncrementalGridJob(px, pz);
+      return;
+    }
+    if (!localGrid.dirty && distSq < 1225.0 && !tileChanged) return;
+    if (!localGrid.dirty && tileChanged && distSq < 1225.0 && (performance.now() - localGrid.lastRebuildMs) < 500) return;
+    startIncrementalGridJob(px, pz);
   }
 
   function ensureLocalGrid(wx, wz) {
@@ -1008,28 +1262,63 @@
 
   function buildGTNSpatialIndex(gtn) {
     if (!gtn || gtn._spatialBuckets) return;
+    const counts = new Uint32Array(64);
+    const cursor = new Uint32Array(64);
     for (const cls of gtn.classes) {
       if (cls.kind !== 'opaque') continue;
-      const buckets = Array.from({ length: 64 }, () => []);
+      counts.fill(0);
       const p = cls.pos;
       const idx = cls.idx;
-      for (let t = 0; t < idx.length; t += 3) {
+      const idxLen = idx.length;
+      for (let t = 0; t < idxLen; t += 3) {
         const i0 = idx[t] * 3, i1 = idx[t + 1] * 3, i2 = idx[t + 2] * 3;
-        const minU = Math.min(p[i0], p[i1], p[i2]);
-        const maxU = Math.max(p[i0], p[i1], p[i2]);
-        const minV = Math.min(p[i0 + 2], p[i1 + 2], p[i2 + 2]);
-        const maxV = Math.max(p[i0 + 2], p[i1 + 2], p[i2 + 2]);
-        const bx0 = Math.max(0, Math.min(7, (minU >> 13)));
-        const bx1 = Math.max(0, Math.min(7, (maxU >> 13)));
-        const bz0 = Math.max(0, Math.min(7, (minV >> 13)));
-        const bz1 = Math.max(0, Math.min(7, (maxV >> 13)));
+        const u0 = p[i0], u1 = p[i1], u2 = p[i2];
+        const v0 = p[i0 + 2], v1 = p[i1 + 2], v2 = p[i2 + 2];
+        const minU = u0 < u1 ? (u0 < u2 ? u0 : u2) : (u1 < u2 ? u1 : u2);
+        const maxU = u0 > u1 ? (u0 > u2 ? u0 : u2) : (u1 > u2 ? u1 : u2);
+        const minV = v0 < v1 ? (v0 < v2 ? v0 : v2) : (v1 < v2 ? v1 : v2);
+        const maxV = v0 > v1 ? (v0 > v2 ? v0 : v2) : (v1 > v2 ? v1 : v2);
+        const bx0 = minU >> 13;
+        const bx1 = maxU >> 13;
+        const bz0 = minV >> 13;
+        const bz1 = maxV >> 13;
         for (let bz = bz0; bz <= bz1; bz++) {
+          const row = bz << 3;
           for (let bx = bx0; bx <= bx1; bx++) {
-            buckets[bz * 8 + bx].push(t);
+            counts[row + bx]++;
           }
         }
       }
-      cls._buckets = buckets;
+      const offsets = new Uint32Array(65);
+      let total = 0;
+      for (let b = 0; b < 64; b++) {
+        offsets[b] = total;
+        cursor[b] = total;
+        total += counts[b];
+      }
+      offsets[64] = total;
+      const tris = new Uint32Array(total);
+      for (let t = 0; t < idxLen; t += 3) {
+        const i0 = idx[t] * 3, i1 = idx[t + 1] * 3, i2 = idx[t + 2] * 3;
+        const u0 = p[i0], u1 = p[i1], u2 = p[i2];
+        const v0 = p[i0 + 2], v1 = p[i1 + 2], v2 = p[i2 + 2];
+        const minU = u0 < u1 ? (u0 < u2 ? u0 : u2) : (u1 < u2 ? u1 : u2);
+        const maxU = u0 > u1 ? (u0 > u2 ? u0 : u2) : (u1 > u2 ? u1 : u2);
+        const minV = v0 < v1 ? (v0 < v2 ? v0 : v2) : (v1 < v2 ? v1 : v2);
+        const maxV = v0 > v1 ? (v0 > v2 ? v0 : v2) : (v1 > v2 ? v1 : v2);
+        const bx0 = minU >> 13;
+        const bx1 = maxU >> 13;
+        const bz0 = minV >> 13;
+        const bz1 = maxV >> 13;
+        for (let bz = bz0; bz <= bz1; bz++) {
+          const row = bz << 3;
+          for (let bx = bx0; bx <= bx1; bx++) {
+            tris[cursor[row + bx]++] = t;
+          }
+        }
+      }
+      cls._bucketOffsets = offsets;
+      cls._bucketTris = tris;
     }
     gtn._spatialBuckets = true;
   }
@@ -1148,19 +1437,26 @@
 
   function tickGpuUploads() {
     if (!state.renderer || !state.renderer.initTexture || pendingGpuUploads.length === 0) return;
-    const budgetMs = STREAM_CFG.GPU_UPLOAD_BUDGET_MS || 3.0;
+    const budgetMs = STREAM_CFG.GPU_UPLOAD_BUDGET_MS || 2.2;
     const t0 = performance.now();
-    while (pendingGpuUploads.length > 0 && (performance.now() - t0) < budgetMs) {
-      const item = pendingGpuUploads.shift();
+    let heavyUploads = 0;
+    while (pendingGpuUploads.length > 0) {
+      const item = pendingGpuUploads[0];
+      const isHeavy = Boolean(item && item.heavy);
+      if (heavyUploads > 0 && isHeavy) break;
+      if (heavyUploads > 0 && (performance.now() - t0) >= budgetMs) break;
+      pendingGpuUploads.shift();
       if (!item) continue;
       if (item.tex) {
         try {
           state.renderer.initTexture(item.tex);
           if (item.onReady) item.onReady(item.tex);
         } catch (e) {}
+        if (isHeavy) heavyUploads++;
       } else {
         try { state.renderer.initTexture(item); } catch (e) {}
       }
+      if ((performance.now() - t0) >= budgetMs) break;
     }
   }
 
@@ -1188,7 +1484,8 @@
       atlasTex: null,
       abortCtrl,
       loading: true,
-      empty: false
+      empty: false,
+      lastUsedMs: performance.now()
     };
     state.loadedTiles.set(tile.key, entry);
     state.activeLoads++;
@@ -1202,16 +1499,14 @@
         return Promise.resolve(entry);
       }
 
-      // Textura baixa/decodifica em background sem travar a exibição da malha (placeholder leve imediato)
+      // Textura baixa/decodifica no pool KTX2 em paralelo ao Worker GTN1
       const texPromise = fetchRangeCached(atlasRel, 0, 0, signal)
         .then((b) => (signal && signal.aborted) ? null : decodeKTX2Buffer(b, atlasRel))
         .catch(() => null);
 
       return fetchRangeCached(tile.file, tile.offset, tile.length, signal)
-        .then(gunzipIfNeeded)
-        .then(async (rawGeoBuf) => {
-          if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
-          const gtn = parseGTN1(rawGeoBuf);
+        .then((rawGeoBuf) => parseGTN1Async(rawGeoBuf, signal))
+        .then(async (gtn) => {
           if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
 
           // Quando já está no cache nativo em disco, aguarda o Worker KTX2 antes de exibir para não piscar sem textura
@@ -1226,7 +1521,7 @@
 
           const initTex = readyTex || getPlaceholderAtlasTex();
           const built = buildGTNGroup(gtn, initTex);
-          buildGTNSpatialIndex(gtn);
+          if (!gtn._spatialBuckets) buildGTNSpatialIndex(gtn);
           // Mantém invisível até o upload GPU dentro do orçamento (evita travamento síncrono no renderer.render)
           built.grp.visible = Boolean(state.isLoadingMode || !state.active);
           if (state.rootGroup) state.rootGroup.add(built.grp);
@@ -1235,8 +1530,10 @@
           entry.gtn = gtn;
           entry.matsTex = built.matsTex;
           entry.gpuReady = Boolean(state.isLoadingMode || !state.active);
+          entry.lastUsedMs = performance.now();
+          const targetAniso = state.isLowRam ? 1 : Math.min(state.maxAnisotropy || 8, state.anisotropyLevel || 8);
           if (readyTex) {
-            readyTex.anisotropy = state.isLowRam ? 1 : Math.min(2, state.maxAnisotropy || 2);
+            readyTex.anisotropy = targetAniso;
             readyTex.minFilter = state.isLowRam ? THREE.LinearMipmapNearestFilter : THREE.LinearMipmapLinearFilter;
             readyTex.magFilter = THREE.LinearFilter;
             readyTex.needsUpdate = true;
@@ -1249,11 +1546,13 @@
             } else {
               pendingGpuUploads.push({
                 tex: readyTex,
+                heavy: true,
                 onReady: () => {
                   entry.gpuReady = true;
                   if (entry.group && state.active) {
+                    const actR = state.lastHdActiveR || 180;
                     const dSq = distToTileSq(tile, state.lastPx, state.lastPz);
-                    entry.group.visible = (dSq <= 200 * 200);
+                    entry.group.visible = (!_isAerialModeNow && dSq <= actR * actR);
                   }
                 }
               });
@@ -1267,7 +1566,8 @@
           // Aplica a textura KTX2 assim que ficar pronta, respeitando o orçamento de GPU por frame
           const applyAtlasTex = (atlasTex) => {
             if (!atlasTex || !entry.group || entry.empty) return;
-            atlasTex.anisotropy = state.isLowRam ? 1 : Math.min(2, state.maxAnisotropy || 2);
+            const an = state.isLowRam ? 1 : Math.min(state.maxAnisotropy || 8, state.anisotropyLevel || 8);
+            atlasTex.anisotropy = an;
             atlasTex.minFilter = state.isLowRam ? THREE.LinearMipmapNearestFilter : THREE.LinearMipmapLinearFilter;
             atlasTex.magFilter = THREE.LinearFilter;
             atlasTex.needsUpdate = true;
@@ -1296,16 +1596,11 @@
               }
               swapUniforms(atlasTex);
             } else {
-              pendingGpuUploads.push({ tex: atlasTex, onReady: swapUniforms });
+              pendingGpuUploads.push({ tex: atlasTex, heavy: true, onReady: swapUniforms });
             }
           };
 
-          if (readyTex) {
-            readyTex.anisotropy = state.isLowRam ? 1 : Math.min(2, state.maxAnisotropy || 2);
-            readyTex.minFilter = state.isLowRam ? THREE.LinearMipmapNearestFilter : THREE.LinearMipmapLinearFilter;
-            readyTex.magFilter = THREE.LinearFilter;
-            readyTex.needsUpdate = true;
-          } else {
+          if (!readyTex) {
             texPromise.then(applyAtlasTex);
           }
           return entry;
@@ -1470,7 +1765,20 @@
     state.renderer = opts.renderer || null;
     state.convertMaterial = opts.convertMaterial || null;
     state.isLowRam = !!opts.isLowRam;
+    let detectedRamMb = opts.ramMb || 0;
+    if (!detectedRamMb) {
+      try {
+        if (window.BrasilNative && typeof window.BrasilNative.getTotalRamMb === 'function') {
+          detectedRamMb = window.BrasilNative.getTotalRamMb() || 0;
+        }
+      } catch (e) {}
+    }
+    if (!detectedRamMb && navigator.deviceMemory) detectedRamMb = navigator.deviceMemory * 1024;
+    state.ramMb = detectedRamMb || (state.isLowRam ? 2048 : 4096);
+    state.isHighRam = !state.isLowRam && state.ramMb >= 5500;
     state.maxAnisotropy = Math.min(16, Math.max(4, opts.maxAnisotropy || 8));
+    state.anisotropyLevel = state.isLowRam ? 1 : Math.min(state.maxAnisotropy, opts.anisotropy || 8);
+    initGtnWorkerPool();
 
     const grp = new THREE.Group();
     grp.name = 'LosSantosOnlineRoot';
@@ -1567,6 +1875,8 @@
 
   function tickWater(timeSec) {
     tickGpuUploads();
+    stepLocalGridJob(2.0);
+    stepFullMapCanvasBake(1.4);
     if (!state.active || !state.waterMat) return;
     if (state.waterMat.map) {
       state.waterMat.map.offset.x = (timeSec * 0.012) % 1;
@@ -1837,11 +2147,24 @@
     if (state.rootGroup) state.rootGroup.visible = state.active;
     if (state.oceanMesh) state.oceanMesh.visible = state.active;
     if (state.waterQuadsMesh) state.waterQuadsMesh.visible = state.active;
-    if (state.active && state.preloadDone) startBackgroundSlod1Warmup();
   }
 
-  function setQuality(q) {
+  function setQuality(q, anisoVal) {
     state.gfxQuality = q || 'medium';
+    if (typeof anisoVal === 'number' && anisoVal > 0) {
+      state.anisotropyLevel = state.isLowRam ? 1 : Math.min(state.maxAnisotropy || 8, anisoVal);
+    } else {
+      const defAn = state.isLowRam ? 1 : (state.gfxQuality === 'low' ? 1 : (state.gfxQuality === 'medium' ? 4 : 8));
+      state.anisotropyLevel = Math.min(state.maxAnisotropy || 8, defAn);
+    }
+    const mf = state.anisotropyLevel <= 1 ? THREE.LinearMipmapNearestFilter : THREE.LinearMipmapLinearFilter;
+    for (const entry of state.loadedTiles.values()) {
+      if (entry.atlasTex) {
+        entry.atlasTex.anisotropy = state.anisotropyLevel;
+        entry.atlasTex.minFilter = mf;
+        entry.atlasTex.needsUpdate = true;
+      }
+    }
     state.lastPx = 1e9;
     state.lastPz = 1e9;
   }
@@ -1853,13 +2176,14 @@
     const modeChanged = (_wasAerialStreaming !== aerial);
     _wasAerialStreaming = aerial;
     _isAerialModeNow = aerial;
-    setPlayerAnchor(px, pz, !!force || modeChanged, aerial);
+    // Só força rebuild síncrono do localGrid em boot/teleporte real (não na troca aéreo/terra!)
+    setPlayerAnchor(px, pz, !!force, aerial);
     if (!force && !modeChanged && (px - state.lastPx) ** 2 + (pz - state.lastPz) ** 2 < (aerial ? 400 : 100)) return;
     state.lastPx = px;
     state.lastPz = pz;
 
+    const nowMs = performance.now();
     const q = state.gfxQuality || 'medium';
-    const qScale = state.isLowRam ? 0.80 : (q === 'low' ? 0.85 : (q === 'medium' ? 1.0 : (q === 'high' ? 1.15 : 1.30)));
 
     // Antecipação dinâmica conforme a velocidade do veículo
     const speedMps = Math.hypot(velX || 0, velZ || 0);
@@ -1867,19 +2191,26 @@
     const dynLookaheadSec = STREAM_CFG.LOOKAHEAD_SEC + (STREAM_CFG.HIGH_SPEED_LOOKAHEAD_SEC - STREAM_CFG.LOOKAHEAD_SEC) * speedT;
     const dynMaxLookaheadM = STREAM_CFG.MAX_LOOKAHEAD_M + (STREAM_CFG.HIGH_SPEED_MAX_LOOKAHEAD_M - STREAM_CFG.MAX_LOOKAHEAD_M) * speedT;
     const dynPrefetchR = STREAM_CFG.PREFETCH_RADIUS + (STREAM_CFG.HIGH_SPEED_PREFETCH_RADIUS - STREAM_CFG.PREFETCH_RADIUS) * speedT;
-    const dynUnloadR = Math.max(STREAM_CFG.UNLOAD_RADIUS, dynPrefetchR + STREAM_CFG.HYSTERESIS_GAP);
 
-    // 3 Zonas com Histerese baseadas em STREAM_CFG (ACTIVE fixo para proteger GPU; PREFETCH e UNLOAD escalam com velocidade)
-    const hdActiveR = aerial ? 0 : Math.min(STREAM_CFG.ACTIVE_RADIUS, Math.round(135 * qScale));
-    const hdPrefetchR = aerial ? 0 : Math.min(270, Math.round(dynPrefetchR * 0.42));
-    const hdUnloadR = aerial ? 200 : Math.round(hdPrefetchR + STREAM_CFG.HYSTERESIS_GAP);
+    // Raios calibrados por qualidade (aproveitando Worker Pool + mapa em disco + 12GB RAM)
+    const baseHdR = state.isLowRam ? 115 : (q === 'low' ? 120 : (q === 'medium' ? 165 : (q === 'high' ? 210 : 250)));
+    const baseSlod1R = state.isLowRam ? 210 : (q === 'low' ? 240 : (q === 'medium' ? 340 : (q === 'high' ? 460 : 600)));
+    const baseSlod2R = state.isLowRam ? 720 : (q === 'low' ? 780 : (q === 'medium' ? 1050 : (q === 'high' ? 1350 : 1650)));
 
-    const slod1ActiveR = aerial ? 0 : Math.round(185 * qScale);
-    const slod1PrefetchR = aerial ? 0 : Math.round(dynPrefetchR * 0.72);
+    const hdActiveR = aerial ? 0 : Math.min(STREAM_CFG.ACTIVE_RADIUS, baseHdR);
+    state.lastHdActiveR = hdActiveR;
+    const hdPrefetchMargin = HAS_NATIVE_HD_DISK ? Math.round(115 + 145 * speedT) : Math.round(95 + 125 * speedT);
+    const hdPrefetchR = aerial ? 0 : Math.min(440, hdActiveR + hdPrefetchMargin);
+    const hdUnloadR = Math.round(Math.max(hdPrefetchR, baseHdR + 140) + STREAM_CFG.HYSTERESIS_GAP);
+
+    const slod1ActiveR = aerial
+      ? (state.isLowRam ? 0 : (q === 'ultra' ? 620 : (q === 'high' ? 480 : 340)))
+      : baseSlod1R;
+    const slod1PrefetchR = Math.max(slod1ActiveR + 120, Math.round(dynPrefetchR * 0.95));
     const slod1UnloadR = Math.round(slod1PrefetchR + STREAM_CFG.HYSTERESIS_GAP);
 
-    const slod2ActiveR = aerial ? (state.isLowRam ? 1200 : 1550) : Math.round(750 * qScale);
-    const slod2UnloadR = aerial ? 1950 : 1200;
+    const slod2ActiveR = aerial ? (state.isLowRam ? 1300 : 1950) : baseSlod2R;
+    const slod2UnloadR = aerial ? 2400 : Math.max(1500, baseSlod2R + 450);
 
     const hdActiveSq = hdActiveR * hdActiveR;
     const hdPrefetchSq = hdPrefetchR * hdPrefetchR;
@@ -1889,6 +2220,11 @@
     const slod1UnloadSq = slod1UnloadR * slod1UnloadR;
     const slod2ActiveSq = slod2ActiveR * slod2ActiveR;
     const slod2UnloadSq = slod2UnloadR * slod2UnloadR;
+
+    // Limites de cache LRU residente em RAM/VRAM (evita reload/re-parse constante com o mapa já no disco!)
+    const maxResidentHd = state.isHighRam ? 42 : (state.isLowRam ? 10 : 20);
+    const maxResidentSlod1 = state.isHighRam ? 50 : (state.isLowRam ? 12 : 24);
+    const keepSlod2Resident = !state.isLowRam;
 
     // Ponto de antecipação direcional (velocidade + direção da câmera)
     const leadX = Math.max(-dynMaxLookaheadM, Math.min(dynMaxLookaheadM, (velX || 0) * dynLookaheadSec));
@@ -1915,15 +2251,19 @@
     const fogDensity = (state.scene && state.scene.fog && state.scene.fog.density) ? state.scene.fog.density : 0.0007;
 
     const loadedHd = [];
+    const evictableHd = [];
+    let residentHdCount = 0;
     for (const entry of state.loadedTiles.values()) {
       if (entry.level === 'hd' && entry.group && !entry.empty) {
+        residentHdCount++;
         if (entry.gpuReady === false) {
           entry.group.visible = false;
           continue;
         }
         const dSq = distToTileSq(entry.tile, px, pz);
-        if (dSq <= hdActiveSq) {
+        if (!aerial && dSq <= hdActiveSq) {
           entry.group.visible = true;
+          entry.lastUsedMs = nowMs;
           const insideTile = dSq < 400;
           for (const m of entry.meshes) {
             m.frustumCulled = !insideTile;
@@ -1933,13 +2273,22 @@
             }
           }
           loadedHd.push(entry.tile);
-        } else if (dSq > hdUnloadSq) {
-          disposeEntry(entry);
-          state.loadedTiles.delete(entry.tile.key);
         } else {
-          // Zona de Pré-carregamento / Histerese: mantido em memória, oculto fora do ACTIVE_RADIUS
+          // Fora do ACTIVE_RADIUS: oculta (0 custo GPU) e mantém residente em RAM/VRAM pelo cache LRU!
           entry.group.visible = false;
+          if (dSq > hdUnloadSq) {
+            evictableHd.push({ entry, dSq });
+          }
         }
+      }
+    }
+    if (residentHdCount > maxResidentHd && evictableHd.length > 0) {
+      evictableHd.sort((a, b) => (a.entry.lastUsedMs || 0) - (b.entry.lastUsedMs || 0) || b.dSq - a.dSq);
+      const toEvict = Math.min(2, residentHdCount - maxResidentHd, evictableHd.length);
+      for (let i = 0; i < toEvict; i++) {
+        const e = evictableHd[i].entry;
+        disposeEntry(e);
+        state.loadedTiles.delete(e.tile.key);
       }
     }
 
@@ -1954,11 +2303,15 @@
     }
 
     const loadedSlod1 = [];
+    const evictableSlod1 = [];
+    let residentSlod1Count = 0;
     for (const entry of state.loadedTiles.values()) {
       if (entry.level === 'slod1' && entry.group && !entry.empty) {
+        residentSlod1Count++;
         const dSq = distToTileSq(entry.tile, px, pz);
         if (dSq <= slod1ActiveSq) {
           entry.group.visible = true;
+          entry.lastUsedMs = nowMs;
           for (const m of entry.meshes) {
             if (fogColor && m.material && m.material.uniforms && m.material.uniforms.uFogColor) {
               m.material.uniforms.uFogColor.value.copy(fogColor);
@@ -1966,19 +2319,28 @@
             }
           }
           loadedSlod1.push(entry.tile);
-        } else if (dSq > slod1UnloadSq) {
-          disposeEntry(entry);
-          state.loadedTiles.delete(entry.tile.key);
         } else {
           entry.group.visible = false;
+          if (dSq > slod1UnloadSq) {
+            evictableSlod1.push({ entry, dSq });
+          }
         }
+      }
+    }
+    if (residentSlod1Count > maxResidentSlod1 && evictableSlod1.length > 0) {
+      evictableSlod1.sort((a, b) => (a.entry.lastUsedMs || 0) - (b.entry.lastUsedMs || 0) || b.dSq - a.dSq);
+      const toEvict = Math.min(2, residentSlod1Count - maxResidentSlod1, evictableSlod1.length);
+      for (let i = 0; i < toEvict; i++) {
+        const e = evictableSlod1[i].entry;
+        disposeEntry(e);
+        state.loadedTiles.delete(e.tile.key);
       }
     }
 
     for (const entry of state.loadedTiles.values()) {
       if (entry.level !== 'slod2' || !entry.group || entry.empty) continue;
       const dSq = distToTileSq(entry.tile, px, pz);
-      if (dSq > slod2UnloadSq) {
+      if (!keepSlod2Resident && dSq > slod2UnloadSq) {
         disposeEntry(entry);
         state.loadedTiles.delete(entry.tile.key);
         continue;
@@ -1997,6 +2359,7 @@
       );
       entry.group.visible = !coveredBySlod1 && dSq <= slod2ActiveSq;
       if (entry.group.visible) {
+        entry.lastUsedMs = nowMs;
         for (const m of entry.meshes) {
           if (fogColor && m.material && m.material.uniforms && m.material.uniforms.uFogColor) {
             m.material.uniforms.uFogColor.value.copy(fogColor);
@@ -2319,98 +2682,92 @@
     return LS_POIS;
   }
 
-  function ensureFullMapCanvas() {
-    let slod2Count = 0;
-    let slod1Count = 0;
-    for (const entry of state.loadedTiles.values()) {
-      if (!entry.group || entry.empty) continue;
-      if (entry.level === 'slod2') slod2Count++;
-      else if (entry.level === 'slod1') slod1Count++;
-    }
-    const cacheKey = slod2Count * 1000 + slod1Count;
-    const nowMs = performance.now();
-    if (lsMapCacheCanvas && (lsMapCacheVer === cacheKey || (nowMs - lsMapCacheLastBakeMs) < 4000) && cacheKey > 0) {
-      return lsMapCacheCanvas;
-    }
-    lsMapCacheLastBakeMs = nowMs;
-    const cw = 1024, ch = 1440;
+  const _bakedMapTileKeys = new Set();
+  const _mapBakeQueue = [];
+  let _mapBakeActiveTask = null;
+
+  function ensureMapCanvasAllocated() {
     if (!lsMapCacheCanvas) {
       lsMapCacheCanvas = document.createElement('canvas');
-      lsMapCacheCanvas.width = cw;
-      lsMapCacheCanvas.height = ch;
+      lsMapCacheCanvas.width = 1024;
+      lsMapCacheCanvas.height = 1440;
     }
-    const ctx = lsMapCacheCanvas.getContext('2d');
-    ctx.clearRect(0, 0, cw, ch);
+    return lsMapCacheCanvas;
+  }
 
-    const wSpan = LS_WORLD_BOUNDS.maxX - LS_WORLD_BOUNDS.minX;
-    const zSpan = LS_WORLD_BOUNDS.maxZ - LS_WORLD_BOUNDS.minZ;
-    const toX = (wx) => ((wx - LS_WORLD_BOUNDS.minX) / wSpan) * cw;
-    const toY = (wz) => ((wz - LS_WORLD_BOUNDS.minZ) / zSpan) * ch;
-
-    // 1. Base da ilha (slod2) sem buracos
-    const paintSlod2 = (entry) => {
+  function enqueueMapCanvasTiles() {
+    for (const entry of state.loadedTiles.values()) {
+      if (!entry.group || entry.empty) continue;
+      if (entry.level !== 'slod2' && entry.level !== 'slod1') continue;
+      if (_bakedMapTileKeys.has(entry.tile.key)) continue;
+      _bakedMapTileKeys.add(entry.tile.key);
       for (const mesh of entry.meshes) {
         const geo = mesh.geometry;
         if (!geo || !geo.attributes || !geo.attributes.position) continue;
-        const m = mesh.matrixWorld.elements;
-        const m0 = m[0], m1 = m[1], m2 = m[2], m4 = m[4], m5 = m[5], m6 = m[6];
-        const m8 = m[8], m9 = m[9], m10 = m[10], m12 = m[12], m13 = m[13], m14 = m[14];
         const posArr = geo.attributes.position.array;
         const iArr = geo.index ? geo.index.array : null;
         const triCount = iArr ? (iArr.length / 3) : (geo.attributes.position.count / 3);
-        for (let t = 0; t < triCount; t++) {
-          const i0 = (iArr ? iArr[t * 3] : t * 3) * 3;
-          const i1 = (iArr ? iArr[t * 3 + 1] : t * 3 + 1) * 3;
-          const i2 = (iArr ? iArr[t * 3 + 2] : t * 3 + 2) * 3;
-          const ax = m0 * posArr[i0] + m4 * posArr[i0 + 1] + m8 * posArr[i0 + 2] + m12;
-          const ay = m1 * posArr[i0] + m5 * posArr[i0 + 1] + m9 * posArr[i0 + 2] + m13;
-          const az = m2 * posArr[i0] + m6 * posArr[i0 + 1] + m10 * posArr[i0 + 2] + m14;
-          const bx = m0 * posArr[i1] + m4 * posArr[i1 + 1] + m8 * posArr[i1 + 2] + m12;
-          const by = m1 * posArr[i1] + m5 * posArr[i1 + 1] + m9 * posArr[i1 + 2] + m13;
-          const bz = m2 * posArr[i1] + m6 * posArr[i1 + 1] + m10 * posArr[i1 + 2] + m14;
-          const cx = m0 * posArr[i2] + m4 * posArr[i2 + 1] + m8 * posArr[i2 + 2] + m12;
-          const cy = m1 * posArr[i2] + m5 * posArr[i2 + 1] + m9 * posArr[i2 + 2] + m13;
-          const cz = m2 * posArr[i2] + m6 * posArr[i2 + 1] + m10 * posArr[i2 + 2] + m14;
-          const avgY = (ay + by + cy) / 3;
-          if (avgY < 0.15) continue;
-          ctx.fillStyle = avgY < 3.2 ? '#786d52' : (avgY < 48 ? '#2b3642' : '#2c3d32');
-          ctx.beginPath();
-          ctx.moveTo(toX(ax), toY(az));
-          ctx.lineTo(toX(bx), toY(bz));
-          ctx.lineTo(toX(cx), toY(cz));
-          ctx.closePath();
-          ctx.fill();
+        if (triCount <= 0) continue;
+        const m = mesh.matrixWorld.elements;
+        if (entry.level === 'slod2') {
+          _mapBakeQueue.push({ level: 'slod2', roadsOnly: false, m, posArr, iArr, cursor: 0, end: triCount });
+        } else {
+          _mapBakeQueue.push({ level: 'slod1', roadsOnly: false, m, posArr, iArr, cursor: 0, end: triCount });
+          _mapBakeQueue.push({ level: 'slod1', roadsOnly: true, m, posArr, iArr, cursor: 0, end: triCount });
         }
       }
-    };
+    }
+  }
 
-    // 2. Cidade detalhada (slod1 completo stepTri=1) em 2 passadas: prédios/terreno depois ruas planas por cima!
-    const paintSlod1Pass = (entry, roadsOnly) => {
-      for (const mesh of entry.meshes) {
-        const geo = mesh.geometry;
-        if (!geo || !geo.attributes || !geo.attributes.position) continue;
-        const m = mesh.matrixWorld.elements;
-        const m0 = m[0], m1 = m[1], m2 = m[2], m4 = m[4], m5 = m[5], m6 = m[6];
-        const m8 = m[8], m9 = m[9], m10 = m[10], m12 = m[12], m13 = m[13], m14 = m[14];
-        const posArr = geo.attributes.position.array;
-        const iArr = geo.index ? geo.index.array : null;
-        const triCount = iArr ? (iArr.length / 3) : (geo.attributes.position.count / 3);
-        for (let t = 0; t < triCount; t++) {
-          const i0 = (iArr ? iArr[t * 3] : t * 3) * 3;
-          const i1 = (iArr ? iArr[t * 3 + 1] : t * 3 + 1) * 3;
-          const i2 = (iArr ? iArr[t * 3 + 2] : t * 3 + 2) * 3;
-          const ax = m0 * posArr[i0] + m4 * posArr[i0 + 1] + m8 * posArr[i0 + 2] + m12;
-          const ay = m1 * posArr[i0] + m5 * posArr[i0 + 1] + m9 * posArr[i0 + 2] + m13;
-          const az = m2 * posArr[i0] + m6 * posArr[i0 + 1] + m10 * posArr[i0 + 2] + m14;
-          const bx = m0 * posArr[i1] + m4 * posArr[i1 + 1] + m8 * posArr[i1 + 2] + m12;
-          const by = m1 * posArr[i1] + m5 * posArr[i1 + 1] + m9 * posArr[i1 + 2] + m13;
-          const bz = m2 * posArr[i1] + m6 * posArr[i1 + 1] + m10 * posArr[i1 + 2] + m14;
-          const cx = m0 * posArr[i2] + m4 * posArr[i2 + 1] + m8 * posArr[i2 + 2] + m12;
-          const cy = m1 * posArr[i2] + m5 * posArr[i2 + 1] + m9 * posArr[i2 + 2] + m13;
-          const cz = m2 * posArr[i2] + m6 * posArr[i2 + 1] + m10 * posArr[i2 + 2] + m14;
-          const avgY = (ay + by + cy) / 3;
-          if (avgY < 0.15) continue;
+  function stepFullMapCanvasBake(budgetMs = 1.4) {
+    if (!_mapBakeActiveTask && _mapBakeQueue.length === 0) return;
+    const canvas = ensureMapCanvasAllocated();
+    const ctx = canvas.getContext('2d');
+    const cw = canvas.width, ch = canvas.height;
+    const wSpan = LS_WORLD_BOUNDS.maxX - LS_WORLD_BOUNDS.minX;
+    const zSpan = LS_WORLD_BOUNDS.maxZ - LS_WORLD_BOUNDS.minZ;
+    const sx = cw / wSpan, sz = ch / zSpan;
+    const offX = -LS_WORLD_BOUNDS.minX * sx;
+    const offZ = -LS_WORLD_BOUNDS.minZ * sz;
+    const t0 = budgetMs > 0 ? performance.now() : 0;
+    const SLICE = 160;
 
+    while (_mapBakeActiveTask || _mapBakeQueue.length > 0) {
+      if (!_mapBakeActiveTask) _mapBakeActiveTask = _mapBakeQueue.shift();
+      const task = _mapBakeActiveTask;
+      const { m, posArr, iArr, level, roadsOnly } = task;
+      const m0 = m[0], m1 = m[1], m2 = m[2], m4 = m[4], m5 = m[5], m6 = m[6];
+      const m8 = m[8], m9 = m[9], m10 = m[10], m12 = m[12], m13 = m[13], m14 = m[14];
+      const limit = Math.min(task.end, task.cursor + SLICE);
+      let lastStyle = '';
+
+      for (let t = task.cursor; t < limit; t++) {
+        const i0 = (iArr ? iArr[t * 3] : t * 3) * 3;
+        const i1 = (iArr ? iArr[t * 3 + 1] : t * 3 + 1) * 3;
+        const i2 = (iArr ? iArr[t * 3 + 2] : t * 3 + 2) * 3;
+        const ax = m0 * posArr[i0] + m4 * posArr[i0 + 1] + m8 * posArr[i0 + 2] + m12;
+        const ay = m1 * posArr[i0] + m5 * posArr[i0 + 1] + m9 * posArr[i0 + 2] + m13;
+        const az = m2 * posArr[i0] + m6 * posArr[i0 + 1] + m10 * posArr[i0 + 2] + m14;
+        const bx = m0 * posArr[i1] + m4 * posArr[i1 + 1] + m8 * posArr[i1 + 2] + m12;
+        const by = m1 * posArr[i1] + m5 * posArr[i1 + 1] + m9 * posArr[i1 + 2] + m13;
+        const bz = m2 * posArr[i1] + m6 * posArr[i1 + 1] + m10 * posArr[i1 + 2] + m14;
+        const cx = m0 * posArr[i2] + m4 * posArr[i2 + 1] + m8 * posArr[i2 + 2] + m12;
+        const cy = m1 * posArr[i2] + m5 * posArr[i2 + 1] + m9 * posArr[i2 + 2] + m13;
+        const cz = m2 * posArr[i2] + m6 * posArr[i2 + 1] + m10 * posArr[i2 + 2] + m14;
+        const avgY = (ay + by + cy) * 0.3333333;
+        if (avgY < 0.15) continue;
+
+        const px0 = ax * sx + offX, py0 = az * sz + offZ;
+        const px1 = bx * sx + offX, py1 = bz * sz + offZ;
+        const px2 = cx * sx + offX, py2 = cz * sz + offZ;
+        // Descarta triângulos sub-pixel invisíveis no canvas 1024x1440 (ganho enorme de velocidade!)
+        const area2 = Math.abs((px1 - px0) * (py2 - py0) - (px2 - px0) * (py1 - py0));
+        if (area2 < 0.35) continue;
+
+        let style;
+        if (level === 'slod2') {
+          style = avgY < 3.2 ? '#786d52' : (avgY < 48 ? '#2b3642' : '#2c3d32');
+        } else {
           const ux = bx - ax, uy = by - ay, uz = bz - az;
           const vx = cx - ax, vy = cy - ay, vz = cz - az;
           const ny = uz * vx - ux * vz;
@@ -2421,36 +2778,39 @@
           const slopeSq = (ny * ny) / nLenSq;
           const isFlat = slopeSq >= 0.94 && avgY < 62;
           if (roadsOnly !== isFlat) continue;
-
-          ctx.fillStyle = roadsOnly
+          style = roadsOnly
             ? (avgY < 3.0 ? '#968868' : '#6b788a')
             : (slopeSq < 0.40 ? '#18222e' : (avgY < 4.0 ? '#786d52' : '#314237'));
-          ctx.beginPath();
-          ctx.moveTo(toX(ax), toY(az));
-          ctx.lineTo(toX(bx), toY(bz));
-          ctx.lineTo(toX(cx), toY(cz));
-          ctx.closePath();
-          ctx.fill();
         }
+        if (style !== lastStyle) {
+          ctx.fillStyle = style;
+          lastStyle = style;
+        }
+        ctx.beginPath();
+        ctx.moveTo(px0, py0);
+        ctx.lineTo(px1, py1);
+        ctx.lineTo(px2, py2);
+        ctx.closePath();
+        ctx.fill();
       }
-    };
 
-    for (const entry of state.loadedTiles.values()) {
-      if (entry.level === 'slod2' && entry.group && !entry.empty) paintSlod2(entry);
+      task.cursor = limit;
+      if (task.cursor >= task.end) _mapBakeActiveTask = null;
+      if (budgetMs > 0 && (performance.now() - t0) >= budgetMs) break;
     }
-    for (const entry of state.loadedTiles.values()) {
-      if (entry.level === 'slod1' && entry.group && !entry.empty) paintSlod1Pass(entry, false);
-    }
-    for (const entry of state.loadedTiles.values()) {
-      if (entry.level === 'slod1' && entry.group && !entry.empty) paintSlod1Pass(entry, true);
-    }
+  }
 
-    lsMapCacheVer = cacheKey;
-    return lsMapCacheCanvas;
+  function ensureFullMapCanvas(flushNow = false) {
+    const canvas = ensureMapCanvasAllocated();
+    enqueueMapCanvasTiles();
+    if (flushNow) {
+      stepFullMapCanvasBake(12.0);
+    }
+    return canvas;
   }
 
   function drawFullMapBackground(ctx, offX, offY, mapW, mapH, zoom = 1.0, viewWorldBox = null) {
-    const c = ensureFullMapCanvas();
+    const c = ensureFullMapCanvas(true);
     ctx.drawImage(c, offX, offY, mapW, mapH);
 
     // Em zoom alto (>= 6x), renderiza vetorialmente os triângulos reais de SLOD1 dentro da janela visível (nitidez total até 90x!)
@@ -2930,15 +3290,19 @@
       const bMaxZ = Math.max(0, Math.min(7, Math.floor(((maxZ - pz0) / gtn.scale[2]) * 8)));
 
       for (const cls of gtn.classes) {
-        if (cls.kind !== 'opaque' || !cls._buckets) continue;
+        if (cls.kind !== 'opaque' || !cls._bucketOffsets || !cls._bucketTris) continue;
         const p = cls.pos;
         const idx = cls.idx;
+        const offsets = cls._bucketOffsets;
+        const bTris = cls._bucketTris;
         for (let bz = bMinZ; bz <= bMaxZ; bz++) {
+          const row = bz << 3;
           for (let bx = bMinX; bx <= bMaxX; bx++) {
-            const triList = cls._buckets[bz * 8 + bx];
-            if (!triList) continue;
-            for (let k = 0; k < triList.length; k++) {
-              const tri = triList[k];
+            const bIdx = row + bx;
+            const bStart = offsets[bIdx];
+            const bEnd = offsets[bIdx + 1];
+            for (let k = bStart; k < bEnd; k++) {
+              const tri = bTris[k];
               const i0 = idx[tri] * 3, i1 = idx[tri + 1] * 3, i2 = idx[tri + 2] * 3;
               const ax = px0 + p[i0] * sx, bxv = px0 + p[i1] * sx, cx = px0 + p[i2] * sx;
               if ((ax < minX && bxv < minX && cx < minX) || (ax > maxX && bxv > maxX && cx > maxX)) continue;
