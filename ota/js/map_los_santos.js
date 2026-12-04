@@ -18,8 +18,8 @@
 
   // === CONSTANTES DE STREAMING ESPACIAL EM 3 ZONAS + CACHE LRU EM RAM/VRAM ===
   const STREAM_CFG = {
-    BOOT_RADIUS: 185,                  // Boot leve: carrega o entorno imediato do spawn em HD
-    ACTIVE_RADIUS: 255,                // Teto da Zona Ativa HD (escalado por qualidade: 120..250m)
+    BOOT_RADIUS: 240,                  // Boot leve: carrega o entorno imediato do spawn em HD
+    ACTIVE_RADIUS: 320,                // Teto da Zona Ativa HD (escalado por qualidade: 120..310m)
     PREFETCH_RADIUS: 420,              // Zona de Pré-carregamento base (parado / a pé)
     UNLOAD_RADIUS: 580,                // Zona mínima antes de ficar elegível para eviction LRU
     HYSTERESIS_GAP: 150,               // Folga mínima entre PREFETCH_RADIUS e UNLOAD_RADIUS
@@ -488,13 +488,18 @@ self.onmessage = async function(ev) {
     out mediump vec4 vC0;
     out mediump vec4 vC1;
     flat out float vMatF;
-    out mediump float vLit;
+    out mediump vec3 vLitCol;
     out mediump float vFogF;
     void main() {
       vec4 wp = modelMatrix * vec4(position, 1.0);
       vec3 nrm = normalize(aNormal);
       float ndl = max(dot(nrm, vec3(0.525, 0.783, 0.334)), 0.0);
-      vLit = (0.58 + 0.52 * ndl) * mix(0.62, 1.0, aC0.r);
+      float skyMix = nrm.y * 0.5 + 0.5;
+      // Iluminação hemisférica GTA V: sol dourado + céu azul nas sombras + AO real de vértice
+      vec3 hemi = mix(vec3(0.34, 0.38, 0.44), vec3(0.54, 0.64, 0.78), skyMix);
+      vec3 sun = vec3(0.92, 0.85, 0.72) * ndl;
+      float ao = mix(0.48, 1.04, aC0.r);
+      vLitCol = (hemi + sun) * ao;
       vec3 dCam = wp.xyz - cameraPosition;
       float distSq = dot(dCam, dCam);
       vFogF = clamp(1.0 - exp(-uFogDensity * uFogDensity * distSq), 0.0, 1.0);
@@ -519,7 +524,7 @@ self.onmessage = async function(ev) {
     in mediump vec4 vC0;
     in mediump vec4 vC1;
     flat in float vMatF;
-    in mediump float vLit;
+    in mediump vec3 vLitCol;
     in mediump float vFogF;
     out mediump vec4 outFragColor;
 
@@ -532,18 +537,18 @@ self.onmessage = async function(ev) {
       vec2 sc = r.zw * uAtlasSize;
       vec2 dx = dFdx(uv) * sc;
       vec2 dy = dFdy(uv) * sc;
-      // Usa o menor eixo para o fade de distância, preservando anisotropia 8x em ruas/paredes de ângulo raso!
+      // Usa o menor eixo para o fade de distância, preservando anisotropia 8x/16x em ruas e fachadas!
       float minLod = 0.5 * log2(max(min(dot(dx, dx), dot(dy, dy)), 1e-6));
-      float farLod = uPadLod + 2.2;
+      float farLod = uPadLod + 2.4;
       if (minLod >= farLod + 2.0) return texelFetch(uMats, ivec2(i + 7, vMat), 0);
       // Recua halfTex proporcionalmente ao nível de mip para ZERO sangramento/linhas brilhantes nas emendas do atlas!
-      float effLod = clamp(minLod + 0.35, 0.0, uPadLod);
+      float effLod = clamp(minLod + 0.25, 0.0, uPadLod);
       vec2 halfTex = min(r.zw * 0.45, (0.55 * exp2(effLod)) / uAtlasSize);
       vec2 sampleUv = clamp(r.xy + fract(uv) * r.zw, r.xy + halfTex, r.xy + r.zw - halfTex);
-      // textureGrad com leve bias anti-shimmer (1.25x) habilita anisotropia 8x real e elimina linhas brilhantes cintilantes
+      // textureGrad nítido (1.06x) aproveita Full HD+ + MSAA + Anisotropia máxima sem linhas brilhantes
       float maxGrad = exp2(uPadLod);
-      vec2 gdx = dx * 1.25;
-      vec2 gdy = dy * 1.25;
+      vec2 gdx = dx * 1.06;
+      vec2 gdy = dy * 1.06;
       float gMax = max(length(gdx), length(gdy));
       if (gMax > maxGrad) {
         float k = maxGrad / gMax;
@@ -551,8 +556,7 @@ self.onmessage = async function(ev) {
         gdy *= k;
       }
       mediump vec4 c = textureGrad(uAtlas, sampleUv, gdx / uAtlasSize, gdy / uAtlasSize);
-      // Suaviza sub-pixel aliasing quando o gradiente excede o padding do atlas
-      float clampBlend = smoothstep(maxGrad * 1.15, maxGrad * 3.8, gMax) * 0.65;
+      float clampBlend = smoothstep(maxGrad * 1.25, maxGrad * 4.0, gMax) * 0.55;
       float distBlend = smoothstep(farLod, farLod + 2.0, minLod);
       float avgMix = max(clampBlend, distBlend);
       if (avgMix > 0.005) {
@@ -607,7 +611,12 @@ self.onmessage = async function(ev) {
         if (alpha < 0.35) discard;
       #endif
 
-      mediump vec3 lit = mix(col * vLit, uFogColor, vFogF);
+      // Contraste cinematográfico GTA V + saturação viva + fog atmosférico
+      mediump vec3 shaded = col * vLitCol;
+      mediump float lum = dot(shaded, vec3(0.299, 0.587, 0.114));
+      shaded = mix(vec3(lum), shaded, 1.14);
+      shaded = (shaded * (2.51 * shaded + 0.03)) / (shaded * (2.43 * shaded + 0.59) + 0.14);
+      mediump vec3 lit = mix(clamp(shaded, 0.0, 1.0), uFogColor, vFogF);
       outFragColor = vec4(lit, alpha);
     }
   `;
@@ -621,7 +630,7 @@ self.onmessage = async function(ev) {
 
     return new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3,
-      customProgramCacheKey: () => 'ls_gtn_v3_' + kind,
+      customProgramCacheKey: () => 'ls_gtn_v4_' + kind,
       defines,
       vertexShader: GTN_VERT,
       fragmentShader: GTN_FRAG,
@@ -2253,9 +2262,9 @@ self.onmessage = async function(ev) {
     const dynPrefetchR = STREAM_CFG.PREFETCH_RADIUS + (STREAM_CFG.HIGH_SPEED_PREFETCH_RADIUS - STREAM_CFG.PREFETCH_RADIUS) * speedT;
 
     // Raios calibrados por qualidade (aproveitando Worker Pool + mapa em disco + 12GB RAM)
-    const baseHdR = state.isLowRam ? 115 : (q === 'low' ? 120 : (q === 'medium' ? 165 : (q === 'high' ? 210 : 250)));
-    const baseSlod1R = state.isLowRam ? 210 : (q === 'low' ? 240 : (q === 'medium' ? 340 : (q === 'high' ? 460 : 600)));
-    const baseSlod2R = state.isLowRam ? 720 : (q === 'low' ? 780 : (q === 'medium' ? 1050 : (q === 'high' ? 1350 : 1650)));
+    const baseHdR = state.isLowRam ? 115 : (q === 'low' ? 120 : (q === 'medium' ? 175 : (q === 'high' ? 235 : 310)));
+    const baseSlod1R = state.isLowRam ? 210 : (q === 'low' ? 240 : (q === 'medium' ? 360 : (q === 'high' ? 520 : 720)));
+    const baseSlod2R = state.isLowRam ? 720 : (q === 'low' ? 780 : (q === 'medium' ? 1150 : (q === 'high' ? 1550 : 2100)));
 
     const hdActiveR = aerial ? 0 : Math.min(STREAM_CFG.ACTIVE_RADIUS, baseHdR);
     state.lastHdActiveR = hdActiveR;

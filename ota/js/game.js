@@ -469,10 +469,10 @@
   }
   const tvSafeDpr = Math.min(0.65, 1152 / Math.max(window.innerWidth || 1280, 1));
   const gfxQualities = {
-    low: { dpr: isTvOrLowRam ? tvSafeDpr : 0.78, shadows: false, shadowSize: 512, far: isTvOrLowRam ? 220 : 280 },
-    medium: { dpr: Math.min(window.devicePixelRatio || 1, isTvOrLowRam ? 0.78 : 1.05), shadows: !isTvOrLowRam, shadowSize: 1024, far: 450 },
-    high: { dpr: Math.min(window.devicePixelRatio || 1, 1.25), shadows: true, shadowSize: 2048, far: 720 },
-    ultra: { dpr: Math.min(window.devicePixelRatio || 1, 1.38), shadows: true, shadowSize: 2048, far: 1200 }
+    low: { dpr: isTvOrLowRam ? tvSafeDpr : 0.85, shadows: false, shadowSize: 512, far: isTvOrLowRam ? 220 : 320 },
+    medium: { dpr: Math.min(window.devicePixelRatio || 1, isTvOrLowRam ? 0.85 : 1.35), shadows: !isTvOrLowRam, shadowSize: 1024, far: 520 },
+    high: { dpr: Math.min(window.devicePixelRatio || 1, 1.85), shadows: true, shadowSize: 2048, far: 850 },
+    ultra: { dpr: Math.min(window.devicePixelRatio || 1, 2.45), shadows: true, shadowSize: 2048, far: 1450 }
   };
   let currentGfxQuality = isTvOrLowRam ? 'low' : (save.gfxQuality && gfxQualities[save.gfxQuality] ? save.gfxQuality : (isHighEndDevice ? 'ultra' : 'medium'));
   let targetFps = isTvOrLowRam ? 30 : 120;
@@ -698,9 +698,9 @@
       const cfg = gfxQualities[currentGfxQuality];
       const aaLv = (typeof save.aaLevel === 'number') ? save.aaLevel : (isTvOrLowRam ? 0 : 2);
       const devDpr = window.devicePixelRatio || 1;
-      const aaMinDpr = aaLv >= 4 ? Math.min(1.42, Math.max(1.25, devDpr * 0.58)) : aaLv === 3 ? Math.min(1.38, Math.max(1.18, devDpr * 0.52)) : aaLv === 2 ? Math.max(cfg.dpr, 1.05) : cfg.dpr;
-      const rawDpr = aaLv === 0 ? Math.min(cfg.dpr, 0.90) : Math.max(cfg.dpr, aaMinDpr);
-      const maxDprByQ = currentGfxQuality === 'low' ? 0.85 : currentGfxQuality === 'medium' ? 1.05 : currentGfxQuality === 'high' ? 1.25 : 1.40;
+      const aaMinDpr = aaLv >= 4 ? Math.min(devDpr, Math.max(2.60, devDpr * 0.92)) : aaLv === 3 ? Math.min(devDpr, Math.max(2.25, devDpr * 0.78)) : aaLv === 2 ? Math.max(cfg.dpr, 1.45) : cfg.dpr;
+      const rawDpr = aaLv === 0 ? Math.min(cfg.dpr, 1.05) : Math.max(cfg.dpr, aaMinDpr);
+      const maxDprByQ = currentGfxQuality === 'low' ? 0.95 : currentGfxQuality === 'medium' ? 1.45 : currentGfxQuality === 'high' ? 2.00 : (aaLv >= 4 ? devDpr : 2.50);
       const finalDpr = Math.min(devDpr, Math.min(rawDpr, maxDprByQ));
       const useShadows = (typeof save.shadowMode === 'number') ? (save.shadowMode > 0) : cfg.shadows;
       const maxTex = (renderer.capabilities && renderer.capabilities.maxTextureSize) ? renderer.capabilities.maxTextureSize : 4096;

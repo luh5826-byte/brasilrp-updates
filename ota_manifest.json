@@ -1,20 +1,20 @@
 {
-  "otaVersion": 21,
+  "otaVersion": 22,
   "minApkCodeForOta": 48,
-  "changelog": "Fim do serrilhado e linhas brilhantes sem perder desempenho: MSAA on-chip (antialias: true) reativado com DPR balanceado (1.38 no Ultra), recuo dinâmico de halfTex por nível de mip no shader GTN_FRAG (zero costura de atlas), bias anti-shimmering 1.25x no textureGrad e filtro trilinear+anisotropia no SLOD1/SLOD2.",
-  "totalBytes": 995836,
+  "changelog": "Gráficos no Máximo reais (Full HD+ / Ultra): DPR desbloqueado até 2.45-nativo com MSAA 4x on-chip, shader GTN v4 com iluminação hemisférica GTA V (sol dourado + sombra azulada + AO real + contraste ACES) e alcance HD ampliado para 310m no Ultra.",
+  "totalBytes": 996383,
   "files": {
     "index.html": {
       "sha256": "847363c3dc78740c8e92085e8eb8085947addd68f091353fb78b44f1ab96f540",
       "size": 116135
     },
     "js/game.js": {
-      "sha256": "d822675e6ddf55f32758b737429dfad556343f5be1930b218b50a15924484b53",
-      "size": 688805
+      "sha256": "b5e8418a09fb122ff2cf80584710d895835631d672ff0b72a88d2d531519a55d",
+      "size": 688832
     },
     "js/map_los_santos.js": {
-      "sha256": "39282972f291e597efb9f26c55a3b120a7f3fb64d8c12e0303a2955b7606394c",
-      "size": 140816
+      "sha256": "b5a77b867c5f7b2edb58492934b8a26f419cc30074c8b215748386c10a0efc67",
+      "size": 141336
     },
     "style.css": {
       "sha256": "97f2672b5f982f7023e339161ae3cf9c96fea85d378a68be298ee1e18dc8c260",
