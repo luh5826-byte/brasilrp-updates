@@ -1,16 +1,16 @@
 {
-  "otaVersion": 16,
+  "otaVersion": 17,
   "minApkCodeForOta": 48,
-  "changelog": "Correção de partes sem renderizar/blur em Los Santos: corrigido bug de state.lastPx=1e9 escondendo tiles HD prontos, fila de streaming ativa mesmo parado ou girando a câmera, prioridade absoluta para HD 360°, fallback automático a0->a1, farLod preservando anisotropia 8x em ângulos rasos e boot HD 230m.",
-  "totalBytes": 938136,
+  "changelog": "Piloto automático do helicóptero com desvio 3D de prédios (sensor frontal e lateral em LC e LS, decolagem vertical segura entre prédios e altitude de cruzeiro acima dos arranha-céus).",
+  "totalBytes": 942765,
   "files": {
     "index.html": {
       "sha256": "504c97e696c8cf100b95840e768ebfb90401febc9c3278626df91bd20735e839",
       "size": 114791
     },
     "js/game.js": {
-      "sha256": "d5e4c685b9d4fac65d0a9d4a14be7cb7bf1d9a321e2ad025f07bfbb0220022a6",
-      "size": 683113
+      "sha256": "def9e5107c17c69fdc90b8f1d6df8f4902132e3e976c9553cfa5aa29517c3f1c",
+      "size": 687742
     },
     "js/map_los_santos.js": {
       "sha256": "8ee751384d5be5a9ebd12304e3c6a87105c9addcb153a2031f473cc92ff6a38f",
