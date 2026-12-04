@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "v1.0.48: Embute Ponte Golden Gate e os 9 carros do Apex Circuit no APK (OTAs voltam a ~800 KB), cache nativo em disco para tiles/atlas de Los Santos, cache de textura GPU ASTC/ETC2 pré-transcodificada (zero WASM repetido) e perfis separados Loading/Gameplay (3 ms/frame).",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.48/BrasilRP_GTA6.apk",
-  "otaVersion": 15,
+  "otaVersion": 16,
   "minApkCodeForOta": 48,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/ec8957ec9454e702e9af1121af99e6f185845608/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/ec8957ec9454e702e9af1121af99e6f185845608/ota_manifest.json",
-  "otaChangelog": "Engine sem travas e Gráficos Ultra: GTN1 Worker Pool (zero bloqueio no parse/gunzip/índice), grid de colisão e minimapa fatiados por frame, cache LRU residente em RAM/VRAM para o mapa baixado em disco, textureGrad com Anisotropia 8x real e histerese no modo aéreo do helicóptero."
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/47bbced066dc7adafd45d98c71761ef60dbc5392/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/47bbced066dc7adafd45d98c71761ef60dbc5392/ota_manifest.json",
+  "otaChangelog": "Correção de partes sem renderizar/blur em Los Santos: corrigido bug de state.lastPx=1e9 escondendo tiles HD prontos, fila de streaming ativa mesmo parado ou girando a câmera, prioridade absoluta para HD 360°, fallback automático a0->a1, farLod preservando anisotropia 8x em ângulos rasos e boot HD 230m."
 }
