@@ -1093,11 +1093,6 @@ self.onmessage = async function(ev) {
     const dz = pz - localGrid.cz;
     const distSq = dx * dx + dz * dz;
     const tileChanged = localGrid.tileVersion !== state.tileVersion;
-    // Se já saiu para muito perto da borda do grid (>68m), sincroniza para não cair no vazio
-    if (distSq >= 4624.0) {
-      rebuildLocalGrid(px, pz);
-      return;
-    }
     if (_gridJob) {
       // Já existe rebuild incremental rodando; só reinicia se o jogador se afastou muito do alvo do job
       const jdx = px - _gridJob.wx, jdz = pz - _gridJob.wz;
@@ -3247,7 +3242,7 @@ self.onmessage = async function(ev) {
   }
 
   function isOutsideIsland(x, z) {
-    return x < -4200 || x > 4500 || z < -8200 || z > 4200;
+    return x < -4300 || x > 5300 || z < -8500 || z > 4900;
   }
 
   const LS_INTERIOR_PORTALS = [

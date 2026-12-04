@@ -1,20 +1,20 @@
 {
-  "otaVersion": 17,
+  "otaVersion": 18,
   "minApkCodeForOta": 48,
-  "changelog": "Piloto automático do helicóptero com desvio 3D de prédios (sensor frontal e lateral em LC e LS, decolagem vertical segura entre prédios e altitude de cruzeiro acima dos arranha-céus).",
-  "totalBytes": 942765,
+  "changelog": "Correção crítica em áreas remotas e montanhas de Los Santos: removido modo aéreo falso a pé (y>45m), modo aéreo do helicóptero agora usa altura acima do solo (AGL), proteção contra queda/morte enquanto terreno remoto carrega, limites da ilha expandidos para todo o mapa e rebuild do grid sempre fatiado ao descer do helicóptero.",
+  "totalBytes": 943415,
   "files": {
     "index.html": {
       "sha256": "504c97e696c8cf100b95840e768ebfb90401febc9c3278626df91bd20735e839",
       "size": 114791
     },
     "js/game.js": {
-      "sha256": "def9e5107c17c69fdc90b8f1d6df8f4902132e3e976c9553cfa5aa29517c3f1c",
-      "size": 687742
+      "sha256": "9bddec1370eee296b82e31ded933fd923b1dee93d0fa6687a0c9afc3ad4e2ad5",
+      "size": 688568
     },
     "js/map_los_santos.js": {
-      "sha256": "8ee751384d5be5a9ebd12304e3c6a87105c9addcb153a2031f473cc92ff6a38f",
-      "size": 140232
+      "sha256": "7779e3cdcadaf31ed3c4a741146c7a481315d63de46865c02760ea73d6d76373",
+      "size": 140056
     }
   },
   "deleted": []

@@ -1325,13 +1325,15 @@
     const py = player.inCar ? player.inCar.pos.y : player.pos.y;
     const isHighCam = Boolean((player.inCar && player.inCar.isHelicopter && py > 22) || py > 26);
     const isHeliAir = Boolean(player.inCar && player.inCar.isHelicopter && !player.inCar.grounded);
+    const heliGroundNow = isHeliAir ? (getGroundHeight(px, pz) ?? 0) : 0;
+    const heliAgl = isHeliAir ? Math.max(0, py - heliGroundNow) : 0;
     const heliSpeed = isHeliAir ? Math.hypot(player.inCar.vel.x, player.inCar.vel.z) : 0;
     if (!isHeliAir) {
       _lsFastFlyingLatch = false;
     } else if (_lsFastFlyingLatch) {
-      if (py < 48 || heliSpeed < 16) _lsFastFlyingLatch = false;
+      if (heliAgl < 42 || heliSpeed < 16) _lsFastFlyingLatch = false;
     } else {
-      if (py > 70 && heliSpeed > 28) _lsFastFlyingLatch = true;
+      if (heliAgl > 65 && heliSpeed > 28) _lsFastFlyingLatch = true;
     }
     const isFastFlying = _lsFastFlyingLatch;
     if (isHighCam) {
@@ -6035,6 +6037,13 @@
         return;
       }
       car.engineOn = false;
+      _lsFastFlyingLatch = false;
+      if (activeMapMode === 'ls' && window.BrasilLosSantos) {
+        try {
+          window.BrasilLosSantos.setPlayerAnchor(car.pos.x, car.pos.z, false, false);
+          window.BrasilLosSantos.updateStreaming(car.pos.x, car.pos.z, true, false);
+        } catch (e) {}
+      }
     }
     GtaRadio.stop(true);
     player.firstPersonCar = false;
@@ -10660,10 +10669,10 @@
         player.inCar.isHelicopter &&
         !player.inCar.grounded &&
         !(player.inCar.autopilot && anchorP.y < 340) &&
-        anchorP.y > 55 &&
-        Math.hypot(player.inCar.vel.x, player.inCar.vel.z) > 26
+        _lsFastFlyingLatch
       );
-      const isAerialNow = heliMoving || (!player.inCar && anchorP.y > 45);
+      // A pé NUNCA entra em modo aéreo (montanhas de LS chegam a 800m de altitude!)
+      const isAerialNow = heliMoving;
       window.BrasilLosSantos.setPlayerAnchor(anchorP.x, anchorP.z, false, isAerialNow);
       if (!player.inCar && window.BrasilLosSantos.tickPortals) {
         window.BrasilLosSantos.tickPortals(dt, player.pos, async (dest, name, isEnter, customInterior) => {
@@ -11390,27 +11399,33 @@
       }
       player.mesh.rotation.x = 0;
       clampOceanBounds(player.pos);
-      player.velY -= 22 * dt;
-      player.pos.y += player.velY * dt;
+      if (gy === null && activeMapMode === 'ls' && !isWaterAt(player.pos.x, player.pos.z) && !isOutsideIsland(player.pos.x, player.pos.z)) {
+        // Terreno remoto ainda carregando no Worker/localGrid: segura o jogador sem cair no vazio nem morrer!
+        player.velY = 0;
+        player.grounded = true;
+      } else {
+        player.velY -= 22 * dt;
+        player.pos.y += player.velY * dt;
 
-      if (gy !== null && player.pos.y <= gy + 0.08 && player.velY <= 0) {
-        if (player.velY < -14) {
-          const fallDmg = Math.min(80, Math.round((Math.abs(player.velY) - 13) * 6));
-          player.hp = Math.max(0, player.hp - fallDmg);
-          ui.hpFill.style.width = player.hp + '%';
-          vibrate(70);
-          if (player.hp <= 0) {
-            respawnAtHospital('Você morreu na queda!');
-            return;
+        if (gy !== null && player.pos.y <= gy + 0.08 && player.velY <= 0) {
+          if (player.velY < -14) {
+            const fallDmg = Math.min(80, Math.round((Math.abs(player.velY) - 13) * 6));
+            player.hp = Math.max(0, player.hp - fallDmg);
+            ui.hpFill.style.width = player.hp + '%';
+            vibrate(70);
+            if (player.hp <= 0) {
+              respawnAtHospital('Você morreu na queda!');
+              return;
+            }
           }
+          player.pos.y = gy; player.velY = 0; player.grounded = true;
+        } else if (gy === null && player.pos.y < -15.5) {
+          respawnAtHospital('Caiu no mar!');
+          return;
+        } else if (player.pos.y < -36) {
+          respawnAtHospital('Caiu fora do mapa!');
+          return;
         }
-        player.pos.y = gy; player.velY = 0; player.grounded = true;
-      } else if (gy === null && player.pos.y < -15.5) {
-        respawnAtHospital('Caiu no mar!');
-        return;
-      } else if (player.pos.y < -36) {
-        respawnAtHospital('Caiu fora do mapa!');
-        return;
       }
     }
 
