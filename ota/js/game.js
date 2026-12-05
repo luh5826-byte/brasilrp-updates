@@ -4897,7 +4897,7 @@
       type: typeKey,
       apexPhysics: false,
       forwardSign: forwardPlusZ ? 1 : -1,
-      name: apexSpec ? apexSpec.name : (isGt300 ? 'Toyota GR Supra GT300' : isLexus ? 'Lexus LC 500 Wald' : isMustang ? 'Ford Mustang GTD' : isSaveiroBrasil ? 'Saveiro Cross Brasil' : 'Gol Quadrado'),
+      name: apexSpec ? apexSpec.name : (isGt300 ? 'Toyota GR Supra GT300' : isLexus ? 'Lexus LC 500 Wald' : isMustang ? 'Ford Mustang GTD' : isSaveiroBrasil ? 'Saveiro Cross Brasil' : 'VW Gol Bola GTi G2'),
       mesh,
       parts,
       pos: mesh.position,
@@ -9722,7 +9722,7 @@
     ford_mustang_gtd: { file: 'ford_mustang_gtd.glb', mode: 'doors_merge' },
     lexus_lc_500_wald: { file: 'lexus_lc_500_wald.glb', mode: 'apex', len: 4.55 },
     toyota_gr_supra_gt300: { file: 'toyota_gr_supra_gt300.glb', mode: 'apex', len: 4.62 },
-    car_gol: { file: 'gol_gti_prototipo.glb', mode: 'apex', len: 4.15 },
+    car_gol: { file: 'gol_gti_g2.glb', mode: 'apex', len: 4.05 },
     helicopter: { file: 'helicopter.glb', mode: 'heli', len: 11.5 }
   };
   const _vehLoadingMap = new Map();
@@ -9932,7 +9932,7 @@
   if (el('phCallMustangDrift')) el('phCallMustangDrift').onclick = () => deliverPhoneCar('mustang_drift', '💨 Mustang GT Drift Spec');
   if (el('phCallLexus')) el('phCallLexus').onclick = () => deliverPhoneCar('lexus_lc_500_wald', '🏁 Lexus LC 500 Wald');
   if (el('phCallSaveiroBrasil')) el('phCallSaveiroBrasil').onclick = () => deliverPhoneCar('saveiro_brasil', '🇧🇷 Saveiro Cross Brasil');
-  if (el('phCallGol')) el('phCallGol').onclick = () => deliverPhoneCar('car_gol', '🚗 VW Gol Quadrado');
+  if (el('phCallGol')) el('phCallGol').onclick = () => deliverPhoneCar('car_gol', '🚗 VW Gol Bola GTi G2');
 
   if (el('phGoHomeQuick')) {
     el('phGoHomeQuick').onclick = () => {
