@@ -7667,18 +7667,28 @@
     return wrapper;
   }
 
-  function normalizeMixamoAnimChar(rawScene, targetHeight = 1.38) {
+  function normalizeMixamoAnimChar(rawScene, targetHeight = 1.48) {
     const wrapper = new THREE.Group();
     const inner = new THREE.Group();
     inner.add(rawScene);
     wrapper.add(inner);
 
+    // Mede altura real diretamente nas geometrias (ignora Armature.scale = 0.01 que distorce Box3.setFromObject em SkinnedMesh!)
+    let minY = Infinity, maxY = -Infinity;
     rawScene.traverse((c) => {
       if (c.isMesh) {
         c.frustumCulled = false;
         c.visible = true;
         c.castShadow = true;
         c.receiveShadow = true;
+        if (c.geometry) {
+          if (!c.geometry.boundingBox) c.geometry.computeBoundingBox();
+          const gb = c.geometry.boundingBox;
+          if (gb) {
+            if (gb.min.y < minY) minY = gb.min.y;
+            if (gb.max.y > maxY) maxY = gb.max.y;
+          }
+        }
         const mats = Array.isArray(c.material) ? c.material : [c.material];
         mats.forEach((m) => {
           if (!m) return;
@@ -7688,33 +7698,14 @@
       }
     });
 
-    // Aplica brevemente o frame 0 do clip 'idle' para medir altura e pés exatamente no chão
-    const clips = rawScene.userData._animations || [];
-    const idleClip = clips.find((cl) => (cl.name || '').toLowerCase() === 'idle') || clips[0];
-    if (idleClip) {
-      const tmpMix = new THREE.AnimationMixer(rawScene);
-      const act = tmpMix.clipAction(idleClip);
-      act.play();
-      tmpMix.update(0.01);
-      tmpMix.stopAllAction();
-    }
-
-    wrapper.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(rawScene);
-    const sz = new THREE.Vector3();
-    const ct = new THREE.Vector3();
-    box.getSize(sz);
-    box.getCenter(ct);
-    const scale = targetHeight / Math.max(0.1, sz.y);
+    const rawH = (Number.isFinite(minY) && Number.isFinite(maxY) && maxY > minY) ? (maxY - minY) : 1.78;
+    const scale = targetHeight / rawH;
     inner.scale.setScalar(scale);
-    wrapper.updateMatrixWorld(true);
-    const box2 = new THREE.Box3().setFromObject(rawScene);
-    box2.getCenter(ct);
-    inner.position.set(-ct.x, -box2.min.y, -ct.z);
+    inner.position.set(0, Number.isFinite(minY) ? (-minY * scale) : 0, 0);
     wrapper.updateMatrixWorld(true);
     wrapper.userData.customRoot = inner;
     wrapper.userData.customBaseY = inner.position.y;
-    wrapper.userData._animations = clips;
+    wrapper.userData._animations = rawScene.userData._animations || [];
     return wrapper;
   }
 
@@ -8401,7 +8392,7 @@
         } else if (info.kind === 'npc2') {
           built = wrapDoaNpcScene(raw);
         } else if (info.kind === 'mixamo_anim') {
-          built = normalizeMixamoAnimChar(raw, 1.38);
+          built = normalizeMixamoAnimChar(raw, 1.48);
         } else {
           built = normalizeCustomCharScene(raw, 1.38);
         }

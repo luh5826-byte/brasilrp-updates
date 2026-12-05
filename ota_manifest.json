@@ -1,12 +1,12 @@
 {
-  "otaVersion": 40,
+  "otaVersion": 41,
   "minApkCodeForOta": 48,
-  "changelog": "Novo personagem jogavel Lutador Mixamo (mixamo_hero.glb 3.8MB com animacoes idle, walk, run e punch integradas via AnimationMixer + crossFadeTo suave, sem remover os personagens atuais).",
-  "totalBytes": 5153566,
+  "changelog": "Fix escala do Lutador Mixamo (1.48m, 10cm maior que Cool Man de 1.38m, corrigindo fator 0.01 da Armature que deixava ele gigante).",
+  "totalBytes": 5153770,
   "files": {
     "index.html": {
-      "sha256": "8e687943f3d7c4703f0c1513247f375bf6649f337e86116a888191f0fe1a4fba",
-      "size": 120962
+      "sha256": "5b5b92e96a76e6acc0f7ea55a2a720e18829f203f496370c7b6bbc65e30ad082",
+      "size": 121346
     },
     "js/airplanes.js": {
       "sha256": "4fffa3fa30d04f7a0766af18b8d686946f3f948a826962566edce27a5ded2909",
@@ -17,8 +17,8 @@
       "size": 34069
     },
     "js/game.js": {
-      "sha256": "4a685e14f9f9b39a2e8489a298db28774acab5063b36c72e295d68aa6a69c770",
-      "size": 730001
+      "sha256": "86c75d2ad0e0009a4dab0c054a8fded517216f3737f903e4523fa2bbfeed17aa",
+      "size": 729821
     },
     "js/map_los_santos.js": {
       "sha256": "6aebd05166c5c421c0e793d03ed7b852fa7220a7f66ced061bea83c622abd16a",
