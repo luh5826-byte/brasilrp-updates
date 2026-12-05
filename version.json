@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "v1.0.48: Embute Ponte Golden Gate e os 9 carros do Apex Circuit no APK (OTAs voltam a ~800 KB), cache nativo em disco para tiles/atlas de Los Santos, cache de textura GPU ASTC/ETC2 pré-transcodificada (zero WASM repetido) e perfis separados Loading/Gameplay (3 ms/frame).",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.48/BrasilRP_GTA6.apk",
-  "otaVersion": 44,
+  "otaVersion": 45,
   "minApkCodeForOta": 48,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/9b312d5a21f5d2ea8d236a1e8b3f84c9f2c399b1/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/9b312d5a21f5d2ea8d236a1e8b3f84c9f2c399b1/ota_manifest.json",
-  "otaChangelog": "Remove piscar do Lutador Mixamo, corrige cabelo transparente (alphaTest sólido + depthWrite), adiciona guarda e combo de socos nos NPCs de gangue ao revidarem e troca o som de soco por áudio realista multi-camada."
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/d06468d36f65dab57272d47e1d227b3900b72c01/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/d06468d36f65dab57272d47e1d227b3900b72c01/ota_manifest.json",
+  "otaChangelog": "Adiciona dança Snake Hip Hop Dance (retarget Mixamo FBX) em loop para os NPCs Job quando parados (60 FPS)."
 }
