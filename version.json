@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "v1.0.48: Embute Ponte Golden Gate e os 9 carros do Apex Circuit no APK (OTAs voltam a ~800 KB), cache nativo em disco para tiles/atlas de Los Santos, cache de textura GPU ASTC/ETC2 pré-transcodificada (zero WASM repetido) e perfis separados Loading/Gameplay (3 ms/frame).",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.48/BrasilRP_GTA6.apk",
-  "otaVersion": 26,
+  "otaVersion": 27,
   "minApkCodeForOta": 48,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/ac16731351e26d0770f2769f210696c5216b088f/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/ac16731351e26d0770f2769f210696c5216b088f/ota_manifest.json",
-  "otaChangelog": "Restauração dos 60 FPS no Ultra: removido o combo pesado DPR 2.45 + MSAA 4x + hdActiveR 310m (OTA #22) que derrubava para 20 FPS, mantendo o shader GTA V ACES sem linhas brilhantes com DPR 1.55, MSAA opcional apenas em AA ULTRA e alcance calibrado (HD 220m, SLOD1 480m, SLOD2 1450m)."
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/fb7cb00010972db5ac81cfb16415193851b7c2ac/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/fb7cb00010972db5ac81cfb16415193851b7c2ac/ota_manifest.json",
+  "otaChangelog": "Eliminados pedaços borrados no chão/ruas ao lado de prédios nítidos em Los Santos sem perda de FPS: recorte do SLOD1 no vertex shader (zero discard / Early-Z 100% preservado) sob a área coberta por HD e remoção do clampBlend que borrava ruas em ângulo raso."
 }
