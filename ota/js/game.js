@@ -3235,50 +3235,193 @@
     if (vuNightclubGroup) return vuNightclubGroup;
     if (vuNightclubLoading) return vuNightclubLoading;
     vuNightclubLoading = (async () => {
-      const gltf = await loadGLB('models/props/nightclub_bloom_unit.glb');
       const root = new THREE.Group();
       root.name = 'VanillaUnicornInterior';
-      const inner = gltf;
-      inner.updateMatrixWorld(true);
-      const b = new THREE.Box3().setFromObject(inner);
-      const sz = new THREE.Vector3();
-      const ct = new THREE.Vector3();
-      b.getSize(sz);
-      b.getCenter(ct);
-      const sc = 4.6 / Math.max(0.1, sz.y);
-      inner.scale.setScalar(sc);
-      inner.updateMatrixWorld(true);
-      b.setFromObject(inner);
-      b.getCenter(ct);
-      inner.position.set(-ct.x, -b.min.y, -ct.z);
-      root.add(inner);
-      mergeStaticMeshesByMaterial(root);
+      vuNightclubMeshes = [];
 
+      // Textura procedural limpa de piso escuro elegante (sem ruído/chuvisco)
+      const flCanvas = document.createElement('canvas');
+      flCanvas.width = 256; flCanvas.height = 256;
+      const fctx = flCanvas.getContext('2d');
+      fctx.fillStyle = '#1b1822';
+      fctx.fillRect(0, 0, 256, 256);
+      fctx.strokeStyle = '#262130';
+      fctx.lineWidth = 2;
+      for (let i = 0; i <= 256; i += 64) {
+        fctx.beginPath(); fctx.moveTo(i, 0); fctx.lineTo(i, 256); fctx.stroke();
+        fctx.beginPath(); fctx.moveTo(0, i); fctx.lineTo(256, i); fctx.stroke();
+      }
+      const floorTex = new THREE.CanvasTexture(flCanvas);
+      floorTex.wrapS = THREE.RepeatWrapping;
+      floorTex.wrapT = THREE.RepeatWrapping;
+      floorTex.repeat.set(6, 6);
+      floorTex.encoding = THREE.sRGBEncoding;
+
+      // Materiais confortáveis à vista (sem PointLights nem neon estourado!)
+      const floorMat = new THREE.MeshLambertMaterial({ map: floorTex, color: 0xd8d2e2, emissive: 0x16121f });
+      const wallMat = new THREE.MeshLambertMaterial({ color: 0x241c2c, emissive: 0x181120 });
+      const ceilMat = new THREE.MeshLambertMaterial({ color: 0x16121c, emissive: 0x100d16 });
+      const woodMat = new THREE.MeshLambertMaterial({ color: 0x3b2620, emissive: 0x160d0b });
+      const stageMat = new THREE.MeshLambertMaterial({ color: 0x2c1d33, emissive: 0x1d1224 });
+      const trimMat = new THREE.MeshBasicMaterial({ color: 0xc97b9c }); // Friso rosa suave, não cega
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xd9b36c, metalness: 0.65, roughness: 0.35 });
+      const chromeMat = new THREE.MeshStandardMaterial({ color: 0xdce4ee, metalness: 0.78, roughness: 0.22 });
+      const sofaMat = new THREE.MeshLambertMaterial({ color: 0x5c1f3a, emissive: 0x1f0914 });
+      const tableMat = new THREE.MeshLambertMaterial({ color: 0x1e1a24, emissive: 0x0e0c12 });
+      const softLampMat = new THREE.MeshBasicMaterial({ color: 0xffe8c2 });
+
+      const W = 18.0, D = 18.0, H = 4.8;
+
+      // 1) Piso principal plano (y = 0)
+      const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(W, D), floorMat);
+      floorMesh.rotation.x = -Math.PI / 2;
+      floorMesh.position.set(0, 0, 0);
+      root.add(floorMesh);
+      vuNightclubMeshes.push(floorMesh);
+
+      // Teto
+      const ceilMesh = new THREE.Mesh(new THREE.PlaneGeometry(W, D), ceilMat);
+      ceilMesh.rotation.x = Math.PI / 2;
+      ceilMesh.position.set(0, H, 0);
+      root.add(ceilMesh);
+
+      // Paredes fechadas (4 lados)
+      const wallDefs = [
+        { w: W, h: H, x: 0, y: H * 0.5, z: -D * 0.5, ry: 0 },
+        { w: W, h: H, x: 0, y: H * 0.5, z: D * 0.5, ry: Math.PI },
+        { w: D, h: H, x: -W * 0.5, y: H * 0.5, z: 0, ry: Math.PI * 0.5 },
+        { w: D, h: H, x: W * 0.5, y: H * 0.5, z: 0, ry: -Math.PI * 0.5 }
+      ];
+      for (const wd of wallDefs) {
+        const wm = new THREE.Mesh(new THREE.PlaneGeometry(wd.w, wd.h), wallMat);
+        wm.position.set(wd.x, wd.y, wd.z);
+        wm.rotation.y = wd.ry;
+        root.add(wm);
+      }
+
+      // Frisos horizontais suaves nas paredes e luminárias quentes no teto
+      const frisoN = new THREE.Mesh(new THREE.BoxGeometry(W - 0.4, 0.07, 0.07), trimMat);
+      frisoN.position.set(0, 3.85, -D * 0.5 + 0.06);
+      root.add(frisoN);
+      const frisoW = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, D - 0.4), trimMat);
+      frisoW.position.set(-W * 0.5 + 0.06, 3.85, 0);
+      root.add(frisoW);
+      const frisoE = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, D - 0.4), trimMat);
+      frisoE.position.set(W * 0.5 - 0.06, 3.85, 0);
+      root.add(frisoE);
+
+      for (const lx of [-4.5, 0, 4.5]) {
+        for (const lz of [-4.5, 1.5, 5.5]) {
+          const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.06, 12), softLampMat);
+          lamp.position.set(lx, H - 0.04, lz);
+          root.add(lamp);
+        }
+      }
+
+      // 2) Palco principal elevado (z = -5.2, topo em y = 0.52) + degraus + 2 barras cromadas
+      const stageTopY = 0.52;
+      const stageMesh = new THREE.Mesh(new THREE.BoxGeometry(8.0, stageTopY, 4.4), stageMat);
+      stageMesh.position.set(0, stageTopY * 0.5, -5.2);
+      root.add(stageMesh);
+      vuNightclubMeshes.push(stageMesh);
+
+      const stageEdge = new THREE.Mesh(new THREE.BoxGeometry(8.08, 0.06, 4.48), trimMat);
+      stageEdge.position.set(0, stageTopY, -5.2);
+      root.add(stageEdge);
+
+      const step1 = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.26, 0.55), stageMat);
+      step1.position.set(0, 0.13, -2.75);
+      root.add(step1);
+      vuNightclubMeshes.push(step1);
+
+      for (const pxPole of [-2.15, 2.15]) {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, H - stageTopY, 12), chromeMat);
+        pole.position.set(pxPole, stageTopY + (H - stageTopY) * 0.5, -4.8);
+        root.add(pole);
+      }
+
+      // Letreiro elegante "VANILLA UNICORN" na parede atrás do palco
+      const signCanvas = document.createElement('canvas');
+      signCanvas.width = 512; signCanvas.height = 128;
+      const sctx = signCanvas.getContext('2d');
+      sctx.fillStyle = '#1b1124';
+      sctx.fillRect(0, 0, 512, 128);
+      sctx.strokeStyle = '#d98fb0';
+      sctx.lineWidth = 6;
+      sctx.strokeRect(8, 8, 496, 112);
+      sctx.fillStyle = '#f8dce9';
+      sctx.font = 'bold 42px sans-serif';
+      sctx.textAlign = 'center';
+      sctx.textBaseline = 'middle';
+      sctx.fillText('VANILLA UNICORN', 256, 66);
+      const signTex = new THREE.CanvasTexture(signCanvas);
+      signTex.encoding = THREE.sRGBEncoding;
+      const signBoard = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 1.35), new THREE.MeshBasicMaterial({ map: signTex }));
+      signBoard.position.set(0, 3.05, -D * 0.5 + 0.08);
+      root.add(signBoard);
+
+      // 3) Bar na parede esquerda (x = -7.2) + banquetas
+      const barBase = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.05, 7.6), woodMat);
+      barBase.position.set(-7.1, 0.525, 0.5);
+      root.add(barBase);
+      const barTop = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.08, 7.8), tableMat);
+      barTop.position.set(-7.05, 1.08, 0.5);
+      root.add(barTop);
+      const backShelf = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.2, 6.8), woodMat);
+      backShelf.position.set(-8.65, 1.8, 0.5);
+      root.add(backShelf);
+      for (let bi = 0; bi < 5; bi++) {
+        const bz = -2.2 + bi * 1.35;
+        const stoolLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.16, 0.72, 10), chromeMat);
+        stoolLeg.position.set(-5.75, 0.36, bz);
+        root.add(stoolLeg);
+        const stoolSeat = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.09, 12), sofaMat);
+        stoolSeat.position.set(-5.75, 0.75, bz);
+        root.add(stoolSeat);
+      }
+
+      // 4) Lounge VIP na lateral direita (x = +6.8): 3 sofás + mesinhas
+      for (let si = 0; si < 3; si++) {
+        const sz = -2.6 + si * 3.1;
+        const sofaSeat = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.45, 2.2), sofaMat);
+        sofaSeat.position.set(8.05, 0.225, sz);
+        root.add(sofaSeat);
+        const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.95, 2.2), sofaMat);
+        sofaBack.position.set(8.55, 0.55, sz);
+        root.add(sofaBack);
+        const tbl = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.42, 0.46, 12), tableMat);
+        tbl.position.set(6.75, 0.23, sz);
+        root.add(tbl);
+        const tblRing = new THREE.Mesh(new THREE.CylinderGeometry(0.49, 0.49, 0.04, 12), goldMat);
+        tblRing.position.set(6.75, 0.46, sz);
+        root.add(tblRing);
+      }
+
+      // 5) Cabine de DJ no canto esquerdo do fundo + porta de saída decorativa atrás
+      const djDesk = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.15, 1.0), tableMat);
+      djDesk.position.set(-6.2, 0.575, -6.8);
+      root.add(djDesk);
+
+      // Junta geometrias estáticas por material mantendo chão e palco separados para raycast rápido
+      const keepFloor = new Set(vuNightclubMeshes);
       root.traverse((o) => {
         if (o.isMesh) {
           o.castShadow = false;
           o.receiveShadow = false;
           o.frustumCulled = false;
-          if (o.material) {
-            const mats = Array.isArray(o.material) ? o.material : [o.material];
-            mats.forEach((m) => { if (m) m.side = THREE.DoubleSide; });
-          }
-          vuNightclubMeshes.push(o);
+          if (!keepFloor.has(o)) o.matrixAutoUpdate = false;
+          o.updateMatrix();
         }
       });
-
-      const pinkLight = new THREE.PointLight(0xff2d95, 2.4, 28);
-      pinkLight.position.set(0, 3.4, -2.5);
-      root.add(pinkLight);
-      const cyanLight = new THREE.PointLight(0x00e5ff, 2.0, 26);
-      cyanLight.position.set(0, 3.4, 3.5);
-      root.add(cyanLight);
 
       root.position.set(VU_INTERIOR_ORIGIN.x, VU_INTERIOR_ORIGIN.y, VU_INTERIOR_ORIGIN.z);
       root.visible = false;
       scene.add(root);
       root.updateMatrixWorld(true);
-      vuNightclubBounds = new THREE.Box3().setFromObject(root);
+      vuNightclubBounds = new THREE.Box3(
+        new THREE.Vector3(VU_INTERIOR_ORIGIN.x - W * 0.5, VU_INTERIOR_ORIGIN.y, VU_INTERIOR_ORIGIN.z - D * 0.5),
+        new THREE.Vector3(VU_INTERIOR_ORIGIN.x + W * 0.5, VU_INTERIOR_ORIGIN.y + H, VU_INTERIOR_ORIGIN.z + D * 0.5)
+      );
       vuNightclubGroup = root;
       loadVanillaNightclubNpc().catch(() => {});
       loadVanillaClubJobDancers().catch(() => {});
@@ -3354,10 +3497,10 @@
       const ox = VU_INTERIOR_ORIGIN.x;
       const oz = VU_INTERIOR_ORIGIN.z;
       const patrol = [
-        { x: ox - 1.6, z: oz - 1.8 },
-        { x: ox + 1.8, z: oz - 1.4 },
-        { x: ox + 1.5, z: oz + 2.0 },
-        { x: ox - 1.4, z: oz + 1.7 }
+        { x: ox - 3.2, z: oz - 1.2 },
+        { x: ox + 3.2, z: oz - 1.2 },
+        { x: ox + 3.2, z: oz + 3.8 },
+        { x: ox - 3.2, z: oz + 3.8 }
       ];
       const startYRaw = getVanillaNightclubGround(patrol[0].x, patrol[0].z, VU_INTERIOR_ORIGIN.y) ?? VU_INTERIOR_ORIGIN.y;
       const startY = Math.max(VU_INTERIOR_ORIGIN.y - 0.5, startYRaw);
@@ -3411,8 +3554,8 @@
     vuJobDancersLoading = true;
     try {
       const specs = [
-        { key: 'npc1', path: 'models/chars/npc_outer_plane.glb', isDoa: false, dx: -2.35, dz: -1.35, yaw: 0.42, danceOffset: 0.0 },
-        { key: 'npc2', path: 'models/chars/doa_npc_fighter.glb', isDoa: true, dx: 2.35, dz: -1.35, yaw: -0.42, danceOffset: 1.75 }
+        { key: 'npc1', path: 'models/chars/npc_outer_plane.glb', isDoa: false, dx: -2.15, dz: -4.8, yaw: 0.25, danceOffset: 0.0 },
+        { key: 'npc2', path: 'models/chars/doa_npc_fighter.glb', isDoa: true, dx: 2.15, dz: -4.8, yaw: -0.25, danceOffset: 1.75 }
       ];
       for (const sp of specs) {
         let mesh = null;

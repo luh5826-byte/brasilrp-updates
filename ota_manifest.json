@@ -1,12 +1,12 @@
 {
-  "otaVersion": 36,
+  "otaVersion": 37,
   "minApkCodeForOta": 48,
-  "changelog": "Fix blur na parede/rua da Boate Vanilla (discard SLOD1 dentro de uHdBox no fragment shader) + portal neon rosa gigante com feixe de luz e placa visivel de longe ate de carro.",
-  "totalBytes": 1125557,
+  "changelog": "Boate Vanilla Unicorn refeita por dentro (interior procedural super leve sem o GLB de 1.279 draw calls e sem PointLights estouradas): palco elevado com barras, bar, lounge VIP, iluminacao suave e NPCs alinhadas.",
+  "totalBytes": 1133234,
   "files": {
     "index.html": {
-      "sha256": "6aaa68a3596263cc636ada86f43c2184411686a779841ad4ef460b8b1fa05444",
-      "size": 118812
+      "sha256": "e0a59b5db2b9315ecec2b3a49612ba46f4de4ee1533b79fccd409b5da0e4a283",
+      "size": 119277
     },
     "js/airplanes.js": {
       "sha256": "4fffa3fa30d04f7a0766af18b8d686946f3f948a826962566edce27a5ded2909",
@@ -17,8 +17,8 @@
       "size": 34069
     },
     "js/game.js": {
-      "sha256": "9a7431e71328c5c644c3b0b958fed60457a3e76d1591560e7aa1896ad4b3047d",
-      "size": 717261
+      "sha256": "78e9da4c7896bde8b76e3aab50e949bdddfaf19512dde0754151700e51a14e24",
+      "size": 724473
     },
     "js/map_los_santos.js": {
       "sha256": "1252007c4532d366c95b0d8f667d1e82c0b80c6c386d9708603ad3b7143e27a8",
