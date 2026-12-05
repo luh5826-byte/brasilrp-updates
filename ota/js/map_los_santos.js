@@ -1502,6 +1502,10 @@ self.onmessage = async function(ev) {
       gtn: null,
       matsTex: null,
       atlasTex: null,
+      texLoading: false,
+      texRetryAt: 0,
+      texRetries: 0,
+      applyAtlasTexFn: null,
       abortCtrl,
       loading: true,
       empty: false,
@@ -1609,7 +1613,18 @@ self.onmessage = async function(ev) {
 
           // Aplica a textura KTX2 assim que ficar pronta, respeitando o orçamento de GPU por frame
           const applyAtlasTex = (atlasTex) => {
-            if (!atlasTex || !entry.group || entry.empty) return;
+            entry.texLoading = false;
+            if (!entry.group || entry.empty) {
+              if (atlasTex && atlasTex.dispose) atlasTex.dispose();
+              return;
+            }
+            if (!atlasTex) {
+              // Falha transitória de rede/decode: agenda retry automático para nunca ficar preso em blur!
+              entry.texRetries = (entry.texRetries || 0) + 1;
+              entry.texRetryAt = performance.now() + Math.min(8000, 1800 * entry.texRetries);
+              state.streamDirty = true;
+              return;
+            }
             const an = state.isLowRam ? 1 : Math.min(state.maxAnisotropy || 8, state.anisotropyLevel || 8);
             atlasTex.anisotropy = an;
             atlasTex.minFilter = state.isLowRam ? THREE.LinearMipmapNearestFilter : THREE.LinearMipmapLinearFilter;
@@ -1625,6 +1640,7 @@ self.onmessage = async function(ev) {
                 return;
               }
               entry.atlasTex = tex;
+              entry.texRetryAt = 0;
               for (const m of entry.meshes) {
                 if (m.material && m.material.uniforms && m.material.uniforms.uAtlas) {
                   m.material.uniforms.uAtlas.value = tex;
@@ -1643,9 +1659,18 @@ self.onmessage = async function(ev) {
               pendingGpuUploads.push({ tex: atlasTex, heavy: true, onReady: swapUniforms });
             }
           };
+          entry.applyAtlasTexFn = applyAtlasTex;
 
           if (!readyTex) {
-            texPromise.then(applyAtlasTex);
+            if (HAS_NATIVE_HD_DISK || state.isLoadingMode) {
+              // Já aguardou texPromise e voltou null: agenda retry automático
+              entry.texRetries = 1;
+              entry.texRetryAt = performance.now() + 2000;
+              state.streamDirty = true;
+            } else {
+              entry.texLoading = true;
+              texPromise.then(applyAtlasTex);
+            }
           }
           return entry;
         })
@@ -2265,7 +2290,17 @@ self.onmessage = async function(ev) {
     const movedSq = (px - state.lastPx) ** 2 + (pz - state.lastPz) ** 2;
     const camDot = nCfX * state.lastCfX + nCfZ * state.lastCfZ;
     const camTurned = camDot < 0.94;
-    if (!force && !modeChanged && !state.streamDirty && !state.hasPendingStream && !camTurned && movedSq < (aerial ? 400 : 100)) return;
+    let hasMissingNearTex = false;
+    const nowCheckMs = performance.now();
+    for (const entry of state.loadedTiles.values()) {
+      if (entry.level === 'hd' && entry.group && !entry.empty && !entry.atlasTex && !entry.texLoading && (entry.texRetries || 0) < 5 && nowCheckMs >= (entry.texRetryAt || 0)) {
+        if (distToTileSq(entry.tile, px, pz) <= (state.lastHdActiveR + 80) ** 2) {
+          hasMissingNearTex = true;
+          break;
+        }
+      }
+    }
+    if (!force && !modeChanged && !state.streamDirty && !state.hasPendingStream && !hasMissingNearTex && !camTurned && movedSq < (aerial ? 400 : 100)) return;
     state.lastPx = px;
     state.lastPz = pz;
     state.lastCfX = nCfX;
@@ -2363,6 +2398,20 @@ self.onmessage = async function(ev) {
             }
           }
           loadedHd.push(entry.tile);
+          // Se o tile HD perto do jogador ficou sem textura (blur), faz retry automático do KTX2!
+          if (!entry.atlasTex && !entry.texLoading && entry.applyAtlasTexFn && (entry.texRetries || 0) < 5 && nowMs >= (entry.texRetryAt || 0)) {
+            const relA = entry.tile.atlases && (entry.tile.atlases[0] || entry.tile.atlases[1]);
+            const relB = (entry.tile.atlases && entry.tile.atlases[1] && entry.tile.atlases[1] !== relA) ? entry.tile.atlases[1] : null;
+            if (relA) {
+              entry.texLoading = true;
+              fetchRangeCached(relA, 0, 0, null)
+                .then((b) => decodeKTX2Buffer(b, relA))
+                .catch(() => relB ? fetchRangeCached(relB, 0, 0, null).then((b) => decodeKTX2Buffer(b, relB)).catch(() => null) : null)
+                .then((tex) => {
+                  if (entry.applyAtlasTexFn) entry.applyAtlasTexFn(tex);
+                });
+            }
+          }
         } else {
           // Fora do ACTIVE_RADIUS: oculta (0 custo GPU) e mantém residente em RAM/VRAM pelo cache LRU!
           entry.group.visible = false;
@@ -2385,8 +2434,8 @@ self.onmessage = async function(ev) {
     // Recorta o SLOD1 no vertex shader dentro da caixa coberta pelos tiles HD próximos (zero discard / Early-Z 100%)
     if (state.hdBoxUniform) {
       const playerOnHd = !aerial && loadedHd.some((t) => px >= t.minX && px <= t.maxX && pz >= t.minZ && pz <= t.maxZ);
-      if (playerOnHd && loadedHd.length >= 4) {
-        const safeR = Math.max(80, hdActiveR - 55);
+      if (playerOnHd && loadedHd.length >= 1) {
+        const safeR = Math.max(95, hdActiveR - 25);
         state.hdBoxUniform.value.set(px - safeR, pz - safeR, px + safeR, pz + safeR);
       } else {
         state.hdBoxUniform.value.set(1e9, 1e9, -1e9, -1e9);

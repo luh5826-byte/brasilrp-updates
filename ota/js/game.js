@@ -1712,7 +1712,7 @@
         polygonOffsetUnits: 4
       });
       lcHorizonMesh = new THREE.Mesh(geo, mat);
-      lcHorizonMesh.position.set(cx, -1.6, cz);
+      lcHorizonMesh.position.set(cx, -2.4, cz);
       lcHorizonMesh.receiveShadow = false;
       lcHorizonMesh.castShadow = false;
       lcHorizonMesh.matrixAutoUpdate = false;

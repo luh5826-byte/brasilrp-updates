@@ -1,12 +1,12 @@
 {
-  "otaVersion": 32,
+  "otaVersion": 33,
   "minApkCodeForOta": 48,
-  "changelog": "Fix critico tela azul ao descer do helicoptero (seat.x/y/z NaN no checkpoint do helicoptero + blindagem anti-NaN na saida de veiculos e camera + fix outW na animacao de entrar).",
-  "totalBytes": 1114766,
+  "changelog": "Fix trechos em blur perto do spawn: retry automatico de texturas KTX2 em Los Santos, recorte SLOD1 mais amplo (hdBoxUniform >= 1 tile, safeR = hdActiveR - 25) e ajuste de altura do horizonte LC.",
+  "totalBytes": 1117670,
   "files": {
     "index.html": {
-      "sha256": "6d33729ec0f09f078be6c4b089186b230cb5adc384bdcd8f8538fe3b0ab2fce3",
-      "size": 117035
+      "sha256": "c18fd994f060b8cd82d266b3519f821ac45ee49dc80f2670d7dff7bce033d76d",
+      "size": 117486
     },
     "js/airplanes.js": {
       "sha256": "4fffa3fa30d04f7a0766af18b8d686946f3f948a826962566edce27a5ded2909",
@@ -17,12 +17,12 @@
       "size": 34069
     },
     "js/game.js": {
-      "sha256": "78abda29571dc68c4d697f130d21f6578ca56c04bca34a36817fd464c1c4605f",
+      "sha256": "74a38e0b7693cc33d728502d960e6d6ec962c448783f3fdb0a1fdf153081cd19",
       "size": 713683
     },
     "js/map_los_santos.js": {
-      "sha256": "d4841963f920c708509c5eff4d36e0eaf882542e4b9635aac82b4fbdebc1286c",
-      "size": 142948
+      "sha256": "e5e19b0424c5d21429280dd03dd838350f03dd77fb1212e385a69ca827ccc31b",
+      "size": 145401
     },
     "style.css": {
       "sha256": "97f2672b5f982f7023e339161ae3cf9c96fea85d378a68be298ee1e18dc8c260",
