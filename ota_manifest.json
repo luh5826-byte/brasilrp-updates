@@ -1,15 +1,15 @@
 {
-  "otaVersion": 53,
+  "otaVersion": 54,
   "minApkCodeForOta": 48,
-  "changelog": "Otimização crítica de FPS (volta para 60 FPS): NPCs de missão reutilizam templates já na VRAM e só renderizam o contato ativo (<34m) com throttling 1/2 frame, restaura frustumCulled nos 3 aviões (18MB), restaura halfBox 8.5m no raycast de rodas e desliga castShadow no cabelo alphaTest de 10.7k vértices do Lutador Mixamo.",
-  "totalBytes": 5299048,
+  "changelog": "Mapa completo mostra 100% de LC + Ponte + LS (enquadramento contain), corrige pinch-to-zoom com 2 dedos (0.45x a 60x) e arraste livre em qualquer zoom, e reduz a extensão da Ponte Golden Gate LC-LS em 40% (3505m -> 2100m, 6 vãos).",
+  "totalBytes": 5299749,
   "files": {
     "index.html": {
       "sha256": "c76cc7b267b1a9cd8d0f90def2f087f941dd956847ccab559dae70797223ad54",
       "size": 131634
     },
     "js/airplanes.js": {
-      "sha256": "808d2771244b1d05b8dc902e4058a96ac27cd82c46901174a5a45c42cee527c0",
+      "sha256": "bd066f60fac0fa7730afd262b8ac583507528b857a1529cfc2c61313665f1814",
       "size": 57156
     },
     "js/audio_world.js": {
@@ -17,8 +17,8 @@
       "size": 34069
     },
     "js/game.js": {
-      "sha256": "05e6c201e839628687907be577fa81c3352bb586eb1e4f733a2c275e6f1c30d0",
-      "size": 736354
+      "sha256": "11203126fbb9b0d88ac40394026fa06bd1bfb88de56c53e8ae173b44f4a75ee8",
+      "size": 737055
     },
     "js/map_los_santos.js": {
       "sha256": "0593f2658766a37391eee5e17daf30033a7fb6dbf81ea8513e3347bf9548ef04",

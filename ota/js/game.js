@@ -976,16 +976,16 @@
   // Mar removido: nenhum painel de água ou fundo oceânico é criado/adicionado à cena
   void seaPanels; void waterMat; void seaGroup;
 
-  const LS_HORIZON_OFFSET_X = 5800;
+  const LS_HORIZON_OFFSET_X = 4395;
   const LS_HORIZON_OFFSET_Z = -1280;
-  const LC_TO_LS_CROSS_X = 3250;
-  const LS_TO_LC_CROSS_X = -2550;
+  const LC_TO_LS_CROSS_X = 1750;
+  const LS_TO_LC_CROSS_X = -2750;
   const BRIDGE_Z = -560;
   const BRIDGE_HALF_W = 11.8;
   const BRIDGE_START_X = 600;
   const BRIDGE_DECK_START_X = 760;
-  const BRIDGE_DECK_END_X = 3940;
-  const BRIDGE_END_X = 4105;
+  const BRIDGE_DECK_END_X = 2535;
+  const BRIDGE_END_X = 2700;
   const BRIDGE_LS_END_Y = 10.5;
   const BRIDGE_DECK_Y = 20.55;
 
@@ -2041,8 +2041,8 @@
       box.getSize(size);
       box.getCenter(center);
 
-      const spanCount = 11;
-      const spanLen = (BRIDGE_DECK_END_X - BRIDGE_DECK_START_X) / spanCount; // 300m cada vão
+      const spanCount = 6;
+      const spanLen = (BRIDGE_DECK_END_X - BRIDGE_DECK_START_X) / spanCount; // ~296m cada vão
       const sx = spanLen / Math.max(1, size.x);
       const sy = 2.35;
       const sz = 2.35;
@@ -16709,20 +16709,16 @@
   function getFullMapBounds(W, H) {
     const ub = getUnifiedWorldBounds();
     const { worldW, worldH } = ub;
-    // Enquadra a região principal (LC + Ponte + Cidade de LS) para preencher toda a área visível do mapa
-    const focusMinX = ub.lc ? (ub.lc.minX - 250) : ub.minX;
-    const focusMaxX = ub.ls ? Math.min(ub.ls.maxX, LS_HORIZON_OFFSET_X + 2200) : ub.maxX;
-    const focusMinZ = -2600;
-    const focusMaxZ = 2200;
-    const focusW = Math.max(1000, focusMaxX - focusMinX);
-    const focusH = Math.max(1000, focusMaxZ - focusMinZ);
-    const pxPerMeter = Math.max(W / focusW, H / focusH);
+    // Enquadra 100% do mapa completo (LC + Ponte + Los Santos inteira) com margem de 6% (contain, sem cortar bordas!)
+    const padX = worldW * 0.06;
+    const padZ = worldH * 0.06;
+    const focusW = Math.max(1000, worldW + padX * 2);
+    const focusH = Math.max(1000, worldH + padZ * 2);
+    const pxPerMeter = Math.min(W / focusW, H / focusH);
     const mapW = worldW * pxPerMeter;
     const mapH = worldH * pxPerMeter;
-    const focusCx = (focusMinX + focusMaxX) * 0.5;
-    const focusCz = (focusMinZ + focusMaxZ) * 0.5;
-    const offX = (W * 0.5) - ((focusCx - ub.minX) * pxPerMeter);
-    const offY = (H * 0.5) - ((focusCz - ub.minZ) * pxPerMeter);
+    const offX = (W - mapW) * 0.5;
+    const offY = (H - mapH) * 0.5;
     return { offX, offY, mapW, mapH, worldW, worldH, ub };
   }
 
@@ -17035,27 +17031,49 @@
   (function bindFullMapGestures() {
     const fCanvas = el('fullMapCanvas');
     if (!fCanvas) return;
+    const targetEl = fCanvas.parentElement || fCanvas;
     let pinchStartDist = 0;
     let pinchStartZoom = 1.0;
+    let pinchStartPanX = 0;
+    let pinchStartPanY = 0;
+    let pinchStartMidX = 0;
+    let pinchStartMidY = 0;
     let panStartX = 0, panStartY = 0;
     let startPanX = 0, startPanY = 0;
     let tapStartX = 0, tapStartY = 0;
     let moved = false;
     let isDragging = false;
+    let wasPinching = false;
     let touchUsed = false;
 
-    fCanvas.addEventListener('touchstart', (e) => {
+    const getCanvasMid = (t1, t2, rect) => ({
+      x: ((t1.clientX + t2.clientX) * 0.5 - rect.left) / (rect.width || 1) * fCanvas.width,
+      y: ((t1.clientY + t2.clientY) * 0.5 - rect.top) / (rect.height || 1) * fCanvas.height
+    });
+
+    const beginPinch = (t1, t2) => {
+      const rect = fCanvas.getBoundingClientRect();
+      isDragging = false;
+      wasPinching = true;
+      moved = true;
+      pinchStartDist = Math.max(8, Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY));
+      pinchStartZoom = fullMapZoom;
+      pinchStartPanX = fullMapPanX;
+      pinchStartPanY = fullMapPanY;
+      const mid = getCanvasMid(t1, t2, rect);
+      pinchStartMidX = mid.x;
+      pinchStartMidY = mid.y;
+    };
+
+    targetEl.addEventListener('touchstart', (e) => {
       touchUsed = true;
       e.preventDefault();
-      if (e.touches.length === 2) {
-        isDragging = false;
-        moved = true;
-        const t1 = e.touches[0], t2 = e.touches[1];
-        pinchStartDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY) || 1;
-        pinchStartZoom = fullMapZoom;
+      if (e.touches.length >= 2) {
+        beginPinch(e.touches[0], e.touches[1]);
       } else if (e.touches.length === 1) {
         const t = e.touches[0];
         isDragging = true;
+        wasPinching = false;
         moved = false;
         tapStartX = t.clientX;
         tapStartY = t.clientY;
@@ -17066,28 +17084,32 @@
       }
     }, { passive: false });
 
-    fCanvas.addEventListener('touchmove', (e) => {
+    targetEl.addEventListener('touchmove', (e) => {
       e.preventDefault();
       const rect = fCanvas.getBoundingClientRect();
-      if (e.touches.length === 2 && pinchStartDist > 0) {
-        moved = true;
+      if (e.touches.length >= 2) {
         const t1 = e.touches[0], t2 = e.touches[1];
-        const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
-        const maxZ = activeMapMode === 'ls' ? 90.0 : 6.0;
-        const newZoom = Math.max(1.0, Math.min(maxZ, pinchStartZoom * (dist / pinchStartDist)));
-        const midX = ((t1.clientX + t2.clientX) * 0.5 - rect.left) / rect.width * fCanvas.width;
-        const midY = ((t1.clientY + t2.clientY) * 0.5 - rect.top) / rect.height * fCanvas.height;
-        const scaleRatio = newZoom / fullMapZoom;
-        fullMapPanX = midX - fCanvas.width / 2 - (midX - fCanvas.width / 2 - fullMapPanX) * scaleRatio;
-        fullMapPanY = midY - fCanvas.height / 2 - (midY - fCanvas.height / 2 - fullMapPanY) * scaleRatio;
+        if (pinchStartDist <= 0) {
+          beginPinch(t1, t2);
+          return;
+        }
+        moved = true;
+        const dist = Math.max(8, Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY));
+        const newZoom = Math.max(0.45, Math.min(60.0, pinchStartZoom * (dist / pinchStartDist)));
+        const mid = getCanvasMid(t1, t2, rect);
+        const scaleRatio = newZoom / pinchStartZoom;
+        const worldMidX = pinchStartMidX - fCanvas.width * 0.5 - pinchStartPanX;
+        const worldMidY = pinchStartMidY - fCanvas.height * 0.5 - pinchStartPanY;
+        fullMapPanX = (mid.x - fCanvas.width * 0.5) - worldMidX * scaleRatio;
+        fullMapPanY = (mid.y - fCanvas.height * 0.5) - worldMidY * scaleRatio;
         fullMapZoom = newZoom;
         drawFullMap();
-      } else if (e.touches.length === 1 && isDragging) {
+      } else if (e.touches.length === 1 && isDragging && !wasPinching) {
         const t = e.touches[0];
         const dx = t.clientX - tapStartX;
         const dy = t.clientY - tapStartY;
-        if (Math.hypot(dx, dy) > 10) moved = true;
-        if (fullMapZoom > 1.0 && moved) {
+        if (Math.hypot(dx, dy) > 8) moved = true;
+        if (moved) {
           const sx = fCanvas.width / (rect.width || 1);
           const sy = fCanvas.height / (rect.height || 1);
           fullMapPanX = startPanX + (t.clientX - panStartX) * sx;
@@ -17097,12 +17119,24 @@
       }
     }, { passive: false });
 
-    fCanvas.addEventListener('touchend', (e) => {
-      if (e.touches.length === 0) {
-        if (isDragging && !moved) {
+    targetEl.addEventListener('touchend', (e) => {
+      if (e.touches.length === 1 && wasPinching) {
+        // Transição suave de 2 dedos para 1 dedo sem pular o mapa
+        const t = e.touches[0];
+        pinchStartDist = 0;
+        wasPinching = false;
+        isDragging = true;
+        moved = true;
+        panStartX = t.clientX;
+        panStartY = t.clientY;
+        startPanX = fullMapPanX;
+        startPanY = fullMapPanY;
+      } else if (e.touches.length === 0) {
+        if (isDragging && !moved && !wasPinching) {
           markMapPointFromClient(tapStartX, tapStartY);
         }
         isDragging = false;
+        wasPinching = false;
         pinchStartDist = 0;
       }
     });
@@ -17112,12 +17146,10 @@
       markMapPointFromClient(e.clientX, e.clientY);
     });
 
-    fCanvas.addEventListener('wheel', (e) => {
+    targetEl.addEventListener('wheel', (e) => {
       e.preventDefault();
-      const maxZ = activeMapMode === 'ls' ? 90.0 : 6.0;
-      const factor = activeMapMode === 'ls' ? (e.deltaY < 0 ? 1.25 : 0.8) : 1.0;
-      const delta = e.deltaY < 0 ? 0.35 : -0.35;
-      fullMapZoom = Math.max(1.0, Math.min(maxZ, activeMapMode === 'ls' ? fullMapZoom * factor : fullMapZoom + delta));
+      const factor = e.deltaY < 0 ? 1.25 : 0.8;
+      fullMapZoom = Math.max(0.45, Math.min(60.0, fullMapZoom * factor));
       drawFullMap();
     }, { passive: false });
   })();
