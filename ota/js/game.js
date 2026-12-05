@@ -6442,6 +6442,28 @@
   ];
 
   el('btnInteract').onclick = () => {
+    if (nearestProp && nearestProp.type === 'mission_giver') {
+      const g = nearestProp.giver;
+      if (g && window.BrasilMissions) {
+        if (window.BrasilMissions.isActive && window.BrasilMissions.isActive()) {
+          showToast('Conclua ou cancele a missão atual primeiro!');
+          return;
+        }
+        const nextM = window.BrasilMissions.getNextStoryMission ? window.BrasilMissions.getNextStoryMission() : null;
+        if (nextM && nextM.contact === g.id) {
+          AudioFX.beep(780, 0.08, 'triangle', 0.10);
+          window.BrasilMissions.startStoryMission(nextM.id);
+          return;
+        }
+        if (g.sideType && typeof window.BrasilMissions.startSideMission === 'function') {
+          AudioFX.beep(780, 0.08, 'triangle', 0.10);
+          window.BrasilMissions.startSideMission(g.sideType);
+          return;
+        }
+        showToast(`${g.name}: Sem novos serviços agora — confira o próximo contato no mapa!`);
+      }
+      return;
+    }
     if (nearestProp && nearestProp.type === 'pedestrian') {
       const n = nearestProp.npc;
       if (n && !n.dead) {
@@ -11143,6 +11165,7 @@
     updateCamera(dt);
     updateDelivery(dt);
     if (window.BrasilMissions && window.BrasilMissions.tick) try { window.BrasilMissions.tick(dt); } catch (e) {}
+    try { updateMissionGivers(dt); } catch (e) {}
     if (window.BrasilWorldContent && window.BrasilWorldContent.tick) try { window.BrasilWorldContent.tick(dt); } catch (e) {}
     if (window.BrasilAirplanes && window.BrasilAirplanes.update) try { window.BrasilAirplanes.update(dt); } catch (e) {}
     if (window.BrasilAirplanes && window.BrasilAirplanes.tickShuttle) {
@@ -11919,6 +11942,18 @@
         nearestProp = { type: 'job_npc', npc: jobNpcRef };
       }
     }
+    if (!player.inCar && activeMapMode === 'lc') {
+      let bestGDist = 3.8;
+      for (let gi = 0; gi < MISSION_GIVERS.length; gi++) {
+        const g = MISSION_GIVERS[gi];
+        if (!g.hasIcon) continue;
+        const dg = Math.hypot(player.pos.x - g.x, player.pos.z - g.z);
+        if (dg < bestGDist) {
+          bestGDist = dg;
+          nearestProp = { type: 'mission_giver', giver: g };
+        }
+      }
+    }
     if (!nearestProp && !player.inCar) {
       let bestPedDist = 3.0;
       for (const n of npcs) {
@@ -11931,6 +11966,10 @@
       }
     }
     ui.btnInteract.classList.toggle('hidden', !nearestProp);
+    const interactSpan = ui.btnInteract.querySelector('span');
+    if (interactSpan) {
+      interactSpan.textContent = (nearestProp && nearestProp.type === 'mission_giver') ? 'Falar' : 'Falar/RP';
+    }
   }
 
   function updateHelicopterPhysics(dt) {
@@ -13592,6 +13631,144 @@
       }
       const boneName = r[k];
       if (boneName) applyClampedBoneDelta(n, boneName, slot, a[0], a[1], a[2]);
+    }
+  }
+
+  // --- NPCs FÍSICOS DE MISSÃO EM LIBERTY CITY (Streaming por proximidade < 55m para manter 60 FPS) ---
+  const MISSION_GIVERS = [
+    { id: 'marta', name: 'Dona Marta',     x: -175.4, z: -182.2, yaw: 1.57,  model: 'models/chars/fuse_woman_1.glb',               kind: 'custom_female', color: '#ffd41f', sideType: 'uber' },
+    { id: 'bola',  name: 'Mecânico Bola',  x: -136.8, z: -182.8, yaw: 0.0,   model: 'models/chars/gta_iii_-_claude.glb',           kind: 'custom_male',   color: '#ffd41f', sideType: null },
+    { id: 'ruan',  name: 'DJ Ruan',        x: -52.5,  z: -343.5, yaw: -1.57, model: 'models/chars/cool_man.glb',                   kind: 'custom_male',   color: '#ffd41f', sideType: 'race' },
+    { id: 'nina',  name: 'Nina',           x: -168.5, z: -171.2, yaw: 3.14,  model: 'models/chars/npc_outer_plane.glb',            kind: 'npc1',          color: '#ffd41f', sideType: null },
+    { id: 'silva', name: 'Delegado Silva', x: -182.5, z: -163.5, yaw: 1.57,  model: 'models/chars/special_force_swat_police.glb',  kind: 'custom_male',   color: '#38bdf8', sideType: 'police' }
+  ];
+
+  function createMissionExclamationSprite(bgColor, borderColor) {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.beginPath();
+    ctx.arc(64, 64, 48, 0, Math.PI * 2);
+    ctx.fillStyle = bgColor || '#ffd41f';
+    ctx.fill();
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = borderColor || '#111827';
+    ctx.stroke();
+    ctx.fillStyle = '#111827';
+    ctx.font = '900 74px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('!', 64, 68);
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+    sp.scale.set(1.15, 1.15, 1);
+    sp.visible = false;
+    scene.add(sp);
+    return sp;
+  }
+
+  function ensureMissionGiverLoaded(g) {
+    if (g.loading || g.loaded) return;
+    g.loading = true;
+    loadGLB(g.model).then((raw) => {
+      g.loading = false;
+      if (!raw) return;
+      let built;
+      if (g.kind === 'npc1') {
+        built = raw;
+      } else {
+        if (g.model.includes('claude')) raw.rotation.y = -Math.PI * 0.5;
+        built = normalizeCustomCharScene(raw, 1.38);
+      }
+      built.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
+      const gy = getSafeGroundForSpawn(g.x, g.z, 0.05);
+      g.y = gy;
+      built.position.set(g.x, gy, g.z);
+      built.rotation.y = g.yaw;
+      scene.add(built);
+
+      const bones = {};
+      const boneInitQ = {};
+      const boneWorldInitQ = {};
+      built.updateMatrixWorld(true);
+      const invMeshQ = new THREE.Quaternion();
+      built.getWorldQuaternion(invMeshQ);
+      invMeshQ.invert();
+      const _wq = new THREE.Quaternion();
+      built.traverse((o) => {
+        if (o.isBone && o.name) {
+          bones[o.name] = o;
+          boneInitQ[o.name] = o.quaternion.clone();
+          o.getWorldQuaternion(_wq);
+          boneWorldInitQ[o.name] = invMeshQ.clone().multiply(_wq);
+        }
+      });
+      const isCustom = g.kind !== 'npc1';
+      g.npcObj = {
+        mesh: built,
+        pos: built.position,
+        bones,
+        boneInitQ,
+        boneWorldInitQ,
+        isCustomChar: isCustom,
+        isMaleNpc: g.kind === 'custom_male',
+        customRig: isCustom ? buildCustomRigMap(Object.values(bones), { armDownZ: 0.62 }, []) : null,
+        customRoot: built.userData ? built.userData.customRoot : null,
+        customBaseY: built.userData ? (built.userData.customBaseY || 0) : 0,
+        phase: Math.random() * 6.28,
+        moveBlend: 0,
+        airBlend: 0,
+        springPos: 0,
+        springVel: 0,
+        hairSway: 0,
+        hairVel: 0,
+        blinkTimer: 1.5 + Math.random() * 2.5,
+        velY: 0,
+        grounded: true,
+        armRestZ: 0.38
+      };
+      g.loaded = true;
+    }).catch(() => { g.loading = false; });
+  }
+
+  function updateMissionGivers(dt) {
+    const inLC = (activeMapMode === 'lc');
+    const missionActive = Boolean(window.BrasilMissions && window.BrasilMissions.isActive && window.BrasilMissions.isActive());
+    const nextStory = (window.BrasilMissions && window.BrasilMissions.getNextStoryMission) ? window.BrasilMissions.getNextStoryMission() : null;
+    const bob = Math.sin(performance.now() * 0.0045) * 0.16;
+
+    for (let i = 0; i < MISSION_GIVERS.length; i++) {
+      const g = MISSION_GIVERS[i];
+      // Mostra ícone "!" no NPC da próxima missão da história (e azul no Delegado Silva quando livre)
+      const isNextStory = Boolean(nextStory && nextStory.contact === g.id);
+      const isPoliceAvailable = (g.id === 'silva' && !missionActive);
+      g.hasIcon = inLC && !missionActive && (isNextStory || isPoliceAvailable);
+
+      const d = Math.hypot(player.pos.x - g.x, player.pos.z - g.z);
+      if (g.hasIcon && d < 190) {
+        if (!g.sprite) g.sprite = createMissionExclamationSprite(isNextStory ? '#ffd41f' : '#38bdf8', '#0f172a');
+        if (g.y === undefined) g.y = getSafeGroundForSpawn(g.x, g.z, 0.05);
+        g.sprite.visible = true;
+        g.sprite.position.set(g.x, g.y + 2.35 + bob, g.z);
+      } else if (g.sprite) {
+        g.sprite.visible = false;
+      }
+
+      // Streaming 3D por proximidade: só carrega o modelo quando < 55m e oculta > 72m (60 FPS)
+      if (inLC && d < 55) {
+        ensureMissionGiverLoaded(g);
+        if (g.loaded && g.npcObj && g.npcObj.mesh) {
+          g.npcObj.mesh.visible = true;
+          if (d < 8.0) {
+            const lookYaw = Math.atan2(player.pos.x - g.x, player.pos.z - g.z);
+            g.npcObj.mesh.rotation.y = lookYaw;
+          }
+          animateJobNpcBones(g.npcObj, dt, false);
+        }
+      } else if (g.loaded && g.npcObj && g.npcObj.mesh && (d > 72 || !inLC)) {
+        g.npcObj.mesh.visible = false;
+      }
     }
   }
 
@@ -16307,6 +16484,24 @@
         ctx.strokeStyle = '#000000';
         ctx.lineWidth = 1.6;
         ctx.beginPath(); ctx.arc(cx, cy, 5.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+    }
+    if (activeMapMode === 'lc') {
+      for (let gi = 0; gi < MISSION_GIVERS.length; gi++) {
+        const g = MISSION_GIVERS[gi];
+        if (!g.hasIcon) continue;
+        const pt = toMini(g.x, g.z);
+        const cx = Math.max(9, Math.min(W - 9, pt.x));
+        const cy = Math.max(9, Math.min(H - 9, pt.y));
+        ctx.fillStyle = g.id === 'silva' ? '#38bdf8' : '#ffd41f';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(cx, cy, 6.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '900 9px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('!', cx, cy + 0.5);
       }
     }
 

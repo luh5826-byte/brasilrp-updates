@@ -1,8 +1,8 @@
 {
-  "otaVersion": 50,
+  "otaVersion": 51,
   "minApkCodeForOta": 48,
-  "changelog": "Fix aviões comerciais (TAM e GOL) em Liberty City e Los Santos: restaura circuito local sobre LC (sem sumir a 5km no mar), ajusta altitude/rota visível em LS (Strawberry/Downtown/LSIA), desativa frustumCulled e sincroniza decolagens e pousos nos dois aeroportos.",
-  "totalBytes": 5242313,
+  "changelog": "Adiciona os 5 NPCs físicos de missão em Liberty City (Dona Marta, Mecânico Bola, DJ Ruan, Nina e Delegado Silva) com streaming por proximidade (<55m, 60 FPS), ícone ! no mundo e no minimapa e botão Falar integrado às missões existentes.",
+  "totalBytes": 5294671,
   "files": {
     "index.html": {
       "sha256": "c76cc7b267b1a9cd8d0f90def2f087f941dd956847ccab559dae70797223ad54",
@@ -17,8 +17,8 @@
       "size": 34069
     },
     "js/game.js": {
-      "sha256": "942643536d500274df1dc22448726353077b0f87f5d52c10c8c0dfa0c032d9ab",
-      "size": 723653
+      "sha256": "dbd9cacf549c6fa8ec59174e78d47ba11bb19b04fb6ab17b82fe68bf48b0725e",
+      "size": 731976
     },
     "js/map_los_santos.js": {
       "sha256": "0593f2658766a37391eee5e17daf30033a7fb6dbf81ea8513e3347bf9548ef04",
@@ -35,6 +35,10 @@
     "models/chars/snake_hiphop_retarget.json": {
       "sha256": "08f16c65341285c51869a73a2d4dc7a80910209e94b7b7365fa8b2db371bb51b",
       "size": 80823
+    },
+    "js/missions.js": {
+      "sha256": "91c87152ad47ddfb981e07b4fd22350cff1b0cd57b090e3e709354653c035f9f",
+      "size": 44035
     }
   },
   "deleted": []
