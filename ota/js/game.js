@@ -4884,9 +4884,15 @@
     const parts = setupCarHierarchy(mesh, forwardPlusZ);
 
     const isLexusSpec = isLexus || isSaveiroBrasil || isGt300 || Boolean(apexSpec);
-    const topKmhVal = isLexusSpec ? 175 : isMustang ? 190 : 145;
-    const accelVal = isLexusSpec ? 17.5 : isMustang ? 19.0 : 14.5;
-    const massVal = isLexusSpec ? 1.40 : isMustang ? 1.35 : 1.08;
+    const topKmhVal = apexSpec
+      ? apexSpec.topKmh
+      : (isMustang ? 325 : isGt300 ? 278 : isLexus ? 270 : isSaveiroBrasil ? 180 : 168);
+    const accelVal = apexSpec
+      ? apexSpec.accel
+      : (isMustang ? 31.0 : isGt300 ? 30.0 : isLexus ? 24.5 : isSaveiroBrasil ? 16.5 : 15.2);
+    const massVal = apexSpec
+      ? apexSpec.mass
+      : (isMustang ? 1.38 : isGt300 ? 1.24 : isLexus ? 1.45 : isSaveiroBrasil ? 1.15 : 1.02);
     const v = {
       type: typeKey,
       apexPhysics: false,
@@ -9678,15 +9684,15 @@
   const SAFEHOUSE_POS = { x: -135.0, y: 0.02, z: -182.0, carX: -129.2, carZ: -182.0 };
 
   const APEX_CIRCUIT_CARS = {
-    ferrari_laferrari: { file: 'ferrari_laferrari_new.glb', name: 'Ferrari LaFerrari', topKmh: 350, accel: 39.0, mass: 1.25, scaleLen: 4.65, rotY: 0, price: 85000, spot: { x: 12.0, z: -530.0, yaw: 0.4 } },
-    ferrari_488_pista: { file: 'ferrari_488_pista_widebody.glb', name: 'Ferrari 488 Pista Widebody', topKmh: 332, accel: 37.0, mass: 1.26, scaleLen: 4.60, rotY: -Math.PI / 2, price: 78000, spot: { x: -804.0, z: -172.0, yaw: 1.1 } },
-    ferrari_296_gt3: { file: 'ferrari_296_gt3.glb', name: 'Ferrari 296 GT3', topKmh: 325, accel: 36.5, mass: 1.24, scaleLen: 4.60, rotY: 0, price: 74000, spot: { x: -510.0, z: 240.0, yaw: 0.0 } },
-    ferrari_f40_lb: { file: 'lb_works_ferrari_f40.glb', name: 'LB-Works Ferrari F40', topKmh: 322, accel: 35.5, mass: 1.20, scaleLen: 4.55, rotY: 0, price: 72000, spot: { x: -1380.0, z: -420.0, yaw: 0.8 } },
-    mclaren_mp45: { file: 'mclaren_mp45.glb', name: 'McLaren MP4/5 F1', topKmh: 365, accel: 42.0, mass: 0.98, scaleLen: 4.50, rotY: 0, price: 98000, spot: { x: -1580.0, z: 690.0, yaw: 1.57 } },
-    maserati_mc12: { file: 'maserati_mc12_gt1_redbull.glb', name: 'Maserati MC12 GT1', topKmh: 342, accel: 38.5, mass: 1.22, scaleLen: 4.75, rotY: 0, price: 82000, spot: { x: -740.0, z: 165.0, yaw: -0.6 } },
-    audi_r8_lms: { file: 'audi_r8_lms_2016.glb', name: 'Audi R8 LMS 2016', topKmh: 318, accel: 35.0, mass: 1.28, scaleLen: 4.58, rotY: 0, price: 68000, spot: { x: 240.0, z: -110.0, yaw: 0.2 } },
-    camaro_dctm: { file: 'camaro_ls-dctm.glb', name: 'Chevrolet Camaro LS-DCTM', topKmh: 305, accel: 33.5, mass: 1.38, scaleLen: 4.68, rotY: Math.PI, price: 62000, spot: { x: -110.0, z: 180.0, yaw: 1.2 } },
-    mustang_drift: { file: 'ford_mustang_gt_drift_spec.glb', name: 'Mustang GT Drift Spec', topKmh: 298, accel: 34.5, mass: 1.30, scaleLen: 4.65, rotY: Math.PI, price: 60000, spot: { x: -360.0, z: -260.0, yaw: -0.9 } }
+    ferrari_laferrari: { file: 'ferrari_laferrari_new.glb', name: 'Ferrari LaFerrari', topKmh: 350, accel: 34.0, mass: 1.25, scaleLen: 4.65, rotY: 0, price: 85000, spot: { x: 12.0, z: -530.0, yaw: 0.4 } },
+    ferrari_488_pista: { file: 'ferrari_488_pista_widebody.glb', name: 'Ferrari 488 Pista Widebody', topKmh: 340, accel: 32.5, mass: 1.26, scaleLen: 4.60, rotY: -Math.PI / 2, price: 78000, spot: { x: -804.0, z: -172.0, yaw: 1.1 } },
+    ferrari_296_gt3: { file: 'ferrari_296_gt3.glb', name: 'Ferrari 296 GT3', topKmh: 285, accel: 31.0, mass: 1.24, scaleLen: 4.60, rotY: 0, price: 74000, spot: { x: -510.0, z: 240.0, yaw: 0.0 } },
+    ferrari_f40_lb: { file: 'lb_works_ferrari_f40.glb', name: 'LB-Works Ferrari F40', topKmh: 324, accel: 30.5, mass: 1.20, scaleLen: 4.55, rotY: 0, price: 72000, spot: { x: -1380.0, z: -420.0, yaw: 0.8 } },
+    mclaren_mp45: { file: 'mclaren_mp45.glb', name: 'McLaren MP4/5 F1', topKmh: 333, accel: 38.0, mass: 0.98, scaleLen: 4.50, rotY: 0, price: 98000, spot: { x: -1580.0, z: 690.0, yaw: 1.57 } },
+    maserati_mc12: { file: 'maserati_mc12_gt1_redbull.glb', name: 'Maserati MC12 GT1', topKmh: 330, accel: 31.5, mass: 1.22, scaleLen: 4.75, rotY: 0, price: 82000, spot: { x: -740.0, z: 165.0, yaw: -0.6 } },
+    audi_r8_lms: { file: 'audi_r8_lms_2016.glb', name: 'Audi R8 LMS 2016', topKmh: 278, accel: 30.0, mass: 1.28, scaleLen: 4.58, rotY: 0, price: 68000, spot: { x: 240.0, z: -110.0, yaw: 0.2 } },
+    camaro_dctm: { file: 'camaro_ls-dctm.glb', name: 'Chevrolet Camaro LS-DCTM', topKmh: 290, accel: 25.5, mass: 1.38, scaleLen: 4.68, rotY: Math.PI, price: 62000, spot: { x: -110.0, z: 180.0, yaw: 1.2 } },
+    mustang_drift: { file: 'ford_mustang_gt_drift_spec.glb', name: 'Mustang GT Drift Spec', topKmh: 250, accel: 27.0, mass: 1.30, scaleLen: 4.65, rotY: Math.PI, price: 60000, spot: { x: -360.0, z: -260.0, yaw: -0.9 } }
   };
   const _apexLoadingMap = new Map();
   async function ensureApexVehicleTemplate(typeKey) {

@@ -1,8 +1,8 @@
 {
-  "otaVersion": 56,
+  "otaVersion": 57,
   "minApkCodeForOta": 48,
-  "changelog": "Piloto automático do helicóptero suave e acima das montanhas (sonda relevo até 920m à frente, sem desvios bruscos) + permite abrir Los Santos offline usando o cache local já baixado.",
-  "totalBytes": 5303164,
+  "changelog": "Aplica velocidades máximas e aceleração reais para todos os 14 carros (Gol 168, Saveiro 180, Mustang Drift 250, Lexus 270, R8 LMS/Supra GT300 278, 296 GT3 285, Camaro 290, F40 324, Mustang GTD 325, MC12 330, MP4/5 F1 333, 488 Pista 340, LaFerrari 350 km/h).",
+  "totalBytes": 5303402,
   "files": {
     "index.html": {
       "sha256": "c76cc7b267b1a9cd8d0f90def2f087f941dd956847ccab559dae70797223ad54",
@@ -17,8 +17,8 @@
       "size": 34069
     },
     "js/game.js": {
-      "sha256": "f9e6158027a7685a28d050bcc8a56b47485f7e502b8bb70149715e61113da5b1",
-      "size": 740452
+      "sha256": "f66b71d1b48359b21571d8448c58a7a49cadb3ffdda63930e28624e60a6e1ace",
+      "size": 740690
     },
     "js/map_los_santos.js": {
       "sha256": "dbf6bce25b5db6a874ec3a406de5b42147fb1d44016e027dea5ded726c8fe678",
