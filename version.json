@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "v1.0.48: Embute Ponte Golden Gate e os 9 carros do Apex Circuit no APK (OTAs voltam a ~800 KB), cache nativo em disco para tiles/atlas de Los Santos, cache de textura GPU ASTC/ETC2 pré-transcodificada (zero WASM repetido) e perfis separados Loading/Gameplay (3 ms/frame).",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.48/BrasilRP_GTA6.apk",
-  "otaVersion": 35,
+  "otaVersion": 36,
   "minApkCodeForOta": 48,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/10b341f2f7d728eb7cca1c3b8bb1979a8fe46d50/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/10b341f2f7d728eb7cca1c3b8bb1979a8fe46d50/ota_manifest.json",
-  "otaChangelog": "Fix NPCs da Boate Vanilla: ossos reais com sufixo na DOA (bracos/pernas/cabeca/cabelo), ocultacao real de malhas sem textura (24_KokoBareLegs/SkinFill), conversao de material + A-pose na redhead e alinhamento de piso/rotacao."
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/3f5f7cfaa77cea10feebac7f93e2917a2978ebdc/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/3f5f7cfaa77cea10feebac7f93e2917a2978ebdc/ota_manifest.json",
+  "otaChangelog": "Fix blur na parede/rua da Boate Vanilla (discard SLOD1 dentro de uHdBox no fragment shader) + portal neon rosa gigante com feixe de luz e placa visivel de longe ate de carro."
 }
