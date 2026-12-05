@@ -1,8 +1,8 @@
 {
-  "otaVersion": 48,
+  "otaVersion": 49,
   "minApkCodeForOta": 48,
-  "changelog": "Remove referência residual de colisão da boate (vuNightclubBounds) — zero referências órfãs + 60 FPS.",
-  "totalBytes": 5241675,
+  "changelog": "Fix pontes de Liberty City (Callahan e Staunton Lift Bridge): filtra somente faces para cima (ny > 0) no raycast 3D, prioriza tabuleiro superior sobre vigas inferiores, amplia alcance de chunk (195m) e costura piso sob torres de pontes.",
+  "totalBytes": 5242107,
   "files": {
     "index.html": {
       "sha256": "c76cc7b267b1a9cd8d0f90def2f087f941dd956847ccab559dae70797223ad54",
@@ -17,8 +17,8 @@
       "size": 34069
     },
     "js/game.js": {
-      "sha256": "d24abdde7414f4e31c79e180e05dedb3e1221db8c7cff8b970e9f7ab9c96b772",
-      "size": 723221
+      "sha256": "942643536d500274df1dc22448726353077b0f87f5d52c10c8c0dfa0c032d9ab",
+      "size": 723653
     },
     "js/map_los_santos.js": {
       "sha256": "0593f2658766a37391eee5e17daf30033a7fb6dbf81ea8513e3347bf9548ef04",

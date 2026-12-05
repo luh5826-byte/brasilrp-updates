@@ -3549,10 +3549,13 @@
       return cnt >= 2 ? (sum / cnt) : null;
     }
 
-    // Encostou na borda de parede/pilar/pórtico: usa o piso transitável real mais próximo na vizinhança imediata
-    const searchR = getRoadCellAt(x, z) >= 1 ? 2 : 1;
+    // Encostou na borda de parede/pilar/torre de ponte (ex.: torres da Staunton/Callahan Bridge onde colFloor tem viga alta):
+    // busca o piso transitável real mais próximo na vizinhança para nunca retornar null e afundar o carro!
+    const topHCheck = (raw !== -32768 && raw < 29500) ? raw * 0.01 : null;
+    const underHighBridgeStructure = (topHCheck !== null && topHCheck > curY + 4.0);
+    const searchR = underHighBridgeStructure ? 5 : (getRoadCellAt(x, z) >= 1 ? 3 : 1);
     let bestH = null;
-    let bestDiff = maxStep + 0.85;
+    let bestDiff = maxStep + (underHighBridgeStructure ? 1.45 : 0.85);
     for (let dy = -searchR; dy <= searchR; dy++) {
       for (let dx = -searchR; dx <= searchR; dx++) {
         if (dx === 0 && dy === 0) continue;
@@ -3609,16 +3612,16 @@
       localMeshPatch.count = tmp.length / 13;
       return;
     }
-    if (dx * dx + dz * dz < 14.0 && localMeshPatch.chunkCount === loadedChunks.size && localMeshPatch.count > 0) return;
+    if (dx * dx + dz * dz < 10.0 && localMeshPatch.chunkCount === loadedChunks.size && localMeshPatch.count > 0) return;
 
-    const halfBox = 8.5;
+    const halfBox = 11.5;
     const minX = wx - halfBox, maxX = wx + halfBox;
     const minZ = wz - halfBox, maxZ = wz + halfBox;
     const tmp = [];
 
     for (const entry of loadedChunks.values()) {
       if (!entry.group || !entry.group.visible) continue;
-      if (Math.abs(entry.cx - wx) > 135 || Math.abs(entry.cz - wz) > 135) continue;
+      if (Math.abs(entry.cx - wx) > 195 || Math.abs(entry.cz - wz) > 195) continue;
       entry.group.traverse((obj) => {
         if (!obj.isMesh || !obj.geometry || !obj.geometry.attributes || !obj.geometry.attributes.position) return;
         const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
@@ -3644,9 +3647,9 @@
           const nz = ux * vy - uy * vx;
           const nl = Math.hypot(nx, ny, nz);
           if (nl < 1e-6) continue;
-          const absNy = Math.abs(ny / nl);
-          // Cutout: só grelhas metálicas grandes horizontais de pontes; Opaco: pisos, degraus, meio-fios e rampas
-          if (isCutout ? (absNy < 0.88 || nl * 0.5 < 1.2) : (absNy < 0.52)) continue;
+          // Somente faces voltadas para CIMA (ny > 0) — ignora barriga/face inferior de pontes e viadutos!
+          const nyNorm = ny / nl;
+          if (isCutout ? (nyNorm < 0.72 || nl * 0.5 < 0.25) : (nyNorm < 0.52)) continue;
           const tMinX = ax < bx ? (ax < cx ? ax : cx) : (bx < cx ? bx : cx);
           const tMaxX = ax > bx ? (ax > cx ? ax : cx) : (bx > cx ? bx : cx);
           const tMinZ = az < bz ? (az < cz ? az : cz) : (bz < cz ? bz : cz);
@@ -3662,12 +3665,12 @@
     localMeshPatch.count = tmp.length / 13;
   }
 
-  function sampleExactMeshGround(wx, wz, refY, maxUp = 0.55, maxDown = 1.8) {
+  function sampleExactMeshGround(wx, wz, refY, maxUp = 0.95, maxDown = 1.8) {
     const n = localMeshPatch.count;
     if (n === 0) return null;
     const d = localMeshPatch.data;
     let bestY = null;
-    let bestDist = 1e9;
+    let bestScore = 1e9;
     const minY = refY - maxDown;
     const maxY = refY + maxUp;
     for (let i = 0; i < n; i++) {
@@ -3686,10 +3689,13 @@
       const w2 = 1.0 - w0 - w1;
       const hy = w0 * ay + w1 * by + w2 * cy;
       if (hy >= minY && hy <= maxY) {
-        // Escolhe sempre a superfície mais próxima da altura atual do pneu (nunca salta para muretas/corrimãos acima!)
-        const dist = Math.abs(hy - refY) + (hy > refY + 0.35 ? 0.45 : 0);
-        if (dist < bestDist) {
-          bestDist = dist;
+        // Prefere o tabuleiro superior da pista dentro de [refY - 0.35, refY + 0.55] em vez de vigas logo abaixo da ponte!
+        const dy = hy - refY;
+        const score = (dy >= -0.35 && dy <= 0.55)
+          ? (-hy * 0.5)
+          : (10.0 + Math.abs(dy) + (dy > 0.55 ? 0.6 : 0));
+        if (score < bestScore) {
+          bestScore = score;
           bestY = hy;
         }
       }
@@ -3699,10 +3705,10 @@
 
   // Perfil circular do pneu (R≈0.34m): rola suavemente sobre quinas de degraus e meio-fios sem saltos quadrados!
   function sampleCircularWheelGround(wx, wz, fwdX, fwdZ, refY, fastSingle) {
-    const h0 = sampleExactMeshGround(wx, wz, refY, 0.55, 1.8);
+    const h0 = sampleExactMeshGround(wx, wz, refY, 0.95, 1.8);
     if (fastSingle) return h0;
-    const hF = sampleExactMeshGround(wx + fwdX * 0.24, wz + fwdZ * 0.24, refY, 0.55, 1.8);
-    const hB = sampleExactMeshGround(wx - fwdX * 0.24, wz - fwdZ * 0.24, refY, 0.55, 1.8);
+    const hF = sampleExactMeshGround(wx + fwdX * 0.24, wz + fwdZ * 0.24, refY, 0.95, 1.8);
+    const hB = sampleExactMeshGround(wx - fwdX * 0.24, wz - fwdZ * 0.24, refY, 0.95, 1.8);
     let best = h0;
     if (hF !== null) {
       const liftedF = hF - 0.105; // curvatura circular do pneu a ±24cm do eixo (R - sqrt(R² - 0.24²) ≈ 0.105m)
@@ -12854,7 +12860,7 @@
       if (useExactMesh) ensureLocalMeshPatch(v.pos.x, v.pos.z);
 
       const hCenterGrid = getWalkableGround(v.pos.x, v.pos.z, v.pos.y, 1.35);
-      const hCenterExact = useExactMesh ? sampleExactMeshGround(v.pos.x, v.pos.z, v.pos.y, 0.58, 1.8) : null;
+      const hCenterExact = useExactMesh ? sampleExactMeshGround(v.pos.x, v.pos.z, v.pos.y, 0.95, 1.8) : null;
       const hCenter = hCenterExact !== null ? hCenterExact : hCenterGrid;
       const refY = v.grounded ? v.pos.y : (hCenter !== null ? hCenter : v.pos.y);
       const absSpd = Math.abs(v.speed || 0);
