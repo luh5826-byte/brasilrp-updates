@@ -1,12 +1,12 @@
 {
-  "otaVersion": 38,
+  "otaVersion": 39,
   "minApkCodeForOta": 48,
-  "changelog": "Watchdog anti-blur em Los Santos: timeout 12s em downloads, recuperacao de tile preso em loading (>8s) ou gpuReady=false (>3s), fallback automatico a0->a1 KTX2 e +2 slots de emergencia para tiles sob os pes do jogador.",
-  "totalBytes": 1135499,
+  "changelog": "Fix definitivo do blur e do terreno da casa em Los Santos: aplica recorte uHdBox (vertex+fragment discard) tambem no SLOD2 (que antes nunca era recortado e cobria patios/ruas/rodas da Saveiro com lencol borrado 35cm acima do chao HD).",
+  "totalBytes": 1136086,
   "files": {
     "index.html": {
-      "sha256": "5c665edfb10721882f7c915c8cad174923ff3f6f9079728be68a9e92d5d7554a",
-      "size": 119758
+      "sha256": "e9b51e7e6a9482c2ee614ad8a04c2ab374f614ca521ea799d181510712b2c832",
+      "size": 120246
     },
     "js/airplanes.js": {
       "sha256": "4fffa3fa30d04f7a0766af18b8d686946f3f948a826962566edce27a5ded2909",
@@ -21,8 +21,8 @@
       "size": 724473
     },
     "js/map_los_santos.js": {
-      "sha256": "065b7616c98b137e7505d5fb9ff262aa06705986908133eb6c966129f9c95ad7",
-      "size": 150168
+      "sha256": "6aebd05166c5c421c0e793d03ed7b852fa7220a7f66ced061bea83c622abd16a",
+      "size": 150267
     },
     "style.css": {
       "sha256": "97f2672b5f982f7023e339161ae3cf9c96fea85d378a68be298ee1e18dc8c260",

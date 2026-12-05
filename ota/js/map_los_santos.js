@@ -1767,16 +1767,16 @@ self.onmessage = async function(ev) {
                   if (m.normalMap) texSet.add(m.normalMap);
                   if (m.roughnessMap) texSet.add(m.roughnessMap);
                   const outM = state.convertMaterial ? state.convertMaterial(m, o) : m;
-                  if (outM && tile.level === 'slod1') {
-                    // Empurra vértices do SLOD1 sob a área HD no VERTEX SHADER (ZERO discard -> Early-Z 100% ativo!)
+                  if (outM && (tile.level === 'slod1' || tile.level === 'slod2')) {
+                    // Recorta SLOD1 E SLOD2 sob a área HD (vertex + fragment discard) -> ZERO lençol borrado de SLOD2 cobrindo pátios/casas/ruas HD!
                     if (!state.hdBoxUniform) {
                       state.hdBoxUniform = { value: new THREE.Vector4(1e9, 1e9, -1e9, -1e9) };
                     }
                     outM.polygonOffset = true;
-                    outM.polygonOffsetFactor = 6;
-                    outM.polygonOffsetUnits = 6;
+                    outM.polygonOffsetFactor = tile.level === 'slod2' ? 10 : 6;
+                    outM.polygonOffsetUnits = tile.level === 'slod2' ? 10 : 6;
                     const prevOBC = outM.onBeforeCompile;
-                    outM.customProgramCacheKey = () => 'ls_slod1_vclip_v2_' + (outM.type || 'mat');
+                    outM.customProgramCacheKey = () => 'ls_slod_vclip_v3_' + tile.level + '_' + (outM.type || 'mat');
                     outM.onBeforeCompile = (shader) => {
                       if (prevOBC) prevOBC(shader);
                       shader.uniforms.uHdBox = state.hdBoxUniform;
@@ -2484,11 +2484,11 @@ self.onmessage = async function(ev) {
       }
     }
 
-    // Recorta o SLOD1 no vertex shader dentro da caixa coberta pelos tiles HD próximos (zero discard / Early-Z 100%)
+    // Recorta SLOD1 e SLOD2 dentro da caixa coberta pelos tiles HD próximos
     if (state.hdBoxUniform) {
       const playerOnHd = !aerial && loadedHd.some((t) => px >= t.minX && px <= t.maxX && pz >= t.minZ && pz <= t.maxZ);
       if (playerOnHd && loadedHd.length >= 1) {
-        const safeR = Math.max(95, hdActiveR - 25);
+        const safeR = Math.max(105, hdActiveR - 15);
         state.hdBoxUniform.value.set(px - safeR, pz - safeR, px + safeR, pz + safeR);
       } else {
         state.hdBoxUniform.value.set(1e9, 1e9, -1e9, -1e9);
