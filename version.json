@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "v1.0.48: Embute Ponte Golden Gate e os 9 carros do Apex Circuit no APK (OTAs voltam a ~800 KB), cache nativo em disco para tiles/atlas de Los Santos, cache de textura GPU ASTC/ETC2 pré-transcodificada (zero WASM repetido) e perfis separados Loading/Gameplay (3 ms/frame).",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.48/BrasilRP_GTA6.apk",
-  "otaVersion": 31,
+  "otaVersion": 32,
   "minApkCodeForOta": 48,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/73defb1254b01b590d1088f351a20feeb513325b/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/73defb1254b01b590d1088f351a20feeb513325b/ota_manifest.json",
-  "otaChangelog": "Fix carros Apex (Camaro/Mustang/Ferrari 488 alinhados +Z com rodas dianteiras e banco corretos), fix personagem saindo do carro em quedas altas, e animacao de queda livre com fisica de cabelo/roupas e dano de queda."
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/6d8ab6cf3262f766ca9c08cb7cd0a4cdd6014d64/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/6d8ab6cf3262f766ca9c08cb7cd0a4cdd6014d64/ota_manifest.json",
+  "otaChangelog": "Fix critico tela azul ao descer do helicoptero (seat.x/y/z NaN no checkpoint do helicoptero + blindagem anti-NaN na saida de veiculos e camera + fix outW na animacao de entrar)."
 }
