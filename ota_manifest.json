@@ -1,8 +1,8 @@
 {
-  "otaVersion": 29,
+  "otaVersion": 30,
   "minApkCodeForOta": 48,
-  "changelog": "Etapa 1: Carregamento inteligente direcional, warmup GPU em segundo plano (2.5ms/frame), cache LRU, horizonte LC e far plane otimizado.",
-  "totalBytes": 1106085,
+  "changelog": "Nitidez Ultra + Etapa 4: MSAA nativo em high-end, DPR Ultra ate 2.0-2.25x, mipmaps liberados no atlas LC (maxGrad 4.0) e highp garantido em UVs.",
+  "totalBytes": 1107611,
   "files": {
     "index.html": {
       "sha256": "847363c3dc78740c8e92085e8eb8085947addd68f091353fb78b44f1ab96f540",
@@ -17,12 +17,12 @@
       "size": 34069
     },
     "js/game.js": {
-      "sha256": "f4c2bdd2f1ab26bed90159716dc81156c0931955f27ba5c282b69b3f51a3cea9",
-      "size": 706040
+      "sha256": "6fe0e53cd9085c29d5f6c8fe6f24b43d1a2c8983e103377946a31db1dcec8677",
+      "size": 707428
     },
     "js/map_los_santos.js": {
-      "sha256": "df9ee4ee09cddf0ce6f9151c76cec0eb2b5d5483e0ee454c43eb459a9b6afc9c",
-      "size": 142810
+      "sha256": "d4841963f920c708509c5eff4d36e0eaf882542e4b9635aac82b4fbdebc1286c",
+      "size": 142948
     },
     "style.css": {
       "sha256": "97f2672b5f982f7023e339161ae3cf9c96fea85d378a68be298ee1e18dc8c260",

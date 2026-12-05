@@ -483,15 +483,15 @@ self.onmessage = async function(ev) {
     in vec4 aC0;
     in vec4 aC1;
     in float aMat;
-    out vec2 vUv0;
-    out vec2 vUv1;
+    out highp vec2 vUv0;
+    out highp vec2 vUv1;
     out mediump vec4 vC0;
     out mediump vec4 vC1;
     flat out float vMatF;
     out mediump vec3 vLitCol;
     out mediump float vFogF;
     void main() {
-      vec4 wp = modelMatrix * vec4(position, 1.0);
+      highp vec4 wp = modelMatrix * vec4(position, 1.0);
       vec3 nrm = normalize(aNormal);
       float ndl = max(dot(nrm, vec3(0.525, 0.783, 0.334)), 0.0);
       float skyMix = nrm.y * 0.5 + 0.5;
@@ -500,8 +500,8 @@ self.onmessage = async function(ev) {
       vec3 sun = vec3(0.92, 0.85, 0.72) * ndl;
       float ao = mix(0.48, 1.04, aC0.r);
       vLitCol = (hemi + sun) * ao;
-      vec3 dCam = wp.xyz - cameraPosition;
-      float distSq = dot(dCam, dCam);
+      highp vec3 dCam = wp.xyz - cameraPosition;
+      highp float distSq = dot(dCam, dCam);
       vFogF = clamp(1.0 - exp(-uFogDensity * uFogDensity * distSq), 0.0, 1.0);
       vUv0 = aUv0;
       vUv1 = aUv1;
@@ -515,12 +515,12 @@ self.onmessage = async function(ev) {
   const GTN_FRAG = `
     uniform sampler2D uAtlas;
     uniform highp sampler2D uMats;
-    uniform vec2 uAtlasSize;
-    uniform float uPadLod;
+    uniform highp vec2 uAtlasSize;
+    uniform highp float uPadLod;
     uniform float uHasAtlas;
     uniform mediump vec3 uFogColor;
-    in vec2 vUv0;
-    in vec2 vUv1;
+    in highp vec2 vUv0;
+    in highp vec2 vUv1;
     in mediump vec4 vC0;
     in mediump vec4 vC1;
     flat in float vMatF;
@@ -530,28 +530,28 @@ self.onmessage = async function(ev) {
 
     #define vMat int(vMatF + 0.5)
 
-    mediump vec4 sampleSlot(int i, vec2 uv) {
+    mediump vec4 sampleSlot(int i, highp vec2 uv) {
       highp vec4 r = texelFetch(uMats, ivec2(i, vMat), 0);
       if (r.z <= 0.0) return vec4(0.5, 0.5, 0.5, 1.0);
       if (uHasAtlas < 0.5) return texelFetch(uMats, ivec2(i + 7, vMat), 0);
-      vec2 sc = r.zw * uAtlasSize;
-      vec2 dx = dFdx(uv) * sc;
-      vec2 dy = dFdy(uv) * sc;
+      highp vec2 sc = r.zw * uAtlasSize;
+      highp vec2 dx = dFdx(uv) * sc;
+      highp vec2 dy = dFdy(uv) * sc;
       // Usa o menor eixo para o fade de distância, preservando texturas HD nítidas até 500m de altitude!
-      float minLod = 0.5 * log2(max(min(dot(dx, dx), dot(dy, dy)), 1e-6));
-      float farLod = uPadLod + 3.8;
+      highp float minLod = 0.5 * log2(max(min(dot(dx, dx), dot(dy, dy)), 1e-6));
+      highp float farLod = uPadLod + 3.8;
       if (minLod >= farLod + 2.2) return texelFetch(uMats, ivec2(i + 7, vMat), 0);
       // Recua halfTex proporcionalmente ao nível de mip para ZERO sangramento/linhas brilhantes nas emendas do atlas!
-      float effLod = clamp(minLod + 0.25, 0.0, uPadLod);
-      vec2 halfTex = min(r.zw * 0.45, (0.55 * exp2(effLod)) / uAtlasSize);
-      vec2 sampleUv = clamp(r.xy + fract(uv) * r.zw, r.xy + halfTex, r.xy + r.zw - halfTex);
+      highp float effLod = clamp(minLod + 0.25, 0.0, uPadLod);
+      highp vec2 halfTex = min(r.zw * 0.45, (0.55 * exp2(effLod)) / uAtlasSize);
+      highp vec2 sampleUv = clamp(r.xy + fract(uv) * r.zw, r.xy + halfTex, r.xy + r.zw - halfTex);
       // textureGrad nítido (1.06x) aproveita Full HD+ + MSAA + Anisotropia máxima sem linhas brilhantes
-      float maxGrad = exp2(uPadLod);
-      vec2 gdx = dx * 1.06;
-      vec2 gdy = dy * 1.06;
-      float gMax = max(length(gdx), length(gdy));
+      highp float maxGrad = exp2(uPadLod);
+      highp vec2 gdx = dx * 1.06;
+      highp vec2 gdy = dy * 1.06;
+      highp float gMax = max(length(gdx), length(gdy));
       if (gMax > maxGrad) {
-        float k = maxGrad / gMax;
+        highp float k = maxGrad / gMax;
         gdx *= k;
         gdy *= k;
       }

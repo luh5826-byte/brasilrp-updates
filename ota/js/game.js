@@ -452,9 +452,9 @@
 
   const canvas = el('gameCanvas');
   let renderer;
-  const useAA = (typeof save.aaLevel === 'number')
-    ? (save.aaLevel >= 4)
-    : false;
+  const initAaLv = (typeof save.aaLevel === 'number') ? save.aaLevel : (isTvOrLowRam ? 0 : 2);
+  // MSAA nativo em hardware (on-chip GMEM): ativo em high-end a partir de AA MEDIO (2) ou em qualquer aparelho com AA ALTO/ULTRA (>=3)
+  const useAA = isTvOrLowRam ? false : (isHighEndDevice ? (initAaLv >= 2) : (initAaLv >= 3));
   try {
     renderer = new THREE.WebGLRenderer({
       canvas,
@@ -470,8 +470,8 @@
   const gfxQualities = {
     low: { dpr: isTvOrLowRam ? tvSafeDpr : 0.78, shadows: false, shadowSize: 512, far: isTvOrLowRam ? 220 : 280 },
     medium: { dpr: Math.min(window.devicePixelRatio || 1, isTvOrLowRam ? 0.78 : 1.08), shadows: !isTvOrLowRam, shadowSize: 1024, far: 450 },
-    high: { dpr: Math.min(window.devicePixelRatio || 1, 1.30), shadows: true, shadowSize: 1024, far: 720 },
-    ultra: { dpr: Math.min(window.devicePixelRatio || 1, 1.55), shadows: true, shadowSize: 2048, far: 1150 }
+    high: { dpr: Math.min(window.devicePixelRatio || 1, 1.45), shadows: true, shadowSize: 1024, far: 720 },
+    ultra: { dpr: Math.min(window.devicePixelRatio || 1, 2.00), shadows: true, shadowSize: 2048, far: 1250 }
   };
   let currentGfxQuality = isTvOrLowRam ? 'low' : (save.gfxQuality && gfxQualities[save.gfxQuality] ? save.gfxQuality : (isHighEndDevice ? 'ultra' : 'medium'));
   let targetFps = isTvOrLowRam ? 30 : 120;
@@ -697,9 +697,9 @@
       const cfg = gfxQualities[currentGfxQuality];
       const aaLv = (typeof save.aaLevel === 'number') ? save.aaLevel : (isTvOrLowRam ? 0 : 2);
       const devDpr = window.devicePixelRatio || 1;
-      const aaMinDpr = aaLv >= 4 ? Math.min(devDpr, 1.75) : aaLv === 3 ? Math.min(devDpr, 1.60) : aaLv === 2 ? Math.max(cfg.dpr, 1.12) : cfg.dpr;
+      const aaMinDpr = aaLv >= 4 ? Math.min(devDpr, 2.25) : aaLv === 3 ? Math.min(devDpr, 2.00) : aaLv === 2 ? Math.max(cfg.dpr, 1.18) : cfg.dpr;
       const rawDpr = aaLv === 0 ? Math.min(cfg.dpr, 0.90) : Math.max(cfg.dpr, aaMinDpr);
-      const maxDprByQ = currentGfxQuality === 'low' ? 0.85 : currentGfxQuality === 'medium' ? 1.12 : currentGfxQuality === 'high' ? 1.35 : (aaLv >= 4 ? 1.75 : 1.55);
+      const maxDprByQ = currentGfxQuality === 'low' ? 0.85 : currentGfxQuality === 'medium' ? 1.18 : currentGfxQuality === 'high' ? 1.55 : (aaLv >= 4 ? 2.25 : (aaLv >= 3 ? 2.00 : 1.85));
       const finalDpr = Math.min(devDpr, Math.min(rawDpr, maxDprByQ));
       const useShadows = (typeof save.shadowMode === 'number') ? (save.shadowMode > 0) : cfg.shadows;
       const maxTex = (renderer.capabilities && renderer.capabilities.maxTextureSize) ? renderer.capabilities.maxTextureSize : 4096;
@@ -989,31 +989,39 @@
     if (isAtlas && m.map) {
       const aw = (m.userData && m.userData.atlasWidth) || (m.map.image && m.map.image.width) || 2048;
       const ah = (m.userData && m.userData.atlasHeight) || (m.map.image && m.map.image.height) || 2048;
+      const atlasSize = new THREE.Vector2(aw, ah);
       const atlasTexel = new THREE.Vector2(1.0 / aw, 1.0 / ah);
-      const maxGrad = new THREE.Vector2(1.4 / aw, 1.4 / ah);
-      lm.customProgramCacheKey = () => 'brasilrp_atlas_v3_' + (hasAlpha ? 'cut' : 'opq') + (hasVCol ? '_vc' : '');
+      // PAD = 4px no atlas -> permite ate mip 2 (maxGrad = 4.0 / aw) sem sangramento, eliminando chuvisco/serrilhado a distancia
+      const maxGrad = new THREE.Vector2(4.0 / aw, 4.0 / ah);
+      lm.customProgramCacheKey = () => 'brasilrp_atlas_v4_' + (hasAlpha ? 'cut' : 'opq') + (hasVCol ? '_vc' : '');
       lm.onBeforeCompile = (shader) => {
+        shader.uniforms.uAtlasSize = { value: atlasSize };
         shader.uniforms.uAtlasTexel = { value: atlasTexel };
         shader.uniforms.uAtlasMaxGrad = { value: maxGrad };
         shader.vertexShader = shader.vertexShader
-          .replace('#include <uv_pars_vertex>', '#include <uv_pars_vertex>\nattribute vec4 _atlas_rect;\nvarying vec4 vAtlasRect;')
+          .replace('#include <uv_pars_vertex>', '#include <uv_pars_vertex>\nattribute highp vec4 _atlas_rect;\nvarying highp vec4 vAtlasRect;')
           .replace('#include <uv_vertex>', '#include <uv_vertex>\nvAtlasRect = _atlas_rect;');
         shader.fragmentShader = shader.fragmentShader
-          .replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\nvarying vec4 vAtlasRect;\nuniform vec2 uAtlasTexel;\nuniform vec2 uAtlasMaxGrad;')
+          .replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\nvarying highp vec4 vAtlasRect;\nuniform highp vec2 uAtlasSize;\nuniform highp vec2 uAtlasTexel;\nuniform highp vec2 uAtlasMaxGrad;')
           .replace('#include <map_fragment>', [
             '#ifdef USE_MAP',
-            '  vec2 _tUv = fract(vUv);',
-            '  vec2 _inset = uAtlasTexel * 0.5;',
-            '  vec2 _aUv = vAtlasRect.xy + _inset + _tUv * max(vec2(0.0), vAtlasRect.zw - uAtlasTexel);',
+            '  highp vec2 _tUv = fract(vUv);',
             '  #if __VERSION__ == 300',
-            '    vec2 _ddx = dFdx(vUv) * vAtlasRect.zw;',
-            '    vec2 _ddy = dFdy(vUv) * vAtlasRect.zw;',
-            '    float _sx = max(abs(_ddx.x) / uAtlasMaxGrad.x, abs(_ddx.y) / uAtlasMaxGrad.y);',
+            '    highp vec2 _ddx = dFdx(vUv) * vAtlasRect.zw;',
+            '    highp vec2 _ddy = dFdy(vUv) * vAtlasRect.zw;',
+            '    highp float _sx = max(abs(_ddx.x) / uAtlasMaxGrad.x, abs(_ddx.y) / uAtlasMaxGrad.y);',
             '    if (_sx > 1.0) _ddx /= _sx;',
-            '    float _sy = max(abs(_ddy.x) / uAtlasMaxGrad.x, abs(_ddy.y) / uAtlasMaxGrad.y);',
+            '    highp float _sy = max(abs(_ddy.x) / uAtlasMaxGrad.x, abs(_ddy.y) / uAtlasMaxGrad.y);',
             '    if (_sy > 1.0) _ddy /= _sy;',
+            '    highp vec2 _pxDx = _ddx * uAtlasSize;',
+            '    highp vec2 _pxDy = _ddy * uAtlasSize;',
+            '    highp float _lod = clamp(0.5 * log2(max(max(dot(_pxDx, _pxDx), dot(_pxDy, _pxDy)), 1.0)), 0.0, 2.0);',
+            '    highp vec2 _inset = min(vAtlasRect.zw * 0.45, (0.55 * exp2(_lod)) * uAtlasTexel);',
+            '    highp vec2 _aUv = clamp(vAtlasRect.xy + _inset + _tUv * max(vec2(0.0), vAtlasRect.zw - _inset * 2.0), vAtlasRect.xy + _inset, vAtlasRect.xy + vAtlasRect.zw - _inset);',
             '    vec4 texelColor = textureGrad(map, _aUv, _ddx, _ddy);',
             '  #else',
+            '    highp vec2 _inset = uAtlasTexel * 0.6;',
+            '    highp vec2 _aUv = vAtlasRect.xy + _inset + _tUv * max(vec2(0.0), vAtlasRect.zw - _inset * 2.0);',
             '    vec4 texelColor = texture2D(map, _aUv);',
             '  #endif',
             '  texelColor = mapTexelToLinear(texelColor);',
@@ -1109,11 +1117,14 @@
           obj.castShadow = true;
           obj.receiveShadow = true;
           const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          const objAniso = (typeof save.anisotropy === 'number')
+            ? Math.min(maxAniso, Math.max(1, save.anisotropy))
+            : (isTvOrLowRam ? 1 : maxAniso);
           mats.forEach((m) => {
             if (!m) return;
-            if (m.map) m.map.anisotropy = maxAniso;
-            if (m.roughnessMap) m.roughnessMap.anisotropy = maxAniso;
-            if (m.normalMap) m.normalMap.anisotropy = maxAniso;
+            if (m.map) m.map.anisotropy = objAniso;
+            if (m.roughnessMap) m.roughnessMap.anisotropy = objAniso;
+            if (m.normalMap) m.normalMap.anisotropy = objAniso;
             if (m.isMeshStandardMaterial) {
               if (m.metalness > 0.35 || m.roughness < 0.28) {
                 m.envMapIntensity = Math.max(m.envMapIntensity || 1.0, 1.4);
@@ -7007,7 +7018,8 @@
       persistSave();
       applyGfxQuality(save.gfxQuality || 'medium');
       updateAdvancedGfxLabels();
-      if ((lv > 0) !== prevOn) {
+      const wantMsaa = isTvOrLowRam ? false : (isHighEndDevice ? (lv >= 2) : (lv >= 3));
+      if (wantMsaa !== prevOn) {
         showToast(`✨ Anti-serrilhado ${AA_LABELS[lv]}! Reabra o jogo para ativar/desativar MSAA.`);
       } else {
         showToast(`✨ Anti-serrilhado ${AA_LABELS[lv]} aplicado!`);
