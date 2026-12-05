@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "v1.0.48: Embute Ponte Golden Gate e os 9 carros do Apex Circuit no APK (OTAs voltam a ~800 KB), cache nativo em disco para tiles/atlas de Los Santos, cache de textura GPU ASTC/ETC2 pré-transcodificada (zero WASM repetido) e perfis separados Loading/Gameplay (3 ms/frame).",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.48/BrasilRP_GTA6.apk",
-  "otaVersion": 50,
+  "otaVersion": 51,
   "minApkCodeForOta": 48,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/764654e77e9781b1b7604a79608beaf6f3ad9a76/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/764654e77e9781b1b7604a79608beaf6f3ad9a76/ota_manifest.json",
-  "otaChangelog": "Fix aviões comerciais (TAM e GOL) em Liberty City e Los Santos: restaura circuito local sobre LC (sem sumir a 5km no mar), ajusta altitude/rota visível em LS (Strawberry/Downtown/LSIA), desativa frustumCulled e sincroniza decolagens e pousos nos dois aeroportos."
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/f94255b3785e1996be9d37c472002aa98372e7d9/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/f94255b3785e1996be9d37c472002aa98372e7d9/ota_manifest.json",
+  "otaChangelog": "Adiciona os 5 NPCs físicos de missão em Liberty City (Dona Marta, Mecânico Bola, DJ Ruan, Nina e Delegado Silva) com streaming por proximidade (<55m, 60 FPS), ícone ! no mundo e no minimapa e botão Falar integrado às missões existentes."
 }
