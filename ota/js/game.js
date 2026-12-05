@@ -4192,7 +4192,7 @@
             parts.intLightMats.push(im);
             return im;
           }
-          if (m.name.includes('SaveiroPaintMat') || m.name.includes('MustangPaintMat') || m.name.includes('CarBody')) {
+          if (m.name.includes('SaveiroPaintMat') || m.name.includes('MustangPaintMat') || m.name.includes('CarBody') || m.name.includes('Gol_Body_Paint')) {
             const cloned = m.clone();
             parts.paintMats.push(cloned);
             return cloned;
@@ -9722,7 +9722,7 @@
     ford_mustang_gtd: { file: 'ford_mustang_gtd.glb', mode: 'doors_merge' },
     lexus_lc_500_wald: { file: 'lexus_lc_500_wald.glb', mode: 'apex', len: 4.55 },
     toyota_gr_supra_gt300: { file: 'toyota_gr_supra_gt300.glb', mode: 'apex', len: 4.62 },
-    car_gol: { file: 'car_gol.glb', mode: 'doors_merge' },
+    car_gol: { file: 'gol_gti_prototipo.glb', mode: 'apex', len: 4.15 },
     helicopter: { file: 'helicopter.glb', mode: 'heli', len: 11.5 }
   };
   const _vehLoadingMap = new Map();

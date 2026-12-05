@@ -1,8 +1,8 @@
 {
-  "otaVersion": 57,
+  "otaVersion": 58,
   "minApkCodeForOta": 48,
-  "changelog": "Aplica velocidades máximas e aceleração reais para todos os 14 carros (Gol 168, Saveiro 180, Mustang Drift 250, Lexus 270, R8 LMS/Supra GT300 278, 296 GT3 285, Camaro 290, F40 324, Mustang GTD 325, MC12 330, MP4/5 F1 333, 488 Pista 340, LaFerrari 350 km/h).",
-  "totalBytes": 5303402,
+  "changelog": "Novo Gol GTi Quadrado (gol_gti_prototipo.glb otimizado de 39MB para 530KB Draco / 28k tris), 4 rodas separadas com física/portas/luzes padrão Lexus e pintura bicolor personalizável (carroceria superior customizável + saia/para-choques prata Gol GTi).",
+  "totalBytes": 5846517,
   "files": {
     "index.html": {
       "sha256": "c76cc7b267b1a9cd8d0f90def2f087f941dd956847ccab559dae70797223ad54",
@@ -17,8 +17,8 @@
       "size": 34069
     },
     "js/game.js": {
-      "sha256": "f66b71d1b48359b21571d8448c58a7a49cadb3ffdda63930e28624e60a6e1ace",
-      "size": 740690
+      "sha256": "375c68382ae0fd58ffb6062550c072112e86663be3b341b37c241acd5c924cba",
+      "size": 740741
     },
     "js/map_los_santos.js": {
       "sha256": "dbf6bce25b5db6a874ec3a406de5b42147fb1d44016e027dea5ded726c8fe678",
@@ -39,6 +39,10 @@
     "js/missions.js": {
       "sha256": "91c87152ad47ddfb981e07b4fd22350cff1b0cd57b090e3e709354653c035f9f",
       "size": 44035
+    },
+    "models/vehicles/gol_gti_prototipo.glb": {
+      "sha256": "4272f5f232c72ed7d291fca9f7798d18aed5b7e7af039098f1eb76100fcfb9f2",
+      "size": 543064
     }
   },
   "deleted": []
