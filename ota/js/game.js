@@ -7403,7 +7403,8 @@
     cool_man: { label: 'Cool Man', path: 'models/chars/cool_man.glb', kind: 'custom' },
     gta5_p1: { label: 'Protagonista 1', path: 'models/chars/obj_gta_5_protagonist.glb', kind: 'gta5_pack', minX: -999, maxX: -20 },
     gta5_p2: { label: 'Protagonista 2', path: 'models/chars/obj_gta_5_protagonist.glb', kind: 'gta5_pack', minX: -20, maxX: 110 },
-    gta5_p3: { label: 'Protagonista 3', path: 'models/chars/obj_gta_5_protagonist.glb', kind: 'gta5_pack', minX: 110, maxX: 999 }
+    gta5_p3: { label: 'Protagonista 3', path: 'models/chars/obj_gta_5_protagonist.glb', kind: 'gta5_pack', minX: 110, maxX: 999 },
+    mixamo_hero: { label: 'Lutador Mixamo', path: 'models/chars/mixamo_hero.glb', kind: 'mixamo_anim' }
   };
   const playableCharCache = {};
   let gta5PackRawCache = null;
@@ -7666,8 +7667,59 @@
     return wrapper;
   }
 
+  function normalizeMixamoAnimChar(rawScene, targetHeight = 1.38) {
+    const wrapper = new THREE.Group();
+    const inner = new THREE.Group();
+    inner.add(rawScene);
+    wrapper.add(inner);
+
+    rawScene.traverse((c) => {
+      if (c.isMesh) {
+        c.frustumCulled = false;
+        c.visible = true;
+        c.castShadow = true;
+        c.receiveShadow = true;
+        const mats = Array.isArray(c.material) ? c.material : [c.material];
+        mats.forEach((m) => {
+          if (!m) return;
+          if (m.map) { m.map.encoding = THREE.sRGBEncoding; m.map.needsUpdate = true; }
+          if (m.transparent && m.opacity === 0) m.opacity = 1;
+        });
+      }
+    });
+
+    // Aplica brevemente o frame 0 do clip 'idle' para medir altura e pés exatamente no chão
+    const clips = rawScene.userData._animations || [];
+    const idleClip = clips.find((cl) => (cl.name || '').toLowerCase() === 'idle') || clips[0];
+    if (idleClip) {
+      const tmpMix = new THREE.AnimationMixer(rawScene);
+      const act = tmpMix.clipAction(idleClip);
+      act.play();
+      tmpMix.update(0.01);
+      tmpMix.stopAllAction();
+    }
+
+    wrapper.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(rawScene);
+    const sz = new THREE.Vector3();
+    const ct = new THREE.Vector3();
+    box.getSize(sz);
+    box.getCenter(ct);
+    const scale = targetHeight / Math.max(0.1, sz.y);
+    inner.scale.setScalar(scale);
+    wrapper.updateMatrixWorld(true);
+    const box2 = new THREE.Box3().setFromObject(rawScene);
+    box2.getCenter(ct);
+    inner.position.set(-ct.x, -box2.min.y, -ct.z);
+    wrapper.updateMatrixWorld(true);
+    wrapper.userData.customRoot = inner;
+    wrapper.userData.customBaseY = inner.position.y;
+    wrapper.userData._animations = clips;
+    return wrapper;
+  }
+
   function applyPlayerMeshObject(charId, meshObj) {
-    const info = PLAYABLE_CHARS[charId] || PLAYABLE_CHARS.npc1;
+    const info = PLAYABLE_CHARS[charId] || PLAYABLE_CHARS.cool_man;
     const prevVisible = player.mesh ? player.mesh.visible : true;
     if (player.mesh && player.mesh.parent) {
       scene.remove(player.mesh);
@@ -7676,8 +7728,9 @@
     player.mesh = meshObj;
     player.charId = charId;
     player.isDoa = (info.kind === 'npc2');
+    player.isMixamoAnim = (info.kind === 'mixamo_anim');
     player.isCustomChar = (info.kind === 'custom' || info.kind === 'gta5_pack');
-    player.isMaleNpc = (charId === 'cool_man' || info.kind === 'gta5_pack');
+    player.isMaleNpc = (charId === 'cool_man' || info.kind === 'gta5_pack' || info.kind === 'mixamo_anim');
     player.armRestZ = (info.armRestZ !== undefined) ? info.armRestZ : 0.38;
     player.customRoot = meshObj.userData && meshObj.userData.customRoot ? meshObj.userData.customRoot : null;
     player.customBaseY = (meshObj.userData && meshObj.userData.customBaseY !== undefined) ? meshObj.userData.customBaseY : 0;
@@ -7689,6 +7742,9 @@
     player.boneInitQ = {};
     player.boneWorldInitQ = {};
     player.customRig = null;
+    player.mixamoActions = null;
+    player.mixamoState = null;
+    player.mixamoPunchTimer = 0;
     if (player.mixer) {
       try { player.mixer.stopAllAction(); } catch (_) {}
       player.mixer = null;
@@ -7746,6 +7802,37 @@
         _wp.sub(_pelvisPos).applyQuaternion(_invQ);
         player.skirtInfo[sb] = { dx: _wp.x, dz: _wp.z };
       });
+    }
+
+    if (player.isMixamoAnim) {
+      const clips = (meshObj.userData && meshObj.userData._animations) || [];
+      if (clips.length > 0) {
+        const mixer = new THREE.AnimationMixer(meshObj);
+        const actions = {};
+        for (const cl of clips) {
+          const nm = (cl.name || '').toLowerCase();
+          const act = mixer.clipAction(cl);
+          if (nm === 'punch') {
+            act.setLoop(THREE.LoopOnce, 1);
+            act.clampWhenFinished = true;
+          } else {
+            act.setLoop(THREE.LoopRepeat, Infinity);
+          }
+          actions[nm] = act;
+        }
+        player.mixer = mixer;
+        player.mixamoActions = actions;
+        const startKey = actions.idle ? 'idle' : Object.keys(actions)[0];
+        if (startKey && actions[startKey]) {
+          actions[startKey].reset().setEffectiveWeight(1).play();
+          player.mixamoState = startKey;
+          player.mixerAction = actions[startKey];
+          mixer.update(0.016);
+        }
+      }
+      if (Object.keys(player.bones).length > 4) {
+        player.customRig = buildCustomRigMap(Object.values(player.bones), { armDownZ: 0.62 }, []);
+      }
     }
 
     if (player.isCustomChar && Object.keys(player.bones).length > 4) {
@@ -8313,6 +8400,8 @@
           built = raw;
         } else if (info.kind === 'npc2') {
           built = wrapDoaNpcScene(raw);
+        } else if (info.kind === 'mixamo_anim') {
+          built = normalizeMixamoAnimChar(raw, 1.38);
         } else {
           built = normalizeCustomCharScene(raw, 1.38);
         }
@@ -9495,6 +9584,20 @@
       if (now - lastPunchMs < 250) return;
       if (now - lastPunchMs > 1200) comboStep = 0;
       else comboStep = (comboStep + 1) % 3;
+      if (player.isMixamoAnim && player.mixamoActions && player.mixamoActions.punch && player.mixer) {
+        const pAct = player.mixamoActions.punch;
+        const curAct = player.mixamoState && player.mixamoActions[player.mixamoState];
+        pAct.reset();
+        pAct.setEffectiveTimeScale(1.35);
+        pAct.setEffectiveWeight(1.0);
+        pAct.play();
+        if (curAct && curAct !== pAct) {
+          curAct.crossFadeTo(pAct, 0.08, false);
+        }
+        player.mixamoState = 'punch';
+        const dur = pAct.getClip() ? (pAct.getClip().duration / 1.35) : 0.75;
+        player.mixamoPunchTimer = Math.min(0.95, Math.max(0.45, dur * 0.85));
+      }
       lastPunchMs = now;
 
       player.punchCombo = comboStep; // 0 = Jab Dir, 1 = Direto Esq, 2 = Gancho Forte!
@@ -11337,6 +11440,9 @@
         player.mesh.visible = true;
         player.mesh.position.set(focus.x - 1.75, focus.y, focus.z + 0.85);
         player.mesh.rotation.y = 0.35;
+        if (player.isMixamoAnim && player.mixer) {
+          player.mixer.update(dt);
+        }
         animateJobNpcBones(player, dt, false);
       }
       try { updateNPCs(dt); } catch (e) { console.error('lobby updateNPCs:', e); }
@@ -12103,7 +12209,39 @@
     applyPlayerWetnessVisual(player.wetness || 0);
     const phaseRate = (Math.PI * 2 * curHorizSpeed) / (GTA.strideBase + GTA.stridePerMs * curHorizSpeed);
     const animTimeScale = curHorizSpeed > 0.35 ? Math.max(0.6, phaseRate / 6.4) : 1.0;
-    animateJobNpcBones(player, dt * animTimeScale, curHorizSpeed > 0.35);
+    if (player.isMixamoAnim && player.mixer && player.mixamoActions) {
+      const acts = player.mixamoActions;
+      if ((player.mixamoPunchTimer || 0) > 0) {
+        player.mixamoPunchTimer = Math.max(0, player.mixamoPunchTimer - dt);
+        player.mixer.update(dt);
+      } else {
+        let wantState = 'idle';
+        let tScale = 1.0;
+        if (curHorizSpeed >= 5.2 && acts.run) {
+          wantState = 'run';
+          tScale = Math.max(0.85, Math.min(1.45, curHorizSpeed / 7.5));
+        } else if (curHorizSpeed >= 0.35 && acts.walk) {
+          wantState = 'walk';
+          tScale = Math.max(0.75, Math.min(1.45, curHorizSpeed / 2.8));
+        } else {
+          wantState = acts.idle ? 'idle' : (acts.walk ? 'walk' : 'run');
+        }
+        if (wantState && acts[wantState] && player.mixamoState !== wantState) {
+          const prevAct = player.mixamoState ? acts[player.mixamoState] : null;
+          const nextAct = acts[wantState];
+          nextAct.reset().setEffectiveTimeScale(tScale).setEffectiveWeight(1.0).play();
+          if (prevAct && prevAct !== nextAct) {
+            prevAct.crossFadeTo(nextAct, player.mixamoState === 'punch' ? 0.14 : 0.20, true);
+          }
+          player.mixamoState = wantState;
+        } else if (wantState && acts[wantState]) {
+          acts[wantState].setEffectiveTimeScale(tScale);
+        }
+        player.mixer.update(dt);
+      }
+    } else {
+      animateJobNpcBones(player, dt * animTimeScale, curHorizSpeed > 0.35);
+    }
 
     nearestCar = null;
     let bestCDist = 6.5;

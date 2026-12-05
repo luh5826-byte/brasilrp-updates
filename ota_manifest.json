@@ -1,12 +1,12 @@
 {
-  "otaVersion": 39,
+  "otaVersion": 40,
   "minApkCodeForOta": 48,
-  "changelog": "Fix definitivo do blur e do terreno da casa em Los Santos: aplica recorte uHdBox (vertex+fragment discard) tambem no SLOD2 (que antes nunca era recortado e cobria patios/ruas/rodas da Saveiro com lencol borrado 35cm acima do chao HD).",
-  "totalBytes": 1136086,
+  "changelog": "Novo personagem jogavel Lutador Mixamo (mixamo_hero.glb 3.8MB com animacoes idle, walk, run e punch integradas via AnimationMixer + crossFadeTo suave, sem remover os personagens atuais).",
+  "totalBytes": 5153566,
   "files": {
     "index.html": {
-      "sha256": "e9b51e7e6a9482c2ee614ad8a04c2ab374f614ca521ea799d181510712b2c832",
-      "size": 120246
+      "sha256": "8e687943f3d7c4703f0c1513247f375bf6649f337e86116a888191f0fe1a4fba",
+      "size": 120962
     },
     "js/airplanes.js": {
       "sha256": "4fffa3fa30d04f7a0766af18b8d686946f3f948a826962566edce27a5ded2909",
@@ -17,12 +17,16 @@
       "size": 34069
     },
     "js/game.js": {
-      "sha256": "78e9da4c7896bde8b76e3aab50e949bdddfaf19512dde0754151700e51a14e24",
-      "size": 724473
+      "sha256": "4a685e14f9f9b39a2e8489a298db28774acab5063b36c72e295d68aa6a69c770",
+      "size": 730001
     },
     "js/map_los_santos.js": {
       "sha256": "6aebd05166c5c421c0e793d03ed7b852fa7220a7f66ced061bea83c622abd16a",
       "size": 150267
+    },
+    "models/chars/mixamo_hero.glb": {
+      "sha256": "93731e1e2be218215ca3cf91beb6812f6253aa18f3af61a443f2db4abc3ab51b",
+      "size": 4011236
     },
     "style.css": {
       "sha256": "97f2672b5f982f7023e339161ae3cf9c96fea85d378a68be298ee1e18dc8c260",
