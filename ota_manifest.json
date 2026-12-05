@@ -1,8 +1,8 @@
 {
-  "otaVersion": 26,
+  "otaVersion": 27,
   "minApkCodeForOta": 48,
-  "changelog": "Restauração dos 60 FPS no Ultra: removido o combo pesado DPR 2.45 + MSAA 4x + hdActiveR 310m (OTA #22) que derrubava para 20 FPS, mantendo o shader GTA V ACES sem linhas brilhantes com DPR 1.55, MSAA opcional apenas em AA ULTRA e alcance calibrado (HD 220m, SLOD1 480m, SLOD2 1450m).",
-  "totalBytes": 1096720,
+  "changelog": "Eliminados pedaços borrados no chão/ruas ao lado de prédios nítidos em Los Santos sem perda de FPS: recorte do SLOD1 no vertex shader (zero discard / Early-Z 100% preservado) sob a área coberta por HD e remoção do clampBlend que borrava ruas em ângulo raso.",
+  "totalBytes": 1098145,
   "files": {
     "index.html": {
       "sha256": "847363c3dc78740c8e92085e8eb8085947addd68f091353fb78b44f1ab96f540",
@@ -21,8 +21,8 @@
       "size": 698105
     },
     "js/map_los_santos.js": {
-      "sha256": "92504b1cf6f8985aef27c8a5b6d2e0de7c5ac1cb24cc29e8ace03f83c46e4506",
-      "size": 141380
+      "sha256": "f02b8e58ad17085bed564e1c05b2ca398957d6352272c612b3928dfa3e52f28e",
+      "size": 142805
     },
     "style.css": {
       "sha256": "97f2672b5f982f7023e339161ae3cf9c96fea85d378a68be298ee1e18dc8c260",

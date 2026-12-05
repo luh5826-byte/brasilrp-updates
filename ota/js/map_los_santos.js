@@ -556,11 +556,9 @@ self.onmessage = async function(ev) {
         gdy *= k;
       }
       mediump vec4 c = textureGrad(uAtlas, sampleUv, gdx / uAtlasSize, gdy / uAtlasSize);
-      float clampBlend = smoothstep(maxGrad * 1.25, maxGrad * 4.0, gMax) * 0.55;
       float distBlend = smoothstep(farLod, farLod + 2.0, minLod);
-      float avgMix = max(clampBlend, distBlend);
-      if (avgMix > 0.005) {
-        c = mix(c, texelFetch(uMats, ivec2(i + 7, vMat), 0), avgMix);
+      if (distBlend > 0.005) {
+        c = mix(c, texelFetch(uMats, ivec2(i + 7, vMat), 0), distBlend);
       }
       return c;
     }
@@ -1724,10 +1722,33 @@ self.onmessage = async function(ev) {
                   if (m.roughnessMap) texSet.add(m.roughnessMap);
                   const outM = state.convertMaterial ? state.convertMaterial(m, o) : m;
                   if (outM && tile.level === 'slod1') {
-                    // Sem `discard` no fragment shader para manter Early-Z/HSR 100% ativo na GPU mobile!
+                    // Empurra vértices do SLOD1 sob a área HD no VERTEX SHADER (ZERO discard -> Early-Z 100% ativo!)
+                    if (!state.hdBoxUniform) {
+                      state.hdBoxUniform = { value: new THREE.Vector4(1e9, 1e9, -1e9, -1e9) };
+                    }
                     outM.polygonOffset = true;
                     outM.polygonOffsetFactor = 6;
                     outM.polygonOffsetUnits = 6;
+                    const prevOBC = outM.onBeforeCompile;
+                    outM.customProgramCacheKey = () => 'ls_slod1_vclip_v1_' + (outM.type || 'mat');
+                    outM.onBeforeCompile = (shader) => {
+                      if (prevOBC) prevOBC(shader);
+                      shader.uniforms.uHdBox = state.hdBoxUniform;
+                      shader.vertexShader = 'uniform vec4 uHdBox;\n' + shader.vertexShader;
+                      shader.vertexShader = shader.vertexShader.replace(
+                        '#include <project_vertex>',
+                        `vec4 mvPosition = vec4( transformed, 1.0 );
+                        #ifdef USE_INSTANCING
+                          mvPosition = instanceMatrix * mvPosition;
+                        #endif
+                        vec4 lsWorldPos = modelMatrix * mvPosition;
+                        if (lsWorldPos.x > uHdBox.x && lsWorldPos.x < uHdBox.z && lsWorldPos.z > uHdBox.y && lsWorldPos.z < uHdBox.w) {
+                          lsWorldPos.y -= 38.0;
+                        }
+                        mvPosition = viewMatrix * lsWorldPos;
+                        gl_Position = projectionMatrix * mvPosition;`
+                      );
+                    };
                   }
                   return outM;
                 });
@@ -2361,10 +2382,11 @@ self.onmessage = async function(ev) {
       }
     }
 
-    // Recorta o SLOD1 dentro da caixa coberta pelos tiles HD próximos para não cobrir ruas/prédios HD
+    // Recorta o SLOD1 no vertex shader dentro da caixa coberta pelos tiles HD próximos (zero discard / Early-Z 100%)
     if (state.hdBoxUniform) {
-      if (loadedHd.length >= 4) {
-        const safeR = Math.max(90, hdActiveR - 45);
+      const playerOnHd = !aerial && loadedHd.some((t) => px >= t.minX && px <= t.maxX && pz >= t.minZ && pz <= t.maxZ);
+      if (playerOnHd && loadedHd.length >= 4) {
+        const safeR = Math.max(80, hdActiveR - 55);
         state.hdBoxUniform.value.set(px - safeR, pz - safeR, px + safeR, pz + safeR);
       } else {
         state.hdBoxUniform.value.set(1e9, 1e9, -1e9, -1e9);
