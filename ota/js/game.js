@@ -7675,7 +7675,22 @@
 
     // Mede altura real diretamente nas geometrias (ignora Armature.scale = 0.01 que distorce Box3.setFromObject em SkinnedMesh!)
     let minY = Infinity, maxY = -Infinity;
+    let headBone = null;
+    const hairUniforms = {
+      uHairSway: { value: new THREE.Vector3(0, 0, 0) },
+      uHairFlutter: { value: 0.002 },
+      uTime: { value: 0 }
+    };
+    const lashUniforms = {
+      uBlink: { value: 0 }
+    };
     rawScene.traverse((c) => {
+      if (c.isBone) {
+        const bn = (c.name || '').toLowerCase();
+        if (!headBone && bn.includes('head') && !bn.includes('top') && !bn.includes('end')) {
+          headBone = c;
+        }
+      }
       if (c.isMesh) {
         c.frustumCulled = false;
         c.visible = true;
@@ -7689,6 +7704,52 @@
             if (gb.max.y > maxY) maxY = gb.max.y;
           }
         }
+        const mName = (c.name || '').toLowerCase();
+        // Clona material para cabelo e cílios não compartilharem o mesmo shader
+        if (mName.includes('hair') && c.material && !Array.isArray(c.material)) {
+          const hm = c.material.clone();
+          hm.customProgramCacheKey = () => 'mixamo_hair_phys_v1';
+          hm.onBeforeCompile = (shader) => {
+            shader.uniforms.uHairSway = hairUniforms.uHairSway;
+            shader.uniforms.uHairFlutter = hairUniforms.uHairFlutter;
+            shader.uniforms.uTime = hairUniforms.uTime;
+            shader.vertexShader = shader.vertexShader.replace(
+              '#include <common>',
+              '#include <common>\nuniform vec3 uHairSway;\nuniform float uHairFlutter;\nuniform float uTime;'
+            ).replace(
+              '#include <begin_vertex>',
+              `#include <begin_vertex>
+              {
+                vec3 skullC = vec3(0.0, 1.695, 0.005);
+                float tipDown = smoothstep(1.745, 1.575, position.y);
+                float tipOut = smoothstep(0.068, 0.112, length(position - skullC));
+                float hw = clamp(max(tipDown * 0.90, tipOut), 0.0, 1.0);
+                float wave = sin(uTime * 11.5 + position.x * 42.0 + position.z * 34.0) * uHairFlutter;
+                transformed.x += (uHairSway.x + wave * 0.45) * hw;
+                transformed.y += (uHairSway.y + abs(wave) * 0.25) * hw;
+                transformed.z += (uHairSway.z + wave) * hw;
+              }`
+            );
+          };
+          hm.needsUpdate = true;
+          c.material = hm;
+        } else if (mName.includes('eyelash') && c.material && !Array.isArray(c.material)) {
+          const lm = c.material.clone();
+          lm.customProgramCacheKey = () => 'mixamo_lash_blink_v1';
+          lm.onBeforeCompile = (shader) => {
+            shader.uniforms.uBlink = lashUniforms.uBlink;
+            shader.vertexShader = shader.vertexShader.replace(
+              '#include <common>',
+              '#include <common>\nuniform float uBlink;'
+            ).replace(
+              '#include <begin_vertex>',
+              `#include <begin_vertex>
+              transformed.y -= uBlink * 0.0095;`
+            );
+          };
+          lm.needsUpdate = true;
+          c.material = lm;
+        }
         const mats = Array.isArray(c.material) ? c.material : [c.material];
         mats.forEach((m) => {
           if (!m) return;
@@ -7698,6 +7759,24 @@
       }
     });
 
+    // Pálpebras cor de pele anexadas ao osso Head (espaço local em cm devido ao Armature.scale = 0.01)
+    let mixamoEyelids = null;
+    if (headBone) {
+      const lidMat = new THREE.MeshStandardMaterial({ color: 0xd8a484, roughness: 0.62, metalness: 0.0 });
+      const lidGeo = new THREE.SphereGeometry(1.75, 12, 8);
+      lidGeo.scale(1.12, 0.72, 0.62);
+      const eyelidL = new THREE.Mesh(lidGeo, lidMat);
+      eyelidL.position.set(3.42, 9.96, 11.45);
+      eyelidL.scale.y = 0.04;
+      eyelidL.visible = false;
+      const eyelidR = new THREE.Mesh(lidGeo, lidMat);
+      eyelidR.position.set(-3.44, 9.96, 11.45);
+      eyelidR.scale.y = 0.04;
+      eyelidR.visible = false;
+      headBone.add(eyelidL, eyelidR);
+      mixamoEyelids = { eyelidL, eyelidR };
+    }
+
     const rawH = (Number.isFinite(minY) && Number.isFinite(maxY) && maxY > minY) ? (maxY - minY) : 1.78;
     const scale = targetHeight / rawH;
     inner.scale.setScalar(scale);
@@ -7706,7 +7785,69 @@
     wrapper.userData.customRoot = inner;
     wrapper.userData.customBaseY = inner.position.y;
     wrapper.userData._animations = rawScene.userData._animations || [];
+    wrapper.userData.mixamoHairUniforms = hairUniforms;
+    wrapper.userData.mixamoLashUniforms = lashUniforms;
+    wrapper.userData.mixamoEyelids = mixamoEyelids;
     return wrapper;
+  }
+
+  function updateMixamoFaceAndHairPhysics(n, dt, curHorizSpeed) {
+    if (!n || !n.mesh || !n.mesh.userData) return;
+    const ud = n.mesh.userData;
+    const t = performance.now() * 0.001;
+    const safeDt = Math.min(0.05, Math.max(0.001, dt));
+
+    // 1. Piscar olhos natural (pálpebras + cílios sincronizados)
+    n.blinkTimer = (n.blinkTimer !== undefined ? n.blinkTimer : 2.4) - safeDt;
+    if (n.blinkTimer <= 0) {
+      // Chance de 18% de piscada dupla natural
+      n.blinkTimer = Math.random() < 0.18 ? 0.24 : (2.2 + Math.random() * 2.6);
+    }
+    const blinkDur = 0.15;
+    const blinking = n.blinkTimer < blinkDur;
+    const blinkAmt = blinking ? Math.sin((n.blinkTimer / blinkDur) * Math.PI) : 0;
+    if (ud.mixamoEyelids) {
+      const { eyelidL, eyelidR } = ud.mixamoEyelids;
+      eyelidL.visible = blinking;
+      eyelidR.visible = blinking;
+      const sy = Math.max(0.04, blinkAmt);
+      eyelidL.scale.y = sy;
+      eyelidR.scale.y = sy;
+    }
+    if (ud.mixamoLashUniforms && ud.mixamoLashUniforms.uBlink) {
+      ud.mixamoLashUniforms.uBlink.value = blinkAmt;
+    }
+
+    // 2. Física real de mola-amortecedor no cabelo (velocidade, passada, curvas, pulo, queda e vento)
+    if (ud.mixamoHairUniforms) {
+      const spd = curHorizSpeed || 0;
+      const spdNorm = Math.min(1.4, spd / 4.2);
+      const vy = n.velY || 0;
+      const fallAmt = Math.max(0, Math.min(1, n.fallIntensity || ((n.grounded === false && vy < -6.5) ? ((-vy - 6.5) / 12.0) : 0)));
+      const punchBoost = (n.mixamoPunchTimer || 0) > 0 ? Math.sin(t * 28.0) * 0.009 : 0;
+
+      // Alvos em metros (espaço da geometria do cabelo)
+      const stepWave = spd > 0.35 ? Math.sin(t * (6.2 + spd * 1.15)) : 0;
+      const targetBack = -(0.0015 + spdNorm * 0.011 + fallAmt * 0.014) + stepWave * 0.0032 * spdNorm + punchBoost;
+      const targetSide = -(n.turnLean || 0) * 0.055 + Math.sin(t * 2.3) * 0.0018 * (1 + spdNorm);
+      const targetBounce = Math.max(-0.014, Math.min(0.022, -vy * 0.0022 + Math.abs(stepWave) * 0.0035 * spdNorm + fallAmt * 0.015));
+
+      // Mola longitudinal (Z)
+      n.hairVel = (n.hairVel || 0) + ((targetBack - (n.hairSway || 0)) * (48 + fallAmt * 35) - (n.hairVel || 0) * 6.2) * safeDt;
+      n.hairSway = Math.max(-0.028, Math.min(0.018, (n.hairSway || 0) + n.hairVel * safeDt));
+
+      // Mola lateral (X)
+      n.hairSideVel = (n.hairSideVel || 0) + ((targetSide - (n.hairSideSway || 0)) * 44 - (n.hairSideVel || 0) * 5.8) * safeDt;
+      n.hairSideSway = Math.max(-0.022, Math.min(0.022, (n.hairSideSway || 0) + n.hairSideVel * safeDt));
+
+      // Mola vertical (Y)
+      n.hairBounceVel = (n.hairBounceVel || 0) + ((targetBounce - (n.hairBounce || 0)) * 52 - (n.hairBounceVel || 0) * 5.6) * safeDt;
+      n.hairBounce = Math.max(-0.018, Math.min(0.026, (n.hairBounce || 0) + n.hairBounceVel * safeDt));
+
+      ud.mixamoHairUniforms.uHairSway.value.set(n.hairSideSway, n.hairBounce, n.hairSway);
+      ud.mixamoHairUniforms.uHairFlutter.value = 0.0016 + spdNorm * 0.0045 + fallAmt * 0.011;
+      ud.mixamoHairUniforms.uTime.value = t;
+    }
   }
 
   function applyPlayerMeshObject(charId, meshObj) {
@@ -11446,6 +11587,7 @@
         player.mesh.rotation.y = 0.35;
         if (player.isMixamoAnim && player.mixer) {
           player.mixer.update(dt);
+          updateMixamoFaceAndHairPhysics(player, dt, 0);
         }
         animateJobNpcBones(player, dt, false);
       }
@@ -12246,6 +12388,7 @@
         }
         player.mixer.update(dt);
       }
+      updateMixamoFaceAndHairPhysics(player, dt, curHorizSpeed);
     } else {
       animateJobNpcBones(player, dt * animTimeScale, curHorizSpeed > 0.35);
     }
