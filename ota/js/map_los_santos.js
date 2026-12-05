@@ -537,10 +537,10 @@ self.onmessage = async function(ev) {
       vec2 sc = r.zw * uAtlasSize;
       vec2 dx = dFdx(uv) * sc;
       vec2 dy = dFdy(uv) * sc;
-      // Usa o menor eixo para o fade de distância, preservando anisotropia 8x/16x em ruas e fachadas!
+      // Usa o menor eixo para o fade de distância, preservando texturas HD nítidas até 500m de altitude!
       float minLod = 0.5 * log2(max(min(dot(dx, dx), dot(dy, dy)), 1e-6));
-      float farLod = uPadLod + 2.4;
-      if (minLod >= farLod + 2.0) return texelFetch(uMats, ivec2(i + 7, vMat), 0);
+      float farLod = uPadLod + 3.8;
+      if (minLod >= farLod + 2.2) return texelFetch(uMats, ivec2(i + 7, vMat), 0);
       // Recua halfTex proporcionalmente ao nível de mip para ZERO sangramento/linhas brilhantes nas emendas do atlas!
       float effLod = clamp(minLod + 0.25, 0.0, uPadLod);
       vec2 halfTex = min(r.zw * 0.45, (0.55 * exp2(effLod)) / uAtlasSize);
@@ -556,7 +556,7 @@ self.onmessage = async function(ev) {
         gdy *= k;
       }
       mediump vec4 c = textureGrad(uAtlas, sampleUv, gdx / uAtlasSize, gdy / uAtlasSize);
-      float distBlend = smoothstep(farLod, farLod + 2.0, minLod);
+      float distBlend = smoothstep(farLod, farLod + 2.2, minLod);
       if (distBlend > 0.005) {
         c = mix(c, texelFetch(uMats, ivec2(i + 7, vMat), 0), distBlend);
       }

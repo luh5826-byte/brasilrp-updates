@@ -1,8 +1,8 @@
 {
-  "otaVersion": 27,
+  "otaVersion": 28,
   "minApkCodeForOta": 48,
-  "changelog": "Eliminados pedaços borrados no chão/ruas ao lado de prédios nítidos em Los Santos sem perda de FPS: recorte do SLOD1 no vertex shader (zero discard / Early-Z 100% preservado) sob a área coberta por HD e remoção do clampBlend que borrava ruas em ângulo raso.",
-  "totalBytes": 1098145,
+  "changelog": "Mapa HD nítido sem blur até 500m de altitude: modo aéreo que ocultava HD agora só ativa acima de 520m AGL, farLod ampliado no shader GTN_FRAG para manter texturas nítidas de cima e neblina aérea reduzida (0.00018).",
+  "totalBytes": 1098214,
   "files": {
     "index.html": {
       "sha256": "847363c3dc78740c8e92085e8eb8085947addd68f091353fb78b44f1ab96f540",
@@ -17,12 +17,12 @@
       "size": 34069
     },
     "js/game.js": {
-      "sha256": "d438dd52b0a8d19e8a4d7319e7fc81030837846d8c60429d6290615c23b29a8e",
-      "size": 698105
+      "sha256": "42755cb414d04709adbe77733590a9653af7b57768b1c27c7eff4c91ca6b9f4c",
+      "size": 698169
     },
     "js/map_los_santos.js": {
-      "sha256": "f02b8e58ad17085bed564e1c05b2ca398957d6352272c612b3928dfa3e52f28e",
-      "size": 142805
+      "sha256": "df9ee4ee09cddf0ce6f9151c76cec0eb2b5d5483e0ee454c43eb459a9b6afc9c",
+      "size": 142810
     },
     "style.css": {
       "sha256": "97f2672b5f982f7023e339161ae3cf9c96fea85d378a68be298ee1e18dc8c260",

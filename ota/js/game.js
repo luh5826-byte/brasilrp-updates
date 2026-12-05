@@ -1335,21 +1335,22 @@
     const heliGroundNow = isHeliAir ? (getGroundHeight(px, pz) ?? 0) : 0;
     const heliAgl = isHeliAir ? Math.max(0, py - heliGroundNow) : 0;
     const heliSpeed = isHeliAir ? Math.hypot(player.inCar.vel.x, player.inCar.vel.z) : 0;
+    // Até 500m de altitude o mapa permanece renderizado em HD nítido (sem blur de modo aéreo)
     if (!isHeliAir) {
       _lsFastFlyingLatch = false;
     } else if (_lsFastFlyingLatch) {
-      if (heliAgl < 42 || heliSpeed < 16) _lsFastFlyingLatch = false;
+      if (heliAgl < 470) _lsFastFlyingLatch = false;
     } else {
-      if (heliAgl > 65 && heliSpeed > 28) _lsFastFlyingLatch = true;
+      if (heliAgl > 520) _lsFastFlyingLatch = true;
     }
     const isFastFlying = _lsFastFlyingLatch;
     if (isHighCam) {
-      const wantFar = 2400;
+      const wantFar = 2600;
       if (camera.far < wantFar) {
         camera.far = wantFar;
         camera.updateProjectionMatrix();
       }
-      if (scene.fog) scene.fog.density = 0.00035;
+      if (scene.fog) scene.fog.density = 0.00018;
     } else {
       const cfgFar = Math.max((gfxQualities[currentGfxQuality] || gfxQualities.medium).far, 1450);
       if (camera.far !== cfgFar) {
