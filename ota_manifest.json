@@ -1,8 +1,8 @@
 {
-  "otaVersion": 58,
+  "otaVersion": 59,
   "minApkCodeForOta": 48,
-  "changelog": "Novo Gol GTi Quadrado (gol_gti_prototipo.glb otimizado de 39MB para 530KB Draco / 28k tris), 4 rodas separadas com física/portas/luzes padrão Lexus e pintura bicolor personalizável (carroceria superior customizável + saia/para-choques prata Gol GTi).",
-  "totalBytes": 5846517,
+  "changelog": "Gol GTi Quadrado reconstruído no Blender: malha limpa sem artefatos, vidros fumê retos com coluna B, faróis/lanternas tricolores/grade/placa 3D, rodas Orbital 15\" alinhadas ao para-lama e pintura bicolor personalizável com friso vermelho GTi.",
+  "totalBytes": 6501977,
   "files": {
     "index.html": {
       "sha256": "c76cc7b267b1a9cd8d0f90def2f087f941dd956847ccab559dae70797223ad54",
@@ -41,8 +41,8 @@
       "size": 44035
     },
     "models/vehicles/gol_gti_prototipo.glb": {
-      "sha256": "4272f5f232c72ed7d291fca9f7798d18aed5b7e7af039098f1eb76100fcfb9f2",
-      "size": 543064
+      "sha256": "31de5cfc26ea21146199a9e7d347d8522da5781f57dc3b039b77716f883cf4d0",
+      "size": 1198524
     }
   },
   "deleted": []
