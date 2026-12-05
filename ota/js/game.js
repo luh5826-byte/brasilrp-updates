@@ -16617,20 +16617,187 @@
     }
     const sdx = hx * rotCos - hz * rotSin;
     const sdy = hx * rotSin + hz * rotCos;
+    drawAnimatedPlayerMapIcon(ctx, R, R, Math.atan2(sdx, -sdy), 0.92);
+  }
+
+  // Ícone vetorial SVG animado do jogador no minimapa e mapa completo (Helicóptero / Carro / Personagem)
+  function drawAnimatedPlayerMapIcon(ctx, x, y, angleRad, scale = 1.0) {
+    const t = performance.now() * 0.001;
+    const isHeli = Boolean(player.inCar && player.inCar.isHelicopter);
+    const isCar = Boolean(player.inCar && !player.inCar.isHelicopter);
+    const pulse = (t * 1.4) % 1.0;
+
     ctx.save();
-    ctx.translate(R, R);
-    ctx.rotate(Math.atan2(sdx, -sdy));
-    ctx.fillStyle = '#ffffff';
-    ctx.strokeStyle = 'rgba(0,0,0,0.75)';
-    ctx.lineWidth = 1.5;
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+
+    // Anel radar suave pulsando
+    ctx.strokeStyle = isHeli
+      ? `rgba(56, 189, 248, ${(1 - pulse) * 0.55})`
+      : (isCar ? `rgba(74, 222, 128, ${(1 - pulse) * 0.45})` : `rgba(255, 255, 255, ${(1 - pulse) * 0.45})`);
+    ctx.lineWidth = 1.3;
     ctx.beginPath();
-    ctx.moveTo(0, -7);
-    ctx.lineTo(-5, 5);
-    ctx.lineTo(0, 2.5);
-    ctx.lineTo(5, 5);
-    ctx.closePath();
-    ctx.fill();
+    ctx.arc(0, 0, 7 + pulse * 8.5, 0, Math.PI * 2);
     ctx.stroke();
+
+    ctx.rotate(angleRad);
+
+    if (isHeli) {
+      const rpm = Math.max(0.25, player.inCar.rotorRpm || 0.25);
+      // Disco sutil do rotor em rotação
+      ctx.fillStyle = `rgba(56, 189, 248, ${0.10 + rpm * 0.14})`;
+      ctx.beginPath();
+      ctx.arc(0, -1, 10.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Cauda + estabilizador traseiro
+      ctx.fillStyle = '#e2e8f0';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-1.3, 2.5);
+      ctx.lineTo(-0.9, 10.2);
+      ctx.lineTo(0.9, 10.2);
+      ctx.lineTo(1.3, 2.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(-4.2, 8.6);
+      ctx.lineTo(4.2, 8.6);
+      ctx.lineTo(3.6, 10.2);
+      ctx.lineTo(-3.6, 10.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Fuselagem principal
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.ellipse(0, -1.2, 3.6, 6.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Para-brisa do cockpit
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.ellipse(0, -3.5, 2.3, 2.5, 0, Math.PI, Math.PI * 2);
+      ctx.fill();
+
+      // Estrobo traseiro piscando
+      if ((t % 1.0) < 0.18) {
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(0, 10.3, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 4 Pás do rotor girando animadas
+      ctx.save();
+      ctx.translate(0, -1.0);
+      ctx.rotate(t * (4.5 + rpm * 16.0));
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-10.5, 0); ctx.lineTo(10.5, 0);
+      ctx.moveTo(0, -10.5); ctx.lineTo(0, 10.5);
+      ctx.stroke();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-10.2, 0); ctx.lineTo(10.2, 0);
+      ctx.moveTo(0, -10.2); ctx.lineTo(0, 10.2);
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(0, 0, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (isCar) {
+      const car = player.inCar;
+      // Feixe de faróis dianteiros
+      const beamAlpha = car.lightsOn ? 0.34 : 0.14;
+      ctx.fillStyle = `rgba(254, 240, 138, ${beamAlpha})`;
+      ctx.beginPath();
+      ctx.moveTo(-3.2, -7.2); ctx.lineTo(-6.8, -15.5); ctx.lineTo(-0.5, -15.5); ctx.lineTo(-1.2, -7.2);
+      ctx.moveTo(3.2, -7.2); ctx.lineTo(6.8, -15.5); ctx.lineTo(0.5, -15.5); ctx.lineTo(1.2, -7.2);
+      ctx.fill();
+
+      // Chama de nitro animada atrás
+      if (car.nitroActive) {
+        const fl = 4.5 + Math.sin(t * 45.0) * 2.2;
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.moveTo(-2.2, 7.6); ctx.lineTo(0, 7.6 + fl); ctx.lineTo(2.2, 7.6);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Carroceria top-down estilo SVG
+      ctx.fillStyle = '#f8fafc';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(-4.6, -7.8, 9.2, 15.6, 3.0) : ctx.rect(-4.6, -7.8, 9.2, 15.6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Para-brisa dianteiro + vidro traseiro
+      ctx.fillStyle = '#0ea5e9';
+      ctx.beginPath();
+      ctx.moveTo(-3.2, -3.8); ctx.lineTo(3.2, -3.8); ctx.lineTo(2.6, -1.2); ctx.lineTo(-2.6, -1.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#0369a1';
+      ctx.beginPath();
+      ctx.moveTo(-2.6, 2.4); ctx.lineTo(2.6, 2.4); ctx.lineTo(3.1, 4.6); ctx.lineTo(-3.1, 4.6);
+      ctx.closePath();
+      ctx.fill();
+
+      // Lanternas traseiras
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(-3.8, 6.4, 2.2, 1.3);
+      ctx.fillRect(1.6, 6.4, 2.2, 1.3);
+    } else {
+      // Personagem a pé: cone de visão + ombros animados + cabeça
+      const spd = Math.hypot(player.velX || 0, player.velZ || 0);
+      const sway = spd > 0.35 ? Math.sin(t * 10.5) * 1.15 : Math.sin(t * 2.2) * 0.25;
+
+      // Cone de visão frontal
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+      ctx.beginPath();
+      ctx.moveTo(0, -2);
+      ctx.lineTo(-5.8, -13.5);
+      ctx.lineTo(5.8, -13.5);
+      ctx.closePath();
+      ctx.fill();
+
+      // Ombros / tronco
+      ctx.fillStyle = '#38bdf8';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(0, 0.8, 5.4, 3.0, sway * 0.14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Cabeça + seta direcional
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(0, -0.5, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.moveTo(0, -5.6);
+      ctx.lineTo(-2.2, -2.5);
+      ctx.lineTo(2.2, -2.5);
+      ctx.closePath();
+      ctx.fill();
+    }
+
     ctx.restore();
   }
 
@@ -16970,16 +17137,38 @@
 
     const p = player.inCar ? player.inCar.pos : player.pos;
     const pp = toScreen(toUnifiedX(p.x), toUnifiedZ(p.z));
-    ctx.fillStyle = '#ffffff';
-    ctx.strokeStyle = '#00f0ff';
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(pp.x, pp.y, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    let fhx, fhz;
+    if (player.inCar) {
+      const fs = player.inCar.forwardSign || -1;
+      fhx = Math.sin(player.inCar.yaw) * fs;
+      fhz = Math.cos(player.inCar.yaw) * fs;
+    } else {
+      fhx = -Math.sin(player.yaw);
+      fhz = -Math.cos(player.yaw);
+    }
+    drawAnimatedPlayerMapIcon(ctx, pp.x, pp.y, Math.atan2(fhx, -fhz), dpr * 1.05);
+  }
+
+  let _fullMapAnimTimer = null;
+  function stopFullMapAnim() {
+    if (_fullMapAnimTimer) { clearInterval(_fullMapAnimTimer); _fullMapAnimTimer = null; }
+  }
+  function startFullMapAnim() {
+    stopFullMapAnim();
+    _fullMapAnimTimer = setInterval(() => {
+      if (!el('fullMapModal') || el('fullMapModal').classList.contains('hidden')) {
+        stopFullMapAnim();
+        return;
+      }
+      drawFullMap();
+    }, 60);
   }
 
   el('minimapBtn').onclick = () => {
     fullMapZoom = 1.0; fullMapPanX = 0; fullMapPanY = 0;
     el('fullMapModal').classList.remove('hidden');
     drawFullMap();
+    startFullMapAnim();
     if (window.BrasilLosSantos && window.BrasilLosSantos.preloadSlod2ForMap) {
       try {
         window.BrasilLosSantos.init({
@@ -16997,7 +17186,7 @@
       } catch (e) {}
     }
   };
-  el('btnCloseFullMap').onclick = () => el('fullMapModal').classList.add('hidden');
+  el('btnCloseFullMap').onclick = () => { stopFullMapAnim(); el('fullMapModal').classList.add('hidden'); };
   el('btnClearRoute').onclick = () => { clearGpsDestination(); drawFullMap(); };
   el('btnMapZoomIn').onclick = () => {
     fullMapZoom = Math.min(90.0, fullMapZoom * 1.55);

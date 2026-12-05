@@ -1,8 +1,8 @@
 {
-  "otaVersion": 54,
+  "otaVersion": 55,
   "minApkCodeForOta": 48,
-  "changelog": "Mapa completo mostra 100% de LC + Ponte + LS (enquadramento contain), corrige pinch-to-zoom com 2 dedos (0.45x a 60x) e arraste livre em qualquer zoom, e reduz a extensão da Ponte Golden Gate LC-LS em 40% (3505m -> 2100m, 6 vãos).",
-  "totalBytes": 5299749,
+  "changelog": "Adiciona ícones vetoriais animados no minimapa e mapa completo para Helicóptero (hélices girando + estrobo), Carro (faróis + chama nitro) e Personagem (ombros animados + cone de visão + pulso radar).",
+  "totalBytes": 5305734,
   "files": {
     "index.html": {
       "sha256": "c76cc7b267b1a9cd8d0f90def2f087f941dd956847ccab559dae70797223ad54",
@@ -17,8 +17,8 @@
       "size": 34069
     },
     "js/game.js": {
-      "sha256": "11203126fbb9b0d88ac40394026fa06bd1bfb88de56c53e8ae173b44f4a75ee8",
-      "size": 737055
+      "sha256": "2c1b3ee1f00081c542fd8cf4b7fac9280afe0ba2410fd83cb5a6f6c5a79cb4bd",
+      "size": 743040
     },
     "js/map_los_santos.js": {
       "sha256": "0593f2658766a37391eee5e17daf30033a7fb6dbf81ea8513e3347bf9548ef04",
