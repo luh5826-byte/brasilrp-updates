@@ -1267,8 +1267,26 @@ self.onmessage = async function(ev) {
     const headers = (offset > 0 || length > 0)
       ? { Range: 'bytes=' + offset + '-' + (offset + length - 1) }
       : {};
-    const fetchOpts = signal ? { headers, signal } : { headers };
-    const res = await fetch(BASE_URL + relUrl, fetchOpts);
+    // Timeout de segurança (12s) para nenhum tile HD travar em loading infinito
+    let timeoutId = null;
+    let localCtrl = null;
+    let effSignal = signal;
+    if (typeof AbortController !== 'undefined') {
+      localCtrl = new AbortController();
+      if (signal) {
+        if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+        signal.addEventListener('abort', () => { try { localCtrl.abort(); } catch (e) {} }, { once: true });
+      }
+      timeoutId = setTimeout(() => { try { localCtrl.abort(); } catch (e) {} }, 12000);
+      effSignal = localCtrl.signal;
+    }
+    const fetchOpts = effSignal ? { headers, signal: effSignal } : { headers };
+    let res;
+    try {
+      res = await fetch(BASE_URL + relUrl, fetchOpts);
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+    }
     if (!res.ok) throw new Error('HTTP ' + res.status + ' em ' + relUrl);
     let buf = await res.arrayBuffer();
     if (res.status === 200 && length > 0 && buf.byteLength > length) {
@@ -1470,8 +1488,10 @@ self.onmessage = async function(ev) {
       if (item.tex) {
         try {
           state.renderer.initTexture(item.tex);
-          if (item.onReady) item.onReady(item.tex);
         } catch (e) {}
+        if (item.onReady) {
+          try { item.onReady(item.tex); } catch (e) {}
+        }
         if (isHeavy) heavyUploads++;
       } else {
         try { state.renderer.initTexture(item); } catch (e) {}
@@ -1509,6 +1529,7 @@ self.onmessage = async function(ev) {
       abortCtrl,
       loading: true,
       empty: false,
+      startedAt: performance.now(),
       lastUsedMs: performance.now()
     };
     state.loadedTiles.set(tile.key, entry);
@@ -2297,17 +2318,40 @@ self.onmessage = async function(ev) {
     const movedSq = (px - state.lastPx) ** 2 + (pz - state.lastPz) ** 2;
     const camDot = nCfX * state.lastCfX + nCfZ * state.lastCfZ;
     const camTurned = camDot < 0.94;
-    let hasMissingNearTex = false;
+    let hasBlurUnderPlayer = false;
     const nowCheckMs = performance.now();
-    for (const entry of state.loadedTiles.values()) {
-      if (entry.level === 'hd' && entry.group && !entry.empty && !entry.atlasTex && !entry.texLoading && (entry.texRetries || 0) < 5 && nowCheckMs >= (entry.texRetryAt || 0)) {
-        if (distToTileSq(entry.tile, px, pz) <= (state.lastHdActiveR + 80) ** 2) {
-          hasMissingNearTex = true;
+    if (!aerial) {
+      // Verifica se algum tile HD sob/muito perto do jogador (<= 80m) está faltando, travado ou sem textura (blur)!
+      for (const t of state.levels.hd) {
+        if (distToTileSq(t, px, pz) > 6400) continue;
+        const e = state.loadedTiles.get(t.key);
+        if (!e) {
+          hasBlurUnderPlayer = true;
           break;
+        }
+        if (e.loading && (nowCheckMs - (e.startedAt || 0)) > 8000) {
+          // Tile travado em loading há >8s: aborta e libera para recarregar imediatamente!
+          try { if (e.abortCtrl) e.abortCtrl.abort(); } catch (err) {}
+          state.loadedTiles.delete(t.key);
+          state.activeLoads = Math.max(0, state.activeLoads - 1);
+          hasBlurUnderPlayer = true;
+          break;
+        }
+        if (!e.loading && !e.empty && e.group) {
+          if (e.gpuReady === false && (nowCheckMs - (e.startedAt || 0)) > 3000) {
+            e.gpuReady = true;
+            e.group.visible = true;
+            hasBlurUnderPlayer = true;
+            break;
+          }
+          if (!e.atlasTex && !e.texLoading && (e.texRetries || 0) < 6 && nowCheckMs >= (e.texRetryAt || 0)) {
+            hasBlurUnderPlayer = true;
+            break;
+          }
         }
       }
     }
-    if (!force && !modeChanged && !state.streamDirty && !state.hasPendingStream && !hasMissingNearTex && !camTurned && movedSq < (aerial ? 400 : 100)) return;
+    if (!force && !modeChanged && !state.streamDirty && !state.hasPendingStream && !hasBlurUnderPlayer && !camTurned && movedSq < (aerial ? 400 : 100)) return;
     state.lastPx = px;
     state.lastPz = pz;
     state.lastCfX = nCfX;
@@ -2405,15 +2449,17 @@ self.onmessage = async function(ev) {
             }
           }
           loadedHd.push(entry.tile);
-          // Se o tile HD perto do jogador ficou sem textura (blur), faz retry automático do KTX2!
-          if (!entry.atlasTex && !entry.texLoading && entry.applyAtlasTexFn && (entry.texRetries || 0) < 5 && nowMs >= (entry.texRetryAt || 0)) {
-            const relA = entry.tile.atlases && (entry.tile.atlases[0] || entry.tile.atlases[1]);
-            const relB = (entry.tile.atlases && entry.tile.atlases[1] && entry.tile.atlases[1] !== relA) ? entry.tile.atlases[1] : null;
-            if (relA) {
+          // Se o tile HD perto do jogador ficou sem textura (blur), faz retry automático (alternando a0/a1)!
+          if (!entry.atlasTex && !entry.texLoading && entry.applyAtlasTexFn && (entry.texRetries || 0) < 6 && nowMs >= (entry.texRetryAt || 0)) {
+            const a0 = entry.tile.atlases && entry.tile.atlases[0];
+            const a1 = entry.tile.atlases && entry.tile.atlases[1];
+            const primary = ((entry.texRetries || 0) % 2 === 1 && a1) ? a1 : (a0 || a1);
+            const fallback = (primary === a0) ? a1 : a0;
+            if (primary) {
               entry.texLoading = true;
-              fetchRangeCached(relA, 0, 0, null)
-                .then((b) => decodeKTX2Buffer(b, relA))
-                .catch(() => relB ? fetchRangeCached(relB, 0, 0, null).then((b) => decodeKTX2Buffer(b, relB)).catch(() => null) : null)
+              fetchRangeCached(primary, 0, 0, null)
+                .then((b) => decodeKTX2Buffer(b, primary))
+                .catch(() => fallback ? fetchRangeCached(fallback, 0, 0, null).then((b) => decodeKTX2Buffer(b, fallback)).catch(() => null) : null)
                 .then((tex) => {
                   if (entry.applyAtlasTexFn) entry.applyAtlasTexFn(tex);
                 });
@@ -2516,7 +2562,8 @@ self.onmessage = async function(ev) {
       }
     }
 
-    const maxConcurrent = aerial ? 3 : (state.isLowRam ? 2 : (HAS_NATIVE_HD_DISK ? 6 : 4));
+    const baseMaxConc = aerial ? 3 : (state.isLowRam ? 2 : (HAS_NATIVE_HD_DISK ? 6 : 4));
+    const maxConcurrent = hasBlurUnderPlayer ? (baseMaxConc + 2) : baseMaxConc;
     if (state.activeLoads >= maxConcurrent) {
       state.hasPendingStream = true;
       return;

@@ -1,12 +1,12 @@
 {
-  "otaVersion": 37,
+  "otaVersion": 38,
   "minApkCodeForOta": 48,
-  "changelog": "Boate Vanilla Unicorn refeita por dentro (interior procedural super leve sem o GLB de 1.279 draw calls e sem PointLights estouradas): palco elevado com barras, bar, lounge VIP, iluminacao suave e NPCs alinhadas.",
-  "totalBytes": 1133234,
+  "changelog": "Watchdog anti-blur em Los Santos: timeout 12s em downloads, recuperacao de tile preso em loading (>8s) ou gpuReady=false (>3s), fallback automatico a0->a1 KTX2 e +2 slots de emergencia para tiles sob os pes do jogador.",
+  "totalBytes": 1135499,
   "files": {
     "index.html": {
-      "sha256": "e0a59b5db2b9315ecec2b3a49612ba46f4de4ee1533b79fccd409b5da0e4a283",
-      "size": 119277
+      "sha256": "5c665edfb10721882f7c915c8cad174923ff3f6f9079728be68a9e92d5d7554a",
+      "size": 119758
     },
     "js/airplanes.js": {
       "sha256": "4fffa3fa30d04f7a0766af18b8d686946f3f948a826962566edce27a5ded2909",
@@ -21,8 +21,8 @@
       "size": 724473
     },
     "js/map_los_santos.js": {
-      "sha256": "1252007c4532d366c95b0d8f667d1e82c0b80c6c386d9708603ad3b7143e27a8",
-      "size": 148384
+      "sha256": "065b7616c98b137e7505d5fb9ff262aa06705986908133eb6c966129f9c95ad7",
+      "size": 150168
     },
     "style.css": {
       "sha256": "97f2672b5f982f7023e339161ae3cf9c96fea85d378a68be298ee1e18dc8c260",
