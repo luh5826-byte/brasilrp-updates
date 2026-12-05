@@ -12105,99 +12105,37 @@
         const sideZ = dirX;
         const curGroundTop = getGroundHeight(heli.pos.x, heli.pos.z) ?? 0;
 
-        // Sensor 3D de obstáculos (prédios, paredes e telhados) para LC e LS
-        const probeObstacle = (px, pz, checkY) => {
-          const topH = getGroundHeight(px, pz);
-          if (topH !== null && topH > checkY - 3.5) return { blocked: true, topH };
-          if (activeMapMode === 'ls') {
-            if (window.BrasilLosSantos && window.BrasilLosSantos.raycastWallDist) {
-              const frac = window.BrasilLosSantos.raycastWallDist(heli.pos.x, heli.pos.z, px, pz, checkY);
-              if (frac < 0.99) return { blocked: true, topH: topH !== null ? Math.max(topH, checkY + 18) : (checkY + 18) };
-            }
-            return { blocked: false, topH: topH ?? 0 };
-          }
-          if (isSolidMapCell(px, pz, checkY, 0.4) || isSolidMapCell(px, pz, checkY + 4.5, 0.4)) {
-            return { blocked: true, topH: topH !== null ? Math.max(topH, checkY + 18) : (checkY + 18) };
-          }
-          return { blocked: false, topH: topH ?? 0 };
-        };
-
-        const checkY = heli.pos.y + 1.5;
-        const dynMaxScan = Math.min(115, Math.max(68, horizSpdNow * 1.45));
-        const scanDists = [14, 26, 44, 68, dynMaxScan];
-        let blockedDist = Infinity;
-        let maxAheadTop = curGroundTop;
-
-        for (let i = 0; i < scanDists.length; i++) {
-          const d = scanDists[i];
-          if (d > dist + 8 && dist < 40) continue;
+        // Sonda relevo/montanhas com grande antecedência (até 950m à frente) para subir suavemente BEM ACIMA sem desviar bruscamente!
+        let maxRouteTerrain = curGroundTop;
+        const lookAheadDists = [60, 140, 260, 420, 650, 920];
+        for (let i = 0; i < lookAheadDists.length; i++) {
+          const d = lookAheadDists[i];
+          if (d >= Math.max(40, dist - 25)) break;
           for (let lat = -1; lat <= 1; lat++) {
-            const latOff = lat * 6.0;
-            const px = heli.pos.x + dirX * d + sideX * latOff;
-            const pz = heli.pos.z + dirZ * d + sideZ * latOff;
-            const res = probeObstacle(px, pz, checkY);
-            if (res.topH > maxAheadTop) maxAheadTop = res.topH;
-            if (res.blocked && d < blockedDist) blockedDist = d;
+            const px = heli.pos.x + dirX * d + sideX * (lat * 24.0);
+            const pz = heli.pos.z + dirZ * d + sideZ * (lat * 24.0);
+            const th = getGroundHeight(px, pz);
+            if (th !== null && th > maxRouteTerrain) maxRouteTerrain = th;
           }
         }
 
-        // Se houver prédio/obstáculo no caminho, escolhe o lado mais livre e desvia suavemente enquanto sobe
-        let avoidLat = 0;
-        let avoidFwdScale = 1.0;
-        let forceClimb = false;
-        if (heli._apAvoidHold > 0) heli._apAvoidHold = Math.max(0, heli._apAvoidHold - dt);
+        // Altitude de cruzeiro segura sempre acima das montanhas e prédios (suavizada para evitar trancos)
+        const minSafeCruise = activeMapMode === 'ls' ? 380 : 240;
+        const rawCruiseAlt = Math.min(
+          920,
+          Math.max(curGroundTop + 105, maxRouteTerrain + 120, (pad.y || 20) + 120, minSafeCruise)
+        );
+        if (!Number.isFinite(heli._apSmoothAlt)) heli._apSmoothAlt = Math.max(heli.pos.y, rawCruiseAlt);
+        heli._apSmoothAlt += (rawCruiseAlt - heli._apSmoothAlt) * Math.min(1, dt * 1.35);
+        const cruiseAlt = heli._apSmoothAlt;
 
-        if (blockedDist < Infinity) {
-          forceClimb = true;
-          const scoreSide = (sign) => {
-            let score = 0;
-            const angles = [0.65, 1.15]; // ~37° e ~66°
-            const dists = [20, 42, 68];
-            for (let ai = 0; ai < angles.length; ai++) {
-              const ca = Math.cos(angles[ai]);
-              const sa = Math.sin(angles[ai]) * sign;
-              const rx = dirX * ca + sideX * sa;
-              const rz = dirZ * ca + sideZ * sa;
-              for (let di = 0; di < dists.length; di++) {
-                const pr = probeObstacle(heli.pos.x + rx * dists[di], heli.pos.z + rz * dists[di], checkY);
-                if (!pr.blocked) score += 2.0;
-                else score -= (pr.topH - checkY) * 0.04;
-              }
-            }
-            return score;
-          };
-
-          if (!heli._apAvoidSide || heli._apAvoidHold <= 0) {
-            const leftScore = scoreSide(1);
-            const rightScore = scoreSide(-1);
-            heli._apAvoidSide = leftScore >= rightScore ? 1 : -1;
-            heli._apAvoidHold = 1.1;
-          }
-          const urgency = Math.max(0.25, Math.min(1.0, (75 - blockedDist) / 55));
-          avoidLat = heli._apAvoidSide * (0.55 + urgency * 0.75);
-          avoidFwdScale = blockedDist < 22 ? 0.05 : (blockedDist < 40 ? 0.35 : 0.68);
-        } else if (heli._apAvoidHold <= 0) {
-          heli._apAvoidSide = 0;
-        }
-
-        // Vetor de navegação combinado (destino + desvio lateral de prédios)
-        let navX = dirX * avoidFwdScale + sideX * avoidLat;
-        let navZ = dirZ * avoidFwdScale + sideZ * avoidLat;
-        const navLen = Math.hypot(navX, navZ);
-        if (navLen > 0.01) {
-          navX /= navLen;
-          navZ /= navLen;
-        } else {
-          navX = dirX;
-          navZ = dirZ;
-        }
-
-        const targetYaw = Math.atan2(navX, navZ);
+        // Navegação direta e suave ao destino (sem guinadas bruscas laterais!)
+        const targetYaw = Math.atan2(dirX, dirZ);
         let dyaw = targetYaw - heli.yaw;
         while (dyaw > Math.PI) dyaw -= Math.PI * 2;
         while (dyaw < -Math.PI) dyaw += Math.PI * 2;
         if (dist > 6.0) {
-          yawCmd = Math.max(-1, Math.min(1, dyaw * 2.0));
+          yawCmd = Math.max(-0.55, Math.min(0.55, dyaw * 1.15));
         }
 
         const fSignNow = heli.forwardSign || 1;
@@ -12205,38 +12143,33 @@
         const fZ = Math.cos(heli.yaw) * fSignNow;
         const rX = fZ, rZ = -fX;
         const maxSpd = heli.maxTopSpeedMs || (400 / 3.6);
-        let desiredSpd = dist > 260 ? maxSpd : dist > 35 ? Math.min(maxSpd, dist * 0.42) : dist > 3.5 ? Math.max(2.8, dist * 0.35) : 0;
+        let desiredSpd = dist > 320 ? maxSpd : dist > 45 ? Math.min(maxSpd, dist * 0.34) : dist > 3.5 ? Math.max(2.6, dist * 0.30) : 0;
 
-        // Decolagem segura entre prédios: sobe primeiro antes de acelerar forte
-        const safeTakeoffAlt = Math.max(curGroundTop + 42, maxAheadTop + 24);
-        if (dist > 45 && heli.pos.y < safeTakeoffAlt) {
-          forceClimb = true;
-          desiredSpd = Math.min(desiredSpd, blockedDist < 26 ? 6.0 : 16.0);
-        } else if (blockedDist < 48) {
-          desiredSpd = Math.min(desiredSpd, blockedDist < 24 ? 12.0 : 28.0);
+        // Decolagem e subida inicial: ganha altitude segura suavemente antes de acelerar ao máximo
+        const climbMargin = Math.max(curGroundTop + 55, maxRouteTerrain + 45);
+        if (dist > 65 && heli.pos.y < climbMargin) {
+          const climbFrac = Math.max(0.22, Math.min(1.0, (heli.pos.y - curGroundTop) / 55));
+          desiredSpd = Math.min(desiredSpd, 14.0 + climbFrac * 42.0);
         }
 
-        const wantVx = navX * desiredSpd;
-        const wantVz = navZ * desiredSpd;
+        const wantVx = dirX * desiredSpd;
+        const wantVz = dirZ * desiredSpd;
         const errVx = wantVx - heli.vel.x;
         const errVz = wantVz - heli.vel.z;
         const errFwd = errVx * fX + errVz * fZ;
         const errLat = errVx * rX + errVz * rZ;
 
         if (rpm >= 0.65) {
-          pitchCmd = errFwd > 6.0 ? 1.0 : Math.max(-0.92, Math.min(1.0, errFwd * 0.13));
-          rollCmd = Math.max(-0.75, Math.min(0.75, errLat * 0.14));
+          pitchCmd = Math.max(-0.68, Math.min(0.88, errFwd * 0.095));
+          rollCmd = Math.max(-0.45, Math.min(0.45, errLat * 0.085));
         }
 
-        const minSafeCruise = activeMapMode === 'ls' ? 335 : 220;
-        const cruiseAlt = Math.max((pad.y || 20) + 125, maxAheadTop + 55, minSafeCruise);
-        if (forceClimb) {
-          colCmd = 1;
-        } else if (dist > 45) {
+        // Controle proporcional suave do coletivo (subida/cruzeiro/descida fluida como helicóptero real)
+        if (dist > 55) {
           heli._apHdPrimed = false;
-          if (heli.pos.y < cruiseAlt - 8) colCmd = 1;
-          else if (heli.pos.y > cruiseAlt + 20) colCmd = -1;
-          else colCmd = 0;
+          const altErr = cruiseAlt - heli.pos.y;
+          const wantVy = Math.max(-10.0, Math.min(18.0, altErr * 0.45));
+          colCmd = Math.max(-0.75, Math.min(1.0, (wantVy - (heli.velY || 0)) * 0.16));
         } else {
           if (activeMapMode === 'ls' && window.BrasilLosSantos && !heli._apHdPrimed) {
             heli._apHdPrimed = true;
@@ -12244,17 +12177,14 @@
           }
           const realG = getGroundHeight(tx, tz, heli.pos.y);
           const padGround = realG !== null ? realG : (pad.y ?? 20);
-          const targetAlt = dist > 14 ? (padGround + Math.max(12, (dist - 12) * 1.6)) : padGround;
+          const targetAlt = dist > 14 ? (padGround + Math.max(12, (dist - 12) * 1.45)) : padGround;
           const altDiff = heli.pos.y - targetAlt;
           if (dist < 16.0 && horizSpdNow < 11.0) {
-            const wantDescent = altDiff > 24 ? -11.0 : altDiff > 7 ? -5.0 : -2.2;
-            colCmd = heli.velY > wantDescent ? -1 : (heli.velY < wantDescent - 1.5 ? 1 : 0);
-          } else if (altDiff < -4) {
-            colCmd = 1;
-          } else if (altDiff > 8) {
-            colCmd = -1;
+            const wantDescent = altDiff > 24 ? -9.5 : altDiff > 7 ? -4.5 : -2.0;
+            colCmd = Math.max(-0.75, Math.min(0.85, (wantDescent - (heli.velY || 0)) * 0.22));
           } else {
-            colCmd = 0;
+            const wantVy = Math.max(-9.0, Math.min(12.0, -altDiff * 0.42));
+            colCmd = Math.max(-0.75, Math.min(0.95, (wantVy - (heli.velY || 0)) * 0.18));
           }
         }
       }

@@ -2064,7 +2064,7 @@ self.onmessage = async function(ev) {
       const batchSize = state.isLowRam ? 2 : 4;
       for (let i = 0; i < queue.length; i += batchSize) {
         const batch = queue.slice(i, i + batchSize);
-        await Promise.all(batch.map((t) => loadTile(t).then(() => {
+        await Promise.all(batch.map((t) => loadTile(t).catch(() => null).then(() => {
           done++;
           const pct = 18 + Math.round((done / total) * 78);
           notify('Carregando entorno de Los Santos (' + done + '/' + total + ')...', pct);

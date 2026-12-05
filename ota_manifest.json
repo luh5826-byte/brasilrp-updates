@@ -1,8 +1,8 @@
 {
-  "otaVersion": 55,
+  "otaVersion": 56,
   "minApkCodeForOta": 48,
-  "changelog": "Adiciona ícones vetoriais animados no minimapa e mapa completo para Helicóptero (hélices girando + estrobo), Carro (faróis + chama nitro) e Personagem (ombros animados + cone de visão + pulso radar).",
-  "totalBytes": 5305734,
+  "changelog": "Piloto automático do helicóptero suave e acima das montanhas (sonda relevo até 920m à frente, sem desvios bruscos) + permite abrir Los Santos offline usando o cache local já baixado.",
+  "totalBytes": 5303164,
   "files": {
     "index.html": {
       "sha256": "c76cc7b267b1a9cd8d0f90def2f087f941dd956847ccab559dae70797223ad54",
@@ -17,12 +17,12 @@
       "size": 34069
     },
     "js/game.js": {
-      "sha256": "2c1b3ee1f00081c542fd8cf4b7fac9280afe0ba2410fd83cb5a6f6c5a79cb4bd",
-      "size": 743040
+      "sha256": "f9e6158027a7685a28d050bcc8a56b47485f7e502b8bb70149715e61113da5b1",
+      "size": 740452
     },
     "js/map_los_santos.js": {
-      "sha256": "0593f2658766a37391eee5e17daf30033a7fb6dbf81ea8513e3347bf9548ef04",
-      "size": 148738
+      "sha256": "dbf6bce25b5db6a874ec3a406de5b42147fb1d44016e027dea5ded726c8fe678",
+      "size": 148756
     },
     "models/chars/mixamo_hero.glb": {
       "sha256": "93731e1e2be218215ca3cf91beb6812f6253aa18f3af61a443f2db4abc3ab51b",
