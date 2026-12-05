@@ -1,8 +1,8 @@
 {
-  "otaVersion": 25,
+  "otaVersion": 26,
   "minApkCodeForOta": 48,
-  "changelog": "Removido barulho estranho ao trocar de marcha (histerese de marcha + transição suave de RPM sem shift_pop) e tráfego aéreo contínuo 24h em Los Santos (TAM e GOL decolando, pousando no LSIA e sobrevoando toda a cidade).",
-  "totalBytes": 1096845,
+  "changelog": "Restauração dos 60 FPS no Ultra: removido o combo pesado DPR 2.45 + MSAA 4x + hdActiveR 310m (OTA #22) que derrubava para 20 FPS, mantendo o shader GTA V ACES sem linhas brilhantes com DPR 1.55, MSAA opcional apenas em AA ULTRA e alcance calibrado (HD 220m, SLOD1 480m, SLOD2 1450m).",
+  "totalBytes": 1096720,
   "files": {
     "index.html": {
       "sha256": "847363c3dc78740c8e92085e8eb8085947addd68f091353fb78b44f1ab96f540",
@@ -17,12 +17,12 @@
       "size": 34069
     },
     "js/game.js": {
-      "sha256": "f8edeada4718843a40a59a9719d2c829c8d258fd636b209ce4b1d321d1e10755",
-      "size": 698274
+      "sha256": "d438dd52b0a8d19e8a4d7319e7fc81030837846d8c60429d6290615c23b29a8e",
+      "size": 698105
     },
     "js/map_los_santos.js": {
-      "sha256": "b5a77b867c5f7b2edb58492934b8a26f419cc30074c8b215748386c10a0efc67",
-      "size": 141336
+      "sha256": "92504b1cf6f8985aef27c8a5b6d2e0de7c5ac1cb24cc29e8ace03f83c46e4506",
+      "size": 141380
     },
     "style.css": {
       "sha256": "97f2672b5f982f7023e339161ae3cf9c96fea85d378a68be298ee1e18dc8c260",

@@ -18,8 +18,8 @@
 
   // === CONSTANTES DE STREAMING ESPACIAL EM 3 ZONAS + CACHE LRU EM RAM/VRAM ===
   const STREAM_CFG = {
-    BOOT_RADIUS: 240,                  // Boot leve: carrega o entorno imediato do spawn em HD
-    ACTIVE_RADIUS: 320,                // Teto da Zona Ativa HD (escalado por qualidade: 120..310m)
+    BOOT_RADIUS: 200,                  // Boot leve: carrega o entorno imediato do spawn em HD
+    ACTIVE_RADIUS: 225,                // Teto da Zona Ativa HD (escalado por qualidade: 115..220m, mantendo 60 FPS)
     PREFETCH_RADIUS: 420,              // Zona de Pré-carregamento base (parado / a pé)
     UNLOAD_RADIUS: 580,                // Zona mínima antes de ficar elegível para eviction LRU
     HYSTERESIS_GAP: 150,               // Folga mínima entre PREFETCH_RADIUS e UNLOAD_RADIUS
@@ -2261,10 +2261,10 @@ self.onmessage = async function(ev) {
     const dynMaxLookaheadM = STREAM_CFG.MAX_LOOKAHEAD_M + (STREAM_CFG.HIGH_SPEED_MAX_LOOKAHEAD_M - STREAM_CFG.MAX_LOOKAHEAD_M) * speedT;
     const dynPrefetchR = STREAM_CFG.PREFETCH_RADIUS + (STREAM_CFG.HIGH_SPEED_PREFETCH_RADIUS - STREAM_CFG.PREFETCH_RADIUS) * speedT;
 
-    // Raios calibrados por qualidade (aproveitando Worker Pool + mapa em disco + 12GB RAM)
-    const baseHdR = state.isLowRam ? 115 : (q === 'low' ? 120 : (q === 'medium' ? 175 : (q === 'high' ? 235 : 310)));
-    const baseSlod1R = state.isLowRam ? 210 : (q === 'low' ? 240 : (q === 'medium' ? 360 : (q === 'high' ? 520 : 720)));
-    const baseSlod2R = state.isLowRam ? 720 : (q === 'low' ? 780 : (q === 'medium' ? 1150 : (q === 'high' ? 1550 : 2100)));
+    // Raios calibrados para 60 FPS estáveis mantendo gráficos Ultra bonitos (Worker Pool + mapa em disco + 12GB RAM)
+    const baseHdR = state.isLowRam ? 115 : (q === 'low' ? 115 : (q === 'medium' ? 155 : (q === 'high' ? 185 : 220)));
+    const baseSlod1R = state.isLowRam ? 200 : (q === 'low' ? 220 : (q === 'medium' ? 310 : (q === 'high' ? 400 : 480)));
+    const baseSlod2R = state.isLowRam ? 700 : (q === 'low' ? 720 : (q === 'medium' ? 980 : (q === 'high' ? 1200 : 1450)));
 
     const hdActiveR = aerial ? 0 : Math.min(STREAM_CFG.ACTIVE_RADIUS, baseHdR);
     state.lastHdActiveR = hdActiveR;
