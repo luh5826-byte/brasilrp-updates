@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "v1.0.48: Embute Ponte Golden Gate e os 9 carros do Apex Circuit no APK (OTAs voltam a ~800 KB), cache nativo em disco para tiles/atlas de Los Santos, cache de textura GPU ASTC/ETC2 pré-transcodificada (zero WASM repetido) e perfis separados Loading/Gameplay (3 ms/frame).",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.48/BrasilRP_GTA6.apk",
-  "otaVersion": 46,
+  "otaVersion": 47,
   "minApkCodeForOta": 48,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/d2f65d30865dc862e99c628a490279357112b537/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/d2f65d30865dc862e99c628a490279357112b537/ota_manifest.json",
-  "otaChangelog": "Redesign completo do HUD de Carro e Helicóptero estilo GTA: ícones SVG limpos, FREIO e RÉ separados, zero sobreposições (GPS/Rádio/Velocidade/Toasts 3s), Modo Debug no menu para FPS/DC/kΔ/ms e mini medidores + botões uniformes no helicóptero."
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/a1447cf300a42e431635d4bbd7382f3a22129355/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/a1447cf300a42e431635d4bbd7382f3a22129355/ota_manifest.json",
+  "otaChangelog": "Remove completamente a Boate Vanilla Unicorn (portal, interior, NPCs e POI) e corrige desempenho para 60 FPS (remove backdrop-filter blur dos botões do HUD sobre WebGL e faz cache de DOM na telemetria do helicóptero)."
 }
