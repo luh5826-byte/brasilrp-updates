@@ -1,8 +1,8 @@
 {
-  "otaVersion": 51,
+  "otaVersion": 52,
   "minApkCodeForOta": 48,
-  "changelog": "Adiciona os 5 NPCs físicos de missão em Liberty City (Dona Marta, Mecânico Bola, DJ Ruan, Nina e Delegado Silva) com streaming por proximidade (<55m, 60 FPS), ícone ! no mundo e no minimapa e botão Falar integrado às missões existentes.",
-  "totalBytes": 5294671,
+  "changelog": "Fix travamento do personagem e mapa ao descer do helicóptero após sobrevoo: saída direta e blindada do helicóptero (zera autopilot/carAccessAnim, força rebuild do localGrid em LS), failsafe anti-trava em carAccessAnim e proteção try/catch + anti-NaN no loop principal.",
+  "totalBytes": 5298066,
   "files": {
     "index.html": {
       "sha256": "c76cc7b267b1a9cd8d0f90def2f087f941dd956847ccab559dae70797223ad54",
@@ -17,8 +17,8 @@
       "size": 34069
     },
     "js/game.js": {
-      "sha256": "dbd9cacf549c6fa8ec59174e78d47ba11bb19b04fb6ab17b82fe68bf48b0725e",
-      "size": 731976
+      "sha256": "129e3e153e960100c802e4c5f8162433017ab8d20529f1707191b6074deb6366",
+      "size": 735371
     },
     "js/map_los_santos.js": {
       "sha256": "0593f2658766a37391eee5e17daf30033a7fb6dbf81ea8513e3347bf9548ef04",

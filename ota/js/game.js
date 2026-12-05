@@ -6084,19 +6084,73 @@
     const car = player.inCar;
     if (!car || carAccessAnim.active) return;
     if (car.isHelicopter) {
-      const groundUnder = getGroundHeight(car.pos.x, car.pos.z) ?? 0;
-      if (!car.grounded && (car.pos.y - groundUnder) > 2.6) {
+      const groundUnder = getGroundHeight(car.pos.x, car.pos.z, car.pos.y) ?? 0;
+      if (!car.grounded && (car.pos.y - groundUnder) > 3.2) {
         showToast('🚁 Pouse o helicóptero antes de sair!');
         return;
       }
       car.engineOn = false;
+      car.autopilot = false;
+      car.autopilotPad = null;
+      if (el('btnHeliAutopilot')) el('btnHeliAutopilot').classList.remove('on');
       _lsFastFlyingLatch = false;
+      car.doorsOpen = false;
+      car.doorAutoTimer = 0;
+      car.burnoutActive = false;
+      car.speed = 0;
+      car.vel.set(0, 0, 0);
+      car.velY = 0;
+      GtaRadio.stop(true);
+      player.firstPersonCar = false;
+      ui.screenFx.classList.remove('nitro-active');
+      AudioFX.updateEngine(false, 0);
+
+      // Saída imediata e blindada do helicóptero (evita travar em carAccessAnim ou localGrid congelado após sobrevoo!)
+      carAccessAnim.active = false;
+      carAccessAnim.car = null;
+      player.inCar = null;
+      player.seat = null;
+      const hx = Number.isFinite(car.pos.x) ? car.pos.x : 0;
+      const hy = Number.isFinite(car.pos.y) ? car.pos.y : 25;
+      const hz = Number.isFinite(car.pos.z) ? car.pos.z : 0;
       if (activeMapMode === 'ls' && window.BrasilLosSantos) {
         try {
-          window.BrasilLosSantos.setPlayerAnchor(car.pos.x, car.pos.z, false, false);
-          window.BrasilLosSantos.updateStreaming(car.pos.x, car.pos.z, true, false);
+          window.BrasilLosSantos.setPlayerAnchor(hx, hz, true, false);
+          window.BrasilLosSantos.updateStreaming(hx, hz, true, false);
         } catch (e) {}
       }
+      const sinY = Math.sin(car.yaw || 0), cosY = Math.cos(car.yaw || 0);
+      const sx = hx + 2.25 * cosY;
+      const sz = hz - 2.25 * sinY;
+      const syRaw = getWalkableGround(sx, sz, hy, 2.5);
+      const sy = Number.isFinite(syRaw) ? syRaw : hy;
+      player.pos.set(sx, sy + 0.08, sz);
+      player.velX = 0; player.velZ = 0; player.velY = 0;
+      player.grounded = true;
+      player.airTime = 0;
+      player.fallIntensity = 0;
+      player.fallStartY = player.pos.y;
+      player.yaw = (car.yaw || 0) + Math.PI;
+      if (player.mesh) {
+        player.mesh.visible = true;
+        player.mesh.scale.setScalar(1.0);
+        player.mesh.position.copy(player.pos);
+        player.mesh.rotation.set(0, player.yaw + Math.PI, 0);
+      }
+      camFollowInit = false;
+      if (jobNpcRef && jobNpcRef.inCar === car) {
+        setTimeout(orderJobNpcExitCar, 250);
+      }
+      ui.carControls.classList.add('hidden');
+      if (ui.heliControls) ui.heliControls.classList.add('hidden');
+      if (ui.heliTelemetryBadge) ui.heliTelemetryBadge.classList.add('hidden');
+      ui.footControls.classList.remove('hidden');
+      ui.speedBox.classList.add('hidden');
+      if (ui.btnSpinPlayer) ui.btnSpinPlayer.classList.remove('hidden');
+      if (ui.btnFrontCam) ui.btnFrontCam.classList.remove('hidden');
+      AudioFX.doorSlam();
+      vibrate(25);
+      return;
     }
     GtaRadio.stop(true);
     player.firstPersonCar = false;
@@ -11026,15 +11080,19 @@
       );
       // A pé NUNCA entra em modo aéreo (montanhas de LS chegam a 800m de altitude!)
       const isAerialNow = heliMoving;
-      window.BrasilLosSantos.setPlayerAnchor(anchorP.x, anchorP.z, false, isAerialNow);
+      try {
+        window.BrasilLosSantos.setPlayerAnchor(anchorP.x, anchorP.z, false, isAerialNow);
+      } catch (e) {}
       if (window.BrasilLosSantos.tickPortals) {
-        window.BrasilLosSantos.tickPortals(dt, anchorP, async (dest, name, isEnter) => {
-          player.pos.set(dest.x, dest.y + 0.08, dest.z);
-          player.velX = 0; player.velZ = 0; player.velY = 0;
-          camFollowInit = false;
-          AudioFX.beep(isEnter ? 880 : 620, 0.09, 'triangle', 0.12);
-          showToast((isEnter ? '🚪 Entrou: ' : '🚶 Saiu: ') + name, 2200);
-        }, !player.inCar);
+        try {
+          window.BrasilLosSantos.tickPortals(dt, anchorP, async (dest, name, isEnter) => {
+            player.pos.set(dest.x, dest.y + 0.08, dest.z);
+            player.velX = 0; player.velZ = 0; player.velY = 0;
+            camFollowInit = false;
+            AudioFX.beep(isEnter ? 880 : 620, 0.09, 'triangle', 0.12);
+            showToast((isEnter ? '🚪 Entrou: ' : '🚶 Saiu: ') + name, 2200);
+          }, !player.inCar);
+        } catch (e) {}
       }
     }
 
@@ -11128,25 +11186,39 @@
       renderer.render(scene, camera);
       return;
     }
+    // Failsafe anti-trava: se carAccessAnim passar do tempo limite ou ficar sem veículo, libera controles imediatamente
+    if (carAccessAnim.active && (!carAccessAnim.car || carAccessAnim.t > (carAccessAnim.dur || 1.1) + 0.6)) {
+      carAccessAnim.active = false;
+      carAccessAnim.car = null;
+    }
     const lockFootForAnim = carAccessAnim.active && carAccessAnim.mode === 'exit' && (carAccessAnim.t / carAccessAnim.dur) < 0.72;
     const lockDriveForAnim = carAccessAnim.active && carAccessAnim.mode === 'enter' && (carAccessAnim.t / carAccessAnim.dur) < 0.78;
     const inMutual = updateMutualJobAnimation(dt);
     const shuttleSt = (window.BrasilAirplanes && window.BrasilAirplanes.getShuttleState) ? window.BrasilAirplanes.getShuttleState() : null;
     const isAboardShuttle = !!(shuttleSt && shuttleSt.aboard);
 
-    if (!player.inCar) {
-      if (!lockFootForAnim && !inMutual && !isAboardShuttle) updatePlayer(dt, jx, jy);
-    } else if (!lockDriveForAnim && (!player.seat || player.seat.id === 'driver')) {
-      if (player.inCar.isHelicopter) updateHelicopterPhysics(dt);
-      else updateDrivingApex(dt);
-    } else {
-      if (!player.seat || player.seat.id === 'driver') {
-        player.inCar.vel.multiplyScalar(0.85);
-        player.inCar.speed *= 0.85;
+    try {
+      if (!player.inCar) {
+        if (!lockFootForAnim && !inMutual && !isAboardShuttle) updatePlayer(dt, jx, jy);
+      } else if (!lockDriveForAnim && (!player.seat || player.seat.id === 'driver')) {
+        if (player.inCar.isHelicopter) updateHelicopterPhysics(dt);
+        else updateDrivingApex(dt);
       } else {
-        AudioFX.updateEngine(false, 0);
+        if (!player.seat || player.seat.id === 'driver') {
+          player.inCar.vel.multiplyScalar(0.85);
+          player.inCar.speed *= 0.85;
+        } else {
+          AudioFX.updateEngine(false, 0);
+        }
+        player.pos.copy(player.inCar.pos);
       }
-      player.pos.copy(player.inCar.pos);
+    } catch (e) { console.error('player/vehicle tick error:', e); }
+
+    // Blindagem anti-NaN na posição do jogador (impede congelamento da câmera/mapa)
+    if (!Number.isFinite(player.pos.x) || !Number.isFinite(player.pos.y) || !Number.isFinite(player.pos.z)) {
+      player.pos.set(0, 32, 0);
+      player.velX = 0; player.velZ = 0; player.velY = 0;
+      camFollowInit = false;
     }
 
     try { updateNPCs(dt); } catch (e) {}
@@ -11155,15 +11227,15 @@
     // Atualiza gravidade/suspensão/matrizes dos veículos ANTES de posicionar o motorista no banco (evita personagem sair do carro em quedas altas!)
     try { updateVehiclesVisuals(dt); } catch (e) {}
     try { updateCarAccessAndDriver(dt); } catch (e) {}
-    updatePunchFx(dt);
-    updateGpsRoadIndicators();
-    updateSmoke(dt);
-    updateWaterWaves(now * 0.001, dt);
+    try { updatePunchFx(dt); } catch (e) {}
+    try { updateGpsRoadIndicators(); } catch (e) {}
+    try { updateSmoke(dt); } catch (e) {}
+    try { updateWaterWaves(now * 0.001, dt); } catch (e) {}
     if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.tickWater) {
-      window.BrasilLosSantos.tickWater(now * 0.001);
+      try { window.BrasilLosSantos.tickWater(now * 0.001); } catch (e) {}
     }
-    updateCamera(dt);
-    updateDelivery(dt);
+    try { updateCamera(dt); } catch (e) { console.error('updateCamera error:', e); }
+    try { updateDelivery(dt); } catch (e) {}
     if (window.BrasilMissions && window.BrasilMissions.tick) try { window.BrasilMissions.tick(dt); } catch (e) {}
     try { updateMissionGivers(dt); } catch (e) {}
     if (window.BrasilWorldContent && window.BrasilWorldContent.tick) try { window.BrasilWorldContent.tick(dt); } catch (e) {}
@@ -11173,11 +11245,11 @@
         window.BrasilAirplanes.tickShuttle(dt, activeMapMode, player.pos, !!player.inCar, getShuttleFlightCallbacks());
       } catch (e) {}
     }
-    updateWanted(dt);
+    try { updateWanted(dt); } catch (e) {}
     minimapTimer += dt;
     if (minimapTimer >= 0.066) {
       minimapTimer = 0;
-      drawMinimap();
+      try { drawMinimap(); } catch (e) {}
     }
 
     // Atualiza sombra solar real acompanhando a posição do Sol (ou Lua à noite) no céu!
@@ -12292,6 +12364,7 @@
         heli.vel.multiplyScalar(Math.max(0, 1 - dt * 4.5));
         heli.pos.y = newGroundY + 0.03;
         if (heli.velY < 0) heli.velY = 0;
+        if (!heli.grounded) _lsFastFlyingLatch = false;
         heli.grounded = true;
       } else {
         if (heli.velY < -14.5) {
@@ -12302,6 +12375,7 @@
         }
         heli.pos.y = newGroundY + 0.03;
         if (heli.velY < 0) heli.velY = 0;
+        if (!heli.grounded) _lsFastFlyingLatch = false;
         heli.grounded = true;
       }
     } else {
