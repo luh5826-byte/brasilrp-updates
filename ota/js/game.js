@@ -1130,21 +1130,33 @@
   }
 
   // === CONSTANTES DE STREAMING ESPACIAL E SOMBRAS (CALIBRAÇÃO FÁCIL) ===
+  if (typeof window.BRASILRP_SMART_STREAM !== 'boolean') window.BRASILRP_SMART_STREAM = true;
+  if (typeof window.BRASILRP_LC_HORIZON !== 'boolean') window.BRASILRP_LC_HORIZON = true;
   const MAP_STREAM_CFG = {
     BOOT_RADIUS: 180,                  // Boot leve: carrega só o entorno imediato do spawn
     ACTIVE_RADIUS: 240,                // Zona Ativa: chunks visíveis e com colisão
-    PREFETCH_RADIUS: 450,              // Zona de Pré-carregamento base (parado / a pé)
-    UNLOAD_RADIUS: 580,                // Zona de Descarregamento base
-    HYSTERESIS_GAP: 130,               // Folga mínima entre PREFETCH_RADIUS e UNLOAD_RADIUS
+    PREFETCH_RADIUS: 420,              // Zona de Pré-carregamento base à frente (parado / a pé)
+    SIDE_PREFETCH_MARGIN: 120,         // Margem lateral além da zona ativa
+    REAR_PREFETCH_MARGIN: 70,          // Margem traseira menor (economiza banda/GPU)
+    UNLOAD_RADIUS: 620,                // Zona de Descarregamento base
+    HYSTERESIS_GAP: 150,               // Folga mínima entre PREFETCH_RADIUS e UNLOAD_RADIUS
+    UNLOAD_GRACE_MS: 8000,             // Atraso (ms) fora da zona de unload antes de descartar
+    WARMUP_BUDGET_MS: 2.5,             // Orçamento máximo por frame (ms) para warmup/upload GPU e dispose
+    MAX_RESIDENT_CHUNKS: isHighEndDevice ? 52 : (isTvOrLowRam ? 14 : 28), // Cache LRU residente
     SHADOW_RADIUS: 50,                 // Raio curto de sombra dinâmica (castShadow)
-    LOOKAHEAD_SEC: 3.2,                // Antecipação direcional base (parado / a pé)
-    MAX_LOOKAHEAD_M: 180,              // Limite base do ponto de antecipação
-    HIGH_SPEED_LOOKAHEAD_SEC: 5.5,     // Antecipação em alta velocidade
-    HIGH_SPEED_MAX_LOOKAHEAD_M: 320,   // Limite em alta velocidade
-    HIGH_SPEED_PREFETCH_RADIUS: 650,   // Zona de prefetch em alta velocidade
+    LOOKAHEAD_SEC: 3.5,                // Antecipação direcional base (parado / a pé)
+    MAX_LOOKAHEAD_M: 200,              // Limite base do ponto de antecipação
+    HIGH_SPEED_LOOKAHEAD_SEC: 6.5,     // Antecipação em alta velocidade (carro rápido)
+    HIGH_SPEED_MAX_LOOKAHEAD_M: 380,   // Limite em alta velocidade
+    HIGH_SPEED_PREFETCH_RADIUS: 720,   // Zona de prefetch frontal em alta velocidade
+    HELI_PREFETCH_RADIUS: 980,         // Zona de prefetch frontal em helicóptero
+    AIRPLANE_PREFETCH_RADIUS: 1220,    // Zona de prefetch frontal em avião
     HIGH_SPEED_THRESHOLD_MPS: 22.0     // ~80 km/h para atingir escala máxima
   };
   const _streamCamDir = new THREE.Vector3();
+  let _lastStreamPx = null;
+  let _lastStreamPz = null;
+  let _lastStreamMs = 0;
 
   async function loadGLB(url, signal = null) {
     const isMapChunk = url.includes('/map/') || url.includes('chunk_');
@@ -1208,38 +1220,105 @@
     root.traverse(disposeSingleMesh);
   }
 
+  function enqueueChunkWarmup(file, cx, cz, grp, targetVisible, prio = 1) {
+    grp.visible = false;
+    grp.matrixAutoUpdate = false;
+    grp.updateMatrix();
+    const textures = [];
+    const meshes = [];
+    grp.traverse((o) => {
+      if (o.isMesh) {
+        o.visible = false;
+        meshes.push(o);
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach((m) => {
+          if (m && m.map && !textures.includes(m.map)) textures.push(m.map);
+        });
+      }
+    });
+    const nowMs = performance.now();
+    const entry = {
+      cx,
+      cz,
+      group: grp,
+      loading: false,
+      abortCtrl: null,
+      gpuReady: false,
+      targetVisible: !!targetVisible,
+      lastUsedMs: nowMs,
+      outSinceMs: 0
+    };
+    loadedChunks.set(file, entry);
+    pendingChunkWarmups.push({
+      file,
+      cx,
+      cz,
+      group: grp,
+      entry,
+      textures,
+      meshes,
+      texCursor: 0,
+      cursor: 0,
+      added: false,
+      prio,
+      enqueuedMs: nowMs
+    });
+  }
+
   function stepChunkWarmups() {
-    // Descarga gradual para evitar engasgos de Garbage Collection
-    for (let d = 0; d < 6 && pendingDisposals.length > 0; d++) {
+    const budgetMs = MAP_STREAM_CFG.WARMUP_BUDGET_MS || 2.5;
+    const t0 = performance.now();
+
+    // 1) Pré-upload GPU e revelação gradual de chunks dentro do orçamento por quadro
+    if (pendingChunkWarmups.length > 0) {
+      if (pendingChunkWarmups.length > 1) {
+        pendingChunkWarmups.sort((a, b) => (a.prio - b.prio) || (a.enqueuedMs - b.enqueuedMs));
+      }
+      let texUploadsThisFrame = 0;
+      while (pendingChunkWarmups.length > 0) {
+        const item = pendingChunkWarmups[0];
+        // Se o chunk foi descartado antes de terminar o warmup, pula
+        if (!item || !item.entry || loadedChunks.get(item.file) !== item.entry) {
+          pendingChunkWarmups.shift();
+          continue;
+        }
+
+        // Fase 1: Pré-upload de texturas para GPU em segundo plano (mesmo ainda invisível!)
+        if (item.texCursor < item.textures.length) {
+          if (texUploadsThisFrame >= 1 && (performance.now() - t0) >= budgetMs) break;
+          try { renderer.initTexture(item.textures[item.texCursor]); } catch (e) {}
+          item.texCursor++;
+          texUploadsThisFrame++;
+          if ((performance.now() - t0) >= budgetMs) break;
+          continue;
+        }
+
+        // Fase 2: Adiciona à cena (invisível) e ativa visibilidade interna das meshes em lotes
+        if (!item.added) {
+          item.added = true;
+          item.group.visible = false;
+          scene.add(item.group);
+        }
+        const meshes = item.meshes;
+        const end = Math.min(meshes.length, item.cursor + 4);
+        for (let i = item.cursor; i < end; i++) {
+          meshes[i].visible = true;
+        }
+        item.cursor = end;
+        if (item.cursor >= meshes.length) {
+          item.entry.gpuReady = true;
+          item.group.visible = Boolean(activeMapMode === 'lc' && item.entry.targetVisible);
+          pendingChunkWarmups.shift();
+        }
+        if ((performance.now() - t0) >= budgetMs) break;
+      }
+    }
+
+    // 2) Descarga gradual dentro do orçamento restante para evitar engasgos de GC
+    let disposed = 0;
+    while (disposed < 4 && pendingDisposals.length > 0 && (performance.now() - t0) < budgetMs) {
       disposeSingleMesh(pendingDisposals.pop());
-    }
-
-    if (pendingChunkWarmups.length === 0) return;
-    const item = pendingChunkWarmups[0];
-
-    // Fase 1: Pré-upload de texturas para GPU apenas se o chunk estiver visível perto do jogador
-    if (item.targetVisible && item.texCursor < item.textures.length) {
-      renderer.initTexture(item.textures[item.texCursor]);
-      item.texCursor++;
-      return;
-    }
-
-    // Fase 2: Adiciona à cena e revela meshes em lotes pequenos (3 por frame)
-    if (!item.added) {
-      item.added = true;
-      item.group.visible = !!item.targetVisible;
-      scene.add(item.group);
-    }
-    const meshes = item.meshes;
-    const end = Math.min(meshes.length, item.cursor + 3);
-    for (let i = item.cursor; i < end; i++) {
-      meshes[i].visible = true;
-    }
-    item.cursor = end;
-    if (item.cursor >= meshes.length) {
-      const pCur = player.inCar ? player.inCar.pos : player.pos;
-      updateChunkStreaming(pCur.x, pCur.z);
-      pendingChunkWarmups.shift();
+      disposed++;
     }
   }
 
@@ -1260,23 +1339,7 @@
           const dx = c.cx - pCur.x;
           const dz = c.cz - pCur.z;
           const shouldShow = (dx * dx + dz * dz <= radSq);
-          grp.visible = false;
-          grp.matrixAutoUpdate = false;
-          grp.updateMatrix();
-          const textures = [];
-          const meshes = [];
-          grp.traverse((o) => {
-            if (o.isMesh) {
-              o.visible = false;
-              meshes.push(o);
-              if (shouldShow) {
-                const mats = Array.isArray(o.material) ? o.material : [o.material];
-                mats.forEach((m) => { if (m && m.map && !textures.includes(m.map)) textures.push(m.map); });
-              }
-            }
-          });
-          loadedChunks.set(c.file, { cx: c.cx, cz: c.cz, group: grp, loading: false, targetVisible: shouldShow });
-          pendingChunkWarmups.push({ group: grp, textures, meshes, texCursor: 0, cursor: 0, added: false, targetVisible: shouldShow });
+          enqueueChunkWarmup(c.file, c.cx, c.cz, grp, shouldShow, shouldShow ? 0 : 2);
         })
         .catch(() => {})
         .finally(() => {
@@ -1313,7 +1376,7 @@
             grp.matrixAutoUpdate = false;
             grp.updateMatrix();
             scene.add(grp);
-            loadedChunks.set(c.file, { cx: c.cx, cz: c.cz, group: grp, loading: false, abortCtrl: null });
+            loadedChunks.set(c.file, { cx: c.cx, cz: c.cz, group: grp, loading: false, abortCtrl: null, gpuReady: true, targetVisible: true, lastUsedMs: performance.now(), outSinceMs: 0 });
           })
           .catch(() => {})
           .finally(() => {
@@ -1329,48 +1392,72 @@
 
   let _lsFastFlyingLatch = false;
   async function updateChunkStreaming(px, pz) {
-    const py = player.inCar ? player.inCar.pos.y : player.pos.y;
-    const isHighCam = Boolean((player.inCar && player.inCar.isHelicopter && py > 22) || py > 26);
+    const nowMs = performance.now();
+    const shuttleSt = (window.BrasilAirplanes && window.BrasilAirplanes.getShuttleState) ? window.BrasilAirplanes.getShuttleState() : null;
+    const isAirplane = Boolean(shuttleSt && shuttleSt.aboard);
+    const py = isAirplane && shuttleSt.pos ? shuttleSt.pos.y : (player.inCar ? player.inCar.pos.y : player.pos.y);
     const isHeliAir = Boolean(player.inCar && player.inCar.isHelicopter && !player.inCar.grounded);
+    const isHighCam = Boolean(isAirplane || (player.inCar && player.inCar.isHelicopter && py > 22) || py > 26);
     const heliGroundNow = isHeliAir ? (getGroundHeight(px, pz) ?? 0) : 0;
     const heliAgl = isHeliAir ? Math.max(0, py - heliGroundNow) : 0;
-    const heliSpeed = isHeliAir ? Math.hypot(player.inCar.vel.x, player.inCar.vel.z) : 0;
     // Até 500m de altitude o mapa permanece renderizado em HD nítido (sem blur de modo aéreo)
-    if (!isHeliAir) {
+    if (!isHeliAir && !isAirplane) {
       _lsFastFlyingLatch = false;
     } else if (_lsFastFlyingLatch) {
-      if (heliAgl < 470) _lsFastFlyingLatch = false;
+      if (!isAirplane && heliAgl < 470) _lsFastFlyingLatch = false;
     } else {
-      if (heliAgl > 520) _lsFastFlyingLatch = true;
+      if (isAirplane || heliAgl > 520) _lsFastFlyingLatch = true;
     }
     const isFastFlying = _lsFastFlyingLatch;
+
+    // Far plane coerente com o preset e com a altitude, preservando precisão do depth buffer
+    const presetGroundFar = currentGfxQuality === 'low' ? 520 : currentGfxQuality === 'medium' ? 760 : currentGfxQuality === 'high' ? 1050 : 1250;
+    let wantFar = presetGroundFar;
+    let wantNear = 0.30;
     if (isHighCam) {
-      const wantFar = 2600;
-      if (camera.far < wantFar) {
-        camera.far = wantFar;
-        camera.updateProjectionMatrix();
-      }
-      if (scene.fog) scene.fog.density = 0.00018;
-    } else {
-      const cfgFar = Math.max((gfxQualities[currentGfxQuality] || gfxQualities.medium).far, 1450);
-      if (camera.far !== cfgFar) {
-        camera.far = cfgFar;
-        camera.updateProjectionMatrix();
-      }
-      if (scene.fog) scene.fog.density = 0.0014;
+      const altT = Math.max(0, Math.min(1, (py - 22) / 160));
+      wantFar = Math.round(presetGroundFar + (2200 - presetGroundFar) * altT);
+      wantNear = py > 50 ? Math.min(1.20, 0.30 + ((py - 50) / 150) * 0.90) : 0.30;
+    }
+    if (Math.abs(camera.far - wantFar) > 4 || Math.abs(camera.near - wantNear) > 0.04) {
+      camera.far = wantFar;
+      camera.near = wantNear;
+      camera.updateProjectionMatrix();
+    }
+    if (scene.fog) {
+      scene.fog.density = isHighCam ? 0.00022 : 0.0014;
     }
 
-    // Vetor velocidade + direção da câmera para pré-carregamento direcional
-    const vx = player.inCar ? (player.inCar.vel?.x || 0) : (player.velX || 0);
-    const vz = player.inCar ? (player.inCar.vel?.z || 0) : (player.velZ || 0);
+    // Vetor velocidade real (carro, helicóptero, a pé ou avião via derivada de posição) + direção da câmera
+    let vx = player.inCar ? (player.inCar.vel?.x || 0) : (player.velX || 0);
+    let vz = player.inCar ? (player.inCar.vel?.z || 0) : (player.velZ || 0);
+    if ((isAirplane || (Math.hypot(vx, vz) < 0.5)) && _lastStreamPx !== null && _lastStreamMs > 0) {
+      const dtS = (nowMs - _lastStreamMs) / 1000;
+      if (dtS >= 0.05 && dtS <= 1.5) {
+        const dvx = (px - _lastStreamPx) / dtS;
+        const dvz = (pz - _lastStreamPz) / dtS;
+        if (Math.hypot(dvx, dvz) < 260) {
+          vx = dvx;
+          vz = dvz;
+        }
+      }
+    }
+    _lastStreamPx = px;
+    _lastStreamPz = pz;
+    _lastStreamMs = nowMs;
+
     camera.getWorldDirection(_streamCamDir);
     const cfLen = Math.hypot(_streamCamDir.x, _streamCamDir.z) || 1;
     const cfX = _streamCamDir.x / cfLen;
     const cfZ = _streamCamDir.z / cfLen;
 
     if (activeMapMode === 'ls' && window.BrasilLosSantos) {
+      if (lcHorizonMesh) lcHorizonMesh.visible = false;
       window.BrasilLosSantos.updateStreaming(px, pz, false, isFastFlying, vx, vz, cfX, cfZ);
       return;
+    }
+    if (lcHorizonMesh) {
+      lcHorizonMesh.visible = Boolean(window.BRASILRP_LC_HORIZON && activeMapMode === 'lc');
     }
     if (activeMapMode === 'lc' && window.BrasilLosSantos && window.BrasilLosSantos.setHorizonPreview) {
       if (isHighCam && px > 450) {
@@ -1393,19 +1480,47 @@
     if (!mapManifest) return;
 
     const speedMps = Math.hypot(vx || 0, vz || 0);
-    const speedT = Math.max(0, Math.min(1, (speedMps - 5.0) / Math.max(1.0, MAP_STREAM_CFG.HIGH_SPEED_THRESHOLD_MPS - 5.0)));
-    const dynLookaheadSec = MAP_STREAM_CFG.LOOKAHEAD_SEC + (MAP_STREAM_CFG.HIGH_SPEED_LOOKAHEAD_SEC - MAP_STREAM_CFG.LOOKAHEAD_SEC) * speedT;
-    const dynMaxLookaheadM = MAP_STREAM_CFG.MAX_LOOKAHEAD_M + (MAP_STREAM_CFG.HIGH_SPEED_MAX_LOOKAHEAD_M - MAP_STREAM_CFG.MAX_LOOKAHEAD_M) * speedT;
-    const dynPrefetchR = MAP_STREAM_CFG.PREFETCH_RADIUS + (MAP_STREAM_CFG.HIGH_SPEED_PREFETCH_RADIUS - MAP_STREAM_CFG.PREFETCH_RADIUS) * speedT;
+    const hasMoveDir = speedMps > 2.5;
+    const mvX = hasMoveDir ? (vx / speedMps) : cfX;
+    const mvZ = hasMoveDir ? (vz / speedMps) : cfZ;
 
-    const qActiveR = isHighCam
-      ? 620
-      : (isTvOrLowRam ? Math.max(qualityLevels[qualityIdx].radius, 200) : Math.max(qualityLevels[qualityIdx].radius, MAP_STREAM_CFG.ACTIVE_RADIUS));
-    const qPrefetchR = isHighCam ? 900 : Math.max(qActiveR + 120, Math.round(dynPrefetchR));
-    const qUnloadR = isHighCam ? 1150 : Math.max(qPrefetchR + MAP_STREAM_CFG.HYSTERESIS_GAP, MAP_STREAM_CFG.UNLOAD_RADIUS);
+    const speedT = Math.max(0, Math.min(1, (speedMps - 5.0) / Math.max(1.0, MAP_STREAM_CFG.HIGH_SPEED_THRESHOLD_MPS - 5.0)));
+    const lookaheadSec = isAirplane
+      ? 9.0
+      : isHeliAir
+        ? 7.5
+        : (MAP_STREAM_CFG.LOOKAHEAD_SEC + (MAP_STREAM_CFG.HIGH_SPEED_LOOKAHEAD_SEC - MAP_STREAM_CFG.LOOKAHEAD_SEC) * speedT);
+    const dynMaxLookaheadM = isAirplane
+      ? 680
+      : isHeliAir
+        ? 520
+        : (MAP_STREAM_CFG.MAX_LOOKAHEAD_M + (MAP_STREAM_CFG.HIGH_SPEED_MAX_LOOKAHEAD_M - MAP_STREAM_CFG.MAX_LOOKAHEAD_M) * speedT);
+
+    const qActiveR = isAirplane
+      ? 760
+      : isHighCam
+        ? 620
+        : (isTvOrLowRam ? Math.max(qualityLevels[qualityIdx].radius, 200) : Math.max(qualityLevels[qualityIdx].radius, MAP_STREAM_CFG.ACTIVE_RADIUS));
+
+    // Pré-carga direcional: raio frontal cresce com a velocidade (especialmente em helicóptero/avião), lados e trás menores
+    const frontMaxCap = isAirplane
+      ? MAP_STREAM_CFG.AIRPLANE_PREFETCH_RADIUS
+      : isHeliAir
+        ? MAP_STREAM_CFG.HELI_PREFETCH_RADIUS
+        : MAP_STREAM_CFG.HIGH_SPEED_PREFETCH_RADIUS;
+    const frontPrefetchR = Math.min(
+      frontMaxCap,
+      Math.max(qActiveR + 140, Math.round(MAP_STREAM_CFG.PREFETCH_RADIUS + speedMps * lookaheadSec))
+    );
+    const sidePrefetchR = isHighCam ? Math.max(qActiveR + 140, 740) : Math.max(qActiveR + MAP_STREAM_CFG.SIDE_PREFETCH_MARGIN, 360);
+    const rearPrefetchR = isHighCam ? Math.max(qActiveR + 80, 620) : Math.max(qActiveR + MAP_STREAM_CFG.REAR_PREFETCH_MARGIN, 300);
+
+    const qUnloadR = isHighCam
+      ? Math.max(frontPrefetchR + 220, 1180)
+      : Math.max(frontPrefetchR + MAP_STREAM_CFG.HYSTERESIS_GAP, MAP_STREAM_CFG.UNLOAD_RADIUS);
     const activeSq = qActiveR * qActiveR;
-    const prefetchSq = qPrefetchR * qPrefetchR;
     const unloadSq = qUnloadR * qUnloadR;
+    const smartMode = Boolean(window.BRASILRP_SMART_STREAM);
 
     // Cancela downloads na fila se o chunk saiu da zona de interesse
     for (const [file, entry] of loadedChunks.entries()) {
@@ -1418,27 +1533,52 @@
       }
     }
 
-    // 3 Zonas com Histerese: visível dentro de ACTIVE_RADIUS, pré-carregado até PREFETCH_RADIUS, liberado além de UNLOAD_RADIUS
+    // 3 Zonas com Histerese + atraso de descarte + cache LRU em memória quando há folga
+    const evictable = [];
+    let residentCount = 0;
     for (const [file, entry] of loadedChunks.entries()) {
       if (!entry.group) continue;
+      residentCount++;
       const dx = entry.cx - px;
       const dz = entry.cz - pz;
       const dSq = dx * dx + dz * dz;
-      if (dSq > unloadSq) {
-        scene.remove(entry.group);
-        disposeObject3D(entry.group, true);
-        loadedChunks.delete(file);
-        continue;
+      const shouldBeVisible = (dSq <= activeSq);
+      entry.targetVisible = shouldBeVisible;
+      if (entry.gpuReady !== false) {
+        entry.group.visible = shouldBeVisible;
+      } else {
+        entry.group.visible = false;
       }
-      entry.group.visible = (dSq <= activeSq);
+      if (dSq <= unloadSq) {
+        entry.lastUsedMs = nowMs;
+        entry.outSinceMs = 0;
+      } else {
+        if (!entry.outSinceMs) entry.outSinceMs = nowMs;
+        if (!smartMode || (nowMs - entry.outSinceMs) >= MAP_STREAM_CFG.UNLOAD_GRACE_MS) {
+          evictable.push({ file, entry, dSq, lastUsedMs: entry.lastUsedMs || 0 });
+        }
+      }
     }
 
-    const maxConcurrent = isTvOrLowRam ? 2 : 3;
+    const maxResident = smartMode ? (MAP_STREAM_CFG.MAX_RESIDENT_CHUNKS || 28) : 0;
+    if (evictable.length > 0 && residentCount > maxResident) {
+      evictable.sort((a, b) => (a.lastUsedMs - b.lastUsedMs) || (b.dSq - a.dSq));
+      let toDrop = residentCount - maxResident;
+      for (let i = 0; i < evictable.length && toDrop > 0; i++) {
+        const ev = evictable[i];
+        scene.remove(ev.entry.group);
+        disposeObject3D(ev.entry.group, true);
+        loadedChunks.delete(ev.file);
+        toDrop--;
+      }
+    }
+
+    const maxConcurrent = isTvOrLowRam ? 2 : (isHighEndDevice ? 4 : 3);
     if (activeChunkLoads < maxConcurrent) {
-      const leadX = Math.max(-dynMaxLookaheadM, Math.min(dynMaxLookaheadM, vx * dynLookaheadSec));
-      const leadZ = Math.max(-dynMaxLookaheadM, Math.min(dynMaxLookaheadM, vz * dynLookaheadSec));
-      const lookX = px + leadX + cfX * 55;
-      const lookZ = pz + leadZ + cfZ * 55;
+      const leadX = Math.max(-dynMaxLookaheadM, Math.min(dynMaxLookaheadM, vx * lookaheadSec));
+      const leadZ = Math.max(-dynMaxLookaheadM, Math.min(dynMaxLookaheadM, vz * lookaheadSec));
+      const lookX = px + leadX + cfX * 65;
+      const lookZ = pz + leadZ + cfZ * 65;
 
       const candidates = [];
       for (const c of mapManifest.chunks) {
@@ -1446,23 +1586,37 @@
         const dx = c.cx - px;
         const dz = c.cz - pz;
         const dSq = dx * dx + dz * dz;
-        if (dSq > prefetchSq) continue;
         const dLen = Math.hypot(dx, dz) || 1;
-        const dotCam = (dx / dLen) * cfX + (dz / dLen) * cfZ;
+        const dirX = dx / dLen;
+        const dirZ = dz / dLen;
+        const dotMove = dirX * mvX + dirZ * mvZ;
+        const dotCam = dirX * cfX + dirZ * cfZ;
+        const dotBest = hasMoveDir ? Math.max(dotMove, dotCam * 0.85) : dotCam;
+
+        // Raio direcional: maior à frente do movimento, menor nos lados e atrás
+        let dirMaxR = frontPrefetchR;
+        if (smartMode) {
+          if (dotBest >= 0.30) dirMaxR = frontPrefetchR;
+          else if (dotBest >= -0.25) dirMaxR = sidePrefetchR;
+          else dirMaxR = rearPrefetchR;
+        }
+        if (dSq > dirMaxR * dirMaxR) continue;
+
         const dLookSq = (c.cx - lookX) ** 2 + (c.cz - lookZ) ** 2;
-        let prio = 1;
-        if (dSq <= activeSq && dotCam > 0.15) prio = 0;      // No campo de visão e perto
-        else if (dotCam > -0.1 || dLookSq < dSq) prio = 1;   // Na rota de movimento (prefetch)
-        else prio = 2;                                        // Atrás da câmera
+        let prio = 2;
+        if (dotBest >= 0.30) prio = 0;         // À frente do movimento / visão
+        else if (dotBest >= -0.25) prio = 1;   // Laterais
+        else prio = 2;                         // Atrás
         candidates.push({ c, prio, score: dLookSq * 0.65 + dSq * 0.35 });
       }
       candidates.sort((a, b) => a.prio - b.prio || a.score - b.score);
 
       for (let i = 0; i < candidates.length && activeChunkLoads < maxConcurrent; i++) {
-        const c = candidates[i].c;
+        const cand = candidates[i];
+        const c = cand.c;
         const abortCtrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
         activeChunkLoads++;
-        loadedChunks.set(c.file, { cx: c.cx, cz: c.cz, group: null, loading: true, abortCtrl });
+        loadedChunks.set(c.file, { cx: c.cx, cz: c.cz, group: null, loading: true, abortCtrl, gpuReady: false, targetVisible: false, lastUsedMs: nowMs, outSinceMs: 0 });
         loadGLB('models/map/' + c.file, abortCtrl ? abortCtrl.signal : null)
           .then((grp) => {
             if (abortCtrl && abortCtrl.signal.aborted) {
@@ -1474,12 +1628,11 @@
               disposeObject3D(grp, true);
               return;
             }
-            const curDSq = (c.cx - px) ** 2 + (c.cz - pz) ** 2;
-            grp.visible = (curDSq <= activeSq);
-            grp.matrixAutoUpdate = false;
-            grp.updateMatrix();
-            scene.add(grp);
-            loadedChunks.set(c.file, { cx: c.cx, cz: c.cz, group: grp, loading: false, abortCtrl: null });
+            const pNow = player.inCar ? player.inCar.pos : player.pos;
+            const curDSq = (c.cx - pNow.x) ** 2 + (c.cz - pNow.z) ** 2;
+            const shouldShow = (curDSq <= activeSq);
+            // Separa carregar de mostrar: entra no warmup GPU em segundo plano antes de ficar visível
+            enqueueChunkWarmup(c.file, c.cx, c.cz, grp, shouldShow, cand.prio);
           })
           .catch(() => {
             loadedChunks.delete(c.file);
@@ -1496,6 +1649,12 @@
     const pCur = (typeof player !== 'undefined' && player) ? (player.inCar ? player.inCar.pos : player.pos) : { x: 0, z: 0 };
     const rad = qualityLevels[qualityIdx].radius;
     const keepSq = (rad + 40) * (rad + 40);
+    for (let i = pendingChunkWarmups.length - 1; i >= 0; i--) {
+      const w = pendingChunkWarmups[i];
+      if (!w || ((w.cx - pCur.x) ** 2 + (w.cz - pCur.z) ** 2) > keepSq) {
+        pendingChunkWarmups.splice(i, 1);
+      }
+    }
     for (const [file, entry] of loadedChunks.entries()) {
       if (!entry.group) continue;
       const dx = entry.cx - pCur.x;
@@ -1517,6 +1676,40 @@
   const mapAiImage = new Image();
   let mapAiReady = false;
   let mapAiCleanCanvas = null;
+  let lcHorizonMesh = null;
+  function ensureLcHorizonProxy() {
+    if (lcHorizonMesh || !mapAiCleanCanvas || !colMeta || !window.BRASILRP_LC_HORIZON) return;
+    try {
+      const worldW = colMeta.W * colMeta.step;
+      const worldH = colMeta.H * colMeta.step;
+      const cx = colMeta.minX + worldW * 0.5;
+      const cz = -(colMeta.minY + worldH * 0.5);
+      const tex = new THREE.CanvasTexture(mapAiCleanCanvas);
+      tex.encoding = THREE.sRGBEncoding;
+      tex.generateMipmaps = true;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.anisotropy = Math.min(4, maxAniso || 1);
+      const geo = new THREE.PlaneGeometry(worldW, worldH);
+      geo.rotateX(-Math.PI / 2);
+      const mat = new THREE.MeshLambertMaterial({
+        map: tex,
+        alphaTest: 0.15,
+        transparent: false,
+        polygonOffset: true,
+        polygonOffsetFactor: 4,
+        polygonOffsetUnits: 4
+      });
+      lcHorizonMesh = new THREE.Mesh(geo, mat);
+      lcHorizonMesh.position.set(cx, -1.6, cz);
+      lcHorizonMesh.receiveShadow = false;
+      lcHorizonMesh.castShadow = false;
+      lcHorizonMesh.matrixAutoUpdate = false;
+      lcHorizonMesh.updateMatrix();
+      lcHorizonMesh.visible = Boolean(activeMapMode === 'lc');
+      scene.add(lcHorizonMesh);
+    } catch (e) {}
+  }
   function buildCleanLcMapCanvas() {
     try {
       const cw = Math.min(1280, mapAiImage.width || 1280);
@@ -1536,6 +1729,7 @@
       }
       ctx.putImageData(img, 0, 0);
       mapAiCleanCanvas = c;
+      ensureLcHorizonProxy();
     } catch (e) {}
   }
   mapAiImage.onload = () => {
@@ -8928,8 +9122,9 @@
     const skipTeleport = !!(opts && opts.skipTeleport);
     if (window.BrasilLosSantos) window.BrasilLosSantos.setActive(false);
     activeMapMode = 'lc';
+    if (lcHorizonMesh) lcHorizonMesh.visible = Boolean(window.BRASILRP_LC_HORIZON);
     for (const entry of loadedChunks.values()) {
-      if (entry.group) entry.group.visible = true;
+      if (entry.group && entry.gpuReady !== false) entry.group.visible = !!entry.targetVisible;
     }
     if (!skipTeleport) {
       SAFEHOUSE_POS.x = -135.0;
@@ -9894,6 +10089,7 @@
       ]);
       mapManifest = await manRes.json();
       colMeta = await metaRes.json();
+      ensureLcHorizonProxy();
       colGrid = new Int16Array(await binRes.arrayBuffer());
       roadGrid = new Uint8Array(await roadRes.arrayBuffer());
       roadGridN = Math.round(Math.sqrt(roadGrid.length)) || 1024;

@@ -1,8 +1,8 @@
 {
-  "otaVersion": 28,
+  "otaVersion": 29,
   "minApkCodeForOta": 48,
-  "changelog": "Mapa HD nítido sem blur até 500m de altitude: modo aéreo que ocultava HD agora só ativa acima de 520m AGL, farLod ampliado no shader GTN_FRAG para manter texturas nítidas de cima e neblina aérea reduzida (0.00018).",
-  "totalBytes": 1098214,
+  "changelog": "Etapa 1: Carregamento inteligente direcional, warmup GPU em segundo plano (2.5ms/frame), cache LRU, horizonte LC e far plane otimizado.",
+  "totalBytes": 1106085,
   "files": {
     "index.html": {
       "sha256": "847363c3dc78740c8e92085e8eb8085947addd68f091353fb78b44f1ab96f540",
@@ -17,8 +17,8 @@
       "size": 34069
     },
     "js/game.js": {
-      "sha256": "42755cb414d04709adbe77733590a9653af7b57768b1c27c7eff4c91ca6b9f4c",
-      "size": 698169
+      "sha256": "f4c2bdd2f1ab26bed90159716dc81156c0931955f27ba5c282b69b3f51a3cea9",
+      "size": 706040
     },
     "js/map_los_santos.js": {
       "sha256": "df9ee4ee09cddf0ce6f9151c76cec0eb2b5d5483e0ee454c43eb459a9b6afc9c",
