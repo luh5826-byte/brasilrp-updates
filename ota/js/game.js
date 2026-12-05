@@ -182,6 +182,118 @@
       src.connect(flt); flt.connect(ng); ng.connect(ctx.destination);
       src.start(now);
     },
+    _punchCurve: null,
+    _getPunchDriveCurve() {
+      if (this._punchCurve) return this._punchCurve;
+      const n = 256;
+      const curve = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        const x = (i * 2) / n - 1;
+        curve[i] = Math.tanh(x * 2.8);
+      }
+      this._punchCurve = curve;
+      return curve;
+    },
+    punchWhoosh(heavy = false) {
+      if (!soundEnabled) return;
+      this.resume();
+      if (!this.ctx) return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const dur = heavy ? 0.17 : 0.125;
+      const jitter = 0.92 + Math.random() * 0.16;
+      const bufLen = Math.floor(ctx.sampleRate * dur);
+      const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < bufLen; i++) {
+        const p = i / bufLen;
+        const env = Math.sin(p * Math.PI) * Math.pow(1 - p, 0.55);
+        d[i] = (Math.random() * 2 - 1) * env;
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.Q.value = heavy ? 1.3 : 1.7;
+      bp.frequency.setValueAtTime((heavy ? 260 : 340) * jitter, now);
+      bp.frequency.exponentialRampToValueAtTime((heavy ? 760 : 980) * jitter, now + dur * 0.42);
+      bp.frequency.exponentialRampToValueAtTime(190 * jitter, now + dur);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(heavy ? 0.24 : 0.17, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      src.connect(bp); bp.connect(g); g.connect(ctx.destination);
+      src.start(now);
+    },
+    punchHit(heavy = false) {
+      if (!soundEnabled) return;
+      this.resume();
+      if (!this.ctx) return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const jitter = 0.90 + Math.random() * 0.20;
+      const drive = ctx.createWaveShaper();
+      drive.curve = this._getPunchDriveCurve();
+      drive.oversample = '2x';
+      const master = ctx.createGain();
+      master.gain.setValueAtTime(heavy ? 0.88 : 0.72, now);
+      drive.connect(master);
+      master.connect(ctx.destination);
+
+      // Camada 1: Estalo seco de pele/impacto (transient 0..42ms)
+      const slapDur = heavy ? 0.055 : 0.040;
+      const slapLen = Math.floor(ctx.sampleRate * slapDur);
+      const slapBuf = ctx.createBuffer(1, slapLen, ctx.sampleRate);
+      const sd = slapBuf.getChannelData(0);
+      for (let i = 0; i < slapLen; i++) {
+        const p = i / slapLen;
+        sd[i] = (Math.random() * 2 - 1) * Math.exp(-p * 6.5);
+      }
+      const slapSrc = ctx.createBufferSource();
+      slapSrc.buffer = slapBuf;
+      const slapFlt = ctx.createBiquadFilter();
+      slapFlt.type = 'bandpass';
+      slapFlt.Q.value = 1.25;
+      slapFlt.frequency.setValueAtTime((heavy ? 1250 : 1650) * jitter, now);
+      slapFlt.frequency.exponentialRampToValueAtTime(420, now + slapDur);
+      const slapG = ctx.createGain();
+      slapG.gain.setValueAtTime(heavy ? 0.72 : 0.58, now);
+      slapG.gain.exponentialRampToValueAtTime(0.001, now + slapDur);
+      slapSrc.connect(slapFlt); slapFlt.connect(slapG); slapG.connect(drive);
+      slapSrc.start(now);
+
+      // Camada 2: Thud visceral grave de soco no corpo/rosto (0..165ms)
+      const thudDur = heavy ? 0.175 : 0.125;
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime((heavy ? 155 : 185) * jitter, now);
+      osc.frequency.exponentialRampToValueAtTime(heavy ? 34 : 44, now + thudDur);
+      const og = ctx.createGain();
+      og.gain.setValueAtTime(heavy ? 0.68 : 0.52, now);
+      og.gain.exponentialRampToValueAtTime(0.001, now + thudDur);
+      osc.connect(og); og.connect(drive);
+      osc.start(now); osc.stop(now + thudDur + 0.01);
+
+      // Camada 3: Crunch orgânico médio-grave (5..85ms)
+      const midDur = heavy ? 0.095 : 0.070;
+      const midLen = Math.floor(ctx.sampleRate * midDur);
+      const midBuf = ctx.createBuffer(1, midLen, ctx.sampleRate);
+      const md = midBuf.getChannelData(0);
+      for (let i = 0; i < midLen; i++) {
+        const p = i / midLen;
+        md[i] = (Math.random() * 2 - 1) * Math.exp(-p * 4.2);
+      }
+      const midSrc = ctx.createBufferSource();
+      midSrc.buffer = midBuf;
+      const midFlt = ctx.createBiquadFilter();
+      midFlt.type = 'lowpass';
+      midFlt.frequency.setValueAtTime((heavy ? 620 : 760) * jitter, now);
+      midFlt.frequency.exponentialRampToValueAtTime(140, now + midDur);
+      const midG = ctx.createGain();
+      midG.gain.setValueAtTime(heavy ? 0.48 : 0.36, now);
+      midG.gain.exponentialRampToValueAtTime(0.001, now + midDur);
+      midSrc.connect(midFlt); midFlt.connect(midG); midG.connect(drive);
+      midSrc.start(now);
+    },
     explosion() {
       if (!soundEnabled) return;
       this.resume();
@@ -7675,22 +7787,12 @@
 
     // Mede altura real diretamente nas geometrias (ignora Armature.scale = 0.01 que distorce Box3.setFromObject em SkinnedMesh!)
     let minY = Infinity, maxY = -Infinity;
-    let headBone = null;
     const hairUniforms = {
       uHairSway: { value: new THREE.Vector3(0, 0, 0) },
       uHairFlutter: { value: 0.002 },
       uTime: { value: 0 }
     };
-    const lashUniforms = {
-      uBlink: { value: 0 }
-    };
     rawScene.traverse((c) => {
-      if (c.isBone) {
-        const bn = (c.name || '').toLowerCase();
-        if (!headBone && bn.includes('head') && !bn.includes('top') && !bn.includes('end')) {
-          headBone = c;
-        }
-      }
       if (c.isMesh) {
         c.frustumCulled = false;
         c.visible = true;
@@ -7705,10 +7807,14 @@
           }
         }
         const mName = (c.name || '').toLowerCase();
-        // Clona material para cabelo e cílios não compartilharem o mesmo shader
+        // Corrige transparência BLEND do cabelo (usa alphaTest + depthWrite sólido) e adiciona física de mola/vento na GPU
         if (mName.includes('hair') && c.material && !Array.isArray(c.material)) {
           const hm = c.material.clone();
-          hm.customProgramCacheKey = () => 'mixamo_hair_phys_v1';
+          hm.transparent = false;
+          hm.alphaTest = 0.42;
+          hm.depthWrite = true;
+          hm.side = THREE.DoubleSide;
+          hm.customProgramCacheKey = () => 'mixamo_hair_phys_v2';
           hm.onBeforeCompile = (shader) => {
             shader.uniforms.uHairSway = hairUniforms.uHairSway;
             shader.uniforms.uHairFlutter = hairUniforms.uHairFlutter;
@@ -7735,18 +7841,9 @@
           c.material = hm;
         } else if (mName.includes('eyelash') && c.material && !Array.isArray(c.material)) {
           const lm = c.material.clone();
-          lm.customProgramCacheKey = () => 'mixamo_lash_blink_v1';
-          lm.onBeforeCompile = (shader) => {
-            shader.uniforms.uBlink = lashUniforms.uBlink;
-            shader.vertexShader = shader.vertexShader.replace(
-              '#include <common>',
-              '#include <common>\nuniform float uBlink;'
-            ).replace(
-              '#include <begin_vertex>',
-              `#include <begin_vertex>
-              transformed.y -= uBlink * 0.0095;`
-            );
-          };
+          lm.transparent = false;
+          lm.alphaTest = 0.42;
+          lm.depthWrite = true;
           lm.needsUpdate = true;
           c.material = lm;
         }
@@ -7759,24 +7856,6 @@
       }
     });
 
-    // Pálpebras cor de pele anexadas ao osso Head (espaço local em cm devido ao Armature.scale = 0.01)
-    let mixamoEyelids = null;
-    if (headBone) {
-      const lidMat = new THREE.MeshStandardMaterial({ color: 0xd8a484, roughness: 0.62, metalness: 0.0 });
-      const lidGeo = new THREE.SphereGeometry(1.75, 12, 8);
-      lidGeo.scale(1.12, 0.72, 0.62);
-      const eyelidL = new THREE.Mesh(lidGeo, lidMat);
-      eyelidL.position.set(3.42, 9.96, 11.45);
-      eyelidL.scale.y = 0.04;
-      eyelidL.visible = false;
-      const eyelidR = new THREE.Mesh(lidGeo, lidMat);
-      eyelidR.position.set(-3.44, 9.96, 11.45);
-      eyelidR.scale.y = 0.04;
-      eyelidR.visible = false;
-      headBone.add(eyelidL, eyelidR);
-      mixamoEyelids = { eyelidL, eyelidR };
-    }
-
     const rawH = (Number.isFinite(minY) && Number.isFinite(maxY) && maxY > minY) ? (maxY - minY) : 1.78;
     const scale = targetHeight / rawH;
     inner.scale.setScalar(scale);
@@ -7786,8 +7865,6 @@
     wrapper.userData.customBaseY = inner.position.y;
     wrapper.userData._animations = rawScene.userData._animations || [];
     wrapper.userData.mixamoHairUniforms = hairUniforms;
-    wrapper.userData.mixamoLashUniforms = lashUniforms;
-    wrapper.userData.mixamoEyelids = mixamoEyelids;
     return wrapper;
   }
 
@@ -7797,28 +7874,7 @@
     const t = performance.now() * 0.001;
     const safeDt = Math.min(0.05, Math.max(0.001, dt));
 
-    // 1. Piscar olhos natural (pálpebras + cílios sincronizados)
-    n.blinkTimer = (n.blinkTimer !== undefined ? n.blinkTimer : 2.4) - safeDt;
-    if (n.blinkTimer <= 0) {
-      // Chance de 18% de piscada dupla natural
-      n.blinkTimer = Math.random() < 0.18 ? 0.24 : (2.2 + Math.random() * 2.6);
-    }
-    const blinkDur = 0.15;
-    const blinking = n.blinkTimer < blinkDur;
-    const blinkAmt = blinking ? Math.sin((n.blinkTimer / blinkDur) * Math.PI) : 0;
-    if (ud.mixamoEyelids) {
-      const { eyelidL, eyelidR } = ud.mixamoEyelids;
-      eyelidL.visible = blinking;
-      eyelidR.visible = blinking;
-      const sy = Math.max(0.04, blinkAmt);
-      eyelidL.scale.y = sy;
-      eyelidR.scale.y = sy;
-    }
-    if (ud.mixamoLashUniforms && ud.mixamoLashUniforms.uBlink) {
-      ud.mixamoLashUniforms.uBlink.value = blinkAmt;
-    }
-
-    // 2. Física real de mola-amortecedor no cabelo (velocidade, passada, curvas, pulo, queda e vento)
+    // Física real de mola-amortecedor no cabelo (velocidade, passada, curvas, pulo, queda e vento)
     if (ud.mixamoHairUniforms) {
       const spd = curHorizSpeed || 0;
       const spdNorm = Math.min(1.4, spd / 4.2);
@@ -9748,7 +9804,7 @@
       player.punchCombo = comboStep; // 0 = Jab Dir, 1 = Direto Esq, 2 = Gancho Forte!
       player.punchAnim = comboStep === 2 ? 0.34 : 0.26;
       vibrate(comboStep === 2 ? 40 : 22);
-      AudioFX.beep(comboStep === 2 ? 140 : 190, 0.06, 'triangle', 0.14);
+      AudioFX.punchWhoosh(comboStep === 2);
 
       // Em player.mesh, a frente real do deslocamento é (-sin(player.yaw), -cos(player.yaw))!
       const fwdX = -Math.sin(player.yaw);
@@ -9863,7 +9919,7 @@
       }
 
       if (hitSomething) {
-        AudioFX.crash();
+        AudioFX.punchHit(comboStep === 2);
         vibrate(comboStep === 2 ? 70 : 45);
       }
     };
@@ -13915,7 +13971,7 @@
     setBoneWorldDelta(n, 'head_eyeball_right_0213', 0, eyeYaw, 0);
 
     // Animação de Combo de Soco na Lutadora DOA (NPC 2)
-    if (n === player && n.punchAnim && n.punchAnim > 0) {
+    if (n.punchAnim && n.punchAnim > 0) {
       const maxDur = n.punchCombo === 2 ? 0.34 : 0.26;
       const pT = Math.sin((n.punchAnim / maxDur) * Math.PI);
       const isLeft = n.punchCombo === 1;
@@ -14178,18 +14234,34 @@
           r.eyelidL.scale.y = Math.max(0.04, lidS);
           r.eyelidR.scale.y = Math.max(0.04, lidS);
         }
-        // Animação de Combo de Soco nos ossos CustomRig (Cat Woman, Lily, Office, Cool Man)
-        if (n === player && n.punchAnim && n.punchAnim > 0) {
-          const maxDur = n.punchCombo === 2 ? 0.34 : 0.26;
-          const pT = Math.sin((n.punchAnim / maxDur) * Math.PI);
+        // Postura de guarda de luta (NPCs de gangue / hostis em combate)
+        if (n.combatGuard && !n.dead) {
+          if (r.spine) setBoneWorldDelta(n, r.spine, 0.10, -0.14, 0);
+          if (r.chest) setBoneWorldDelta(n, r.chest, 0.12, -0.18, 0);
+          if (r.armL) setBoneWorldDelta(n, r.armL, -0.82, 0.22, 0.18);
+          if (r.foreL) setBoneWorldDelta(n, r.foreL, -1.18, 0.15, 0);
+          if (r.armR) setBoneWorldDelta(n, r.armR, -0.78, -0.20, -0.18);
+          if (r.foreR) setBoneWorldDelta(n, r.foreR, -1.25, -0.15, 0);
+        }
+        // Animação de Combo de Soco nos ossos CustomRig (Player, Gangues e NPCs)
+        if (n.punchAnim && n.punchAnim > 0) {
+          const maxDur = n.punchCombo === 2 ? 0.38 : 0.30;
+          const pT = Math.sin(Math.max(0, Math.min(1, n.punchAnim / maxDur)) * Math.PI);
           const isLeft = n.punchCombo === 1;
-          if (r.chest) setBoneWorldDelta(n, r.chest, 0.15 * pT, (isLeft ? -0.42 : 0.42) * pT, 0);
+          const isHook = n.punchCombo === 2;
+          if (r.hips) setBoneWorldDelta(n, r.hips, 0.06 * pT, (isLeft ? -0.22 : (isHook ? 0.34 : 0.24)) * pT, 0);
+          if (r.spine) setBoneWorldDelta(n, r.spine, 0.12 * pT, (isLeft ? -0.26 : (isHook ? 0.38 : 0.28)) * pT, 0);
+          if (r.chest) setBoneWorldDelta(n, r.chest, (isHook ? 0.20 : 0.16) * pT, (isLeft ? -0.46 : (isHook ? 0.62 : 0.46)) * pT, 0);
           if (isLeft) {
-            if (r.armL) setBoneWorldDelta(n, r.armL, -1.48 * pT, 0.18 * pT, 0.10);
-            if (r.foreL) setBoneWorldDelta(n, r.foreL, -0.25 * (1 - pT), 0, 0);
+            if (r.armL) setBoneWorldDelta(n, r.armL, -1.55 * pT, 0.22 * pT, 0.10);
+            if (r.foreL) setBoneWorldDelta(n, r.foreL, -0.22 * (1 - pT), 0, 0);
+            if (r.armR) setBoneWorldDelta(n, r.armR, -0.85 * pT, -0.22 * pT, -0.16);
+            if (r.foreR) setBoneWorldDelta(n, r.foreR, -1.25 * pT, 0, 0);
           } else {
-            if (r.armR) setBoneWorldDelta(n, r.armR, -1.55 * pT, -0.22 * pT, -0.10);
-            if (r.foreR) setBoneWorldDelta(n, r.foreR, (n.punchCombo === 2 ? -0.55 : -0.18) * pT, 0, 0);
+            if (r.armR) setBoneWorldDelta(n, r.armR, (isHook ? -1.42 : -1.58) * pT, (isHook ? 0.45 : -0.22) * pT, isHook ? -0.35 : -0.10);
+            if (r.foreR) setBoneWorldDelta(n, r.foreR, (isHook ? -0.95 : -0.18) * pT, 0, 0);
+            if (r.armL) setBoneWorldDelta(n, r.armL, -0.85 * pT, 0.22 * pT, 0.16);
+            if (r.foreL) setBoneWorldDelta(n, r.foreL, -1.25 * pT, 0, 0);
           }
         }
         return;
@@ -14315,7 +14387,7 @@
     }
 
     // Animação de Combo de Soco nos ossos de 21-bones (NPC 1 / Walking)
-    if (n === player && n.punchAnim && n.punchAnim > 0) {
+    if (n.punchAnim && n.punchAnim > 0) {
       const maxDur = n.punchCombo === 2 ? 0.34 : 0.26;
       const pT = Math.sin((n.punchAnim / maxDur) * Math.PI);
       const isLeft = n.punchCombo === 1;
@@ -14655,13 +14727,36 @@
       n.mesh.rotation.x = 0;
       n.mesh.rotation.z = 0;
 
-      // Se o NPC ficou hostil após ser agredido, persegue o jogador e revida!
+      // Se o NPC ficou hostil após ser agredido (gangues/pedestres), persegue o jogador e revida com combo de socos!
       if (n.hostileToPlayer && !player.inCar && distP < 18) {
         const hdx = player.pos.x - n.pos.x;
         const hdz = player.pos.z - n.pos.z;
         const hd = Math.hypot(hdx, hdz) || 1;
         n.yaw = Math.atan2(-hdx, -hdz);
-        if (hd > 1.25) {
+        n.combatGuard = hd <= 2.6;
+        if (n.punchAnim && n.punchAnim > 0) n.punchAnim = Math.max(0, n.punchAnim - dt);
+
+        // Impacto sincronizado com o pico da extensão do braço no soco
+        if (n.punchHitPending) {
+          n.punchHitDelay = (n.punchHitDelay || 0) - dt;
+          if (n.punchHitDelay <= 0) {
+            n.punchHitPending = false;
+            if (hd <= 1.85 && !player.inCar) {
+              const isHeavy = n.punchCombo === 2;
+              const dmg = isHeavy ? 12 : 8;
+              player.hp = Math.max(0, player.hp - dmg);
+              ui.hpFill.style.width = player.hp + '%';
+              spawnPunchImpact(player.pos.x, player.pos.y + 1.2, player.pos.z, isHeavy);
+              AudioFX.punchHit(isHeavy);
+              vibrate(isHeavy ? 50 : 32);
+              camShakeTimer = Math.max(camShakeTimer, isHeavy ? 0.18 : 0.11);
+              camShakePower = Math.max(camShakePower, isHeavy ? 0.14 : 0.08);
+              if (player.hp <= 0) { respawnAtHospital('Nocauteado na briga de rua!'); return; }
+            }
+          }
+        }
+
+        if (hd > 1.38) {
           n.pos.x += (hdx / hd) * 3.1 * dt;
           n.pos.z += (hdz / hd) * 3.1 * dt;
           resolveMapWallCollision(n.pos, 0.55);
@@ -14669,19 +14764,25 @@
         } else {
           n.attackCool = (n.attackCool || 0) - dt;
           if (n.attackCool <= 0) {
-            n.attackCool = 1.15;
-            player.hp = Math.max(0, player.hp - 8);
-            ui.hpFill.style.width = player.hp + '%';
-            spawnPunchImpact(player.pos.x, player.pos.y + 1.2, player.pos.z, false);
-            AudioFX.crash();
-            vibrate(35);
-            if (player.hp <= 0) { respawnAtHospital('Nocauteado na briga de rua!'); return; }
+            n.punchCombo = ((n.punchCombo === undefined ? -1 : n.punchCombo) + 1) % 3;
+            const isHeavy = n.punchCombo === 2;
+            n.punchAnim = isHeavy ? 0.38 : 0.30;
+            n.punchHitPending = true;
+            n.punchHitDelay = isHeavy ? 0.14 : 0.11;
+            n.attackCool = isHeavy ? 1.15 : 0.72;
+            AudioFX.punchWhoosh(isHeavy);
+            n.pos.x += (hdx / hd) * 0.14;
+            n.pos.z += (hdz / hd) * 0.14;
+            resolveMapWallCollision(n.pos, 0.55);
           }
+          if (n.isCustomChar || (n.isCitizen && n.bones && n.bones.Hips)) animateJobNpcBones(n, dt, false);
         }
         const hgy = getWalkableGround(n.pos.x, n.pos.z, n.pos.y);
         if (hgy !== null) n.pos.y = hgy;
         n.mesh.rotation.y = n.isCustomChar ? (n.yaw + Math.PI) : n.yaw;
         continue;
+      } else if (n.combatGuard) {
+        n.combatGuard = false;
       }
 
       // IA Autônoma: calçadas, faixas de pedestres, conversa entre si, famílias e fuga de acidentes!

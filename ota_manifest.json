@@ -1,8 +1,8 @@
 {
-  "otaVersion": 43,
+  "otaVersion": 44,
   "minApkCodeForOta": 48,
-  "changelog": "Adiciona piscar de olhos (pálpebras + cílios sincronizados) e física de mola/vento no cabelo (GPU shader) do Lutador Mixamo.",
-  "totalBytes": 5161615,
+  "changelog": "Remove piscar do Lutador Mixamo, corrige cabelo transparente (alphaTest sólido + depthWrite), adiciona guarda e combo de socos nos NPCs de gangue ao revidarem e troca o som de soco por áudio realista multi-camada.",
+  "totalBytes": 5166707,
   "files": {
     "index.html": {
       "sha256": "5b5b92e96a76e6acc0f7ea55a2a720e18829f203f496370c7b6bbc65e30ad082",
@@ -17,8 +17,8 @@
       "size": 34069
     },
     "js/game.js": {
-      "sha256": "04ea30d21f0def72c7669158d0fac4acdf521204a020fe1e5f442df91f31cffb",
-      "size": 737666
+      "sha256": "6c8f453335a3d8ab031bf043dc9791c29d3946264f2578d9d94eac2d41a30821",
+      "size": 742758
     },
     "js/map_los_santos.js": {
       "sha256": "6aebd05166c5c421c0e793d03ed7b852fa7220a7f66ced061bea83c622abd16a",
