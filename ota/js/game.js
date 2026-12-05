@@ -3356,19 +3356,6 @@
         return false;
       }
     }
-    if (pos && pos.y < -80.0 && vuNightclubBounds) {
-      const pad = radius + 0.6;
-      const minX = vuNightclubBounds.min.x + pad;
-      const maxX = vuNightclubBounds.max.x - pad;
-      const minZ = vuNightclubBounds.min.z + pad;
-      const maxZ = vuNightclubBounds.max.z - pad;
-      let hit = false;
-      if (pos.x < minX) { pos.x = minX; hit = true; }
-      if (pos.x > maxX) { pos.x = maxX; hit = true; }
-      if (pos.z < minZ) { pos.z = minZ; hit = true; }
-      if (pos.z > maxZ) { pos.z = maxZ; hit = true; }
-      return hit;
-    }
     if (activeMapMode === 'ls' && window.BrasilLosSantos) {
       return window.BrasilLosSantos.resolveMapWallCollision(pos, radius, vel, maxStep);
     }

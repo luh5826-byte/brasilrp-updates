@@ -1,8 +1,8 @@
 {
-  "otaVersion": 47,
+  "otaVersion": 48,
   "minApkCodeForOta": 48,
-  "changelog": "Remove completamente a Boate Vanilla Unicorn (portal, interior, NPCs e POI) e corrige desempenho para 60 FPS (remove backdrop-filter blur dos botões do HUD sobre WebGL e faz cache de DOM na telemetria do helicóptero).",
-  "totalBytes": 5242223,
+  "changelog": "Remove referência residual de colisão da boate (vuNightclubBounds) — zero referências órfãs + 60 FPS.",
+  "totalBytes": 5241675,
   "files": {
     "index.html": {
       "sha256": "c76cc7b267b1a9cd8d0f90def2f087f941dd956847ccab559dae70797223ad54",
@@ -17,8 +17,8 @@
       "size": 34069
     },
     "js/game.js": {
-      "sha256": "858e7fd3ea80986ddb21f65030775b5a7f62fa76053cb9aa63613ee368cde1df",
-      "size": 723769
+      "sha256": "d24abdde7414f4e31c79e180e05dedb3e1221db8c7cff8b970e9f7ab9c96b772",
+      "size": 723221
     },
     "js/map_los_santos.js": {
       "sha256": "0593f2658766a37391eee5e17daf30033a7fb6dbf81ea8513e3347bf9548ef04",
