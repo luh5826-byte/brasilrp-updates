@@ -6407,7 +6407,10 @@
     carAccessAnim.active = true;
     carAccessAnim.mode = 'exit';
     carAccessAnim.car = car;
-    carAccessAnim.seat = player.seat || getVehicleSeats(car)[0];
+    const defSeat = getVehicleSeats(car)[0];
+    carAccessAnim.seat = (player.seat && Number.isFinite(player.seat.x) && Number.isFinite(player.seat.y) && Number.isFinite(player.seat.z))
+      ? player.seat
+      : defSeat;
     carAccessAnim.t = 0;
     carAccessAnim.dur = 1.08;
     carAccessAnim.latchPlayed = true;
@@ -10691,7 +10694,7 @@
             heli.mesh.rotation.set(0, heli.yaw, 0);
           }
           player.inCar = heli;
-          player.seat = { id: 'driver', label: 'Piloto', doorSide: 1, offset: (heli.parts && heli.parts.driverSeatOffset) || { x: 0.42, y: 0.88, z: 1.85 } };
+          player.seat = getVehicleSeats(heli)[0];
           player.pos.copy(heli.pos);
           player.yaw = heli.yaw;
           player.velX = 0; player.velZ = 0; player.velY = 0;
@@ -11296,8 +11299,12 @@
       const u = Math.min(1, ca.t / ca.dur);
 
       const baseSeat = (car.parts && car.parts.driverSeatOffset) ? car.parts.driverSeatOffset : { x: 0.36, y: 0.12, z: -0.05 };
-      const seat = ca.seat || { id: 'driver', x: baseSeat.x, y: baseSeat.y, z: baseSeat.z, standX: (baseSeat.x >= 0 ? 1 : -1) * 1.44, standZ: baseSeat.z - 0.05, doorSide: baseSeat.x >= 0 ? 1 : -1 };
-      const sideSign = seat.doorSide || (seat.x >= 0 ? 1 : -1);
+      const rawSeat = ca.seat || { id: 'driver', x: baseSeat.x, y: baseSeat.y, z: baseSeat.z, standX: (baseSeat.x >= 0 ? 1 : -1) * 1.44, standZ: baseSeat.z - 0.05, doorSide: baseSeat.x >= 0 ? 1 : -1 };
+      const seatX = Number.isFinite(rawSeat.x) ? rawSeat.x : (rawSeat.offset && Number.isFinite(rawSeat.offset.x) ? rawSeat.offset.x : baseSeat.x);
+      const seatY = Number.isFinite(rawSeat.y) ? rawSeat.y : (rawSeat.offset && Number.isFinite(rawSeat.offset.y) ? rawSeat.offset.y : baseSeat.y);
+      const seatZ = Number.isFinite(rawSeat.z) ? rawSeat.z : (rawSeat.offset && Number.isFinite(rawSeat.offset.z) ? rawSeat.offset.z : baseSeat.z);
+      const sideSign = rawSeat.doorSide || (seatX >= 0 ? 1 : -1);
+      const seat = { ...rawSeat, x: seatX, y: seatY, z: seatZ, doorSide: sideSign };
       const drvSideSign = baseSeat.x >= 0 ? 1 : -1;
       const isDrvSide = sideSign === drvSideSign;
       const useLeftDoor = (car.parts && car.parts.driverIsLeftNode !== false) ? isDrvSide : !isDrvSide;
@@ -11311,11 +11318,12 @@
       const seatWY = car.pos.y + seat.y;
       const seatWZ = car.pos.z - seat.x * sinY + seat.z * cosY;
 
-      const standLocalX = seat.standX !== undefined ? seat.standX : (sideSign * 1.44);
-      const standLocalZ = seat.standZ !== undefined ? seat.standZ : (seat.z - 0.05);
+      const standLocalX = Number.isFinite(seat.standX) ? seat.standX : (sideSign * 1.44);
+      const standLocalZ = Number.isFinite(seat.standZ) ? seat.standZ : (seat.z - 0.05);
       const standWX = car.pos.x + standLocalX * cosY + standLocalZ * sinY;
       const standWZ = car.pos.z - standLocalX * sinY + standLocalZ * cosY;
-      const standWY = getWalkableGround(standWX, standWZ, car.pos.y, 1.5) ?? car.pos.y;
+      const standWYRaw = getWalkableGround(standWX, standWZ, car.pos.y, 1.5);
+      const standWY = Number.isFinite(standWYRaw) ? standWYRaw : car.pos.y;
       const faceDoorYaw = car.yaw - sideSign * (Math.PI * 0.5);
 
       if (ca.mode === 'enter') {
@@ -11357,8 +11365,7 @@
             const px = ca.startX + (standWX - ca.startX) * w;
             const py = ca.startY + (standWY - ca.startY) * w;
             const pz = ca.startZ + (standWZ - ca.startZ) * w;
-            const targetSeatScale = (car.parts && car.parts.driverSeatScale) ? car.parts.driverSeatScale : 0.82;
-          player.mesh.scale.setScalar(targetSeatScale + (1.0 - targetSeatScale) * outW);
+            player.mesh.scale.setScalar(1.0);
             player.mesh.position.set(px, py, pz);
             player.mesh.rotation.set(0, lerpAngleRad(ca.startYaw, faceDoorYaw, w), 0);
             const distMove = Math.hypot(standWX - ca.startX, standWZ - ca.startZ);
@@ -11423,7 +11430,16 @@
           if (ui.burnoutBadge) ui.burnoutBadge.classList.add('hidden');
           player.inCar = null;
           player.seat = null;
-          player.pos.set(standWX, standWY + 0.05, standWZ);
+          if (Number.isFinite(standWX) && Number.isFinite(standWY) && Number.isFinite(standWZ)) {
+            player.pos.set(standWX, standWY + 0.05, standWZ);
+          } else {
+            player.pos.set(car.pos.x + sideSign * 2.2, car.pos.y + 0.1, car.pos.z);
+          }
+          player.velX = 0; player.velZ = 0; player.velY = 0;
+          player.grounded = true;
+          player.fallStartY = player.pos.y;
+          player.airTime = 0;
+          player.fallIntensity = 0;
           player.yaw = car.yaw + Math.PI;
           resolveMapWallCollision(player.pos, 0.55);
         }
@@ -11466,7 +11482,13 @@
     player.airTime = 0;
     player.mesh.visible = !player.firstPersonCar;
     if (!player.mesh.visible) return;
-    const seat = player.seat || ((car.parts && car.parts.driverSeatOffset) ? car.parts.driverSeatOffset : { x: 0.35, y: -0.31, z: -0.22 });
+    const rawSeatRef = player.seat || ((car.parts && car.parts.driverSeatOffset) ? car.parts.driverSeatOffset : { x: 0.35, y: -0.31, z: -0.22 });
+    const baseSeatRef = (car.parts && car.parts.driverSeatOffset) ? car.parts.driverSeatOffset : { x: 0.35, y: -0.31, z: -0.22 };
+    const seat = {
+      x: Number.isFinite(rawSeatRef.x) ? rawSeatRef.x : (rawSeatRef.offset && Number.isFinite(rawSeatRef.offset.x) ? rawSeatRef.offset.x : baseSeatRef.x),
+      y: Number.isFinite(rawSeatRef.y) ? rawSeatRef.y : (rawSeatRef.offset && Number.isFinite(rawSeatRef.offset.y) ? rawSeatRef.offset.y : baseSeatRef.y),
+      z: Number.isFinite(rawSeatRef.z) ? rawSeatRef.z : (rawSeatRef.offset && Number.isFinite(rawSeatRef.offset.z) ? rawSeatRef.offset.z : baseSeatRef.z)
+    };
     car.mesh.updateMatrixWorld(true);
     const bodyRef = (car.parts && car.parts.chassis) ? car.parts.chassis : car.mesh;
     bodyRef.updateMatrixWorld(true);
@@ -15802,9 +15824,11 @@
     }
 
     const realTarget = player.inCar ? player.inCar.pos : player.pos;
-    if (!camFollowInit || camFollow.distanceTo(realTarget) > 4.0) {
-      camFollow.copy(realTarget);
-      camFollowInit = true;
+    if (!Number.isFinite(camFollow.x) || !Number.isFinite(camFollow.y) || !Number.isFinite(camFollow.z) || !camFollowInit || camFollow.distanceTo(realTarget) > 4.0) {
+      if (Number.isFinite(realTarget.x) && Number.isFinite(realTarget.y) && Number.isFinite(realTarget.z)) {
+        camFollow.copy(realTarget);
+        camFollowInit = true;
+      }
     } else if (player.inCar) {
       // No carro: trava X/Z diretamente no carro (ZERO judder/trepidação ao acelerar!) e suaviza apenas Y
       camFollow.x = realTarget.x;

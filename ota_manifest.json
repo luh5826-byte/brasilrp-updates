@@ -1,12 +1,12 @@
 {
-  "otaVersion": 31,
+  "otaVersion": 32,
   "minApkCodeForOta": 48,
-  "changelog": "Fix carros Apex (Camaro/Mustang/Ferrari 488 alinhados +Z com rodas dianteiras e banco corretos), fix personagem saindo do carro em quedas altas, e animacao de queda livre com fisica de cabelo/roupas e dano de queda.",
-  "totalBytes": 1112569,
+  "changelog": "Fix critico tela azul ao descer do helicoptero (seat.x/y/z NaN no checkpoint do helicoptero + blindagem anti-NaN na saida de veiculos e camera + fix outW na animacao de entrar).",
+  "totalBytes": 1114766,
   "files": {
     "index.html": {
-      "sha256": "a8ca37e35f57c4f052137429878b82f7752c86ab9a9842fec63677644acac6a7",
-      "size": 116604
+      "sha256": "6d33729ec0f09f078be6c4b089186b230cb5adc384bdcd8f8538fe3b0ab2fce3",
+      "size": 117035
     },
     "js/airplanes.js": {
       "sha256": "4fffa3fa30d04f7a0766af18b8d686946f3f948a826962566edce27a5ded2909",
@@ -17,8 +17,8 @@
       "size": 34069
     },
     "js/game.js": {
-      "sha256": "982a6aa2bed23a5ec204cd002bd5866d521e68ef667862d145916cc4ce043276",
-      "size": 711917
+      "sha256": "78abda29571dc68c4d697f130d21f6578ca56c04bca34a36817fd464c1c4605f",
+      "size": 713683
     },
     "js/map_los_santos.js": {
       "sha256": "d4841963f920c708509c5eff4d36e0eaf882542e4b9635aac82b4fbdebc1286c",
