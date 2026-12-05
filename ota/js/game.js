@@ -3293,11 +3293,30 @@
     if (vuClubNpc || vuClubNpcLoading) return vuClubNpc;
     vuClubNpcLoading = true;
     try {
-      const loader = new THREE.GLTFLoader();
-      const gltf = await new Promise((resolve, reject) => loader.load('models/chars/redhead_woman_nude.glb', resolve, undefined, reject));
-      const rawScene = gltf.scene || (gltf.scenes && gltf.scenes[0]);
+      const rawScene = await loadGLB('models/chars/redhead_woman_nude.glb');
       if (!rawScene) return null;
-      const rigged = autoRigTPoseToSkinned(rawScene, { femaleRig: true });
+      // Converte KHR_materials_unlit (MeshBasicMaterial) para MeshStandardMaterial preservando a textura real
+      rawScene.traverse((o) => {
+        if (!o.isMesh || !o.material) return;
+        const conv = (m) => {
+          if (!m) return m;
+          if (m.map) { m.map.encoding = THREE.sRGBEncoding; m.map.needsUpdate = true; }
+          if (m.isMeshBasicMaterial) {
+            return new THREE.MeshStandardMaterial({
+              name: m.name || 'redhead_std',
+              map: m.map || null,
+              color: m.color ? m.color.clone() : new THREE.Color(0xffffff),
+              roughness: 0.65,
+              metalness: 0.0,
+              side: THREE.DoubleSide
+            });
+          }
+          m.side = THREE.DoubleSide;
+          return m;
+        };
+        o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
+      });
+      const rigged = autoRigTPoseToSkinned(rawScene, { femaleRig: true, aPose: true });
       const eyelids = (rigged.userData && rigged.userData.eyelids) ? rigged.userData.eyelids : null;
       const charScene = normalizeCustomCharScene(rigged, 1.38);
 
@@ -3340,8 +3359,10 @@
         { x: ox + 1.5, z: oz + 2.0 },
         { x: ox - 1.4, z: oz + 1.7 }
       ];
-      const startY = getVanillaNightclubGround(patrol[0].x, patrol[0].z, VU_INTERIOR_ORIGIN.y) ?? VU_INTERIOR_ORIGIN.y;
+      const startYRaw = getVanillaNightclubGround(patrol[0].x, patrol[0].z, VU_INTERIOR_ORIGIN.y) ?? VU_INTERIOR_ORIGIN.y;
+      const startY = Math.max(VU_INTERIOR_ORIGIN.y - 0.5, startYRaw);
       charScene.position.set(patrol[0].x, startY, patrol[0].z);
+      charScene.rotation.set(0, 0, 0);
       charScene.visible = !!(vuNightclubGroup && vuNightclubGroup.visible);
       scene.add(charScene);
 
@@ -3397,13 +3418,13 @@
         let mesh = null;
         if (!sp.isDoa && typeof npcJobTemplate !== 'undefined' && npcJobTemplate) {
           mesh = cloneSkinnedObject(npcJobTemplate);
-        } else if (sp.isDoa && typeof npcDoaTemplate !== 'undefined' && npcDoaTemplate) {
-          mesh = cloneSkinnedObject(npcDoaTemplate);
         } else {
+          // Para DOA, carrega instância limpa via wrapDoaNpcScene (evita perda de orientação do _rootJoint no clone)
           const loaded = await loadGLB(sp.path);
           mesh = sp.isDoa ? wrapDoaNpcScene(loaded) : loaded;
         }
         if (!mesh) continue;
+        mesh.rotation.set(0, 0, 0);
 
         mesh.updateMatrixWorld(true);
         const boneArr = [];
@@ -3443,9 +3464,10 @@
 
         const wx = VU_INTERIOR_ORIGIN.x + sp.dx;
         const wz = VU_INTERIOR_ORIGIN.z + sp.dz;
-        const wy = getVanillaNightclubGround(wx, wz, VU_INTERIOR_ORIGIN.y) ?? VU_INTERIOR_ORIGIN.y;
+        const wyRaw = getVanillaNightclubGround(wx, wz, VU_INTERIOR_ORIGIN.y) ?? VU_INTERIOR_ORIGIN.y;
+        const wy = Math.max(VU_INTERIOR_ORIGIN.y - 0.5, wyRaw);
         mesh.position.set(wx, wy, wz);
-        mesh.rotation.y = sp.yaw;
+        mesh.rotation.set(0, sp.yaw, 0);
         mesh.visible = !!(vuNightclubGroup && vuNightclubGroup.visible);
         scene.add(mesh);
 
@@ -3530,19 +3552,33 @@
         setBoneWorldDelta(n, bn, -bustR * m, 0, -c * 0.06 * m);
       });
 
+      const legCloseZ = 0.22;
       const kneeBendL = Math.max(0, s) * 0.36 + 0.08;
       const kneeBendR = Math.max(0, -s) * 0.36 + 0.08;
-      setBoneWorldDelta(n, 'leg_left_thigh', -kneeBendL * 0.55, 0.06, 0.06);
-      setBoneWorldDelta(n, 'leg_right_thigh', -kneeBendR * 0.55, -0.06, -0.06);
-      setBoneWorldDelta(n, 'leg_left_knee', kneeBendL, 0, 0);
-      setBoneWorldDelta(n, 'leg_right_knee', kneeBendR, 0, 0);
+      setBoneWorldDelta(n, 'leg_left_thigh_08', -kneeBendL * 0.55, 0.06, -legCloseZ + 0.05);
+      setBoneWorldDelta(n, 'leg_right_thigh_015', -kneeBendR * 0.55, -0.06, legCloseZ - 0.05);
+      setBoneWorldDelta(n, 'leg_left_knee_09', kneeBendL, 0, 0);
+      setBoneWorldDelta(n, 'leg_right_knee_016', kneeBendR, 0, 0);
+      setBoneWorldDelta(n, 'leg_left_ankle_010', -kneeBendL * 0.35, 0, 0);
+      setBoneWorldDelta(n, 'leg_right_ankle_017', -kneeBendR * 0.35, 0, 0);
 
-      // Braços erguidos e ondulando no ritmo
-      setBoneWorldDelta(n, 'arm_left_shoulder_2', -0.75 + s2 * 0.38, c2 * 0.18, 0.25 + c * 0.22);
-      setBoneWorldDelta(n, 'arm_right_shoulder_2', -0.75 - s2 * 0.38, -c2 * 0.18, -0.25 - c * 0.22);
-      setBoneWorldDelta(n, 'arm_left_elbow', -0.95 + c2 * 0.35, 0, 0);
-      setBoneWorldDelta(n, 'arm_right_elbow', -0.95 - c2 * 0.35, 0, 0);
-      setBoneWorldDelta(n, 'head_neck_upper', Math.sin(beat) * 0.10, c2 * 0.24, s2 * 0.08);
+      // Braços erguidos e ondulando no ritmo (nomes reais com sufixo numérico de doa_npc_fighter.glb)
+      setBoneWorldDelta(n, 'arm_left_shoulder_2_0266', -0.75 + s2 * 0.38, c2 * 0.18, -0.35 + c * 0.22);
+      setBoneWorldDelta(n, 'arm_right_shoulder_2_0292', -0.75 - s2 * 0.38, -c2 * 0.18, 0.35 - c * 0.22);
+      setBoneWorldDelta(n, 'arm_left_elbow_0267', -0.95 + c2 * 0.35, 0, 0);
+      setBoneWorldDelta(n, 'arm_right_elbow_0293', -0.95 - c2 * 0.35, 0, 0);
+      setBoneWorldDelta(n, 'head_neck_lower_0170', Math.sin(beat) * 0.05, c2 * 0.10, 0);
+      setBoneWorldDelta(n, 'head_neck_upper_0171', Math.sin(beat) * 0.10, c2 * 0.24, s2 * 0.08);
+
+      const doaHairBack = -Math.max(0.08, Math.abs(n.hairSway) * 0.95);
+      ['hair_root_tail_left_0234', 'hair_tail_left_a_0235', 'hair_tail_left_b_0236', 'hair_tail_left_c_0237'].forEach((hn, hi) => {
+        const m = hi === 0 ? 0.9 : 0.4;
+        setBoneWorldDelta(n, hn, doaHairBack * m, 0, c * 0.10 * m);
+      });
+      ['hair_root_tail_right_0249', 'hair_tail_right_a_0250', 'hair_tail_right_b_0251', 'hair_tail_right_c_0252'].forEach((hn, hi) => {
+        const m = hi === 0 ? 0.9 : 0.4;
+        setBoneWorldDelta(n, hn, doaHairBack * m, 0, -s * 0.10 * m);
+      });
 
       if (n.skirtBones) {
         const skBounce = Math.abs(n.springPos) * 0.55;
@@ -5445,8 +5481,9 @@
     doaScene.traverse((c) => {
       if (c.isMesh) {
         c.frustumCulled = false;
-        c.visible = true;
-        if (c.name.includes('Icosphere')) c.visible = false;
+        const matNames2 = (Array.isArray(c.material) ? c.material : [c.material]).map((m) => (m && m.name) || '').join(' ');
+        const isHiddenNoTex = /24_kokobarelegs|24_kokoskinfill/i.test(matNames2);
+        c.visible = !isHiddenNoTex && !c.name.includes('Icosphere');
         const mats = Array.isArray(c.material) ? c.material : [c.material];
         mats.forEach((m) => {
           if (!m) return;

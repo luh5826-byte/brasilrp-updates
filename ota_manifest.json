@@ -1,12 +1,12 @@
 {
-  "otaVersion": 34,
+  "otaVersion": 35,
   "minApkCodeForOta": 48,
-  "changelog": "Fix Protagonistas 1, 2 e 3 (obj_gta_5_protagonist): auto-rig A-pose real para bracos/antebracos/maos, DoubleSide para zero pedacos faltando e alinhamento sem torcao.",
-  "totalBytes": 1119602,
+  "changelog": "Fix NPCs da Boate Vanilla: ossos reais com sufixo na DOA (bracos/pernas/cabeca/cabelo), ocultacao real de malhas sem textura (24_KokoBareLegs/SkinFill), conversao de material + A-pose na redhead e alinhamento de piso/rotacao.",
+  "totalBytes": 1122151,
   "files": {
     "index.html": {
-      "sha256": "b9c9b92127306e42aa4364f0e8c0a825c71d5964b538be812df802fe3866f2ce",
-      "size": 117905
+      "sha256": "59a9925170427270d27f7fe330e7f4e9aca553e6daf85da4c0bc8ea99cdb2b6b",
+      "size": 118384
     },
     "js/airplanes.js": {
       "sha256": "4fffa3fa30d04f7a0766af18b8d686946f3f948a826962566edce27a5ded2909",
@@ -17,8 +17,8 @@
       "size": 34069
     },
     "js/game.js": {
-      "sha256": "ea8c4115bdb9f926571e25ae71e10a497502c05bba1ed78da194f5c69792ccfd",
-      "size": 715196
+      "sha256": "b736dce4defb78a0bd79c809acf3a066f090f0fe611d281e7bce32ff69b6a712",
+      "size": 717266
     },
     "js/map_los_santos.js": {
       "sha256": "e5e19b0424c5d21429280dd03dd838350f03dd77fb1212e385a69ca827ccc31b",
