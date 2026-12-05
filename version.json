@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "v1.0.48: Embute Ponte Golden Gate e os 9 carros do Apex Circuit no APK (OTAs voltam a ~800 KB), cache nativo em disco para tiles/atlas de Los Santos, cache de textura GPU ASTC/ETC2 pré-transcodificada (zero WASM repetido) e perfis separados Loading/Gameplay (3 ms/frame).",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.48/BrasilRP_GTA6.apk",
-  "otaVersion": 58,
+  "otaVersion": 59,
   "minApkCodeForOta": 48,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/2952a1450de7630c8e2174a955dda0e95eaa1341/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/2952a1450de7630c8e2174a955dda0e95eaa1341/ota_manifest.json",
-  "otaChangelog": "Novo Gol GTi Quadrado (gol_gti_prototipo.glb otimizado de 39MB para 530KB Draco / 28k tris), 4 rodas separadas com física/portas/luzes padrão Lexus e pintura bicolor personalizável (carroceria superior customizável + saia/para-choques prata Gol GTi)."
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/948f038aa37923b1523d09b82629adfc517ff207/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/948f038aa37923b1523d09b82629adfc517ff207/ota_manifest.json",
+  "otaChangelog": "Gol GTi Quadrado reconstruído no Blender: malha limpa sem artefatos, vidros fumê retos com coluna B, faróis/lanternas tricolores/grade/placa 3D, rodas Orbital 15\" alinhadas ao para-lama e pintura bicolor personalizável com friso vermelho GTi."
 }
