@@ -1,8 +1,8 @@
 {
-  "otaVersion": 41,
+  "otaVersion": 42,
   "minApkCodeForOta": 48,
-  "changelog": "Fix escala do Lutador Mixamo (1.48m, 10cm maior que Cool Man de 1.38m, corrigindo fator 0.01 da Armature que deixava ele gigante).",
-  "totalBytes": 5153770,
+  "changelog": "Fix velocidade do Lutador Mixamo: remove root motion horizontal de walk/run/idle (In-Place) e sincroniza cadência de passos com o Cool Man.",
+  "totalBytes": 5154753,
   "files": {
     "index.html": {
       "sha256": "5b5b92e96a76e6acc0f7ea55a2a720e18829f203f496370c7b6bbc65e30ad082",
@@ -17,8 +17,8 @@
       "size": 34069
     },
     "js/game.js": {
-      "sha256": "86c75d2ad0e0009a4dab0c054a8fded517216f3737f903e4523fa2bbfeed17aa",
-      "size": 729821
+      "sha256": "7de52f29d2a0f465206ff70066263cdba24967d11faf15ff710072d38c0ef628",
+      "size": 730804
     },
     "js/map_los_santos.js": {
       "sha256": "6aebd05166c5c421c0e793d03ed7b852fa7220a7f66ced061bea83c622abd16a",

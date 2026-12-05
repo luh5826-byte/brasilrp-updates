@@ -7802,6 +7802,19 @@
         const actions = {};
         for (const cl of clips) {
           const nm = (cl.name || '').toLowerCase();
+          // Remove root motion horizontal (X/Y no espaço do Armature rotacionado +90° em X) para walk/run/idle ficarem 100% In-Place
+          if ((nm === 'walk' || nm === 'run' || nm === 'idle') && !cl._rootMotionStripped && Array.isArray(cl.tracks)) {
+            for (const tr of cl.tracks) {
+              const tName = (tr.name || '').toLowerCase();
+              if (tName.includes('hips') && tName.endsWith('.position') && tr.values && tr.values.length >= 3) {
+                for (let i = 0; i < tr.values.length; i += 3) {
+                  tr.values[i] = 0;
+                  tr.values[i + 1] = 0;
+                }
+              }
+            }
+            cl._rootMotionStripped = true;
+          }
           const act = mixer.clipAction(cl);
           if (nm === 'punch') {
             act.setLoop(THREE.LoopOnce, 1);
@@ -12208,12 +12221,15 @@
       } else {
         let wantState = 'idle';
         let tScale = 1.0;
-        if (curHorizSpeed >= 5.2 && acts.run) {
+        const coolManCyclesPerSec = phaseRate / (Math.PI * 2);
+        if ((isSprinting || curHorizSpeed >= 4.6) && acts.run) {
           wantState = 'run';
-          tScale = Math.max(0.85, Math.min(1.45, curHorizSpeed / 7.5));
+          const runDur = acts.run.getClip() ? acts.run.getClip().duration : 0.567;
+          tScale = Math.max(0.60, Math.min(1.05, coolManCyclesPerSec * runDur));
         } else if (curHorizSpeed >= 0.35 && acts.walk) {
           wantState = 'walk';
-          tScale = Math.max(0.75, Math.min(1.45, curHorizSpeed / 2.8));
+          const walkDur = acts.walk.getClip() ? acts.walk.getClip().duration : 1.067;
+          tScale = Math.max(0.50, Math.min(1.18, coolManCyclesPerSec * walkDur));
         } else {
           wantState = acts.idle ? 'idle' : (acts.walk ? 'walk' : 'run');
         }
@@ -12222,7 +12238,7 @@
           const nextAct = acts[wantState];
           nextAct.reset().setEffectiveTimeScale(tScale).setEffectiveWeight(1.0).play();
           if (prevAct && prevAct !== nextAct) {
-            prevAct.crossFadeTo(nextAct, player.mixamoState === 'punch' ? 0.14 : 0.20, true);
+            prevAct.crossFadeTo(nextAct, player.mixamoState === 'punch' ? 0.14 : 0.20, false);
           }
           player.mixamoState = wantState;
         } else if (wantState && acts[wantState]) {
