@@ -7817,6 +7817,7 @@
     const cx = center.x;
     const cz = center.z;
     const femaleRig = !!(opts && opts.femaleRig);
+    const aPose = !!(opts && opts.aPose);
 
     // Cria hierarquia de 15 ossos (ou 18 se femaleRig: +CC_Base_L_Breast, CC_Base_R_Breast, HairBack) compatível com buildCustomRigMap
     const bHips = new THREE.Bone(); bHips.name = 'Hips'; bHips.position.set(cx, minY + H * 0.52, cz);
@@ -7826,11 +7827,12 @@
     const bHead = new THREE.Bone(); bHead.name = 'Head'; bHead.position.set(0, H * 0.06, 0);
 
     const shoulderX = Math.min(W * 0.13, H * 0.115);
-    const elbowDX = Math.max(W * 0.16, H * 0.14);
+    const elbowDX = aPose ? Math.max(W * 0.14, H * 0.105) : Math.max(W * 0.16, H * 0.14);
+    const elbowDY = aPose ? (-H * 0.135) : 0;
     const bArmL = new THREE.Bone(); bArmL.name = 'LeftArm'; bArmL.position.set(shoulderX, H * 0.12, 0);
-    const bForeL = new THREE.Bone(); bForeL.name = 'LeftForeArm'; bForeL.position.set(elbowDX, 0, 0);
+    const bForeL = new THREE.Bone(); bForeL.name = 'LeftForeArm'; bForeL.position.set(elbowDX, elbowDY, 0);
     const bArmR = new THREE.Bone(); bArmR.name = 'RightArm'; bArmR.position.set(-shoulderX, H * 0.12, 0);
-    const bForeR = new THREE.Bone(); bForeR.name = 'RightForeArm'; bForeR.position.set(-elbowDX, 0, 0);
+    const bForeR = new THREE.Bone(); bForeR.name = 'RightForeArm'; bForeR.position.set(-elbowDX, elbowDY, 0);
 
     const hipLegX = Math.min(W * 0.065, H * 0.06);
     const bThighL = new THREE.Bone(); bThighL.name = 'LeftUpLeg'; bThighL.position.set(hipLegX, -H * 0.02, 0);
@@ -7909,11 +7911,35 @@
         }
         let b0 = 0, w0 = 1, b1 = 0, w1 = 0;
 
-        if (y >= yShoulder && absX > torsoHalfW) {
+        const aPoseArmMinY = minY + H * 0.42;
+        const aPoseArmMaxY = minY + H * 0.87;
+        const aPoseShoulderY = minY + H * 0.80;
+        const aPoseTorsoCut = y >= minY + H * 0.70 ? (shoulderX * 0.96) : (H * 0.132);
+        const isArmVertex = aPose
+          ? (y >= aPoseArmMinY && y <= aPoseArmMaxY && absX > aPoseTorsoCut)
+          : (y >= yShoulder && absX > torsoHalfW);
+
+        if (isArmVertex) {
           const isL = dx >= 0;
           const armB = isL ? 5 : 7;
           const foreB = isL ? 6 : 8;
-          if (absX < torsoHalfW + blendArm) {
+          if (aPose) {
+            const armDist = Math.hypot(Math.max(0, absX - shoulderX), Math.max(0, aPoseShoulderY - y));
+            const elbowLen = Math.hypot(elbowDX, elbowDY);
+            if (absX < aPoseTorsoCut + blendArm && y >= minY + H * 0.68) {
+              const t = (absX - aPoseTorsoCut) / blendArm;
+              b0 = 2; w0 = 1 - t;
+              b1 = armB; w1 = t;
+            } else if (armDist < elbowLen - blendArm) {
+              b0 = armB; w0 = 1;
+            } else if (armDist < elbowLen + blendArm) {
+              const t = (armDist - (elbowLen - blendArm)) / (2 * blendArm);
+              b0 = armB; w0 = 1 - t;
+              b1 = foreB; w1 = t;
+            } else {
+              b0 = foreB; w0 = 1;
+            }
+          } else if (absX < torsoHalfW + blendArm) {
             const t = (absX - torsoHalfW) / blendArm;
             b0 = 2; w0 = 1 - t;
             b1 = armB; w1 = t;
@@ -8007,6 +8033,7 @@
         if (!mat) return mat;
         const cloned = mat.clone ? mat.clone() : mat;
         cloned.skinning = true;
+        if (aPose) cloned.side = THREE.DoubleSide;
         cloned.needsUpdate = true;
         return cloned;
       };
@@ -8039,11 +8066,18 @@
       outGroup.userData.eyelids = { eyelidL, eyelidR };
     }
 
-    // Pose neutra A-pose idêntica ao Cool Man (armDownZ=0.62 do animateJobNpcBones fecha perfeitamente rente ao corpo!)
-    bArmL.rotation.z = -0.58;
-    bArmR.rotation.z = 0.58;
-    bForeL.rotation.y = 0.10;
-    bForeR.rotation.y = -0.10;
+    // Pose neutra A-pose: em modelos já em A-pose (Protagonistas GTA V) faz ajuste suave sem empurrar braços para dentro do torso!
+    if (aPose) {
+      bArmL.rotation.z = -0.14;
+      bArmR.rotation.z = 0.14;
+      bForeL.rotation.y = 0.08;
+      bForeR.rotation.y = -0.08;
+    } else {
+      bArmL.rotation.z = -0.58;
+      bArmR.rotation.z = 0.58;
+      bForeL.rotation.y = 0.10;
+      bForeR.rotation.y = -0.10;
+    }
     outGroup.updateMatrixWorld(true);
     return outGroup;
   }
@@ -8091,7 +8125,7 @@
             }
           }
         });
-        const riggedSub = autoRigTPoseToSkinned(sub);
+        const riggedSub = autoRigTPoseToSkinned(sub, { aPose: true });
         built = normalizeCustomCharScene(riggedSub, 1.38);
       } else {
         const raw = await loadGLB(info.path);
