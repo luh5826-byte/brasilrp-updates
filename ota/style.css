@@ -1193,37 +1193,64 @@ html, body {
 }
 
 .speed-box {
-  padding: 8px 12px; border-radius: 12px;
-  background: rgba(10, 15, 25, 0.85); border: 1px solid rgba(0, 240, 255, 0.35);
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: rgba(10, 14, 22, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   text-align: center;
+  min-width: 72px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
 }
-.speed-box span { font-size: 26px; font-weight: 900; font-style: italic; display: block; line-height: 1; }
-.speed-box small { font-size: 9px; color: #00f0ff; font-weight: 800; }
+.speed-box .speed-main { display: flex; align-items: baseline; justify-content: center; gap: 3px; }
+.speed-box span { font-size: 24px; font-weight: 900; font-style: italic; display: inline-block; line-height: 1; color: #f8fafc; font-variant-numeric: tabular-nums; }
+.speed-box small.speed-unit { font-size: 9px; color: #94a3b8; font-weight: 800; letter-spacing: 0.4px; }
+.speed-box .speed-hp-row { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 3px; font-size: 10px; font-weight: 800; }
 
-.hud-top-center { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.hud-top-center {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: min(360px, calc(100vw - 320px));
+  z-index: 25;
+  pointer-events: none;
+}
 
 .mission-banner {
-  display: flex; align-items: center; gap: 8px; padding: 6px 14px;
-  border-radius: 999px; background: rgba(10, 22, 16, 0.88);
-  border: 1px solid rgba(0, 230, 118, 0.55); font-size: 12px; font-weight: 700;
+  display: flex; align-items: center; gap: 8px; padding: 5px 12px;
+  border-radius: 999px; background: rgba(10, 14, 22, 0.68);
+  border: 1px solid rgba(34, 197, 94, 0.45); font-size: 11.5px; font-weight: 700;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
 }
-.mission-banner .dot { width: 8px; height: 8px; border-radius: 50%; background: #00e676; }
+.mission-banner .dot { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; }
 
+/* Avisos temporários (3s) num espaço livre dedicado acima da barra inferior — zero sobreposição com GPS/Rádio/Velocidade */
 .toast-box {
   position: fixed;
-  top: 18px;
+  bottom: max(76px, calc(env(safe-area-inset-bottom) + 68px));
+  top: auto;
   left: 50%;
   transform: translateX(-50%);
   z-index: 100000;
   pointer-events: none;
-  padding: 9px 18px;
+  padding: 7px 14px;
   border-radius: 10px;
-  background: rgba(14, 18, 26, 0.95);
-  border: 1.5px solid #ffcc00;
-  font-size: 13px;
-  font-weight: 800;
-  color: #ffffff;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+  background: rgba(10, 14, 22, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-size: 12px;
+  font-weight: 700;
+  color: #f8fafc;
+  max-width: min(380px, calc(100vw - 260px));
+  text-align: center;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
 }
 
 .hud-top-right {
@@ -1352,54 +1379,150 @@ html, body {
 .act-btn.drift { border-color: rgba(255, 179, 0, 0.65); background: rgba(40, 32, 18, 0.62); }
 .act-btn.nitro { border-color: rgba(56, 189, 248, 0.65); background: rgba(18, 34, 48, 0.62); }
 
-.steer-pad { pointer-events: none; position: absolute; left: 20px; bottom: 18px; display: flex; gap: 12px; }
+.steer-pad {
+  pointer-events: none;
+  position: absolute;
+  left: max(16px, env(safe-area-inset-left));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  gap: 10px;
+}
 .steer-btn {
-  pointer-events: auto; width: 76px; height: 76px; border-radius: 50%;
-  background: rgba(28, 34, 44, 0.55);
-  border: 2px solid rgba(255, 255, 255, 0.34); color: #fff; font-size: 26px; font-weight: 900;
+  pointer-events: auto;
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+  background: rgba(10, 14, 22, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  color: #f8fafc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
 }
+.steer-btn:active { transform: scale(0.94); background: rgba(255, 255, 255, 0.18); border-color: rgba(255, 255, 255, 0.45); }
 
-.car-quick-bar { pointer-events: none; position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; }
+.car-quick-bar {
+  pointer-events: none;
+  position: absolute;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: calc(100vw - 380px);
+  flex-wrap: wrap;
+}
 .mini-pill {
-  pointer-events: auto; padding: 7px 11px; border-radius: 999px;
-  border: 1.5px solid rgba(255, 255, 255, 0.26); background: rgba(20, 27, 39, 0.68);
-  color: #f1f5f9; font-size: 10.5px; font-weight: 800;
+  pointer-events: auto;
+  padding: 7px 11px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(10, 14, 22, 0.56);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  color: #e2e8f0;
+  font-size: 10.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
 }
-.mini-pill.on { border-color: #22c55e; background: rgba(34, 197, 94, 0.28); color: #ffffff; }
+.mini-pill.icon-btn {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border-radius: 12px;
+}
+.mini-pill:active { transform: scale(0.93); }
+.mini-pill.on {
+  border-color: rgba(56, 189, 248, 0.72);
+  background: rgba(14, 116, 144, 0.42);
+  color: #ffffff;
+}
 
-.drive-pad { pointer-events: none; position: absolute; right: 16px; bottom: 16px; display: grid; grid-template-columns: 64px 72px; gap: 8px; align-items: end; }
+.drive-pad {
+  pointer-events: none;
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: repeat(3, 56px);
+  grid-template-rows: 46px 68px;
+  gap: 8px;
+  align-items: end;
+}
+.drive-pad .act-btn.icon-btn {
+  width: 56px;
+  height: 46px;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(10, 14, 22, 0.56);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  color: #f8fafc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.drive-pad .act-btn.exit { border-color: rgba(248, 113, 113, 0.45); color: #fca5a5; }
+.drive-pad .act-btn.nitro { border-color: rgba(56, 189, 248, 0.55); color: #7dd3fc; }
+.drive-pad .act-btn.drift { border-color: rgba(251, 191, 36, 0.55); color: #fde68a; }
 .pedal {
-  pointer-events: auto; height: 84px; border-radius: 16px;
-  border: 2px solid rgba(255, 255, 255, 0.32);
-  background: rgba(28, 34, 44, 0.58);
-  color: #fff; font-size: 10.5px; font-weight: 900;
+  pointer-events: auto;
+  width: 56px;
+  height: 68px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.20);
+  background: rgba(10, 14, 22, 0.58);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  color: #f8fafc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.08s ease, background 0.12s ease;
 }
-.pedal.gas { border-color: rgba(34, 197, 94, 0.72); background: rgba(16, 48, 30, 0.62); }
-.pedal.brake { border-color: rgba(239, 68, 68, 0.72); background: rgba(48, 18, 22, 0.62); }
+.pedal:active { transform: scale(0.94); }
+.pedal.gas { border-color: rgba(74, 222, 128, 0.62); background: rgba(16, 48, 30, 0.56); color: #86efac; }
+.pedal.brake { border-color: rgba(248, 113, 113, 0.62); background: rgba(56, 18, 22, 0.56); color: #fca5a5; }
+.pedal.reverse { border-color: rgba(251, 191, 36, 0.58); background: rgba(52, 36, 14, 0.56); color: #fde68a; }
 
-/* Modo Giroscópio: oculta setas, coloca FREIO/RÉ na esquerda e ACELERAR na direita */
+/* Modo Giroscópio: oculta setas, coloca FREIO e RÉ na esquerda e ACELERAR na direita */
 body.gyro-mode .steer-pad { display: none !important; }
 body.gyro-mode #carControls .pedal.brake {
   position: fixed;
-  left: 22px;
-  bottom: 18px;
-  width: 96px;
-  height: 98px;
-  font-size: 12px;
+  left: max(18px, env(safe-area-inset-left));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  width: 68px;
+  height: 76px;
+  z-index: 45;
+}
+body.gyro-mode #carControls .pedal.reverse {
+  position: fixed;
+  left: calc(max(18px, env(safe-area-inset-left)) + 76px);
+  bottom: max(18px, env(safe-area-inset-bottom));
+  width: 64px;
+  height: 76px;
   z-index: 45;
 }
 body.gyro-mode #carControls .drive-pad {
-  right: 18px;
-  bottom: 18px;
-  grid-template-columns: 64px 96px;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  grid-template-columns: 56px 56px 76px;
 }
 body.gyro-mode #carControls .pedal.gas {
-  grid-column: 2;
-  width: 96px;
-  height: 98px;
-  font-size: 12px;
+  grid-column: 3;
+  width: 76px;
+  height: 76px;
 }
-body.gyro-mode #carControls #btnDrift { grid-column: 1; }
+body.gyro-mode #carControls #btnDrift { grid-column: 2; }
 
 .burnout-badge {
   display: inline-block;
@@ -1975,51 +2098,104 @@ body.gamepad-mode .weapon-phone-col {
   background: linear-gradient(180deg, rgba(185, 28, 28, 0.9), rgba(127, 29, 29, 0.95));
 }
 
-/* Controles de Helicóptero (Cíclico + Coletivo + Pedais) */
+/* Controles de Helicóptero: TODOS os botões com mesmo formato e tamanho (52x52, radius 14px) + Mini medidores no topo */
+.heli-gauges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+.heli-gauges.hidden { display: none; }
+.heli-gauge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: rgba(10, 14, 22, 0.64);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.heli-gauge small {
+  font-size: 9.5px;
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.heli-btn {
+  pointer-events: auto;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(10, 14, 22, 0.58);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  color: #f8fafc;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
+}
+.heli-btn:active { transform: scale(0.93); background: rgba(255, 255, 255, 0.18); }
+.heli-btn.on { border-color: rgba(56, 189, 248, 0.78); background: rgba(14, 116, 144, 0.44); color: #ffffff; }
+.heli-btn.gas { border-color: rgba(74, 222, 128, 0.62); background: rgba(16, 48, 30, 0.56); color: #86efac; }
+.heli-btn.brake { border-color: rgba(248, 113, 113, 0.62); background: rgba(56, 18, 22, 0.56); color: #fca5a5; }
+.heli-btn.exit { border-color: rgba(248, 113, 113, 0.55); background: rgba(56, 18, 22, 0.56); color: #fca5a5; }
+
 .heli-cyclic-pad {
   position: fixed;
   left: max(16px, env(safe-area-inset-left));
-  bottom: max(18px, env(safe-area-inset-bottom));
+  bottom: max(16px, env(safe-area-inset-bottom));
   display: grid;
-  grid-template-columns: 54px 54px 54px;
-  grid-template-rows: 50px 50px 50px;
+  grid-template-columns: repeat(3, 52px);
+  grid-template-rows: repeat(3, 52px);
   gap: 6px;
-  pointer-events: auto;
+  pointer-events: none;
 }
 .heli-cyclic-pad .h-up { grid-column: 2; grid-row: 1; }
 .heli-cyclic-pad .h-left { grid-column: 1; grid-row: 2; }
 .heli-cyclic-pad .h-right { grid-column: 3; grid-row: 2; }
 .heli-cyclic-pad .h-down { grid-column: 2; grid-row: 3; }
-.heli-cyclic-pad .steer-btn {
-  width: 54px;
-  height: 50px;
-  font-size: 18px;
-}
-.heli-alt-badge {
+
+.heli-quick-bar {
   position: fixed;
-  top: max(68px, calc(env(safe-area-inset-top) + 56px));
+  bottom: max(16px, env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
-  padding: 5px 12px;
-  border-radius: 999px;
-  background: rgba(10, 15, 28, 0.78);
-  border: 1px solid rgba(56, 189, 248, 0.45);
-  color: #e0f2fe;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   pointer-events: none;
 }
+
 .heli-drive-pad {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
   display: grid;
-  grid-template-columns: repeat(2, 74px);
-  grid-auto-rows: 52px;
+  grid-template-columns: repeat(2, 52px);
+  grid-template-rows: repeat(2, 52px);
   gap: 8px;
+  pointer-events: none;
 }
-.heli-drive-pad .pedal {
-  width: 74px;
-  height: 52px;
-  font-size: 11px;
+
+@media (max-width: 760px) {
+  .steer-btn { width: 56px; height: 56px; border-radius: 14px; }
+  .mini-pill.icon-btn { width: 38px; height: 38px; border-radius: 10px; }
+  .drive-pad { grid-template-columns: repeat(3, 50px); grid-template-rows: 42px 60px; gap: 6px; }
+  .drive-pad .act-btn.icon-btn { width: 50px; height: 42px; }
+  .pedal { width: 50px; height: 60px; }
+  .heli-btn { width: 46px; height: 46px; border-radius: 12px; }
+  .heli-cyclic-pad { grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(3, 46px); gap: 5px; }
+  .heli-drive-pad { grid-template-columns: repeat(2, 46px); grid-template-rows: repeat(2, 46px); gap: 6px; }
+  .car-quick-bar { max-width: calc(100vw - 310px); }
 }
 
 .fullmap-canvas-wrap { touch-action: none !important; }

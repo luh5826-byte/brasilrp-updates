@@ -417,7 +417,7 @@
       el('radioStationGenre').textContent = st.genre;
       b.classList.remove('hidden');
       clearTimeout(this.bannerTimer);
-      this.bannerTimer = setTimeout(() => b.classList.add('hidden'), 3200);
+      this.bannerTimer = setTimeout(() => b.classList.add('hidden'), 3000);
     },
     start() {
       if (player.inCar && player.inCar.isHelicopter) { this.stop(true); return; }
@@ -479,6 +479,7 @@
     wantedStars: el('wantedStars'),
     clockText: el('clockText'),
     fpsText: el('fpsText'),
+    fpsSep: el('fpsSep'),
     speedBox: el('speedBox'),
     speedVal: el('speedVal'),
     missionBanner: el('missionBanner'),
@@ -488,6 +489,9 @@
     carControls: el('carControls'),
     heliControls: el('heliControls'),
     heliTelemetryBadge: el('heliTelemetryBadge'),
+    heliAltVal: el('heliAltVal'),
+    heliSpdVal: el('heliSpdVal'),
+    heliRpmVal: el('heliRpmVal'),
     btnEnterCar: el('btnEnterCar'),
     btnParkCar: el('btnParkCar'),
     btnInteract: el('btnInteract'),
@@ -503,11 +507,11 @@
   };
 
   let toastTimer = null;
-  function showToast(msg, ms = 2800) {
+  function showToast(msg, ms = 3000) {
     ui.toastBox.textContent = msg;
     ui.toastBox.classList.remove('hidden');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => ui.toastBox.classList.add('hidden'), ms);
+    toastTimer = setTimeout(() => ui.toastBox.classList.add('hidden'), Math.min(3000, ms || 3000));
   }
 
   function fmtMoney(n) {
@@ -6227,6 +6231,7 @@
   bindHold('btnRight', 'right');
   bindHold('btnGas', 'gas');
   bindHold('btnBrake', 'brake');
+  bindHold('btnReverse', 'reverse');
   bindHold('btnDrift', 'drift');
   bindHold('btnNitro', 'nitro');
   bindHold('btnHeliFwd', 'heliFwd');
@@ -6252,7 +6257,7 @@
       if (!player.inCar) return;
       player.firstPersonCar = !player.firstPersonCar;
       el('btnHeliCam').classList.toggle('on', player.firstPersonCar);
-      el('btnHeliCam').textContent = player.firstPersonCar ? '📷 EXTERIOR' : '📷 INTERIOR';
+      el('btnHeliCam').title = player.firstPersonCar ? 'Câmera Exterior' : 'Câmera Interior';
       showToast(player.firstPersonCar ? '📷 Câmera do Piloto (Cockpit)' : '📷 Câmera Externa de Voo');
     };
   }
@@ -6599,6 +6604,8 @@
     if (car.isHelicopter) {
       if (ui.carControls) ui.carControls.classList.add('hidden');
       if (ui.heliControls) ui.heliControls.classList.remove('hidden');
+      if (ui.heliTelemetryBadge) ui.heliTelemetryBadge.classList.remove('hidden');
+      if (ui.speedBox) ui.speedBox.classList.add('hidden');
       car.engineOn = true;
       if (el('btnHeliLights')) el('btnHeliLights').classList.toggle('on', car.lightsOn);
       if (el('btnHeliCam')) el('btnHeliCam').classList.toggle('on', player.firstPersonCar);
@@ -6607,8 +6614,9 @@
     } else {
       ui.carControls.classList.remove('hidden');
       if (ui.heliControls) ui.heliControls.classList.add('hidden');
+      if (ui.heliTelemetryBadge) ui.heliTelemetryBadge.classList.add('hidden');
+      ui.speedBox.classList.remove('hidden');
     }
-    ui.speedBox.classList.remove('hidden');
     ui.btnCarLights.classList.toggle('on', car.lightsOn);
     ui.btnCarDoors.classList.remove('on');
     if (el('btnCarHood')) {
@@ -6714,6 +6722,7 @@
 
     ui.carControls.classList.add('hidden');
     if (ui.heliControls) ui.heliControls.classList.add('hidden');
+    if (ui.heliTelemetryBadge) ui.heliTelemetryBadge.classList.add('hidden');
     ui.footControls.classList.remove('hidden');
     ui.speedBox.classList.add('hidden');
     if (ui.btnSpinPlayer) ui.btnSpinPlayer.classList.remove('hidden');
@@ -7507,6 +7516,13 @@
       const bOn = save.burnoutEnabled !== false;
       el('lobby-burnout-btn').classList.toggle('active', bOn);
       el('lobby-burnout-btn').textContent = bOn ? 'BURNOUT: ON' : 'BURNOUT: OFF';
+    }
+    const dbgOn = Boolean(save.debugHud);
+    if (ui.fpsText) ui.fpsText.classList.toggle('hidden', !dbgOn);
+    if (ui.fpsSep) ui.fpsSep.classList.toggle('hidden', !dbgOn);
+    if (el('lobby-debug-btn')) {
+      el('lobby-debug-btn').classList.toggle('active', dbgOn);
+      el('lobby-debug-btn').textContent = dbgOn ? 'DEBUG: ON' : 'DEBUG: OFF';
     }
   })();
 
@@ -8678,6 +8694,18 @@
       el('lobby-burnout-btn').classList.toggle('active', next);
       el('lobby-burnout-btn').textContent = next ? 'BURNOUT: ON' : 'BURNOUT: OFF';
       showToast(next ? '🔥 Burnout ATIVADO (segure Freio + Acelerador parado)' : '🔥 Burnout DESATIVADO', 2600);
+    };
+  }
+  if (el('lobby-debug-btn')) {
+    el('lobby-debug-btn').onclick = () => {
+      const next = !save.debugHud;
+      save.debugHud = next;
+      persistSave();
+      if (ui.fpsText) ui.fpsText.classList.toggle('hidden', !next);
+      if (ui.fpsSep) ui.fpsSep.classList.toggle('hidden', !next);
+      el('lobby-debug-btn').classList.toggle('active', next);
+      el('lobby-debug-btn').textContent = next ? 'DEBUG: ON' : 'DEBUG: OFF';
+      showToast(next ? 'Modo Debug ATIVADO (FPS / DC / kΔ / ms)' : 'Modo Debug DESATIVADO');
     };
   }
   el('lobby-doors-btn').onclick = () => {
@@ -11222,7 +11250,8 @@
           if (ui.footControls) ui.footControls.classList.add('hidden');
           if (ui.carControls) ui.carControls.classList.add('hidden');
           if (ui.heliControls) ui.heliControls.classList.remove('hidden');
-          if (ui.speedBox) ui.speedBox.classList.remove('hidden');
+          if (ui.heliTelemetryBadge) ui.heliTelemetryBadge.classList.remove('hidden');
+          if (ui.speedBox) ui.speedBox.classList.add('hidden');
           if (el('btnHeliLights')) el('btnHeliLights').classList.toggle('on', !!heli.lightsOn);
           if (el('btnHeliHover')) el('btnHeliHover').classList.toggle('on', true);
           return true;
@@ -11445,6 +11474,7 @@
           player.seat = null;
           if (ui.carControls) ui.carControls.classList.add('hidden');
           if (ui.heliControls) ui.heliControls.classList.add('hidden');
+          if (ui.heliTelemetryBadge) ui.heliTelemetryBadge.classList.add('hidden');
           if (ui.footControls) ui.footControls.classList.remove('hidden');
         }
         if (player.mesh) player.mesh.visible = false;
@@ -11545,11 +11575,13 @@
     const fpsElapsedMs = now - fpsLastNow;
     if (fpsElapsedMs >= 500) {
       const realFps = Math.round((fpsCount * 1000) / fpsElapsedMs);
-      const dc = renderer.info && renderer.info.render ? renderer.info.render.calls : 0;
-      const trisK = renderer.info && renderer.info.render ? Math.round((renderer.info.render.triangles || 0) / 1000) : 0;
-      const cpuS = Math.round(_lastFrameCpuMs || 0);
-      const rndS = Math.round(_lastFrameRndMs || 0);
-      if (ui.fpsText) ui.fpsText.textContent = `${realFps} FPS • ${dc} DC • ${trisK}kΔ • ${cpuS}+${rndS}ms`;
+      if (save.debugHud && ui.fpsText) {
+        const dc = renderer.info && renderer.info.render ? renderer.info.render.calls : 0;
+        const trisK = renderer.info && renderer.info.render ? Math.round((renderer.info.render.triangles || 0) / 1000) : 0;
+        const cpuS = Math.round(_lastFrameCpuMs || 0);
+        const rndS = Math.round(_lastFrameRndMs || 0);
+        ui.fpsText.textContent = `${realFps} FPS • ${dc} DC • ${trisK}kΔ • ${cpuS}+${rndS}ms`;
+      }
       fpsCount = 0;
       fpsLastNow = now;
     }
@@ -12854,7 +12886,10 @@
     if (ui.heliTelemetryBadge) {
       const altM = Math.max(0, Math.round(heli.pos.y - (newGroundY ?? 0)));
       const spdKmh = Math.round(heli.speed * 3.6);
-      ui.heliTelemetryBadge.textContent = `🚁 ALT ${altM}m • ${spdKmh} km/h • RPM ${Math.round(rpm * 100)}%`;
+      const rpmPct = Math.round(rpm * 100);
+      if (ui.heliAltVal) ui.heliAltVal.textContent = String(altM);
+      if (ui.heliSpdVal) ui.heliSpdVal.textContent = String(spdKmh);
+      if (ui.heliRpmVal) ui.heliRpmVal.textContent = String(rpmPct);
     }
   }
 
@@ -12862,7 +12897,9 @@
     const car = player.inCar;
     const fSign = car.forwardSign || -1;
     const gas = input.gas || padState.gas || keys['KeyW'] || keys['ArrowUp'];
-    const brake = input.brake || padState.brake || keys['KeyS'] || keys['ArrowDown'];
+    const keyBrake = keys['KeyS'] || keys['ArrowDown'];
+    const brake = input.brake || padState.brake || keyBrake;
+    const reverse = Boolean(input.reverse || padState.reverse);
     const left = input.left || keys['KeyA'] || keys['ArrowLeft'];
     const right = input.right || keys['KeyD'] || keys['ArrowRight'];
     const drift = input.drift || padState.drift || keys['Space'];
@@ -12955,6 +12992,17 @@
           const nitroMul = car.nitroActive ? (car.apexPhysics ? 1.55 : 1.48) : 1.0;
           accelForce = car.accelPower * throttleAmt * (1.0 - speedRatio * curveDrop) * nitroMul * launchMul;
         }
+      } else if (reverse) {
+        // Botão dedicado de RÉ: se estiver andando pra frente freia, senão engata ré direto!
+        if (forwardSpeed > 0.38) {
+          car.inReverseGear = false;
+          accelForce = -34.0;
+        } else {
+          car.inReverseGear = true;
+          const maxRevMs = 11.2;
+          const revRatio = Math.min(1, Math.max(0, -forwardSpeed / maxRevMs));
+          accelForce = -11.0 * (1.0 - revRatio * 0.85);
+        }
       } else if (brake) {
         if (forwardSpeed > 0.38) {
           // Indo para frente: FREIA ATÉ PARAR (sem engatar ré automaticamente!)
@@ -12966,20 +13014,33 @@
             accelForce = 0;
             holdStopped = true;
           }
-        } else if (!car.inReverseGear) {
-          // Carro parou: segura 100% parado por 0.55s antes de engatar a marcha à ré!
+        } else if (forwardSpeed < -0.38) {
+          // Indo de ré: botão FREIO também freia a ré até parar!
+          car.inReverseGear = false;
+          car.reverseHoldTimer = 0;
+          accelForce = 34.0;
+          if (forwardSpeed + accelForce * dt >= -0.12) {
+            car.vel.set(0, 0, 0);
+            accelForce = 0;
+            holdStopped = true;
+          }
+        } else if (keyBrake && !input.brake && !car.inReverseGear) {
+          // Teclado (S/↓): mantém comportamento clássico de engatar ré após 0.55s
           car.vel.set(0, 0, 0);
           accelForce = 0;
           holdStopped = true;
           car.reverseHoldTimer = (car.reverseHoldTimer || 0) + dt;
-          if (car.reverseHoldTimer >= 0.55) {
-            car.inReverseGear = true;
-          }
-        } else {
-          // Marcha à ré engatada de forma suave e controlada (~40 km/h máx)
+          if (car.reverseHoldTimer >= 0.55) car.inReverseGear = true;
+        } else if (keyBrake && !input.brake && car.inReverseGear) {
           const maxRevMs = 11.2;
           const revRatio = Math.min(1, Math.max(0, -forwardSpeed / maxRevMs));
           accelForce = -11.0 * (1.0 - revRatio * 0.85);
+        } else {
+          // Botão touch FREIO: segura 100% parado, nunca engata ré!
+          car.inReverseGear = false;
+          car.vel.set(0, 0, 0);
+          accelForce = 0;
+          holdStopped = true;
         }
       } else {
         // Sem gás nem freio: se estiver parado, deixa pronto para engatar ré rápido num segundo toque
@@ -16138,6 +16199,7 @@
       player.inCar = null;
       ui.carControls.classList.add('hidden');
       if (ui.heliControls) ui.heliControls.classList.add('hidden');
+      if (ui.heliTelemetryBadge) ui.heliTelemetryBadge.classList.add('hidden');
       ui.footControls.classList.remove('hidden');
     }
     bustAnim.active = true;

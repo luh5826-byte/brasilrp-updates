@@ -207,6 +207,7 @@
                 <div class="pill-btn active" id="lobby-burnout-btn">BURNOUT: ON</div>
                 <div class="pill-btn" id="lobby-doors-btn">PORTAS</div>
                 <div class="pill-btn active" id="lobby-lights-btn">LUZES: ON</div>
+                <div class="pill-btn" id="lobby-debug-btn">DEBUG: OFF</div>
               </div>
             </div>
             <div class="config-group config-group-full">
@@ -1376,25 +1377,47 @@
         </div>
       </div>
       <div id="speedBox" class="speed-box hidden">
-        <div id="burnoutBadge" class="burnout-badge hidden">🔥 BURNOUT</div>
-        <span id="speedVal">0</span>
-        <small>KM/H • <b id="carHpVal" style="color:#22c55e">100%</b></small>
+        <div id="burnoutBadge" class="burnout-badge hidden">BURNOUT</div>
+        <div class="speed-main">
+          <span id="speedVal">0</span>
+          <small class="speed-unit">KM/H</small>
+        </div>
+        <div class="speed-hp-row">
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#22c55e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z"/></svg>
+          <b id="carHpVal" style="color:#22c55e">100%</b>
+        </div>
       </div>
     </div>
 
     <div class="hud-top-center">
-      <div id="radioBanner" class="radio-banner hidden">
-        <span class="radio-ico">📻</span>
-        <div>
-          <div id="radioStationName" class="radio-name">FUNK BRASIL FM</div>
-          <div id="radioStationGenre" class="radio-genre">BAILE &bull; 130 BPM</div>
-        </div>
-      </div>
       <div id="gpsHudBanner" class="gps-hud-banner hidden">
         <span id="gpsTurnArrow" class="gps-turn-arrow">⬆</span>
         <div>
           <div id="gpsHudLabel" class="gps-hud-label">Destino GPS</div>
           <div id="gpsHudDist" class="gps-hud-dist">0 m</div>
+        </div>
+      </div>
+      <div id="heliTelemetryBadge" class="heli-gauges hidden">
+        <div class="heli-gauge">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/><path d="M5 19h14"/></svg>
+          <b id="heliAltVal">0</b><small>m</small>
+        </div>
+        <div class="heli-gauge">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4"/><path d="M4.93 19.07a10 10 0 1 1 14.14 0"/></svg>
+          <b id="heliSpdVal">0</b><small>km/h</small>
+        </div>
+        <div class="heli-gauge">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M19.1 4.9l-2.8 2.8M7.7 16.3l-2.8 2.8"/></svg>
+          <b id="heliRpmVal">0</b><small>%</small>
+        </div>
+      </div>
+      <div id="radioBanner" class="radio-banner hidden">
+        <span class="radio-ico">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M7 8l9-4"/><circle cx="8.5" cy="14" r="2"/><path d="M14 12h4M14 16h4"/></svg>
+        </span>
+        <div>
+          <div id="radioStationName" class="radio-name">FUNK BRASIL FM</div>
+          <div id="radioStationGenre" class="radio-genre">BAILE &bull; 130 BPM</div>
         </div>
       </div>
       <div id="missionBanner" class="mission-banner hidden">
@@ -1446,8 +1469,8 @@
             <span id="rpLevelBadge" class="rp-lv-badge">LV 1</span>
             <span id="wantedStars" class="stars">☆☆☆☆☆</span>
             <span id="clockText" class="clock">08:30</span>
-            <span class="meta-sep">•</span>
-            <span id="fpsText" class="fps">60 FPS</span>
+            <span id="fpsSep" class="meta-sep hidden">•</span>
+            <span id="fpsText" class="fps hidden">60 FPS</span>
           </div>
         </div>
         <div class="weapon-phone-col">
@@ -1492,52 +1515,110 @@
       </div>
     </div>
 
-    <!-- Controles Dirigindo (Física Apex + Nitro + Portas/Luzes/Câmera) -->
+    <!-- Controles Dirigindo (HUD GTA limpo com ícones SVG + FREIO e RÉ separados) -->
     <div id="carControls" class="controls-layer hidden">
       <div class="steer-pad">
-        <button id="btnLeft" class="steer-btn">◄</button>
-        <button id="btnRight" class="steer-btn">►</button>
+        <button id="btnLeft" class="steer-btn" title="Esquerda" aria-label="Esquerda">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <button id="btnRight" class="steer-btn" title="Direita" aria-label="Direita">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
       </div>
       <div class="car-quick-bar">
-        <button id="btnCarHorn" class="mini-pill">📯 BUZINA</button>
-        <button id="btnCarRadio" class="mini-pill">📻 RÁDIO</button>
-        <button id="btnCarDoors" class="mini-pill">🚪 PORTAS</button>
-        <button id="btnCarHood" class="mini-pill hidden">🔧 CAPÔ</button>
-        <button id="btnCarLights" class="mini-pill">💡 LUZES</button>
-        <button id="btnCarGyro" class="mini-pill">📱 GIRO</button>
-        <button id="btnCarCam" class="mini-pill">📷 INTERIOR</button>
-        <button id="btnCarSeat" class="mini-pill">💺 ASSENTO</button>
+        <button id="btnCarHorn" class="mini-pill icon-btn" title="Buzina" aria-label="Buzina">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v4h4l5 4V6L7 10H3z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6.5a8 8 0 0 1 0 11"/></svg>
+        </button>
+        <button id="btnCarRadio" class="mini-pill icon-btn" title="Rádio" aria-label="Rádio">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M7 8l9-4"/><circle cx="8.5" cy="14" r="2"/><path d="M14 12h4M14 16h4"/></svg>
+        </button>
+        <button id="btnCarDoors" class="mini-pill icon-btn" title="Portas" aria-label="Portas">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19h14V8l-4-4H5v15z"/><path d="M7.5 11h9V8.5L14 6H7.5v5z"/><line x1="8" y1="14.5" x2="11" y2="14.5"/></svg>
+        </button>
+        <button id="btnCarHood" class="mini-pill icon-btn hidden" title="Capô" aria-label="Capô">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16h18v2H3z"/><path d="M4 16l3-5 12-4 1 2-10 3.5-2 3.5"/><path d="M11 16v-3.5"/></svg>
+        </button>
+        <button id="btnCarLights" class="mini-pill icon-btn" title="Luzes" aria-label="Luzes">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.7.5 1 1.2 1 2.1h5c0-.9.3-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>
+        </button>
+        <button id="btnCarGyro" class="mini-pill icon-btn" title="Giroscópio" aria-label="Giroscópio">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="4" width="10" height="16" rx="2"/><path d="M3 9c-1 1.5-1 4.5 0 6"/><path d="M21 9c1 1.5 1 4.5 0 6"/></svg>
+        </button>
+        <button id="btnCarCam" class="mini-pill icon-btn" title="Câmera Interior / Exterior" aria-label="Interior">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="3.5"/></svg>
+        </button>
+        <button id="btnCarSeat" class="mini-pill icon-btn" title="Trocar Assento" aria-label="Assento">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v9a2 2 0 0 0 2 2h8"/><path d="M7 10h6"/><path d="M17 15v5"/><path d="M9 15v5"/></svg>
+        </button>
       </div>
       <div class="drive-pad">
-        <button id="btnExitCar" class="act-btn exit">🚶<span>SAIR</span></button>
-        <button id="btnNitro" class="act-btn nitro">⚡<span>NITRO</span></button>
-        <button id="btnDrift" class="act-btn drift">🔥<span>DRIFT</span></button>
-        <button id="btnBrake" class="pedal brake">FREIO / RÉ</button>
-        <button id="btnGas" class="pedal gas">ACELERAR</button>
+        <button id="btnExitCar" class="act-btn icon-btn exit" title="Sair do Veículo" aria-label="Sair">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        </button>
+        <button id="btnNitro" class="act-btn icon-btn nitro" title="Nitro" aria-label="Nitro">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        </button>
+        <button id="btnDrift" class="act-btn icon-btn drift" title="Drift" aria-label="Drift">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19c4-1 6-4 6-7s-3-4-2-7c.8-2 3.5-3 6-3"/><path d="M10 19c4-1 6-4 6-7s-3-4-2-7c.5-1.4 2-2.4 4-2.8"/></svg>
+        </button>
+        <button id="btnReverse" class="pedal reverse" title="Ré" aria-label="Ré">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><polyline points="6 13 12 19 18 13"/><line x1="7" y1="5" x2="17" y2="5"/></svg>
+        </button>
+        <button id="btnBrake" class="pedal brake" title="Freio" aria-label="Freio">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor" stroke="none"/></svg>
+        </button>
+        <button id="btnGas" class="pedal gas" title="Acelerar" aria-label="Acelerar">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><polyline points="6 11 12 5 18 11"/></svg>
+        </button>
       </div>
     </div>
 
-    <!-- Controles de Voo do Helicóptero (Cíclico + Coletivo + Pedais de Cauda) -->
+    <!-- Controles de Voo do Helicóptero (Botões uniformes SVG + Telemetria em mini medidores no topo) -->
     <div id="heliControls" class="controls-layer hidden">
-      <div id="heliTelemetryBadge" class="heli-alt-badge">🚁 ALT 0m • RPM 0%</div>
       <div class="heli-cyclic-pad">
-        <button id="btnHeliFwd" class="steer-btn h-up">▲</button>
-        <button id="btnHeliLeft" class="steer-btn h-left">◄</button>
-        <button id="btnHeliRight" class="steer-btn h-right">►</button>
-        <button id="btnHeliBack" class="steer-btn h-down">▼</button>
+        <button id="btnHeliFwd" class="heli-btn h-up" title="Inclinar Frente" aria-label="Frente">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+        </button>
+        <button id="btnHeliLeft" class="heli-btn h-left" title="Inclinar Esquerda" aria-label="Esquerda">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <button id="btnHeliRight" class="heli-btn h-right" title="Inclinar Direita" aria-label="Direita">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+        <button id="btnHeliBack" class="heli-btn h-down" title="Inclinar Trás" aria-label="Trás">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
       </div>
-      <div class="car-quick-bar">
-        <button id="btnHeliLights" class="mini-pill">💡 LUZES</button>
-        <button id="btnHeliCam" class="mini-pill">📷 INTERIOR</button>
-        <button id="btnHeliHover" class="mini-pill">⚖️ PAIRAR</button>
-        <button id="btnHeliAutopilot" class="mini-pill">🧭 PILOTO AUTO</button>
+      <div class="heli-quick-bar">
+        <button id="btnHeliLights" class="heli-btn" title="Luzes" aria-label="Luzes">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.7.5 1 1.2 1 2.1h5c0-.9.3-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>
+        </button>
+        <button id="btnHeliCam" class="heli-btn" title="Câmera Interior / Exterior" aria-label="Interior">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="3.5"/></svg>
+        </button>
+        <button id="btnHeliHover" class="heli-btn" title="Pairar (Auto-Hover)" aria-label="Pairar">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><polyline points="8 7 12 3 16 7"/><polyline points="8 17 12 21 16 17"/></svg>
+        </button>
+        <button id="btnHeliAutopilot" class="heli-btn" title="Piloto Automático" aria-label="Piloto Automático">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9 16.2 7.8"/></svg>
+        </button>
+        <button id="btnExitHeli" class="heli-btn exit" title="Sair do Helicóptero" aria-label="Sair">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        </button>
       </div>
-      <div class="drive-pad heli-drive-pad">
-        <button id="btnHeliYawL" class="act-btn">⟲<span>ESQ</span></button>
-        <button id="btnHeliYawR" class="act-btn">⟳<span>DIR</span></button>
-        <button id="btnHeliDown" class="pedal brake">▼ DESCER</button>
-        <button id="btnHeliUp" class="pedal gas">▲ SUBIR</button>
-        <button id="btnExitHeli" class="act-btn exit" style="grid-column: span 2; width: 100%; height: 42px;">🚶<span>SAIR</span></button>
+      <div class="heli-drive-pad">
+        <button id="btnHeliYawL" class="heli-btn" title="Girar Esquerda" aria-label="Girar Esquerda">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/></svg>
+        </button>
+        <button id="btnHeliYawR" class="heli-btn" title="Girar Direita" aria-label="Girar Direita">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><polyline points="21 3 21 8 16 8"/></svg>
+        </button>
+        <button id="btnHeliDown" class="heli-btn brake" title="Descer" aria-label="Descer">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><polyline points="6 13 12 19 18 13"/></svg>
+        </button>
+        <button id="btnHeliUp" class="heli-btn gas" title="Subir" aria-label="Subir">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><polyline points="6 11 12 5 18 11"/></svg>
+        </button>
       </div>
     </div>
   </div>

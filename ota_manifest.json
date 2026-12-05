@@ -1,12 +1,12 @@
 {
-  "otaVersion": 45,
+  "otaVersion": 46,
   "minApkCodeForOta": 48,
-  "changelog": "Adiciona dança Snake Hip Hop Dance (retarget Mixamo FBX) em loop para os NPCs Job quando parados (60 FPS).",
-  "totalBytes": 5251531,
+  "changelog": "Redesign completo do HUD de Carro e Helicóptero estilo GTA: ícones SVG limpos, FREIO e RÉ separados, zero sobreposições (GPS/Rádio/Velocidade/Toasts 3s), Modo Debug no menu para FPS/DC/kΔ/ms e mini medidores + botões uniformes no helicóptero.",
+  "totalBytes": 5270278,
   "files": {
     "index.html": {
-      "sha256": "5b5b92e96a76e6acc0f7ea55a2a720e18829f203f496370c7b6bbc65e30ad082",
-      "size": 121346
+      "sha256": "c76cc7b267b1a9cd8d0f90def2f087f941dd956847ccab559dae70797223ad54",
+      "size": 131634
     },
     "js/airplanes.js": {
       "sha256": "4fffa3fa30d04f7a0766af18b8d686946f3f948a826962566edce27a5ded2909",
@@ -17,8 +17,8 @@
       "size": 34069
     },
     "js/game.js": {
-      "sha256": "b58ea10c7ac05281dd8a91fe663bbcef9b9211e4159ae4e2392f76147fd39e35",
-      "size": 746759
+      "sha256": "93206e4671aa12e6f3ef09edbbcb063bc3d6c702cb1a4d6a52b822dd38b7d88c",
+      "size": 749685
     },
     "js/map_los_santos.js": {
       "sha256": "6aebd05166c5c421c0e793d03ed7b852fa7220a7f66ced061bea83c622abd16a",
@@ -29,8 +29,8 @@
       "size": 4011236
     },
     "style.css": {
-      "sha256": "97f2672b5f982f7023e339161ae3cf9c96fea85d378a68be298ee1e18dc8c260",
-      "size": 50080
+      "sha256": "8fb300f57c3dca466c1689680b416998801f840fb0920c297aa6d5d33bdc0783",
+      "size": 55613
     },
     "models/chars/snake_hiphop_retarget.json": {
       "sha256": "08f16c65341285c51869a73a2d4dc7a80910209e94b7b7365fa8b2db371bb51b",
