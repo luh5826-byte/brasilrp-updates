@@ -1,16 +1,16 @@
 {
-  "otaVersion": 49,
+  "otaVersion": 50,
   "minApkCodeForOta": 48,
-  "changelog": "Fix pontes de Liberty City (Callahan e Staunton Lift Bridge): filtra somente faces para cima (ny > 0) no raycast 3D, prioriza tabuleiro superior sobre vigas inferiores, amplia alcance de chunk (195m) e costura piso sob torres de pontes.",
-  "totalBytes": 5242107,
+  "changelog": "Fix aviões comerciais (TAM e GOL) em Liberty City e Los Santos: restaura circuito local sobre LC (sem sumir a 5km no mar), ajusta altitude/rota visível em LS (Strawberry/Downtown/LSIA), desativa frustumCulled e sincroniza decolagens e pousos nos dois aeroportos.",
+  "totalBytes": 5242313,
   "files": {
     "index.html": {
       "sha256": "c76cc7b267b1a9cd8d0f90def2f087f941dd956847ccab559dae70797223ad54",
       "size": 131634
     },
     "js/airplanes.js": {
-      "sha256": "4fffa3fa30d04f7a0766af18b8d686946f3f948a826962566edce27a5ded2909",
-      "size": 56951
+      "sha256": "348aae13f32021a6a813bf4d694bbd65a589706aa3838a21d9a330d0068da124",
+      "size": 57157
     },
     "js/audio_world.js": {
       "sha256": "31f8c53347549d9f63e64047df48c69d7321520f6ba55fdbd247178cb93cd5c2",

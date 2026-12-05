@@ -132,7 +132,7 @@
       if (o.isMesh) {
         o.castShadow = false;
         o.receiveShadow = false;
-        o.frustumCulled = true;
+        o.frustumCulled = false;
       }
       if (o.name) {
         if (o.name.startsWith('LandingGearFront')) {
@@ -182,39 +182,38 @@
     };
   }
 
-  // Pontos panorâmicos bem altos acima de qualquer prédio (Ida: LC -> Ponte Golden Gate -> Pista Real de LS)
+  // Pontos panorâmicos sobre Liberty City (decolagem LC -> Staunton -> Portland -> curva retorno)
   const DEPARTURE_WAYPOINTS = [
-    { x: -220, y: 125, z: -260 },
-    { x: 240, y: 185, z: -340 },
-    { x: 1150, y: 210, z: -560 },
-    { x: 2650, y: 185, z: -320 },
-    { x: 3750, y: 95, z: 980 }
+    { x: -180, y: 85, z: -260 },
+    { x: 260, y: 125, z: -310 },
+    { x: 760, y: 145, z: -220 },
+    { x: 960, y: 140, z: 40 }
   ];
 
-  // Pontos panorâmicos de retorno pelo céu da cidade (Volta: LSIA -> LC)
+  // Pontos panorâmicos de retorno pelo céu de Liberty City (Leste -> Oeste -> aproximação Aeroporto LC)
   const RETURN_WAYPOINTS = [
-    { x: 1650, y: 210, z: 160 },
-    { x: 680, y: 230, z: 60 },
-    { x: 120, y: 185, z: 20 },
-    { x: -420, y: 140, z: -40 },
-    { x: -1180, y: 95, z: -180 },
-    { x: -1360, y: 68, z: -317.5 }
+    { x: 780, y: 135, z: 120 },
+    { x: 320, y: 130, z: 40 },
+    { x: -180, y: 115, z: -20 },
+    { x: -720, y: 95, z: -120 },
+    { x: -1220, y: 72, z: -260 },
+    { x: -1360, y: 62, z: -317.5 }
   ];
 
   function resetToApproach(p) {
-    p.state = 'LSIA_APPROACH';
+    p.state = 'RETURN_CITY';
     p.stateTime = 0;
     p.routeIdx = 0;
     p.touchdownDone = false;
     p.gearDeploy = 0.0;
-    p.targetGear = 1.0;
-    p.pos.set(2060.0, 62.0, -418.0);
+    p.targetGear = 0.0;
+    p.pos.set(780.0, 135.0, 120.0);
     p.prevPos.copy(p.pos);
-    p.speed = 54.0;
-    p.yaw = LSIA_RUNWAY.yaw;
-    p.pitch = -0.06;
+    p.speed = V_CRUISE;
+    p.yaw = Math.atan2(320.0 - 780.0, 40.0 - 120.0);
+    p.pitch = -0.02;
     p.roll = 0;
-    p.throttle = 0.50;
+    p.throttle = 0.74;
     p.group.visible = true;
   }
 
@@ -406,14 +405,14 @@
         p.pos.z += Math.cos(p.yaw) * cosP * p.speed * dt;
         p.pos.y += Math.sin(p.pitch) * p.speed * dt;
 
-        if (horizDist < 55) {
+        if (horizDist < 75) {
           if (p.routeIdx < DEPARTURE_WAYPOINTS.length - 1) {
             p.routeIdx++;
           } else {
-            // Chegou na aproximação final da pista real de Los Santos!
-            p.state = 'LS_MAP_APPROACH';
+            // Completa a volta panorâmica sobre Liberty City e retorna para pousar no Aeroporto de LC!
+            p.state = 'RETURN_CITY';
             p.stateTime = 0;
-            p.targetGear = 1.0;
+            p.routeIdx = 0;
           }
         }
         break;
@@ -635,15 +634,15 @@
       }
 
       case 'LS_MAP_CRUISE_TO_LC': {
-        // Circuito panorâmico contínuo sobre toda Los Santos (Porto -> Strawberry -> Downtown -> Vinewood -> Del Perro -> ILS LSIA)
+        // Circuito panorâmico visível sobre Los Santos (Porto -> Strawberry/Casa Franklin -> Downtown -> Vinewood -> Del Perro -> ILS LSIA)
         const lsTour = [
-          { x: 260, y: 155, z: 2450 },    // Subida leste sobre o porto
-          { x: 420, y: 215, z: 1420 },    // Passagem sobre Strawberry / Casa do Franklin
-          { x: 90, y: 270, z: 580 },      // Sobrevoo em Downtown / Maze Bank
-          { x: -620, y: 255, z: -180 },   // Curva sobre Vinewood / Rockford Hills
-          { x: -1650, y: 185, z: 520 },   // Costa de Del Perro / Praia
-          { x: -2050, y: 115, z: 1850 },  // Alinhamento ILS sobre o mar para cabeceira do LSIA
-          { x: LS_REAL_RUNWAY.xStart - Math.sin(LS_REAL_RUNWAY.yaw) * 460, y: LS_REAL_RUNWAY.y + WHEEL_OFFSET_Y + 52, z: LS_REAL_RUNWAY.zStart - Math.cos(LS_REAL_RUNWAY.yaw) * 460 }
+          { x: -320, y: 105, z: 2350 },   // Subida saindo do LSIA
+          { x: 140, y: 125, z: 1520 },    // Passagem visível sobre Strawberry / Casa do Franklin
+          { x: 40, y: 165, z: 620 },      // Sobrevoo em Downtown / Maze Bank
+          { x: -540, y: 150, z: 180 },    // Curva sobre Vinewood / Rockford Hills
+          { x: -1320, y: 115, z: 1150 },  // Costa de Del Perro / Praia
+          { x: -1950, y: 75, z: 2200 },   // Alinhamento ILS sobre o mar para cabeceira do LSIA
+          { x: LS_REAL_RUNWAY.xStart - Math.sin(LS_REAL_RUNWAY.yaw) * 440, y: LS_REAL_RUNWAY.y + WHEEL_OFFSET_Y + 48, z: LS_REAL_RUNWAY.zStart - Math.cos(LS_REAL_RUNWAY.yaw) * 440 }
         ];
         p.throttle = 0.85;
         p.targetGear = (p.routeIdx >= lsTour.length - 1) ? 1.0 : 0.0;
@@ -992,7 +991,7 @@
         const gol = setupPlaneModel(golGltf, 'GOL', 'GOL Linhas Aéreas');
         // GOL já inicia em voo voltando do horizonte Leste sobre a cidade!
         resetToApproach(gol);
-        gol.pos.set(620.0, 225.0, 55.0);
+        gol.pos.set(520.0, 130.0, 75.0);
         gol.routeIdx = 1;
         planes.push(gol);
       }
@@ -1206,12 +1205,12 @@
       p.speed = 62.0;
       p.targetGear = 1.0;
     } else {
-      // Inicia já sobrevoando o céu de Los Santos (bem visível no centro/Strawberry desde o 1º segundo!)
+      // Inicia já sobrevoando o céu de Los Santos (bem visível em Strawberry / Casa do Franklin desde o 1º segundo!)
       p.state = 'LS_MAP_CRUISE_TO_LC';
-      p.routeIdx = 2;
-      p.pos.set(360.0, 225.0, 1380.0);
-      p.yaw = Math.atan2(90.0 - 360.0, 580.0 - 1380.0);
-      p.pitch = 0.03;
+      p.routeIdx = 1;
+      p.pos.set(220.0, 122.0, 1780.0);
+      p.yaw = Math.atan2(140.0 - 220.0, 1520.0 - 1780.0);
+      p.pitch = 0.01;
       p.speed = V_CRUISE;
       p.targetGear = 0.0;
     }
@@ -1243,8 +1242,13 @@
         if (nextMode === 'ls') {
           resetToLsCycle(planes[i], i % 2 === 1);
         } else {
-          // Ao voltar para LC, os aviões chegam de LS alinhados para pousar no aeroporto de LC!
-          resetToApproach(planes[i]);
+          // Ao voltar para LC: um avião decola na pista de LC e o outro cruza o céu para pousar!
+          if (i % 2 === 0) {
+            resetToRunwayStart(planes[i]);
+            planes[i].stateTime = 2.0;
+          } else {
+            resetToApproach(planes[i]);
+          }
         }
       }
     }
