@@ -1,12 +1,20 @@
 {
-  "otaVersion": 24,
+  "otaVersion": 25,
   "minApkCodeForOta": 48,
-  "changelog": "Protagonistas 1, 2 e 3 fora da T-pose com articulações idênticas ao Cool Man (material.skinning=true no Three.js r128), física de mola nas roupas (ClothCoatBack/ClothCoatFront) e cabelos (HairBack), e persistência do protagonista escolhido no save.",
-  "totalBytes": 1005825,
+  "changelog": "Removido barulho estranho ao trocar de marcha (histerese de marcha + transição suave de RPM sem shift_pop) e tráfego aéreo contínuo 24h em Los Santos (TAM e GOL decolando, pousando no LSIA e sobrevoando toda a cidade).",
+  "totalBytes": 1096845,
   "files": {
     "index.html": {
       "sha256": "847363c3dc78740c8e92085e8eb8085947addd68f091353fb78b44f1ab96f540",
       "size": 116135
+    },
+    "js/airplanes.js": {
+      "sha256": "4fffa3fa30d04f7a0766af18b8d686946f3f948a826962566edce27a5ded2909",
+      "size": 56951
+    },
+    "js/audio_world.js": {
+      "sha256": "31f8c53347549d9f63e64047df48c69d7321520f6ba55fdbd247178cb93cd5c2",
+      "size": 34069
     },
     "js/game.js": {
       "sha256": "f8edeada4718843a40a59a9719d2c829c8d258fd636b209ce4b1d321d1e10755",
