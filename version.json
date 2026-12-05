@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "v1.0.48: Embute Ponte Golden Gate e os 9 carros do Apex Circuit no APK (OTAs voltam a ~800 KB), cache nativo em disco para tiles/atlas de Los Santos, cache de textura GPU ASTC/ETC2 pré-transcodificada (zero WASM repetido) e perfis separados Loading/Gameplay (3 ms/frame).",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.48/BrasilRP_GTA6.apk",
-  "otaVersion": 54,
+  "otaVersion": 55,
   "minApkCodeForOta": 48,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/73add23dc9943580a024f8f400fc1c7e28abfe90/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/73add23dc9943580a024f8f400fc1c7e28abfe90/ota_manifest.json",
-  "otaChangelog": "Mapa completo mostra 100% de LC + Ponte + LS (enquadramento contain), corrige pinch-to-zoom com 2 dedos (0.45x a 60x) e arraste livre em qualquer zoom, e reduz a extensão da Ponte Golden Gate LC-LS em 40% (3505m -> 2100m, 6 vãos)."
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/ab3f796f3b5aac63fa10ad021f42b3a6b8c026b4/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/ab3f796f3b5aac63fa10ad021f42b3a6b8c026b4/ota_manifest.json",
+  "otaChangelog": "Adiciona ícones vetoriais animados no minimapa e mapa completo para Helicóptero (hélices girando + estrobo), Carro (faróis + chama nitro) e Personagem (ombros animados + cone de visão + pulso radar)."
 }
