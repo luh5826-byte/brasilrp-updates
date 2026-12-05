@@ -132,7 +132,7 @@
       if (o.isMesh) {
         o.castShadow = false;
         o.receiveShadow = false;
-        o.frustumCulled = false;
+        o.frustumCulled = true;
       }
       if (o.name) {
         if (o.name.startsWith('LandingGearFront')) {

@@ -1,24 +1,24 @@
 {
-  "otaVersion": 52,
+  "otaVersion": 53,
   "minApkCodeForOta": 48,
-  "changelog": "Fix travamento do personagem e mapa ao descer do helicóptero após sobrevoo: saída direta e blindada do helicóptero (zera autopilot/carAccessAnim, força rebuild do localGrid em LS), failsafe anti-trava em carAccessAnim e proteção try/catch + anti-NaN no loop principal.",
-  "totalBytes": 5298066,
+  "changelog": "Otimização crítica de FPS (volta para 60 FPS): NPCs de missão reutilizam templates já na VRAM e só renderizam o contato ativo (<34m) com throttling 1/2 frame, restaura frustumCulled nos 3 aviões (18MB), restaura halfBox 8.5m no raycast de rodas e desliga castShadow no cabelo alphaTest de 10.7k vértices do Lutador Mixamo.",
+  "totalBytes": 5299048,
   "files": {
     "index.html": {
       "sha256": "c76cc7b267b1a9cd8d0f90def2f087f941dd956847ccab559dae70797223ad54",
       "size": 131634
     },
     "js/airplanes.js": {
-      "sha256": "348aae13f32021a6a813bf4d694bbd65a589706aa3838a21d9a330d0068da124",
-      "size": 57157
+      "sha256": "808d2771244b1d05b8dc902e4058a96ac27cd82c46901174a5a45c42cee527c0",
+      "size": 57156
     },
     "js/audio_world.js": {
       "sha256": "31f8c53347549d9f63e64047df48c69d7321520f6ba55fdbd247178cb93cd5c2",
       "size": 34069
     },
     "js/game.js": {
-      "sha256": "129e3e153e960100c802e4c5f8162433017ab8d20529f1707191b6074deb6366",
-      "size": 735371
+      "sha256": "05e6c201e839628687907be577fa81c3352bb586eb1e4f733a2c275e6f1c30d0",
+      "size": 736354
     },
     "js/map_los_santos.js": {
       "sha256": "0593f2658766a37391eee5e17daf30033a7fb6dbf81ea8513e3347bf9548ef04",

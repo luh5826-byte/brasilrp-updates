@@ -3612,16 +3612,16 @@
       localMeshPatch.count = tmp.length / 13;
       return;
     }
-    if (dx * dx + dz * dz < 10.0 && localMeshPatch.chunkCount === loadedChunks.size && localMeshPatch.count > 0) return;
+    if (dx * dx + dz * dz < 14.0 && localMeshPatch.chunkCount === loadedChunks.size && localMeshPatch.count > 0) return;
 
-    const halfBox = 11.5;
+    const halfBox = 8.5;
     const minX = wx - halfBox, maxX = wx + halfBox;
     const minZ = wz - halfBox, maxZ = wz + halfBox;
     const tmp = [];
 
     for (const entry of loadedChunks.values()) {
       if (!entry.group || !entry.group.visible) continue;
-      if (Math.abs(entry.cx - wx) > 195 || Math.abs(entry.cz - wz) > 195) continue;
+      if (Math.abs(entry.cx - wx) > 165 || Math.abs(entry.cz - wz) > 165) continue;
       entry.group.traverse((obj) => {
         if (!obj.isMesh || !obj.geometry || !obj.geometry.attributes || !obj.geometry.attributes.position) return;
         const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
@@ -7306,6 +7306,8 @@
         const mName = (c.name || '').toLowerCase();
         // Corrige transparência BLEND do cabelo (usa alphaTest + depthWrite sólido) e adiciona física de mola/vento na GPU
         if (mName.includes('hair') && c.material && !Array.isArray(c.material)) {
+          c.castShadow = false;
+          c.receiveShadow = false;
           const hm = c.material.clone();
           hm.transparent = false;
           hm.alphaTest = 0.42;
@@ -7337,6 +7339,8 @@
           hm.needsUpdate = true;
           c.material = hm;
         } else if (mName.includes('eyelash') && c.material && !Array.isArray(c.material)) {
+          c.castShadow = false;
+          c.receiveShadow = false;
           const lm = c.material.clone();
           lm.transparent = false;
           lm.alphaTest = 0.42;
@@ -13745,17 +13749,10 @@
   function ensureMissionGiverLoaded(g) {
     if (g.loading || g.loaded) return;
     g.loading = true;
-    loadGLB(g.model).then((raw) => {
+    const finishSetup = (built, isCustom) => {
       g.loading = false;
-      if (!raw) return;
-      let built;
-      if (g.kind === 'npc1') {
-        built = raw;
-      } else {
-        if (g.model.includes('claude')) raw.rotation.y = -Math.PI * 0.5;
-        built = normalizeCustomCharScene(raw, 1.38);
-      }
-      built.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
+      if (!built) return;
+      built.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
       const gy = getSafeGroundForSpawn(g.x, g.z, 0.05);
       g.y = gy;
       built.position.set(g.x, gy, g.z);
@@ -13778,7 +13775,6 @@
           boneWorldInitQ[o.name] = invMeshQ.clone().multiply(_wq);
         }
       });
-      const isCustom = g.kind !== 'npc1';
       g.npcObj = {
         mesh: built,
         pos: built.position,
@@ -13803,14 +13799,42 @@
         armRestZ: 0.38
       };
       g.loaded = true;
+    };
+
+    // Reutiliza clones leves dos templates já carregados na VRAM (zero texturas/GLBs duplicados -> 60 FPS!)
+    if (g.id === 'marta' && citizenTemplates && citizenTemplates[0]) {
+      finishSetup(cloneSkinnedObject(citizenTemplates[0]), true);
+      return;
+    }
+    if ((g.id === 'bola' || g.id === 'ruan') && citizenTemplates && citizenTemplates[1]) {
+      finishSetup(cloneSkinnedObject(citizenTemplates[1]), true);
+      return;
+    }
+    if (g.id === 'nina' && npcJobTemplate) {
+      finishSetup(cloneSkinnedObject(npcJobTemplate), false);
+      return;
+    }
+
+    loadGLB(g.model).then((raw) => {
+      if (!raw) { g.loading = false; return; }
+      let built;
+      if (g.kind === 'npc1') {
+        built = raw;
+      } else {
+        if (g.model.includes('claude')) raw.rotation.y = -Math.PI * 0.5;
+        built = normalizeCustomCharScene(raw, 1.38);
+      }
+      finishSetup(built, g.kind !== 'npc1');
     }).catch(() => { g.loading = false; });
   }
 
+  let _mgAnimTick = 0;
   function updateMissionGivers(dt) {
     const inLC = (activeMapMode === 'lc');
     const missionActive = Boolean(window.BrasilMissions && window.BrasilMissions.isActive && window.BrasilMissions.isActive());
     const nextStory = (window.BrasilMissions && window.BrasilMissions.getNextStoryMission) ? window.BrasilMissions.getNextStoryMission() : null;
     const bob = Math.sin(performance.now() * 0.0045) * 0.16;
+    _mgAnimTick = (_mgAnimTick + 1) & 1;
 
     for (let i = 0; i < MISSION_GIVERS.length; i++) {
       const g = MISSION_GIVERS[i];
@@ -13829,8 +13853,8 @@
         g.sprite.visible = false;
       }
 
-      // Streaming 3D por proximidade: só carrega o modelo quando < 55m e oculta > 72m (60 FPS)
-      if (inLC && d < 55) {
+      // Streaming ultra-leve: só carrega/exibe o NPC ativo quando < 34m (e oculta > 44m) para manter 60 FPS!
+      if (inLC && g.hasIcon && d < 34) {
         ensureMissionGiverLoaded(g);
         if (g.loaded && g.npcObj && g.npcObj.mesh) {
           g.npcObj.mesh.visible = true;
@@ -13838,9 +13862,11 @@
             const lookYaw = Math.atan2(player.pos.x - g.x, player.pos.z - g.z);
             g.npcObj.mesh.rotation.y = lookYaw;
           }
-          animateJobNpcBones(g.npcObj, dt, false);
+          if (d < 22 && _mgAnimTick === 0) {
+            animateJobNpcBones(g.npcObj, dt * 2.0, false);
+          }
         }
-      } else if (g.loaded && g.npcObj && g.npcObj.mesh && (d > 72 || !inLC)) {
+      } else if (g.loaded && g.npcObj && g.npcObj.mesh && (d > 44 || !inLC || !g.hasIcon)) {
         g.npcObj.mesh.visible = false;
       }
     }
