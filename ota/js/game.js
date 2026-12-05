@@ -11119,8 +11119,8 @@
       // A pé NUNCA entra em modo aéreo (montanhas de LS chegam a 800m de altitude!)
       const isAerialNow = heliMoving;
       window.BrasilLosSantos.setPlayerAnchor(anchorP.x, anchorP.z, false, isAerialNow);
-      if (!player.inCar && window.BrasilLosSantos.tickPortals) {
-        window.BrasilLosSantos.tickPortals(dt, player.pos, async (dest, name, isEnter, customInterior) => {
+      if (window.BrasilLosSantos.tickPortals) {
+        window.BrasilLosSantos.tickPortals(dt, anchorP, async (dest, name, isEnter, customInterior) => {
           if (customInterior === 'vanilla_nightclub') {
             if (isEnter) {
               showToast('💃 Entrando na Boate Vanilla Unicorn...', 1800);
@@ -11139,7 +11139,7 @@
           camFollowInit = false;
           AudioFX.beep(isEnter ? 880 : 620, 0.09, 'triangle', 0.12);
           showToast((isEnter ? '🚪 Entrou: ' : '🚶 Saiu: ') + name, 2200);
-        });
+        }, !player.inCar);
       }
     }
 

@@ -1755,11 +1755,11 @@ self.onmessage = async function(ev) {
                     outM.polygonOffsetFactor = 6;
                     outM.polygonOffsetUnits = 6;
                     const prevOBC = outM.onBeforeCompile;
-                    outM.customProgramCacheKey = () => 'ls_slod1_vclip_v1_' + (outM.type || 'mat');
+                    outM.customProgramCacheKey = () => 'ls_slod1_vclip_v2_' + (outM.type || 'mat');
                     outM.onBeforeCompile = (shader) => {
                       if (prevOBC) prevOBC(shader);
                       shader.uniforms.uHdBox = state.hdBoxUniform;
-                      shader.vertexShader = 'uniform vec4 uHdBox;\n' + shader.vertexShader;
+                      shader.vertexShader = 'uniform vec4 uHdBox;\nvarying vec2 vLsWorldXZ;\n' + shader.vertexShader;
                       shader.vertexShader = shader.vertexShader.replace(
                         '#include <project_vertex>',
                         `vec4 mvPosition = vec4( transformed, 1.0 );
@@ -1767,11 +1767,18 @@ self.onmessage = async function(ev) {
                           mvPosition = instanceMatrix * mvPosition;
                         #endif
                         vec4 lsWorldPos = modelMatrix * mvPosition;
+                        vLsWorldXZ = lsWorldPos.xz;
                         if (lsWorldPos.x > uHdBox.x && lsWorldPos.x < uHdBox.z && lsWorldPos.z > uHdBox.y && lsWorldPos.z < uHdBox.w) {
                           lsWorldPos.y -= 38.0;
                         }
                         mvPosition = viewMatrix * lsWorldPos;
                         gl_Position = projectionMatrix * mvPosition;`
+                      );
+                      shader.fragmentShader = 'uniform vec4 uHdBox;\nvarying vec2 vLsWorldXZ;\n' + shader.fragmentShader;
+                      shader.fragmentShader = shader.fragmentShader.replace(
+                        '#include <clipping_planes_fragment>',
+                        `#include <clipping_planes_fragment>
+                        if (vLsWorldXZ.x > uHdBox.x && vLsWorldXZ.x < uHdBox.z && vLsWorldXZ.y > uHdBox.y && vLsWorldXZ.y < uHdBox.w) discard;`
                       );
                     };
                   }
@@ -3349,25 +3356,73 @@ self.onmessage = async function(ev) {
   let portalMeshes = [];
   let portalCooldown = 0;
 
+  function makePortalSignSprite(text, bgHex, borderHex) {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = bgHex || 'rgba(20, 8, 28, 0.88)';
+    ctx.strokeStyle = borderHex || '#ff2d95';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(10, 14, 492, 100, 22) : ctx.rect(10, 14, 492, 100);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 34px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 256, 66);
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+    sp.scale.set(4.6, 1.15, 1);
+    return sp;
+  }
+
   function ensurePortalMeshes() {
     if (portalMeshes.length > 0 || !state.rootGroup) return;
-    const ringGeo = new THREE.CylinderGeometry(0.85, 0.85, 1.35, 20, 1, true);
-    const enterMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false });
-    const exitMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false });
+    const ringGeo = new THREE.CylinderGeometry(0.95, 0.95, 1.45, 22, 1, true);
+    const clubRingGeo = new THREE.CylinderGeometry(1.55, 1.55, 2.2, 24, 1, true);
+    const clubBeamGeo = new THREE.CylinderGeometry(0.45, 1.35, 9.5, 20, 1, true);
+    const enterMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.48, side: THREE.DoubleSide, depthWrite: false });
+    const clubMat = new THREE.MeshBasicMaterial({ color: 0xff2d95, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false });
+    const clubBeamMat = new THREE.MeshBasicMaterial({ color: 0xff2d95, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false });
+    const exitMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
     for (const p of LS_INTERIOR_PORTALS) {
-      const mOut = new THREE.Mesh(ringGeo, enterMat);
-      mOut.position.set(p.out.x, p.out.y + 0.72, p.out.z);
+      const isClub = p.customInterior === 'vanilla_nightclub';
+      const mOut = new THREE.Group();
+      const ringOut = new THREE.Mesh(isClub ? clubRingGeo : ringGeo, isClub ? clubMat : enterMat);
+      ringOut.position.y = isClub ? 1.1 : 0.72;
+      mOut.add(ringOut);
+      if (isClub) {
+        const beam = new THREE.Mesh(clubBeamGeo, clubBeamMat);
+        beam.position.y = 4.8;
+        mOut.add(beam);
+        const sign = makePortalSignSprite('💃 ENTRAR: VANILLA UNICORN', 'rgba(26,6,28,0.92)', '#ff2d95');
+        sign.position.y = 3.4;
+        mOut.add(sign);
+      }
+      mOut.position.set(p.out.x, p.out.y, p.out.z);
       mOut.visible = false;
       state.rootGroup.add(mOut);
-      const mIn = new THREE.Mesh(ringGeo, exitMat);
-      mIn.position.set(p.in.x, p.in.y + 0.72, p.in.z);
+
+      const mIn = new THREE.Group();
+      const ringIn = new THREE.Mesh(isClub ? clubRingGeo : ringGeo, exitMat);
+      ringIn.position.y = isClub ? 1.1 : 0.72;
+      mIn.add(ringIn);
+      if (isClub) {
+        const signIn = makePortalSignSprite('🚪 SAIR PARA A RUA', 'rgba(26,20,6,0.92)', '#fbbf24');
+        signIn.position.y = 2.8;
+        mIn.add(signIn);
+      }
+      mIn.position.set(p.in.x, p.in.y, p.in.z);
       mIn.visible = false;
       state.rootGroup.add(mIn);
-      portalMeshes.push({ portal: p, mOut, mIn });
+      portalMeshes.push({ portal: p, mOut, mIn, isClub });
     }
   }
 
-  function tickPortals(dt, playerPos, onTeleport) {
+  function tickPortals(dt, playerPos, onTeleport, allowTeleport = true) {
     if (!state.active || !playerPos) return;
     ensurePortalMeshes();
     if (portalCooldown > 0) portalCooldown -= dt;
@@ -3377,12 +3432,15 @@ self.onmessage = async function(ev) {
       const p = pm.portal;
       const dOutSq = (playerPos.x - p.out.x) ** 2 + (playerPos.z - p.out.z) ** 2;
       const dInSq = (playerPos.x - p.in.x) ** 2 + (playerPos.z - p.in.z) ** 2;
-      pm.mOut.visible = dOutSq < 8100;
+      const visDistSq = pm.isClub ? 25600 : 8100; // Boate visível a até 160m (inclusive de carro!)
+      pm.mOut.visible = dOutSq < visDistSq;
       pm.mIn.visible = dInSq < 8100;
       if (pm.mOut.visible) pm.mOut.scale.set(pulse, 1, pulse);
       if (pm.mIn.visible) pm.mIn.scale.set(pulse, 1, pulse);
-      if (portalCooldown <= 0) {
-        if (dOutSq < 1.85 && Math.abs(playerPos.y - p.out.y) < 2.5) {
+      if (allowTeleport && portalCooldown <= 0) {
+        const enterRadSq = pm.isClub ? 5.3 : 2.25;
+        const yTol = pm.isClub ? 4.0 : 2.5;
+        if (dOutSq < enterRadSq && Math.abs(playerPos.y - p.out.y) < yTol) {
           portalCooldown = 2.4;
           if (!p.customInterior) {
             setPlayerAnchor(p.in.x, p.in.z, true);
@@ -3391,7 +3449,7 @@ self.onmessage = async function(ev) {
           if (onTeleport) onTeleport(p.in, p.name, true, p.customInterior || null);
           return;
         }
-        if (dInSq < 1.85 && Math.abs(playerPos.y - p.in.y) < 2.5) {
+        if (dInSq < enterRadSq && Math.abs(playerPos.y - p.in.y) < yTol) {
           portalCooldown = 2.4;
           setPlayerAnchor(p.out.x, p.out.z, true);
           updateStreaming(p.out.x, p.out.z, true);

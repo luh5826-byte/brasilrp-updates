@@ -1,12 +1,12 @@
 {
-  "otaVersion": 35,
+  "otaVersion": 36,
   "minApkCodeForOta": 48,
-  "changelog": "Fix NPCs da Boate Vanilla: ossos reais com sufixo na DOA (bracos/pernas/cabeca/cabelo), ocultacao real de malhas sem textura (24_KokoBareLegs/SkinFill), conversao de material + A-pose na redhead e alinhamento de piso/rotacao.",
-  "totalBytes": 1122151,
+  "changelog": "Fix blur na parede/rua da Boate Vanilla (discard SLOD1 dentro de uHdBox no fragment shader) + portal neon rosa gigante com feixe de luz e placa visivel de longe ate de carro.",
+  "totalBytes": 1125557,
   "files": {
     "index.html": {
-      "sha256": "59a9925170427270d27f7fe330e7f4e9aca553e6daf85da4c0bc8ea99cdb2b6b",
-      "size": 118384
+      "sha256": "6aaa68a3596263cc636ada86f43c2184411686a779841ad4ef460b8b1fa05444",
+      "size": 118812
     },
     "js/airplanes.js": {
       "sha256": "4fffa3fa30d04f7a0766af18b8d686946f3f948a826962566edce27a5ded2909",
@@ -17,12 +17,12 @@
       "size": 34069
     },
     "js/game.js": {
-      "sha256": "b736dce4defb78a0bd79c809acf3a066f090f0fe611d281e7bce32ff69b6a712",
-      "size": 717266
+      "sha256": "9a7431e71328c5c644c3b0b958fed60457a3e76d1591560e7aa1896ad4b3047d",
+      "size": 717261
     },
     "js/map_los_santos.js": {
-      "sha256": "e5e19b0424c5d21429280dd03dd838350f03dd77fb1212e385a69ca827ccc31b",
-      "size": 145401
+      "sha256": "1252007c4532d366c95b0d8f667d1e82c0b80c6c386d9708603ad3b7143e27a8",
+      "size": 148384
     },
     "style.css": {
       "sha256": "97f2672b5f982f7023e339161ae3cf9c96fea85d378a68be298ee1e18dc8c260",
