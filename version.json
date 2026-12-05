@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "v1.0.48: Embute Ponte Golden Gate e os 9 carros do Apex Circuit no APK (OTAs voltam a ~800 KB), cache nativo em disco para tiles/atlas de Los Santos, cache de textura GPU ASTC/ETC2 pré-transcodificada (zero WASM repetido) e perfis separados Loading/Gameplay (3 ms/frame).",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.48/BrasilRP_GTA6.apk",
-  "otaVersion": 29,
+  "otaVersion": 30,
   "minApkCodeForOta": 48,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/597b3e75e22612924db85e2b416f4c7a4546241c/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/597b3e75e22612924db85e2b416f4c7a4546241c/ota_manifest.json",
-  "otaChangelog": "Etapa 1: Carregamento inteligente direcional, warmup GPU em segundo plano (2.5ms/frame), cache LRU, horizonte LC e far plane otimizado."
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/9906d5e863e23aabbe126b9101cde08f440d9af9/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/9906d5e863e23aabbe126b9101cde08f440d9af9/ota_manifest.json",
+  "otaChangelog": "Nitidez Ultra + Etapa 4: MSAA nativo em high-end, DPR Ultra ate 2.0-2.25x, mipmaps liberados no atlas LC (maxGrad 4.0) e highp garantido em UVs."
 }
