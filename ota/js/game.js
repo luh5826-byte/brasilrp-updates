@@ -13828,6 +13828,86 @@
     bone.quaternion.copy(initQ).multiply(_tmpQuat);
   }
 
+  // Retargeting leve (zero-GC, 60 FPS) da animação "Snake Hip Hop Dance" (Mixamo FBX) para os NPCs Job (NPC 1 21-bones e NPC 2 DOA)
+  let jobSnakeDanceData = null;
+  fetch('models/chars/snake_hiphop_retarget.json')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => { if (d && d.tracks && d.frames > 1) jobSnakeDanceData = d; })
+    .catch(() => {});
+
+  const _danceQ0 = new THREE.Quaternion();
+  const _danceQ1 = new THREE.Quaternion();
+  const _danceQ = new THREE.Quaternion();
+  const JOB_DANCE_MAP_NPC1 = {
+    hips: 'Hips', spine: 'Spine', chest: 'Chest', neck: 'Neck', head: 'Head',
+    armL: 'UpperArmL', foreL: 'ForeArmL', armR: 'UpperArmR', foreR: 'ForeArmR',
+    thighL: 'ThighL', calfL: 'ShinL', thighR: 'ThighR', calfR: 'ShinR'
+  };
+  const JOB_DANCE_MAP_DOA = {
+    hips: 'pelvis_07', spine: 'spine_lower_0168', chest: 'spine_upper_0169',
+    neck: 'head_neck_lower_0170', head: 'head_neck_upper_0171',
+    armL: 'arm_left_shoulder_2_0266', foreL: 'arm_left_elbow_0267',
+    armR: 'arm_right_shoulder_2_0292', foreR: 'arm_right_elbow_0293',
+    thighL: 'leg_left_thigh_08', calfL: 'leg_left_knee_09',
+    thighR: 'leg_right_thigh_015', calfR: 'leg_right_knee_016'
+  };
+  const JOB_DANCE_KEYS = ['hips', 'spine', 'chest', 'neck', 'head', 'armL', 'foreL', 'armR', 'foreR', 'thighL', 'calfL', 'thighR', 'calfR'];
+
+  function setBoneWorldDeltaQuat(n, name, worldDeltaQ) {
+    const bone = n.bones && n.bones[name];
+    const initQ = n.boneInitQ && n.boneInitQ[name];
+    const wInitQ = n.boneWorldInitQ && n.boneWorldInitQ[name];
+    if (!bone || !initQ || !wInitQ) return;
+    _tmpInvWQ.copy(wInitQ).invert();
+    _tmpQuat.copy(_tmpInvWQ).multiply(worldDeltaQ).multiply(wInitQ);
+    bone.quaternion.copy(initQ).multiply(_tmpQuat);
+  }
+
+  function applyJobSnakeDance(n, dt) {
+    const data = jobSnakeDanceData;
+    if (!data || !n || !n.bones) return false;
+    const isDoa = Boolean(n.isDoa && n.bones['pelvis_07']);
+    const boneMap = isDoa ? JOB_DANCE_MAP_DOA : JOB_DANCE_MAP_NPC1;
+    if (!n.bones[boneMap.hips]) return false;
+
+    // Roda primeiro a física secundária (seios, cabelo, saia, piscar) em idle
+    animateJobNpcBones(n, dt, false);
+
+    // Avança o tempo em loop contínuo
+    n.danceTime = ((n.danceTime || 0) + dt) % data.duration;
+    const fPos = n.danceTime * data.fps;
+    const i0 = Math.floor(fPos) % data.frames;
+    const i1 = (i0 + 1) % data.frames;
+    const alpha = fPos - Math.floor(fPos);
+
+    // Aplica subida/descida natural do quadril na dança
+    if (data.hipsDy && data.hipsDy.length === data.frames) {
+      const dy = data.hipsDy[i0] + (data.hipsDy[i1] - data.hipsDy[i0]) * alpha;
+      const clampedDy = Math.max(-0.22, Math.min(0.14, dy));
+      if (isDoa && n.doaRoot) {
+        n.doaRoot.position.y = (n.doaBaseY || 0) + clampedDy;
+      } else if (n.bones.Hips) {
+        if (n._hipsBaseY === undefined) n._hipsBaseY = n.bones.Hips.position.y;
+        n.bones.Hips.position.y = n._hipsBaseY + clampedDy;
+      }
+    }
+
+    // SLERP por osso (zero alocação)
+    const o0 = i0 * 4;
+    const o1 = i1 * 4;
+    for (let k = 0; k < JOB_DANCE_KEYS.length; k++) {
+      const key = JOB_DANCE_KEYS[k];
+      const arr = data.tracks[key];
+      const bName = boneMap[key];
+      if (!arr || !bName || !n.bones[bName]) continue;
+      _danceQ0.set(arr[o0], arr[o0 + 1], arr[o0 + 2], arr[o0 + 3]);
+      _danceQ1.set(arr[o1], arr[o1 + 1], arr[o1 + 2], arr[o1 + 3]);
+      _danceQ.slerpQuaternions(_danceQ0, _danceQ1, alpha);
+      setBoneWorldDeltaQuat(n, bName, _danceQ);
+    }
+    return true;
+  }
+
   function animateDoaNpcBones(n, dt, isWalking) {
     const t = performance.now() * 0.001;
     n.moveBlend = (n.moveBlend || 0) + ((isWalking ? 1 : 0) - (n.moveBlend || 0)) * Math.min(1, dt * 11);
@@ -14643,7 +14723,12 @@
           const vd = Math.hypot(vdx, vdz);
           if (vd > 0.001 && vd < 1.85) { n.pos.x += (vdx / vd) * (1.85 - vd); n.pos.z += (vdz / vd) * (1.85 - vd); }
         }
-        animateJobNpcBones(n, dt, walking);
+        // Quando a NPC Job está parada no chão, toca a dança "Snake Hip Hop Dance" em loop
+        const canDanceIdle = !walking && (n.crouchTimer || 0) <= 0 && Math.abs(n.velY || 0) <= 0.15 && !(mutualAnim && mutualAnim.active && mutualAnim.npc === n);
+        if (!canDanceIdle || !applyJobSnakeDance(n, dt)) {
+          if (n._hipsBaseY !== undefined && n.bones && n.bones.Hips) n.bones.Hips.position.y = n._hipsBaseY;
+          animateJobNpcBones(n, dt, walking);
+        }
         continue;
       }
 
