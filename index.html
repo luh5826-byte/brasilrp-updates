@@ -4,25 +4,28 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Brasil RP: GTA 6 Edition — Download Oficial (Android APK)</title>
-  <meta name="description" content="Baixe grátis o Brasil RP: GTA 6 Edition para Android. Mundo aberto 3D, Modo História, veículos esportivos, McDonald's Drive-Thru, rádio ao vivo e multiplayer RP." />
+  <meta name="description" content="Baixe grátis o Brasil RP: GTA 6 Edition para Android. Liberty City + Los Santos conectados pela Ponte Golden Gate, 14 veículos reais (incluindo VW Gol Bola GTi G2), Modo História, helicóptero, aviões TAM/GOL e multiplayer RP a 60 FPS." />
   <meta property="og:title" content="Brasil RP: GTA 6 Edition — Download Oficial APK" />
-  <meta property="og:description" content="Mundo aberto 3D no celular! Baixe a última versão oficial para Android." />
+  <meta property="og:description" content="Liberty City + Los Santos + Ponte Golden Gate no celular a 60 FPS! Baixe grátis a última versão oficial para Android." />
   <meta property="og:image" content="https://luh5826-byte.github.io/brasilrp-updates/screenshots/screen_1_lobby.jpg" />
   <meta property="og:type" content="website" />
   <meta name="theme-color" content="#070b12" />
   <style>
     :root {
       --bg: #070b12;
-      --surface: rgba(16, 23, 38, 0.88);
+      --surface: rgba(16, 23, 38, 0.92);
+      --surface-2: rgba(255, 255, 255, 0.045);
       --border: rgba(255, 255, 255, 0.1);
       --gold: #ffd41f;
       --cyan: #00f0ff;
       --green: #00e676;
       --pink: #ff2e93;
+      --red: #ef4444;
       --text: #f3f6fc;
       --muted: #98a9c7;
+      --safe-b: env(safe-area-inset-bottom, 0px);
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     html { scroll-behavior: smooth; }
     body {
       min-height: 100vh;
@@ -30,45 +33,72 @@
       background: var(--bg);
       color: var(--text);
       overflow-x: hidden;
-      padding-bottom: 48px;
+      padding-bottom: calc(92px + var(--safe-b));
     }
     .bg-glow {
       position: fixed;
       inset: 0;
       z-index: -1;
       background:
-        radial-gradient(circle at 15% 10%, rgba(0, 240, 255, 0.14), transparent 42%),
-        radial-gradient(circle at 85% 18%, rgba(255, 46, 147, 0.14), transparent 40%),
-        radial-gradient(circle at 50% 85%, rgba(255, 212, 31, 0.08), transparent 45%);
+        radial-gradient(circle at 12% 8%, rgba(0, 240, 255, 0.14), transparent 44%),
+        radial-gradient(circle at 88% 16%, rgba(255, 46, 147, 0.13), transparent 42%),
+        radial-gradient(circle at 50% 85%, rgba(255, 212, 31, 0.08), transparent 46%);
       pointer-events: none;
     }
+
+    /* CONTAINER MOBILE-FIRST */
     .container {
       width: 100%;
-      max-width: 920px;
+      max-width: 960px;
       margin: 0 auto;
-      padding: 20px 16px;
+      padding: 12px 12px 24px;
     }
 
-    /* HERO */
+    /* LIVE SERVER BAR */
+    .live-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 9px 12px;
+      margin-bottom: 12px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .live-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
+    .live-dot {
+      width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      animation: pulse 1.6s infinite;
+    }
+    .live-dot.warn { background: var(--red); box-shadow: 0 0 8px var(--red); }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+    .live-right { color: var(--cyan); white-space: nowrap; font-size: 11.5px; }
+
+    /* HERO MOBILE-FIRST */
     .hero {
       position: relative;
-      border-radius: 24px;
+      border-radius: 22px;
       overflow: hidden;
       border: 1px solid var(--border);
       background: var(--surface);
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
-      margin-bottom: 22px;
+      box-shadow: 0 20px 54px rgba(0, 0, 0, 0.65);
+      margin-bottom: 16px;
     }
     .hero-banner {
       position: relative;
-      height: 230px;
+      height: 190px;
       background: url("./screenshots/screen_1_lobby.jpg") center/cover no-repeat;
     }
     .hero-banner::after {
       content: "";
       position: absolute;
       inset: 0;
-      background: linear-gradient(180deg, rgba(7, 11, 18, 0.25) 0%, rgba(16, 23, 38, 0.98) 95%);
+      background: linear-gradient(180deg, rgba(7, 11, 18, 0.22) 0%, rgba(16, 23, 38, 0.98) 94%);
     }
     .hero-top-bar {
       position: relative;
@@ -76,78 +106,67 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 14px 18px;
+      padding: 12px 14px;
     }
     .badge {
       display: inline-flex;
       align-items: center;
       gap: 6px;
       background: rgba(0, 230, 118, 0.16);
-      border: 1px solid rgba(0, 230, 118, 0.5);
+      border: 1px solid rgba(0, 230, 118, 0.48);
       color: var(--green);
       font-weight: 800;
-      font-size: 11px;
-      letter-spacing: 0.7px;
+      font-size: 10.5px;
+      letter-spacing: 0.6px;
       text-transform: uppercase;
-      padding: 5px 12px;
+      padding: 5px 11px;
       border-radius: 999px;
       backdrop-filter: blur(8px);
     }
-    .badge-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--green);
-      box-shadow: 0 0 8px var(--green);
-      animation: pulse 1.6s infinite;
-    }
-    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
     .share-btn {
-      background: rgba(15, 23, 42, 0.75);
+      background: rgba(15, 23, 42, 0.78);
       border: 1px solid rgba(255, 255, 255, 0.2);
       color: #fff;
       font-size: 12px;
       font-weight: 700;
-      padding: 7px 13px;
+      padding: 7px 12px;
       border-radius: 999px;
       cursor: pointer;
-      backdrop-filter: blur(8px);
-      transition: transform 0.15s ease, border-color 0.15s ease;
+      min-height: 34px;
     }
-    .share-btn:active { transform: scale(0.95); }
-
     .hero-body {
-      padding: 0 22px 24px;
-      margin-top: -36px;
+      padding: 0 16px 18px;
+      margin-top: -32px;
       position: relative;
       z-index: 2;
     }
     .hero-title {
-      font-size: clamp(28px, 5vw, 40px);
+      font-size: clamp(26px, 7.2vw, 42px);
       font-weight: 900;
       letter-spacing: -0.6px;
       line-height: 1.05;
-      background: linear-gradient(90deg, #ffffff 0%, #ffd41f 65%, #ff8f00 100%);
+      background: linear-gradient(90deg, #ffffff 0%, #ffd41f 62%, #ff8f00 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       margin-bottom: 6px;
     }
     .hero-sub {
-      font-size: 14px;
+      font-size: 13.5px;
       color: var(--muted);
-      margin-bottom: 16px;
+      line-height: 1.45;
+      margin-bottom: 14px;
     }
     .chips {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 18px;
+      gap: 6px;
+      margin-bottom: 16px;
     }
     .chip {
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 700;
-      padding: 5px 11px;
-      border-radius: 10px;
+      padding: 5px 10px;
+      border-radius: 9px;
       background: rgba(255, 255, 255, 0.06);
       border: 1px solid rgba(255, 255, 255, 0.1);
       color: #dbe7ff;
@@ -157,80 +176,94 @@
       color: var(--cyan);
       background: rgba(0, 240, 255, 0.09);
     }
-
-    .cta-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      align-items: center;
+    .chip.gold {
+      border-color: rgba(255, 212, 31, 0.45);
+      color: var(--gold);
+      background: rgba(255, 212, 31, 0.09);
     }
+
+    .cta-col { display: flex; flex-direction: column; gap: 10px; }
     .btn-download {
-      flex: 1 1 260px;
+      width: 100%;
+      min-height: 52px;
       display: flex;
       align-items: center;
       justify-content: center;
       gap: 10px;
-      padding: 16px 22px;
+      padding: 14px 20px;
       border-radius: 14px;
       background: linear-gradient(135deg, #00e676, #00b248);
       color: #04170b;
       font-size: 16px;
       font-weight: 900;
-      letter-spacing: 0.3px;
+      letter-spacing: 0.2px;
       text-decoration: none;
-      box-shadow: 0 10px 28px rgba(0, 230, 118, 0.35);
-      transition: transform 0.15s ease, filter 0.15s ease;
+      box-shadow: 0 10px 26px rgba(0, 230, 118, 0.34);
+      transition: transform 0.14s ease;
     }
-    .btn-download:hover { filter: brightness(1.06); }
     .btn-download:active { transform: scale(0.98); }
+    .cta-sub-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .btn-secondary {
-      flex: 0 1 auto;
+      min-height: 44px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 8px;
-      padding: 15px 18px;
-      border-radius: 14px;
+      gap: 6px;
+      padding: 10px 14px;
+      border-radius: 12px;
       background: rgba(255, 255, 255, 0.06);
       border: 1px solid rgba(255, 255, 255, 0.14);
       color: #fff;
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 700;
       text-decoration: none;
       cursor: pointer;
     }
-    .dl-hint {
-      margin-top: 10px;
-      font-size: 12px;
-      color: var(--muted);
-    }
+    .dl-hint { margin-top: 10px; font-size: 11.5px; color: var(--muted); }
 
-    /* CARROSSEL DE SCREENSHOTS */
+    /* QUICK STATS STRIP */
+    .stats-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .stat-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 6px;
+      text-align: center;
+    }
+    .stat-num { font-size: 18px; font-weight: 900; color: var(--gold); }
+    .stat-lbl { font-size: 10.5px; color: var(--muted); font-weight: 700; margin-top: 2px; }
+
+    /* SECTIONS */
     .section-card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 18px;
-      margin-bottom: 20px;
-      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
+      border-radius: 18px;
+      padding: 15px;
+      margin-bottom: 16px;
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.42);
     }
     .section-head {
       display: flex;
       justify-content: space-between;
       align-items: center;
       margin-bottom: 12px;
+      gap: 8px;
     }
     .section-title {
-      font-size: 14px;
-      font-weight: 800;
+      font-size: 13.5px;
+      font-weight: 900;
       text-transform: uppercase;
-      letter-spacing: 0.8px;
+      letter-spacing: 0.7px;
       color: var(--gold);
     }
-    .section-tip {
-      font-size: 11px;
-      color: var(--muted);
-    }
+    .section-tip { font-size: 11px; color: var(--muted); }
+
+    /* CARROSSEL */
     .carousel-wrap {
       position: relative;
       border-radius: 14px;
@@ -239,93 +272,56 @@
       background: #04070d;
       touch-action: pan-y;
     }
-    .carousel-track {
-      display: flex;
-      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .slide {
-      min-width: 100%;
-      position: relative;
-      cursor: zoom-in;
-    }
-    .slide img {
-      display: block;
-      width: 100%;
-      aspect-ratio: 16 / 7.2;
-      object-fit: cover;
-    }
+    .carousel-track { display: flex; transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+    .slide { min-width: 100%; position: relative; cursor: zoom-in; }
+    .slide img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
     .slide-caption {
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      padding: 26px 14px 12px;
-      background: linear-gradient(180deg, transparent, rgba(5, 8, 15, 0.92));
-      font-size: 13px;
-      font-weight: 700;
-      color: #fff;
+      position: absolute; left: 0; right: 0; bottom: 0;
+      padding: 24px 12px 10px;
+      background: linear-gradient(180deg, transparent, rgba(5, 8, 15, 0.94));
+      font-size: 12.5px; font-weight: 700; color: #fff;
     }
     .nav-btn {
-      position: absolute;
-      top: 50%;
-      transform: translateY(-50%);
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
+      position: absolute; top: 50%; transform: translateY(-50%);
+      width: 34px; height: 34px; border-radius: 50%;
       border: 1px solid rgba(255, 255, 255, 0.25);
-      background: rgba(7, 11, 18, 0.72);
-      color: #fff;
-      font-size: 18px;
-      font-weight: 800;
-      cursor: pointer;
-      z-index: 3;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      backdrop-filter: blur(6px);
+      background: rgba(7, 11, 18, 0.75);
+      color: #fff; font-size: 18px; font-weight: 800;
+      cursor: pointer; z-index: 3;
+      display: flex; align-items: center; justify-content: center;
     }
-    .nav-btn.prev { left: 10px; }
-    .nav-btn.next { right: 10px; }
-    .dots {
-      display: flex;
-      justify-content: center;
-      gap: 8px;
-      margin-top: 12px;
-    }
+    .nav-btn.prev { left: 8px; }
+    .nav-btn.next { right: 8px; }
+    .dots { display: flex; justify-content: center; gap: 7px; margin-top: 10px; }
     .dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.22);
-      border: none;
-      cursor: pointer;
+      width: 8px; height: 8px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.22); border: none; cursor: pointer;
       transition: width 0.2s ease, background 0.2s ease;
     }
-    .dot.active {
-      width: 24px;
-      background: var(--cyan);
-    }
+    .dot.active { width: 22px; background: var(--cyan); }
 
-    /* ABAS INTERATIVAS */
+    /* ABAS MOBILE-FIRST */
     .tabs {
       display: flex;
-      gap: 8px;
-      margin-bottom: 16px;
+      gap: 6px;
+      margin-bottom: 14px;
       overflow-x: auto;
       padding-bottom: 2px;
+      scrollbar-width: none;
     }
+    .tabs::-webkit-scrollbar { display: none; }
     .tab-btn {
-      flex: 1 1 auto;
-      padding: 10px 14px;
-      border-radius: 12px;
+      flex: 0 0 auto;
+      min-height: 40px;
+      padding: 8px 13px;
+      border-radius: 11px;
       border: 1px solid rgba(255, 255, 255, 0.12);
       background: rgba(255, 255, 255, 0.04);
       color: var(--muted);
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 800;
       cursor: pointer;
       white-space: nowrap;
-      transition: all 0.15s ease;
     }
     .tab-btn.active {
       background: rgba(0, 240, 255, 0.14);
@@ -336,235 +332,244 @@
     .tab-panel.active { display: block; animation: fadeIn 0.2s ease; }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
-    .feat-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 12px;
-    }
+    .feat-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
     .feat-item {
-      background: rgba(255, 255, 255, 0.04);
+      background: var(--surface-2);
       border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 14px;
-      padding: 14px;
+      border-radius: 13px;
+      padding: 13px;
     }
-    .feat-icon { font-size: 20px; margin-bottom: 6px; }
-    .feat-name { font-size: 14px; font-weight: 800; color: #fff; margin-bottom: 4px; }
+    .feat-icon { font-size: 20px; margin-bottom: 5px; }
+    .feat-name { font-size: 14px; font-weight: 800; color: #fff; margin-bottom: 3px; }
     .feat-desc { font-size: 12.5px; color: var(--muted); line-height: 1.45; }
 
-    .changelog-block {
+    /* GARAGEM INTERATIVA */
+    .filter-row { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 12px; scrollbar-width: none; }
+    .filter-row::-webkit-scrollbar { display: none; }
+    .f-chip {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
       background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 14px;
-      padding: 14px 16px;
-      margin-bottom: 12px;
-    }
-    .changelog-block:last-child { margin-bottom: 0; }
-    .changelog-label {
+      color: var(--muted);
       font-size: 12px;
       font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .f-chip.active {
+      background: rgba(255, 212, 31, 0.15);
+      border-color: rgba(255, 212, 31, 0.5);
       color: var(--gold);
-      text-transform: uppercase;
-      letter-spacing: 0.6px;
-      margin-bottom: 6px;
     }
-    .changelog-text {
-      font-size: 13.5px;
-      line-height: 1.55;
-      color: #d6e0f0;
-      white-space: pre-line;
-    }
-
-    .steps-list { display: grid; gap: 10px; }
-    .step-row {
-      display: flex;
-      gap: 12px;
-      align-items: flex-start;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 14px;
-      padding: 12px 14px;
-    }
-    .step-num {
-      width: 28px;
-      height: 28px;
-      flex-shrink: 0;
-      border-radius: 9px;
-      background: linear-gradient(135deg, var(--gold), #ff9800);
-      color: #0b0f17;
-      font-weight: 900;
-      font-size: 14px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .step-text { font-size: 13px; color: #dce6f7; line-height: 1.45; }
-
-    /* CRÉDITOS */
-    .dev-box {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-    .dev-top {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-    }
-    .dev-profile {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .dev-avatar {
-      width: 48px;
-      height: 48px;
-      border-radius: 14px;
-      background: linear-gradient(135deg, #ffd41f, #ff8f00);
-      color: #070b12;
-      font-weight: 900;
-      font-size: 18px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      box-shadow: 0 6px 18px rgba(255, 212, 31, 0.28);
-    }
-    .dev-info h3 { font-size: 17px; font-weight: 900; color: #fff; margin-bottom: 2px; }
-    .dev-info p { font-size: 13px; color: var(--gold); font-weight: 700; }
-    .dev-bio {
-      font-size: 13.5px;
-      line-height: 1.55;
-      color: #d6e0f0;
-      background: rgba(255, 255, 255, 0.03);
+    .car-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+    .car-card {
+      background: var(--surface-2);
       border: 1px solid rgba(255, 255, 255, 0.08);
       border-radius: 12px;
-      padding: 12px 14px;
-    }
-    .dev-tags {
+      padding: 11px 13px;
       display: flex;
-      flex-wrap: wrap;
-      gap: 7px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
     }
-    .dev-tag {
-      font-size: 11.5px;
-      font-weight: 700;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: rgba(0, 240, 255, 0.08);
-      border: 1px solid rgba(0, 240, 255, 0.28);
+    .car-card.new { border-color: rgba(0, 230, 118, 0.45); background: rgba(0, 230, 118, 0.06); }
+    .car-name { font-size: 13.5px; font-weight: 800; color: #fff; }
+    .car-meta { font-size: 11.5px; color: var(--muted); }
+    .car-speed {
+      font-size: 12px;
+      font-weight: 900;
       color: var(--cyan);
+      background: rgba(0, 240, 255, 0.1);
+      border: 1px solid rgba(0, 240, 255, 0.25);
+      padding: 4px 9px;
+      border-radius: 8px;
+      white-space: nowrap;
+    }
+
+    /* CHANGELOG & INSTALL */
+    .changelog-block {
+      background: var(--surface-2);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 13px;
+      padding: 13px 14px;
+      margin-bottom: 10px;
+    }
+    .changelog-label { font-size: 11.5px; font-weight: 800; color: var(--gold); text-transform: uppercase; margin-bottom: 5px; }
+    .changelog-text { font-size: 13px; line-height: 1.5; color: #d6e0f0; white-space: pre-line; }
+
+    .steps-list { display: grid; gap: 9px; }
+    .step-row {
+      display: flex; gap: 11px; align-items: flex-start;
+      background: var(--surface-2);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 13px;
+      padding: 11px 13px;
+    }
+    .step-num {
+      width: 26px; height: 26px; flex-shrink: 0; border-radius: 8px;
+      background: linear-gradient(135deg, var(--gold), #ff9800);
+      color: #0b0f17; font-weight: 900; font-size: 13px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .step-text { font-size: 12.5px; color: #dce6f7; line-height: 1.45; }
+
+    /* DEV */
+    .dev-box { display: flex; flex-direction: column; gap: 12px; }
+    .dev-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+    .dev-profile { display: flex; align-items: center; gap: 11px; }
+    .dev-avatar {
+      width: 44px; height: 44px; border-radius: 13px;
+      background: linear-gradient(135deg, #ffd41f, #ff8f00);
+      color: #070b12; font-weight: 900; font-size: 17px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .dev-info h3 { font-size: 16px; font-weight: 900; }
+    .dev-info p { font-size: 12px; color: var(--gold); font-weight: 700; }
+    .dev-bio {
+      font-size: 13px; line-height: 1.5; color: #d6e0f0;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px; padding: 11px 13px;
     }
     .insta-btn {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 10px 16px; border-radius: 999px;
+      background: linear-gradient(135deg, #f58529, #dd2a7b, #8134af);
+      color: #fff; font-size: 13px; font-weight: 800; text-decoration: none;
+    }
+
+    /* STICKY BOTTOM DOWNLOAD BAR (MOBILE-FIRST!) */
+    .sticky-dl {
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      z-index: 50;
+      background: rgba(9, 14, 24, 0.96);
+      backdrop-filter: blur(14px);
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 10px 14px calc(10px + var(--safe-b));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      transform: translateY(110%);
+      transition: transform 0.25s ease;
+    }
+    .sticky-dl.visible { transform: translateY(0); }
+    .sticky-meta { min-width: 0; }
+    .sticky-title { font-size: 13px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sticky-sub { font-size: 11px; color: var(--cyan); font-weight: 700; }
+    .sticky-btn {
+      flex-shrink: 0;
+      min-height: 42px;
+      padding: 10px 18px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #00e676, #00b248);
+      color: #04170b;
+      font-size: 13.5px;
+      font-weight: 900;
+      text-decoration: none;
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      padding: 11px 18px;
-      border-radius: 999px;
-      background: linear-gradient(135deg, #f58529, #dd2a7b, #8134af);
-      color: #fff;
-      font-size: 13.5px;
-      font-weight: 800;
-      text-decoration: none;
-      box-shadow: 0 8px 20px rgba(221, 42, 123, 0.35);
+      gap: 6px;
     }
 
-    .footer {
-      text-align: center;
-      font-size: 12px;
-      color: var(--muted);
-      margin-top: 8px;
-    }
+    .footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 6px; }
     .footer a { color: #cbd5e1; text-decoration: none; }
 
-    /* LIGHTBOX */
+    /* LIGHTBOX & TOAST */
     .lightbox {
-      position: fixed;
-      inset: 0;
-      z-index: 99;
-      background: rgba(4, 7, 13, 0.94);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      backdrop-filter: blur(8px);
+      position: fixed; inset: 0; z-index: 99;
+      background: rgba(4, 7, 13, 0.95);
+      display: none; align-items: center; justify-content: center; padding: 14px;
     }
     .lightbox.open { display: flex; }
-    .lightbox img {
-      max-width: 100%;
-      max-height: 86vh;
-      border-radius: 14px;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-    }
+    .lightbox img { max-width: 100%; max-height: 86vh; border-radius: 12px; }
     .lightbox-close {
-      position: absolute;
-      top: 16px;
-      right: 16px;
-      width: 40px;
-      height: 40px;
-      border-radius: 50%;
+      position: absolute; top: 14px; right: 14px;
+      width: 40px; height: 40px; border-radius: 50%;
       border: 1px solid rgba(255, 255, 255, 0.25);
-      background: rgba(15, 23, 42, 0.85);
-      color: #fff;
-      font-size: 20px;
-      cursor: pointer;
+      background: rgba(15, 23, 42, 0.85); color: #fff; font-size: 19px; cursor: pointer;
     }
-
     .toast {
-      position: fixed;
-      bottom: 20px;
-      left: 50%;
-      transform: translateX(-50%) translateY(20px);
-      background: #0f172a;
-      border: 1px solid var(--cyan);
-      color: #fff;
-      padding: 10px 18px;
-      border-radius: 999px;
-      font-size: 13px;
-      font-weight: 700;
-      opacity: 0;
-      pointer-events: none;
-      transition: all 0.25s ease;
-      z-index: 120;
+      position: fixed; bottom: calc(82px + var(--safe-b)); left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: #0f172a; border: 1px solid var(--cyan); color: #fff;
+      padding: 10px 16px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+      opacity: 0; pointer-events: none; transition: all 0.22s ease; z-index: 120;
     }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* DESKTOP ENHANCEMENTS (>= 700px) */
+    @media (min-width: 700px) {
+      body { padding-bottom: 40px; }
+      .container { padding: 20px 18px 36px; }
+      .hero-banner { height: 240px; }
+      .hero-body { padding: 0 24px 24px; }
+      .cta-col { flex-direction: row; align-items: center; }
+      .btn-download { flex: 1 1 280px; }
+      .cta-sub-row { flex: 0 1 auto; }
+      .feat-grid { grid-template-columns: repeat(2, 1fr); }
+      .car-grid { grid-template-columns: repeat(2, 1fr); }
+      .slide img { aspect-ratio: 16 / 7.4; }
+      .sticky-dl { display: none; }
+    }
   </style>
 </head>
 <body>
   <div class="bg-glow"></div>
 
   <div class="container">
+    <!-- STATUS AO VIVO DO SERVIDOR -->
+    <div class="live-strip">
+      <div class="live-left">
+        <span class="live-dot" id="srvDot"></span>
+        <span id="srvText">Servidor Online • Verificando jogadores...</span>
+      </div>
+      <span class="live-right" id="srvOtaBadge">OTA Ativo</span>
+    </div>
+
     <!-- HERO -->
-    <section class="hero">
+    <section class="hero" id="heroSection">
       <div class="hero-banner">
         <div class="hero-top-bar">
-          <span class="badge"><span class="badge-dot"></span> Android APK Oficial</span>
+          <span class="badge">Android APK Oficial</span>
           <button class="share-btn" id="btnShare" type="button">Compartilhar</button>
         </div>
       </div>
       <div class="hero-body">
         <h1 class="hero-title">BRASIL RP: GTA 6</h1>
-        <p class="hero-sub">Mundo aberto 3D no celular com Modo História, carros esportivos, rádio ao vivo e multiplayer RP.</p>
+        <p class="hero-sub">Liberty City + Los Santos conectados pela Ponte Golden Gate! 14 veículos reais, VW Gol Bola GTi G2, Modo História, helicóptero, aviões TAM/GOL e multiplayer RP a 60 FPS.</p>
 
         <div class="chips">
           <span class="chip highlight" id="versionChip">Carregando versão...</span>
-          <span class="chip" id="otaChip">OTA automático</span>
-          <span class="chip">60 FPS Otimizado</span>
-          <span class="chip">Grátis • Android</span>
+          <span class="chip gold" id="otaChip">OTA Automático</span>
+          <span class="chip">Offline + Online</span>
+          <span class="chip">60 FPS • Grátis</span>
         </div>
 
-        <div class="cta-row">
+        <div class="cta-col">
           <a class="btn-download" id="downloadBtn" href="https://github.com/luh5826-byte/brasilrp-updates/releases/latest/download/BrasilRP_GTA6.apk">
-            <span>⬇ BAIXAR APK OFICIAL</span>
+            ⬇ BAIXAR APK OFICIAL
           </a>
-          <a class="btn-secondary" href="#galeria">Ver Imagens</a>
+          <div class="cta-sub-row">
+            <a class="btn-secondary" href="#galeria">📷 Imagens</a>
+            <button class="btn-secondary" type="button" onclick="openTab('tab-garage')">🚗 14 Carros</button>
+          </div>
         </div>
-        <p class="dl-hint" id="dlHint">Download direto pelo servidor oficial. Atualizações futuras são baixadas dentro do próprio jogo.</p>
+        <p class="dl-hint" id="dlHint">Download direto do servidor oficial. Novos carros, mapas e melhorias chegam automaticamente via OTA dentro do jogo.</p>
       </div>
     </section>
 
-    <!-- GALERIA INTERATIVA -->
+    <!-- NÚMEROS EM DESTAQUE -->
+    <div class="stats-strip">
+      <div class="stat-box"><div class="stat-num">2</div><div class="stat-lbl">Cidades 3D</div></div>
+      <div class="stat-box"><div class="stat-num">14</div><div class="stat-lbl">Veículos Reais</div></div>
+      <div class="stat-box"><div class="stat-num">60</div><div class="stat-lbl">FPS Mobile</div></div>
+      <div class="stat-box"><div class="stat-num" id="statDownloads">—</div><div class="stat-lbl">Downloads</div></div>
+    </div>
+
+    <!-- GALERIA -->
     <section class="section-card" id="galeria">
       <div class="section-head">
         <div class="section-title">Galeria do Jogo</div>
@@ -574,60 +579,84 @@
         <div class="carousel-track" id="carouselTrack">
           <div class="slide" data-img="./screenshots/screen_1_lobby.jpg">
             <img src="./screenshots/screen_1_lobby.jpg" alt="Lobby Showroom 3D do Brasil RP" loading="eager" />
-            <div class="slide-caption">Showroom 3D: escolha seu personagem, carro inicial e pintura PBR</div>
+            <div class="slide-caption">Showroom 3D: escolha personagem, cidade (LC ou Los Santos) e pintura PBR</div>
           </div>
           <div class="slide" data-img="./screenshots/screen_2_missao.jpg">
             <img src="./screenshots/screen_2_missao.jpg" alt="Modo História e GPS no Brasil RP" loading="lazy" />
-            <div class="slide-caption">Modo História "Ascensão em Liberty BR" com GPS e minimapa real</div>
+            <div class="slide-caption">Modo História com 5 NPCs físicos no mapa, GPS 3D e minimapa com zoom</div>
           </div>
           <div class="slide" data-img="./screenshots/screen_3_estadio.jpg">
             <img src="./screenshots/screen_3_estadio.jpg" alt="Lexus LC 500 Wald no Estádio Memorial" loading="lazy" />
-            <div class="slide-caption">Lexus LC 500 Wald, ciclo dia/noite e Estádio Memorial</div>
+            <div class="slide-caption">Carros esportivos reais com física independente, ciclo dia/noite e 60 FPS</div>
           </div>
           <div class="slide" data-img="./screenshots/screen_4_mcdonalds.jpg">
             <img src="./screenshots/screen_4_mcdonalds.jpg" alt="McDonald's Drive-Thru 3D no Brasil RP" loading="lazy" />
-            <div class="slide-caption">McDonald's 3D real com Drive-Thru funcional e salão interativo</div>
+            <div class="slide-caption">McDonald's 3D funcional com Drive-Thru e interiores interativos</div>
           </div>
         </div>
-        <button class="nav-btn prev" id="btnPrev" type="button" aria-label="Foto anterior">‹</button>
-        <button class="nav-btn next" id="btnNext" type="button" aria-label="Próxima foto">›</button>
+        <button class="nav-btn prev" id="btnPrev" type="button" aria-label="Anterior">‹</button>
+        <button class="nav-btn next" id="btnNext" type="button" aria-label="Próxima">›</button>
       </div>
       <div class="dots" id="carouselDots"></div>
     </section>
 
-    <!-- ABAS INTERATIVAS -->
-    <section class="section-card">
+    <!-- ABAS PRINCIPAIS -->
+    <section class="section-card" id="conteudo">
       <div class="tabs" role="tablist">
-        <button class="tab-btn active" data-tab="tab-features" type="button">Destaques</button>
-        <button class="tab-btn" data-tab="tab-changelog" type="button">Novidades</button>
-        <button class="tab-btn" data-tab="tab-install" type="button">Como Instalar</button>
+        <button class="tab-btn active" data-tab="tab-features" type="button">✨ Destaques</button>
+        <button class="tab-btn" data-tab="tab-garage" type="button">🚗 Garagem (14)</button>
+        <button class="tab-btn" data-tab="tab-changelog" type="button">🆕 Novidades</button>
+        <button class="tab-btn" data-tab="tab-install" type="button">📲 Instalar</button>
       </div>
 
+      <!-- DESTAQUES -->
       <div class="tab-panel active" id="tab-features">
         <div class="feat-grid">
           <div class="feat-item">
-            <div class="feat-icon">🏙️</div>
-            <div class="feat-name">Cidade 3D com Streaming</div>
-            <div class="feat-desc">Mapa completo inspirado em Liberty City com semáforos funcionais, tráfego inteligente e 60 FPS no celular.</div>
+            <div class="feat-icon">🌉</div>
+            <div class="feat-name">Liberty City + Los Santos + Golden Gate</div>
+            <div class="feat-desc">Atravesse de carro, helicóptero ou avião entre as duas cidades pela Ponte Golden Gate. Funciona também offline após baixar as texturas!</div>
           </div>
           <div class="feat-item">
-            <div class="feat-icon">🎬</div>
-            <div class="feat-name">Modo História + Missões</div>
-            <div class="feat-desc">6 missões encadeadas com diálogos estilo GTA, além de Uber RP, Time Trial e Patrulha PM-BR no celular do jogo.</div>
+            <div class="feat-icon">🚗</div>
+            <div class="feat-name">VW Gol Bola GTi G2 + 13 Carros Reais</div>
+            <div class="feat-desc">Velocidades máximas reais, suspensão independente, faróis, portas móveis e pintura personalizável na Oficina do Bola.</div>
           </div>
           <div class="feat-item">
-            <div class="feat-icon">🏎️</div>
-            <div class="feat-name">Física e Suspensão Real</div>
-            <div class="feat-desc">Mustang GTD, Lexus LC 500 Wald, VW Saveiro, Gol e Viatura PM com suspensão independente, drift, nitro e portas móveis.</div>
+            <div class="feat-icon">🎯</div>
+            <div class="feat-name">5 NPCs Físicos de Missão + Celular iFruit</div>
+            <div class="feat-desc">Encontre Dona Marta, Mecânico Bola, DJ Ruan, Nina e Delegado Silva pela cidade ou acione missões, Uber RP e Patrulha PM pelo celular.</div>
+          </div>
+          <div class="feat-item">
+            <div class="feat-icon">🚁</div>
+            <div class="feat-name">Helicóptero Suave + Aviões TAM/GOL</div>
+            <div class="feat-desc">Piloto automático suave acima das montanhas, circuitos reais de aviões comerciais nos aeroportos e ícones vetoriais animados no mapa.</div>
+          </div>
+          <div class="feat-item">
+            <div class="feat-icon">🥊</div>
+            <div class="feat-name">Combate, Gangues &amp; Mapa com Zoom</div>
+            <div class="feat-desc">Sistema de luta com combos, gangues que revidam, mapa completo com pinch-zoom de 2 dedos e HUD limpo otimizado para 60 FPS.</div>
           </div>
           <div class="feat-item">
             <div class="feat-icon">📻</div>
-            <div class="feat-name">Rádio Ao Vivo & Multiplayer</div>
-            <div class="feat-desc">Estações de rádio reais, voz por proximidade, chat RP e suporte completo a Joystick Bluetooth.</div>
+            <div class="feat-name">Rádio Ao Vivo, Voz &amp; Joystick</div>
+            <div class="feat-desc">Estações de rádio reais, multiplayer com chat RP, voz por proximidade e suporte a controles Bluetooth.</div>
           </div>
         </div>
       </div>
 
+      <!-- GARAGEM INTERATIVA -->
+      <div class="tab-panel" id="tab-garage">
+        <div class="filter-row">
+          <button class="f-chip active" data-cat="all" type="button">Todos</button>
+          <button class="f-chip" data-cat="br" type="button">Clássicos BR</button>
+          <button class="f-chip" data-cat="sport" type="button">Esportivos &amp; Supercars</button>
+          <button class="f-chip" data-cat="air" type="button">Aéreos</button>
+        </div>
+        <div class="car-grid" id="carGrid"></div>
+      </div>
+
+      <!-- NOVIDADES -->
       <div class="tab-panel" id="tab-changelog">
         <div class="changelog-block">
           <div class="changelog-label" id="otaChangelogTitle">Último Patch OTA</div>
@@ -639,27 +668,28 @@
         </div>
       </div>
 
+      <!-- COMO INSTALAR -->
       <div class="tab-panel" id="tab-install">
         <div class="steps-list">
           <div class="step-row">
             <div class="step-num">1</div>
-            <div class="step-text">Toque em <b>Baixar APK Oficial</b> acima e aguarde o download de <code>BrasilRP_GTA6.apk</code> concluir.</div>
+            <div class="step-text">Toque em <b>Baixar APK Oficial</b> e aguarde o download de <code>BrasilRP_GTA6.apk</code> terminar.</div>
           </div>
           <div class="step-row">
             <div class="step-num">2</div>
-            <div class="step-text">Abra o arquivo baixado e, se o Android pedir, ative <b>"Permitir desta fonte"</b> para autorizar a instalação.</div>
+            <div class="step-text">Abra o arquivo baixado e, se o Android pedir, ative <b>"Permitir desta fonte"</b>.</div>
           </div>
           <div class="step-row">
             <div class="step-num">3</div>
-            <div class="step-text">Instale e abra o jogo! As próximas atualizações (OTA) serão aplicadas automaticamente ao iniciar.</div>
+            <div class="step-text">Instale e abra o jogo! Todos os patches OTA (novos carros, mapa e melhorias) baixam sozinhos dentro do app.</div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- CRÉDITOS DO DESENVOLVEDOR -->
+    <!-- SOBRE O DESENVOLVEDOR -->
     <section class="section-card">
-      <div class="section-head" style="margin-bottom:14px">
+      <div class="section-head">
         <div class="section-title">Sobre o Desenvolvedor</div>
         <div class="section-tip">Projeto Independente</div>
       </div>
@@ -677,26 +707,32 @@
           </a>
         </div>
         <div class="dev-bio">
-          Desenvolvedor independente responsável por toda a programação, roteiro das missões, design de interface e otimização 3D do <b>Brasil RP: GTA 6 Edition</b> para Android — trazendo mundo aberto fluido a 60 FPS, física de veículos, áudio dinâmico e atualizações constantes via OTA. <b>Obrigado por jogar!</b>
-        </div>
-        <div class="dev-tags">
-          <span class="dev-tag">Programação 3D &amp; Android</span>
-          <span class="dev-tag">História &amp; Missões</span>
-          <span class="dev-tag">Game Design &amp; UI</span>
-          <span class="dev-tag">Otimização 60 FPS</span>
+          Projeto independente desenvolvido para rodar mundo aberto 3D fluido a <b>60 FPS no Android</b>, com atualizações frequentes via OTA, carros brasileiros e esportivos reais, duas cidades conectadas e multiplayer RP. <b>Obrigado por jogar!</b>
         </div>
       </div>
     </section>
 
     <p class="footer">
       Brasil RP: GTA 6 Edition •
-      <a href="https://github.com/luh5826-byte/brasilrp-updates/releases/latest">Releases no GitHub</a>
+      <a href="https://github.com/luh5826-byte/brasilrp-updates/releases/latest">Releases no GitHub</a> •
+      <a href="./privacy.html">Privacidade</a>
     </p>
+  </div>
+
+  <!-- BARRA FIXA INFERIOR DE DOWNLOAD (MOBILE-FIRST) -->
+  <div class="sticky-dl" id="stickyDl">
+    <div class="sticky-meta">
+      <div class="sticky-title">Brasil RP: GTA 6</div>
+      <div class="sticky-sub" id="stickyVer">Android APK • Grátis</div>
+    </div>
+    <a class="sticky-btn" id="stickyDownloadBtn" href="https://github.com/luh5826-byte/brasilrp-updates/releases/latest/download/BrasilRP_GTA6.apk">
+      ⬇ Baixar APK
+    </a>
   </div>
 
   <!-- LIGHTBOX -->
   <div class="lightbox" id="lightbox">
-    <button class="lightbox-close" id="lightboxClose" type="button" aria-label="Fechar imagem">✕</button>
+    <button class="lightbox-close" id="lightboxClose" type="button" aria-label="Fechar">✕</button>
     <img id="lightboxImg" src="" alt="Preview ampliado" />
   </div>
 
@@ -704,8 +740,47 @@
 
   <script>
     const FALLBACK_URL = "https://github.com/luh5826-byte/brasilrp-updates/releases/latest/download/BrasilRP_GTA6.apk";
-    const ANALYTICS_API = "https://brasilrp-server.onrender.com/api/track";
+    const API_BASE = "https://brasilrp-server.onrender.com";
     let currentVersionLabel = "latest";
+
+    const VEHICLES = [
+      { name: "VW Gol Bola GTi 2000 16V G2", meta: "1999 • Novo no OTA #60 • Pintura custom", speed: "208 km/h", cat: "br", isNew: true },
+      { name: "VW Saveiro Cross Brasil", meta: "Inicial grátis • Suspensão real", speed: "185 km/h", cat: "br" },
+      { name: "Viatura PM-BR", meta: "Patrulha • Sirene e giroflex", speed: "215 km/h", cat: "br" },
+      { name: "Ford Mustang GTD", meta: "V8 Supercharged • Track", speed: "325 km/h", cat: "sport" },
+      { name: "Lexus LC 500 Wald", meta: "Bodykit Wald • Coupé V8", speed: "270 km/h", cat: "sport" },
+      { name: "Toyota GR Supra GT300", meta: "Corrida GT • Aerodinâmica", speed: "290 km/h", cat: "sport" },
+      { name: "BMW M4 Competition", meta: "Biturbo • Tração traseira", speed: "290 km/h", cat: "sport" },
+      { name: "Porsche 911 GT3 RS", meta: "Pista • Alta curva", speed: "296 km/h", cat: "sport" },
+      { name: "Nissan GT-R R35", meta: "AWD • Arranque brutal", speed: "315 km/h", cat: "sport" },
+      { name: "Lamborghini Huracán", meta: "V10 Aspirado • Supercar", speed: "325 km/h", cat: "sport" },
+      { name: "Ferrari 488 Pista", meta: "V8 Biturbo • Supercar", speed: "340 km/h", cat: "sport" },
+      { name: "McLaren 720S", meta: "Hyper-performance", speed: "341 km/h", cat: "sport" },
+      { name: "Helicóptero Executivo", meta: "Piloto automático suave acima das montanhas", speed: "240 km/h", cat: "air" },
+      { name: "Aviões TAM & GOL", meta: "Voos reais entre Liberty City e Los Santos", speed: "840 km/h", cat: "air" }
+    ];
+
+    function renderGarage(cat = "all") {
+      const list = cat === "all" ? VEHICLES : VEHICLES.filter(v => v.cat === cat);
+      document.getElementById("carGrid").innerHTML = list.map(v => `
+        <div class="car-card ${v.isNew ? 'new' : ''}">
+          <div>
+            <div class="car-name">${v.name}</div>
+            <div class="car-meta">${v.meta}</div>
+          </div>
+          <span class="car-speed">${v.speed}</span>
+        </div>
+      `).join("");
+    }
+    renderGarage("all");
+
+    document.querySelectorAll(".f-chip").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".f-chip").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderGarage(btn.dataset.cat);
+      });
+    });
 
     function getVisitorId() {
       try {
@@ -715,30 +790,25 @@
           localStorage.setItem("brasilrp_visitor_id", id);
         }
         return id;
-      } catch (_) {
-        return "v_" + Math.random().toString(36).slice(2, 10);
-      }
+      } catch (_) { return "v_" + Math.random().toString(36).slice(2, 10); }
     }
 
     function trackEvent(event, extra = {}) {
       try {
-        const payload = Object.assign({
-          event,
-          visitorId: getVisitorId(),
-          referrer: document.referrer || "",
-          screen: window.screen ? (window.screen.width + "x" + window.screen.height) : "",
-          version: currentVersionLabel
-        }, extra);
-        fetch(ANALYTICS_API, {
+        fetch(API_BASE + "/api/track", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
+          body: JSON.stringify(Object.assign({
+            event,
+            visitorId: getVisitorId(),
+            referrer: document.referrer || "",
+            screen: window.screen ? (window.screen.width + "x" + window.screen.height) : "",
+            version: currentVersionLabel
+          }, extra)),
           keepalive: true
         }).catch(() => {});
       } catch (_) {}
     }
-
-    // Registra visita na página
     trackEvent("page_view");
 
     function showToast(msg) {
@@ -748,49 +818,76 @@
       setTimeout(() => t.classList.remove("show"), 2600);
     }
 
-    // Carrega versão e changelogs dinâmicos
+    // Status ao vivo do servidor
+    fetch(API_BASE + "/api/status", { cache: "no-store" })
+      .then(r => r.ok ? r.json() : Promise.reject())
+      .then(s => {
+        const dot = document.getElementById("srvDot");
+        const txt = document.getElementById("srvText");
+        if (s.maintenance) {
+          dot.classList.add("warn");
+          txt.textContent = "🛠️ Manutenção: " + (s.maintenanceMessage || "Voltamos já!");
+        } else {
+          txt.textContent = `Servidor Online • ${s.playersOnline || 0} jogando agora`;
+        }
+        if (typeof s.totalDownloads === "number" && s.totalDownloads > 0) {
+          document.getElementById("statDownloads").textContent = s.totalDownloads.toLocaleString("pt-BR");
+        }
+      })
+      .catch(() => {
+        document.getElementById("srvText").textContent = "Servidor Multiplayer & Modo Offline Prontos";
+      });
+
+    // Versão e changelogs dinâmicos
     fetch("./version.json?t=" + Date.now(), { cache: "no-store" })
       .then(r => r.ok ? r.json() : Promise.reject())
       .then(data => {
         if (data.versionName) {
           currentVersionLabel = "v" + data.versionName;
           document.getElementById("versionChip").textContent = "v" + data.versionName + " (Build " + (data.versionCode || "") + ")";
+          document.getElementById("stickyVer").textContent = "v" + data.versionName + (data.otaVersion ? " • OTA #" + data.otaVersion : "");
         }
         if (data.otaVersion) {
           document.getElementById("otaChip").textContent = "OTA #" + data.otaVersion + " Ativo";
+          document.getElementById("srvOtaBadge").textContent = "OTA #" + data.otaVersion;
           document.getElementById("otaChangelogTitle").textContent = "Último Patch OTA (#" + data.otaVersion + ")";
         }
-        if (data.otaChangelog) {
-          document.getElementById("otaChangelogText").textContent = data.otaChangelog;
-        } else {
-          document.getElementById("otaChangelogText").textContent = "Melhorias gerais de estabilidade e conteúdo.";
-        }
-        if (data.changelog) {
-          document.getElementById("changelogText").textContent = data.changelog;
-        }
+        document.getElementById("otaChangelogText").textContent = data.otaChangelog || "Melhorias gerais de estabilidade e conteúdo.";
+        if (data.changelog) document.getElementById("changelogText").textContent = data.changelog;
         if (data.apkUrl) {
           document.getElementById("downloadBtn").href = data.apkUrl;
+          document.getElementById("stickyDownloadBtn").href = data.apkUrl;
         }
       })
       .catch(() => {
         document.getElementById("versionChip").textContent = "Última versão";
-        document.getElementById("changelogText").textContent = "Toque em Baixar APK Oficial para instalar a versão mais recente.";
         document.getElementById("downloadBtn").href = FALLBACK_URL;
+        document.getElementById("stickyDownloadBtn").href = FALLBACK_URL;
       });
 
-    // Feedback no clique do download
-    document.getElementById("downloadBtn").addEventListener("click", () => {
-      trackEvent("download_click");
-      document.getElementById("dlHint").textContent = "Iniciando download do BrasilRP_GTA6.apk...";
-      showToast("Iniciando download do APK...");
+    // Click download (Hero + Sticky Bar)
+    ["downloadBtn", "stickyDownloadBtn"].forEach(id => {
+      document.getElementById(id).addEventListener("click", () => {
+        trackEvent("download_click");
+        document.getElementById("dlHint").textContent = "Iniciando download do BrasilRP_GTA6.apk...";
+        showToast("Iniciando download do APK...");
+      });
     });
 
-    // Compartilhar página
+    // Sticky bar visibility no scroll
+    const stickyDl = document.getElementById("stickyDl");
+    const heroEl = document.getElementById("heroSection");
+    window.addEventListener("scroll", () => {
+      const rect = heroEl.getBoundingClientRect();
+      stickyDl.classList.toggle("visible", rect.bottom < 40);
+    }, { passive: true });
+
+    // Compartilhar
     document.getElementById("btnShare").addEventListener("click", async () => {
       trackEvent("share_click");
       const shareData = {
         title: "Brasil RP: GTA 6 Edition",
-        text: "Baixe o Brasil RP: GTA 6 para Android!",
+        text: "Baixe grátis o Brasil RP: GTA 6 para Android (Liberty City + Los Santos + Gol Bola GTi G2 a 60 FPS)!",
         url: window.location.href
       };
       if (navigator.share) {
@@ -798,42 +895,56 @@
       }
       try {
         await navigator.clipboard.writeText(window.location.href);
-        showToast("Link copiado!");
+        showToast("Link copiado para compartilhar!");
       } catch (_) {
-        showToast("Compartilhe: " + window.location.href);
+        showToast("Copie o link na barra do navegador.");
       }
     });
 
-    // Carrossel com swipe e lightbox
+    // Abas
+    function openTab(tabId) {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tabId));
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === tabId));
+      document.getElementById("conteudo").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    window.openTab = openTab;
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    // Carrossel com swipe
     const track = document.getElementById("carouselTrack");
     const slides = Array.from(track.children);
     const dotsWrap = document.getElementById("carouselDots");
-    let idx = 0;
+    let idx = 0, startX = 0, isDragging = false;
 
     slides.forEach((_, i) => {
       const d = document.createElement("button");
       d.type = "button";
       d.className = "dot" + (i === 0 ? " active" : "");
-      d.setAttribute("aria-label", "Ir para imagem " + (i + 1));
-      d.onclick = () => goTo(i);
+      d.addEventListener("click", () => goTo(i));
       dotsWrap.appendChild(d);
     });
-
-    function goTo(n) {
-      idx = (n + slides.length) % slides.length;
+    function goTo(i) {
+      idx = (i + slides.length) % slides.length;
       track.style.transform = `translateX(-${idx * 100}%)`;
-      Array.from(dotsWrap.children).forEach((d, i) => d.classList.toggle("active", i === idx));
+      Array.from(dotsWrap.children).forEach((d, k) => d.classList.toggle("active", k === idx));
     }
+    document.getElementById("btnPrev").addEventListener("click", () => goTo(idx - 1));
+    document.getElementById("btnNext").addEventListener("click", () => goTo(idx + 1));
 
-    document.getElementById("btnPrev").onclick = () => goTo(idx - 1);
-    document.getElementById("btnNext").onclick = () => goTo(idx + 1);
-
-    let startX = 0;
     const carousel = document.getElementById("carousel");
-    carousel.addEventListener("touchstart", e => { startX = e.touches[0].clientX; }, { passive: true });
+    carousel.addEventListener("touchstart", e => { startX = e.touches[0].clientX; isDragging = true; }, { passive: true });
     carousel.addEventListener("touchend", e => {
-      const dx = e.changedTouches[0].clientX - startX;
-      if (Math.abs(dx) > 40) goTo(dx < 0 ? idx + 1 : idx - 1);
+      if (!isDragging) return;
+      isDragging = false;
+      const diff = e.changedTouches[0].clientX - startX;
+      if (Math.abs(diff) > 40) goTo(diff < 0 ? idx + 1 : idx - 1);
     }, { passive: true });
 
     // Lightbox
@@ -845,18 +956,8 @@
         lightbox.classList.add("open");
       });
     });
-    document.getElementById("lightboxClose").onclick = () => lightbox.classList.remove("open");
+    document.getElementById("lightboxClose").addEventListener("click", () => lightbox.classList.remove("open"));
     lightbox.addEventListener("click", e => { if (e.target === lightbox) lightbox.classList.remove("open"); });
-
-    // Abas
-    document.querySelectorAll(".tab-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-        document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
-        btn.classList.add("active");
-        document.getElementById(btn.dataset.tab).classList.add("active");
-      });
-    });
   </script>
 </body>
 </html>
