@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "v1.0.48: Embute Ponte Golden Gate e os 9 carros do Apex Circuit no APK (OTAs voltam a ~800 KB), cache nativo em disco para tiles/atlas de Los Santos, cache de textura GPU ASTC/ETC2 pré-transcodificada (zero WASM repetido) e perfis separados Loading/Gameplay (3 ms/frame).",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.48/BrasilRP_GTA6.apk",
-  "otaVersion": 34,
+  "otaVersion": 35,
   "minApkCodeForOta": 48,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/5188d0b57e7fabeb031add296ceeba97dd6ce1f9/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/5188d0b57e7fabeb031add296ceeba97dd6ce1f9/ota_manifest.json",
-  "otaChangelog": "Fix Protagonistas 1, 2 e 3 (obj_gta_5_protagonist): auto-rig A-pose real para bracos/antebracos/maos, DoubleSide para zero pedacos faltando e alinhamento sem torcao."
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/10b341f2f7d728eb7cca1c3b8bb1979a8fe46d50/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/10b341f2f7d728eb7cca1c3b8bb1979a8fe46d50/ota_manifest.json",
+  "otaChangelog": "Fix NPCs da Boate Vanilla: ossos reais com sufixo na DOA (bracos/pernas/cabeca/cabelo), ocultacao real de malhas sem textura (24_KokoBareLegs/SkinFill), conversao de material + A-pose na redhead e alinhamento de piso/rotacao."
 }
