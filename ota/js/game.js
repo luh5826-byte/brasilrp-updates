@@ -3337,592 +3337,7 @@
     return isRealWallCell(ix, iy, raw, posY, maxStep, x, z);
   }
 
-  // --- Interior Instanciado da Boate Vanilla Unicorn (nightclub_bloom_unit.glb) ---
-  const VU_INTERIOR_ORIGIN = { x: 129.0, y: -120.0, z: 1298.0 };
-  let vuNightclubGroup = null;
-  let vuNightclubLoading = null;
-  let vuNightclubMeshes = [];
-  let vuNightclubBounds = null;
-  const _vuRay = new THREE.Raycaster();
-  const _vuRayOrig = new THREE.Vector3();
-  const _vuRayDir = new THREE.Vector3(0, -1, 0);
-
-  async function ensureVanillaNightclubLoaded() {
-    if (vuNightclubGroup) return vuNightclubGroup;
-    if (vuNightclubLoading) return vuNightclubLoading;
-    vuNightclubLoading = (async () => {
-      const root = new THREE.Group();
-      root.name = 'VanillaUnicornInterior';
-      vuNightclubMeshes = [];
-
-      // Textura procedural limpa de piso escuro elegante (sem ruído/chuvisco)
-      const flCanvas = document.createElement('canvas');
-      flCanvas.width = 256; flCanvas.height = 256;
-      const fctx = flCanvas.getContext('2d');
-      fctx.fillStyle = '#1b1822';
-      fctx.fillRect(0, 0, 256, 256);
-      fctx.strokeStyle = '#262130';
-      fctx.lineWidth = 2;
-      for (let i = 0; i <= 256; i += 64) {
-        fctx.beginPath(); fctx.moveTo(i, 0); fctx.lineTo(i, 256); fctx.stroke();
-        fctx.beginPath(); fctx.moveTo(0, i); fctx.lineTo(256, i); fctx.stroke();
-      }
-      const floorTex = new THREE.CanvasTexture(flCanvas);
-      floorTex.wrapS = THREE.RepeatWrapping;
-      floorTex.wrapT = THREE.RepeatWrapping;
-      floorTex.repeat.set(6, 6);
-      floorTex.encoding = THREE.sRGBEncoding;
-
-      // Materiais confortáveis à vista (sem PointLights nem neon estourado!)
-      const floorMat = new THREE.MeshLambertMaterial({ map: floorTex, color: 0xd8d2e2, emissive: 0x16121f });
-      const wallMat = new THREE.MeshLambertMaterial({ color: 0x241c2c, emissive: 0x181120 });
-      const ceilMat = new THREE.MeshLambertMaterial({ color: 0x16121c, emissive: 0x100d16 });
-      const woodMat = new THREE.MeshLambertMaterial({ color: 0x3b2620, emissive: 0x160d0b });
-      const stageMat = new THREE.MeshLambertMaterial({ color: 0x2c1d33, emissive: 0x1d1224 });
-      const trimMat = new THREE.MeshBasicMaterial({ color: 0xc97b9c }); // Friso rosa suave, não cega
-      const goldMat = new THREE.MeshStandardMaterial({ color: 0xd9b36c, metalness: 0.65, roughness: 0.35 });
-      const chromeMat = new THREE.MeshStandardMaterial({ color: 0xdce4ee, metalness: 0.78, roughness: 0.22 });
-      const sofaMat = new THREE.MeshLambertMaterial({ color: 0x5c1f3a, emissive: 0x1f0914 });
-      const tableMat = new THREE.MeshLambertMaterial({ color: 0x1e1a24, emissive: 0x0e0c12 });
-      const softLampMat = new THREE.MeshBasicMaterial({ color: 0xffe8c2 });
-
-      const W = 18.0, D = 18.0, H = 4.8;
-
-      // 1) Piso principal plano (y = 0)
-      const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(W, D), floorMat);
-      floorMesh.rotation.x = -Math.PI / 2;
-      floorMesh.position.set(0, 0, 0);
-      root.add(floorMesh);
-      vuNightclubMeshes.push(floorMesh);
-
-      // Teto
-      const ceilMesh = new THREE.Mesh(new THREE.PlaneGeometry(W, D), ceilMat);
-      ceilMesh.rotation.x = Math.PI / 2;
-      ceilMesh.position.set(0, H, 0);
-      root.add(ceilMesh);
-
-      // Paredes fechadas (4 lados)
-      const wallDefs = [
-        { w: W, h: H, x: 0, y: H * 0.5, z: -D * 0.5, ry: 0 },
-        { w: W, h: H, x: 0, y: H * 0.5, z: D * 0.5, ry: Math.PI },
-        { w: D, h: H, x: -W * 0.5, y: H * 0.5, z: 0, ry: Math.PI * 0.5 },
-        { w: D, h: H, x: W * 0.5, y: H * 0.5, z: 0, ry: -Math.PI * 0.5 }
-      ];
-      for (const wd of wallDefs) {
-        const wm = new THREE.Mesh(new THREE.PlaneGeometry(wd.w, wd.h), wallMat);
-        wm.position.set(wd.x, wd.y, wd.z);
-        wm.rotation.y = wd.ry;
-        root.add(wm);
-      }
-
-      // Frisos horizontais suaves nas paredes e luminárias quentes no teto
-      const frisoN = new THREE.Mesh(new THREE.BoxGeometry(W - 0.4, 0.07, 0.07), trimMat);
-      frisoN.position.set(0, 3.85, -D * 0.5 + 0.06);
-      root.add(frisoN);
-      const frisoW = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, D - 0.4), trimMat);
-      frisoW.position.set(-W * 0.5 + 0.06, 3.85, 0);
-      root.add(frisoW);
-      const frisoE = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, D - 0.4), trimMat);
-      frisoE.position.set(W * 0.5 - 0.06, 3.85, 0);
-      root.add(frisoE);
-
-      for (const lx of [-4.5, 0, 4.5]) {
-        for (const lz of [-4.5, 1.5, 5.5]) {
-          const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.06, 12), softLampMat);
-          lamp.position.set(lx, H - 0.04, lz);
-          root.add(lamp);
-        }
-      }
-
-      // 2) Palco principal elevado (z = -5.2, topo em y = 0.52) + degraus + 2 barras cromadas
-      const stageTopY = 0.52;
-      const stageMesh = new THREE.Mesh(new THREE.BoxGeometry(8.0, stageTopY, 4.4), stageMat);
-      stageMesh.position.set(0, stageTopY * 0.5, -5.2);
-      root.add(stageMesh);
-      vuNightclubMeshes.push(stageMesh);
-
-      const stageEdge = new THREE.Mesh(new THREE.BoxGeometry(8.08, 0.06, 4.48), trimMat);
-      stageEdge.position.set(0, stageTopY, -5.2);
-      root.add(stageEdge);
-
-      const step1 = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.26, 0.55), stageMat);
-      step1.position.set(0, 0.13, -2.75);
-      root.add(step1);
-      vuNightclubMeshes.push(step1);
-
-      for (const pxPole of [-2.15, 2.15]) {
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, H - stageTopY, 12), chromeMat);
-        pole.position.set(pxPole, stageTopY + (H - stageTopY) * 0.5, -4.8);
-        root.add(pole);
-      }
-
-      // Letreiro elegante "VANILLA UNICORN" na parede atrás do palco
-      const signCanvas = document.createElement('canvas');
-      signCanvas.width = 512; signCanvas.height = 128;
-      const sctx = signCanvas.getContext('2d');
-      sctx.fillStyle = '#1b1124';
-      sctx.fillRect(0, 0, 512, 128);
-      sctx.strokeStyle = '#d98fb0';
-      sctx.lineWidth = 6;
-      sctx.strokeRect(8, 8, 496, 112);
-      sctx.fillStyle = '#f8dce9';
-      sctx.font = 'bold 42px sans-serif';
-      sctx.textAlign = 'center';
-      sctx.textBaseline = 'middle';
-      sctx.fillText('VANILLA UNICORN', 256, 66);
-      const signTex = new THREE.CanvasTexture(signCanvas);
-      signTex.encoding = THREE.sRGBEncoding;
-      const signBoard = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 1.35), new THREE.MeshBasicMaterial({ map: signTex }));
-      signBoard.position.set(0, 3.05, -D * 0.5 + 0.08);
-      root.add(signBoard);
-
-      // 3) Bar na parede esquerda (x = -7.2) + banquetas
-      const barBase = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.05, 7.6), woodMat);
-      barBase.position.set(-7.1, 0.525, 0.5);
-      root.add(barBase);
-      const barTop = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.08, 7.8), tableMat);
-      barTop.position.set(-7.05, 1.08, 0.5);
-      root.add(barTop);
-      const backShelf = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.2, 6.8), woodMat);
-      backShelf.position.set(-8.65, 1.8, 0.5);
-      root.add(backShelf);
-      for (let bi = 0; bi < 5; bi++) {
-        const bz = -2.2 + bi * 1.35;
-        const stoolLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.16, 0.72, 10), chromeMat);
-        stoolLeg.position.set(-5.75, 0.36, bz);
-        root.add(stoolLeg);
-        const stoolSeat = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.09, 12), sofaMat);
-        stoolSeat.position.set(-5.75, 0.75, bz);
-        root.add(stoolSeat);
-      }
-
-      // 4) Lounge VIP na lateral direita (x = +6.8): 3 sofás + mesinhas
-      for (let si = 0; si < 3; si++) {
-        const sz = -2.6 + si * 3.1;
-        const sofaSeat = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.45, 2.2), sofaMat);
-        sofaSeat.position.set(8.05, 0.225, sz);
-        root.add(sofaSeat);
-        const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.95, 2.2), sofaMat);
-        sofaBack.position.set(8.55, 0.55, sz);
-        root.add(sofaBack);
-        const tbl = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.42, 0.46, 12), tableMat);
-        tbl.position.set(6.75, 0.23, sz);
-        root.add(tbl);
-        const tblRing = new THREE.Mesh(new THREE.CylinderGeometry(0.49, 0.49, 0.04, 12), goldMat);
-        tblRing.position.set(6.75, 0.46, sz);
-        root.add(tblRing);
-      }
-
-      // 5) Cabine de DJ no canto esquerdo do fundo + porta de saída decorativa atrás
-      const djDesk = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.15, 1.0), tableMat);
-      djDesk.position.set(-6.2, 0.575, -6.8);
-      root.add(djDesk);
-
-      // Junta geometrias estáticas por material mantendo chão e palco separados para raycast rápido
-      const keepFloor = new Set(vuNightclubMeshes);
-      root.traverse((o) => {
-        if (o.isMesh) {
-          o.castShadow = false;
-          o.receiveShadow = false;
-          o.frustumCulled = false;
-          if (!keepFloor.has(o)) o.matrixAutoUpdate = false;
-          o.updateMatrix();
-        }
-      });
-
-      root.position.set(VU_INTERIOR_ORIGIN.x, VU_INTERIOR_ORIGIN.y, VU_INTERIOR_ORIGIN.z);
-      root.visible = false;
-      scene.add(root);
-      root.updateMatrixWorld(true);
-      vuNightclubBounds = new THREE.Box3(
-        new THREE.Vector3(VU_INTERIOR_ORIGIN.x - W * 0.5, VU_INTERIOR_ORIGIN.y, VU_INTERIOR_ORIGIN.z - D * 0.5),
-        new THREE.Vector3(VU_INTERIOR_ORIGIN.x + W * 0.5, VU_INTERIOR_ORIGIN.y + H, VU_INTERIOR_ORIGIN.z + D * 0.5)
-      );
-      vuNightclubGroup = root;
-      loadVanillaNightclubNpc().catch(() => {});
-      loadVanillaClubJobDancers().catch(() => {});
-      return root;
-    })();
-    return vuNightclubLoading;
-  }
-
-  let vuClubNpc = null;
-  let vuClubNpcLoading = false;
-  async function loadVanillaNightclubNpc() {
-    if (vuClubNpc || vuClubNpcLoading) return vuClubNpc;
-    vuClubNpcLoading = true;
-    try {
-      const rawScene = await loadGLB('models/chars/redhead_woman_nude.glb');
-      if (!rawScene) return null;
-      // Converte KHR_materials_unlit (MeshBasicMaterial) para MeshStandardMaterial preservando a textura real
-      rawScene.traverse((o) => {
-        if (!o.isMesh || !o.material) return;
-        const conv = (m) => {
-          if (!m) return m;
-          if (m.map) { m.map.encoding = THREE.sRGBEncoding; m.map.needsUpdate = true; }
-          if (m.isMeshBasicMaterial) {
-            return new THREE.MeshStandardMaterial({
-              name: m.name || 'redhead_std',
-              map: m.map || null,
-              color: m.color ? m.color.clone() : new THREE.Color(0xffffff),
-              roughness: 0.65,
-              metalness: 0.0,
-              side: THREE.DoubleSide
-            });
-          }
-          m.side = THREE.DoubleSide;
-          return m;
-        };
-        o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
-      });
-      const rigged = autoRigTPoseToSkinned(rawScene, { femaleRig: true, aPose: true });
-      const eyelids = (rigged.userData && rigged.userData.eyelids) ? rigged.userData.eyelids : null;
-      const charScene = normalizeCustomCharScene(rigged, 1.38);
-
-      charScene.updateMatrixWorld(true);
-      const boneArr = [];
-      const bones = {};
-      const boneInitQ = {};
-      const boneWorldInitQ = {};
-      const extraHair = [];
-      const _wq = new THREE.Quaternion();
-      const invMeshQ = charScene.quaternion.clone().invert();
-
-      charScene.traverse((obj) => {
-        if (obj.isMesh) {
-          obj.castShadow = true;
-          obj.receiveShadow = true;
-          obj.frustumCulled = false;
-        }
-        if (obj.isBone) {
-          boneArr.push(obj);
-          bones[obj.name] = obj;
-          boneInitQ[obj.name] = obj.quaternion.clone();
-          obj.getWorldQuaternion(_wq);
-          boneWorldInitQ[obj.name] = invMeshQ.clone().multiply(_wq);
-          if ((obj.name || '').toLowerCase().includes('hair')) extraHair.push(obj.name);
-        }
-      });
-
-      const customRig = buildCustomRigMap(boneArr, { armDownZ: 0.62 }, extraHair);
-      if (eyelids) {
-        customRig.eyelidL = eyelids.eyelidL;
-        customRig.eyelidR = eyelids.eyelidR;
-      }
-
-      const ox = VU_INTERIOR_ORIGIN.x;
-      const oz = VU_INTERIOR_ORIGIN.z;
-      const patrol = [
-        { x: ox - 3.2, z: oz - 1.2 },
-        { x: ox + 3.2, z: oz - 1.2 },
-        { x: ox + 3.2, z: oz + 3.8 },
-        { x: ox - 3.2, z: oz + 3.8 }
-      ];
-      const startYRaw = getVanillaNightclubGround(patrol[0].x, patrol[0].z, VU_INTERIOR_ORIGIN.y) ?? VU_INTERIOR_ORIGIN.y;
-      const startY = Math.max(VU_INTERIOR_ORIGIN.y - 0.5, startYRaw);
-      charScene.position.set(patrol[0].x, startY, patrol[0].z);
-      charScene.rotation.set(0, 0, 0);
-      charScene.visible = !!(vuNightclubGroup && vuNightclubGroup.visible);
-      scene.add(charScene);
-
-      const customRoot = charScene.children[0] || charScene;
-      vuClubNpc = {
-        mesh: charScene,
-        pos: charScene.position,
-        yaw: 0,
-        bones,
-        boneInitQ,
-        boneWorldInitQ,
-        customRoot,
-        customBaseY: customRoot.position.y,
-        customRig,
-        isCustomChar: true,
-        grounded: true,
-        velY: 0,
-        phase: 0,
-        moveBlend: 1,
-        airBlend: 0,
-        walkPhase: 0,
-        idleTime: 0,
-        blinkTimer: 1.8,
-        springPos: 0,
-        springVel: 0,
-        hairSway: 0,
-        hairVel: 0,
-        lastVelX: 0,
-        lastVelZ: 0,
-        patrol,
-        patrolIdx: 1
-      };
-      return vuClubNpc;
-    } catch (e) {
-      console.warn('[VanillaClub] Falha ao carregar redhead_woman_nude.glb:', e);
-      return null;
-    } finally {
-      vuClubNpcLoading = false;
-    }
-  }
-
-  let vuJobDancers = [];
-  let vuJobDancersLoading = false;
-  async function loadVanillaClubJobDancers() {
-    if (vuJobDancers.length > 0 || vuJobDancersLoading) return vuJobDancers;
-    vuJobDancersLoading = true;
-    try {
-      const specs = [
-        { key: 'npc1', path: 'models/chars/npc_outer_plane.glb', isDoa: false, dx: -2.15, dz: -4.8, yaw: 0.25, danceOffset: 0.0 },
-        { key: 'npc2', path: 'models/chars/doa_npc_fighter.glb', isDoa: true, dx: 2.15, dz: -4.8, yaw: -0.25, danceOffset: 1.75 }
-      ];
-      for (const sp of specs) {
-        let mesh = null;
-        if (!sp.isDoa && typeof npcJobTemplate !== 'undefined' && npcJobTemplate) {
-          mesh = cloneSkinnedObject(npcJobTemplate);
-        } else {
-          // Para DOA, carrega instância limpa via wrapDoaNpcScene (evita perda de orientação do _rootJoint no clone)
-          const loaded = await loadGLB(sp.path);
-          mesh = sp.isDoa ? wrapDoaNpcScene(loaded) : loaded;
-        }
-        if (!mesh) continue;
-        mesh.rotation.set(0, 0, 0);
-
-        mesh.updateMatrixWorld(true);
-        const boneArr = [];
-        const bones = {};
-        const boneInitQ = {};
-        const boneWorldInitQ = {};
-        const extraHair = [];
-        const skirtBones = [];
-        const skirtInfo = {};
-        const _wq = new THREE.Quaternion();
-        const invMeshQ = mesh.quaternion.clone().invert();
-        let hipPos = new THREE.Vector3();
-
-        mesh.traverse((obj) => {
-          if (obj.isMesh) {
-            obj.castShadow = true;
-            obj.receiveShadow = true;
-            obj.frustumCulled = false;
-          }
-          if (obj.isBone) {
-            boneArr.push(obj);
-            bones[obj.name] = obj;
-            boneInitQ[obj.name] = obj.quaternion.clone();
-            obj.getWorldQuaternion(_wq);
-            boneWorldInitQ[obj.name] = invMeshQ.clone().multiply(_wq);
-            const low = (obj.name || '').toLowerCase();
-            if (low.includes('hair')) extraHair.push(obj.name);
-            if (low.includes('pelvis_07') || low === 'hips') obj.getWorldPosition(hipPos);
-            if (low.includes('skirt')) skirtBones.push(obj.name);
-          }
-        });
-        for (const sb of skirtBones) {
-          const p = new THREE.Vector3();
-          bones[sb].getWorldPosition(p);
-          skirtInfo[sb] = { dx: p.x - hipPos.x, dz: p.z - hipPos.z };
-        }
-
-        const wx = VU_INTERIOR_ORIGIN.x + sp.dx;
-        const wz = VU_INTERIOR_ORIGIN.z + sp.dz;
-        const wyRaw = getVanillaNightclubGround(wx, wz, VU_INTERIOR_ORIGIN.y) ?? VU_INTERIOR_ORIGIN.y;
-        const wy = Math.max(VU_INTERIOR_ORIGIN.y - 0.5, wyRaw);
-        mesh.position.set(wx, wy, wz);
-        mesh.rotation.set(0, sp.yaw, 0);
-        mesh.visible = !!(vuNightclubGroup && vuNightclubGroup.visible);
-        scene.add(mesh);
-
-        const rootNode = mesh.children[0] || mesh;
-        const customRig = sp.isDoa ? null : buildCustomRigMap(boneArr, { armDownZ: 0.62 }, extraHair);
-        vuJobDancers.push({
-          mesh,
-          pos: mesh.position,
-          yaw: sp.yaw,
-          bones,
-          boneInitQ,
-          boneWorldInitQ,
-          skirtBones,
-          skirtInfo,
-          customRoot: sp.isDoa ? null : rootNode,
-          customBaseY: sp.isDoa ? 0 : rootNode.position.y,
-          doaRoot: sp.isDoa ? rootNode : null,
-          doaBaseY: sp.isDoa ? rootNode.position.y : 0,
-          customRig,
-          isCustomChar: !sp.isDoa,
-          isDoa: sp.isDoa,
-          danceOffset: sp.danceOffset,
-          blinkTimer: 1.4 + sp.danceOffset * 0.4,
-          springPos: 0,
-          springVel: 0,
-          hairSway: 0,
-          hairVel: 0,
-          velY: 0,
-          grounded: true
-        });
-      }
-      return vuJobDancers;
-    } catch (e) {
-      console.warn('[VanillaClub] Falha ao carregar dançarinas do Job:', e);
-      return vuJobDancers;
-    } finally {
-      vuJobDancersLoading = false;
-    }
-  }
-
-  function animateClubDanceBones(n, dt) {
-    const t = performance.now() * 0.001;
-    const beat = t * 6.2 + (n.danceOffset || 0);
-    const s = Math.sin(beat);
-    const c = Math.cos(beat);
-    const s2 = Math.sin(beat * 0.5);
-    const c2 = Math.cos(beat * 0.5);
-
-    // Mola-amortecedor dos seios e cabelo no ritmo da dança
-    const targetBounce = Math.abs(s) * 0.22 + Math.sin(beat * 2) * 0.06;
-    n.springVel = (n.springVel || 0) + ((targetBounce - (n.springPos || 0)) * 48 - (n.springVel || 0) * 4.4) * dt;
-    n.springPos = Math.max(-0.42, Math.min(0.42, (n.springPos || 0) + n.springVel * dt));
-
-    const targetHair = 0.08 + Math.abs(c) * 0.16 + s2 * 0.08;
-    n.hairVel = (n.hairVel || 0) + ((targetHair - (n.hairSway || 0)) * 32 - (n.hairVel || 0) * 4.6) * dt;
-    n.hairSway = Math.max(-0.42, Math.min(0.42, (n.hairSway || 0) + n.hairVel * dt));
-
-    const stepBob = Math.abs(s) * 0.045;
-    if (n.isDoa && n.doaRoot) n.doaRoot.position.y = n.doaBaseY - stepBob * 0.6;
-    if (!n.isDoa && n.customRoot) n.customRoot.position.y = n.customBaseY - stepBob * 0.6;
-
-    const hipWx = Math.sin(beat * 2) * 0.08;
-    const hipWy = c * 0.24;
-    const hipWz = s * 0.18;
-    const spWx = 0.06 + Math.sin(beat * 2) * 0.05;
-    const spWy = -c * 0.16;
-    const spWz = -s * 0.10;
-
-    if (n.isDoa && n.bones && n.bones['pelvis_07']) {
-      setBoneWorldDelta(n, 'pelvis_07', hipWx, hipWy, hipWz);
-      setBoneWorldDelta(n, 'spine_lower_0168', spWx, spWy, spWz);
-      setBoneWorldDelta(n, 'spine_upper_0169', spWx * 0.6, -c * 0.10, -s * 0.06);
-
-      const bustL = n.springPos + s * 0.05;
-      const bustR = n.springPos - s * 0.05;
-      ['breast_left_base_0317', 'breast_left_a_0319', 'breast_left_b_0300', 'breast_left_tip_0318'].forEach((bn, bi) => {
-        const m = bi === 0 ? 1.0 : 0.35;
-        setBoneWorldDelta(n, bn, -bustL * m, 0, c * 0.06 * m);
-      });
-      ['breast_right_base_0323', 'breast_right_a_0325', 'breast_right_b_0326', 'breast_right_tip_0324'].forEach((bn, bi) => {
-        const m = bi === 0 ? 1.0 : 0.35;
-        setBoneWorldDelta(n, bn, -bustR * m, 0, -c * 0.06 * m);
-      });
-
-      const legCloseZ = 0.22;
-      const kneeBendL = Math.max(0, s) * 0.36 + 0.08;
-      const kneeBendR = Math.max(0, -s) * 0.36 + 0.08;
-      setBoneWorldDelta(n, 'leg_left_thigh_08', -kneeBendL * 0.55, 0.06, -legCloseZ + 0.05);
-      setBoneWorldDelta(n, 'leg_right_thigh_015', -kneeBendR * 0.55, -0.06, legCloseZ - 0.05);
-      setBoneWorldDelta(n, 'leg_left_knee_09', kneeBendL, 0, 0);
-      setBoneWorldDelta(n, 'leg_right_knee_016', kneeBendR, 0, 0);
-      setBoneWorldDelta(n, 'leg_left_ankle_010', -kneeBendL * 0.35, 0, 0);
-      setBoneWorldDelta(n, 'leg_right_ankle_017', -kneeBendR * 0.35, 0, 0);
-
-      // Braços erguidos e ondulando no ritmo (nomes reais com sufixo numérico de doa_npc_fighter.glb)
-      setBoneWorldDelta(n, 'arm_left_shoulder_2_0266', -0.75 + s2 * 0.38, c2 * 0.18, -0.35 + c * 0.22);
-      setBoneWorldDelta(n, 'arm_right_shoulder_2_0292', -0.75 - s2 * 0.38, -c2 * 0.18, 0.35 - c * 0.22);
-      setBoneWorldDelta(n, 'arm_left_elbow_0267', -0.95 + c2 * 0.35, 0, 0);
-      setBoneWorldDelta(n, 'arm_right_elbow_0293', -0.95 - c2 * 0.35, 0, 0);
-      setBoneWorldDelta(n, 'head_neck_lower_0170', Math.sin(beat) * 0.05, c2 * 0.10, 0);
-      setBoneWorldDelta(n, 'head_neck_upper_0171', Math.sin(beat) * 0.10, c2 * 0.24, s2 * 0.08);
-
-      const doaHairBack = -Math.max(0.08, Math.abs(n.hairSway) * 0.95);
-      ['hair_root_tail_left_0234', 'hair_tail_left_a_0235', 'hair_tail_left_b_0236', 'hair_tail_left_c_0237'].forEach((hn, hi) => {
-        const m = hi === 0 ? 0.9 : 0.4;
-        setBoneWorldDelta(n, hn, doaHairBack * m, 0, c * 0.10 * m);
-      });
-      ['hair_root_tail_right_0249', 'hair_tail_right_a_0250', 'hair_tail_right_b_0251', 'hair_tail_right_c_0252'].forEach((hn, hi) => {
-        const m = hi === 0 ? 0.9 : 0.4;
-        setBoneWorldDelta(n, hn, doaHairBack * m, 0, -s * 0.10 * m);
-      });
-
-      if (n.skirtBones) {
-        const skBounce = Math.abs(n.springPos) * 0.55;
-        for (const sb of n.skirtBones) {
-          const info = (n.skirtInfo && n.skirtInfo[sb]) || { dx: 0, dz: 0 };
-          setBoneWorldDelta(n, sb, info.dz * (1.2 + skBounce), 0, -info.dx * (1.2 + skBounce));
-        }
-      }
-    } else if (n.customRig) {
-      const r = n.customRig;
-      if (r.hips) setBoneWorldDelta(n, r.hips, hipWx, hipWy, hipWz);
-      if (r.spine) setBoneWorldDelta(n, r.spine, spWx, spWy, spWz);
-      if (r.chest) setBoneWorldDelta(n, r.chest, spWx * 0.6, -c * 0.10, -s * 0.06);
-      if (r.bustL) setBoneWorldDelta(n, r.bustL, -(n.springPos + s * 0.05), 0, c * 0.06);
-      if (r.bustR) setBoneWorldDelta(n, r.bustR, -(n.springPos - s * 0.05), 0, -c * 0.06);
-      if (r.extraHair) {
-        for (let i = 0; i < r.extraHair.length; i++) {
-          setBoneWorldDelta(n, r.extraHair[i], n.hairSway * 0.75, 0, c * 0.10);
-        }
-      }
-
-      const kneeBendL = Math.max(0, s) * 0.36 + 0.08;
-      const kneeBendR = Math.max(0, -s) * 0.36 + 0.08;
-      if (r.thighL) setBoneWorldDelta(n, r.thighL, -kneeBendL * 0.55, 0.06, 0.06);
-      if (r.thighR) setBoneWorldDelta(n, r.thighR, -kneeBendR * 0.55, -0.06, -0.06);
-      if (r.calfL) setBoneWorldDelta(n, r.calfL, kneeBendL, 0, 0);
-      if (r.calfR) setBoneWorldDelta(n, r.calfR, kneeBendR, 0, 0);
-
-      if (r.armL) setBoneWorldDelta(n, r.armL, -0.75 + s2 * 0.38, c2 * 0.18, 0.25 + c * 0.22);
-      if (r.armR) setBoneWorldDelta(n, r.armR, -0.75 - s2 * 0.38, -c2 * 0.18, -0.25 - c * 0.22);
-      if (r.foreL) setBoneWorldDelta(n, r.foreL, -0.95 + c2 * 0.35, 0, 0);
-      if (r.foreR) setBoneWorldDelta(n, r.foreR, -0.95 - c2 * 0.35, 0, 0);
-      if (r.head) setBoneWorldDelta(n, r.head, Math.sin(beat) * 0.10, c2 * 0.24, s2 * 0.08);
-    }
-  }
-
-  function updateVanillaNightclubNpc(dt) {
-    const vis = !!(vuNightclubGroup && vuNightclubGroup.visible);
-    if (vuJobDancers.length > 0) {
-      for (const d of vuJobDancers) {
-        if (!d || !d.mesh) continue;
-        d.mesh.visible = vis;
-        if (vis) animateClubDanceBones(d, dt);
-      }
-    }
-    if (!vuClubNpc || !vuClubNpc.mesh) return;
-    vuClubNpc.mesh.visible = vis;
-    if (!vis) return;
-
-    const target = vuClubNpc.patrol[vuClubNpc.patrolIdx];
-    const dx = target.x - vuClubNpc.pos.x;
-    const dz = target.z - vuClubNpc.pos.z;
-    const dist = Math.hypot(dx, dz);
-    if (dist < 0.35) {
-      vuClubNpc.patrolIdx = (vuClubNpc.patrolIdx + 1) % vuClubNpc.patrol.length;
-    } else {
-      const spd = 1.28;
-      const vx = (dx / dist) * spd;
-      const vz = (dz / dist) * spd;
-      vuClubNpc.pos.x += vx * dt;
-      vuClubNpc.pos.z += vz * dt;
-      vuClubNpc.lastVelX = vx;
-      vuClubNpc.lastVelZ = vz;
-      const desiredYaw = Math.atan2(vx, vz);
-      let diff = desiredYaw - vuClubNpc.yaw;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      vuClubNpc.yaw += diff * Math.min(1, dt * 6.5);
-    }
-
-    const groundY = getVanillaNightclubGround(vuClubNpc.pos.x, vuClubNpc.pos.z, vuClubNpc.pos.y);
-    if (groundY !== null) vuClubNpc.pos.y = groundY;
-    vuClubNpc.mesh.rotation.y = vuClubNpc.yaw;
-    animateJobNpcBones(vuClubNpc, dt, true);
-  }
-
-  function getVanillaNightclubGround(x, z, curY) {
-    if (!vuNightclubGroup || !vuNightclubGroup.visible || vuNightclubMeshes.length === 0) return null;
-    _vuRayOrig.set(x, Math.min(VU_INTERIOR_ORIGIN.y + 9.0, (curY || VU_INTERIOR_ORIGIN.y) + 1.8), z);
-    _vuRay.set(_vuRayOrig, _vuRayDir);
-    _vuRay.far = 11.5;
-    const hits = _vuRay.intersectObjects(vuNightclubMeshes, false);
-    if (hits.length > 0) return hits[0].point.y;
-    return VU_INTERIOR_ORIGIN.y;
-  }
+  // Boate Vanilla Unicorn removida
 
   function resolveMapWallCollision(pos, radius, vel = null, maxStep = 1.15) {
     if (pos && pos.y >= 9.5) {
@@ -4100,9 +3515,6 @@
   function getWalkableGround(x, z, curY, maxStep = 1.25) {
     const bridgeY = getBridgeGroundY(x, z);
     if (bridgeY !== null && (!Number.isFinite(curY) || curY >= bridgeY - 6.0)) return bridgeY;
-    if (Number.isFinite(curY) && curY < -80.0 && vuNightclubGroup && vuNightclubGroup.visible) {
-      return getVanillaNightclubGround(x, z, curY);
-    }
     if (activeMapMode === 'ls' && window.BrasilLosSantos) {
       return window.BrasilLosSantos.getWalkableGround(x, z, curY, maxStep);
     }
@@ -11271,10 +10683,12 @@
                 player.pos.set(cp.x, safeY + 0.08, cp.z);
               }
             } else if (cp.y < -80.0) {
-              await ensureVanillaNightclubLoaded();
-              if (vuNightclubGroup) vuNightclubGroup.visible = true;
-              const vuY = getVanillaNightclubGround(cp.x, cp.z, cp.y) ?? cp.y;
-              player.pos.set(cp.x, vuY + 0.08, cp.z);
+              // Save antigo dentro da boate removida: reposiciona em rua segura de Los Santos
+              const rx = 125.0, rz = 1302.0;
+              window.BrasilLosSantos.setPlayerAnchor(rx, rz, true);
+              window.BrasilLosSantos.updateStreaming(rx, rz, true);
+              const safeY = window.BrasilLosSantos.getGroundHeight(rx, rz) ?? 28.5;
+              player.pos.set(rx, safeY + 0.08, rz);
             } else {
               window.BrasilLosSantos.setPlayerAnchor(cp.x, cp.z, true);
               window.BrasilLosSantos.updateStreaming(cp.x, cp.z, true);
@@ -11599,21 +11013,8 @@
       const isAerialNow = heliMoving;
       window.BrasilLosSantos.setPlayerAnchor(anchorP.x, anchorP.z, false, isAerialNow);
       if (window.BrasilLosSantos.tickPortals) {
-        window.BrasilLosSantos.tickPortals(dt, anchorP, async (dest, name, isEnter, customInterior) => {
-          if (customInterior === 'vanilla_nightclub') {
-            if (isEnter) {
-              showToast('💃 Entrando na Boate Vanilla Unicorn...', 1800);
-              await ensureVanillaNightclubLoaded();
-              if (vuNightclubGroup) vuNightclubGroup.visible = true;
-              const floorY = getVanillaNightclubGround(dest.x, dest.z, dest.y) ?? dest.y;
-              player.pos.set(dest.x, floorY + 0.08, dest.z);
-            } else {
-              if (vuNightclubGroup) vuNightclubGroup.visible = false;
-              player.pos.set(dest.x, dest.y + 0.08, dest.z);
-            }
-          } else {
-            player.pos.set(dest.x, dest.y + 0.08, dest.z);
-          }
+        window.BrasilLosSantos.tickPortals(dt, anchorP, async (dest, name, isEnter) => {
+          player.pos.set(dest.x, dest.y + 0.08, dest.z);
           player.velX = 0; player.velZ = 0; player.velY = 0;
           camFollowInit = false;
           AudioFX.beep(isEnter ? 880 : 620, 0.09, 'triangle', 0.12);
@@ -11624,7 +11025,6 @@
 
     stepChunkWarmups();
     updateDestructibleProps(dt);
-    updateVanillaNightclubNpc(dt);
     updateExplosions(dt);
     streamTimer += dt;
     if (streamTimer > 0.16) {
@@ -12887,9 +12287,9 @@
       const altM = Math.max(0, Math.round(heli.pos.y - (newGroundY ?? 0)));
       const spdKmh = Math.round(heli.speed * 3.6);
       const rpmPct = Math.round(rpm * 100);
-      if (ui.heliAltVal) ui.heliAltVal.textContent = String(altM);
-      if (ui.heliSpdVal) ui.heliSpdVal.textContent = String(spdKmh);
-      if (ui.heliRpmVal) ui.heliRpmVal.textContent = String(rpmPct);
+      if (ui.heliAltVal && ui._lastHeliAlt !== altM) { ui._lastHeliAlt = altM; ui.heliAltVal.textContent = String(altM); }
+      if (ui.heliSpdVal && ui._lastHeliSpd !== spdKmh) { ui._lastHeliSpd = spdKmh; ui.heliSpdVal.textContent = String(spdKmh); }
+      if (ui.heliRpmVal && ui._lastHeliRpm !== rpmPct) { ui._lastHeliRpm = rpmPct; ui.heliRpmVal.textContent = String(rpmPct); }
     }
   }
 
@@ -16615,22 +16015,17 @@
     if (player.inCar && cy < target.y + 0.26) cy = target.y + 0.26;
 
     if (activeMapMode === 'ls' && window.BrasilLosSantos && !isHeliCam) {
-      if (target.y < -80.0 && vuNightclubGroup && vuNightclubGroup.visible) {
-        const clubCeil = VU_INTERIOR_ORIGIN.y + 4.1;
-        if (cy > clubCeil) cy = clubCeil;
-      } else {
-        if (!player.inCar && window.BrasilLosSantos.getCeilingHeight) {
-          const ceilY = window.BrasilLosSantos.getCeilingHeight(target.x, target.z, target.y);
-          if (ceilY !== null && cy > ceilY - 0.32) cy = ceilY - 0.32;
-        }
-        if (window.BrasilLosSantos.raycastWallDist) {
-          const frac = window.BrasilLosSantos.raycastWallDist(target.x, target.z, cx, cz, target.y);
-          if (frac < 0.99) {
-            cx = target.x + (cx - target.x) * frac;
-            cz = target.z + (cz - target.z) * frac;
-            if (!player.inCar) {
-              cy = target.y + (height - (1 - frac) * 0.22) + Math.sin(input.camPitch) * (dist * frac);
-            }
+      if (!player.inCar && window.BrasilLosSantos.getCeilingHeight) {
+        const ceilY = window.BrasilLosSantos.getCeilingHeight(target.x, target.z, target.y);
+        if (ceilY !== null && cy > ceilY - 0.32) cy = ceilY - 0.32;
+      }
+      if (window.BrasilLosSantos.raycastWallDist) {
+        const frac = window.BrasilLosSantos.raycastWallDist(target.x, target.z, cx, cz, target.y);
+        if (frac < 0.99) {
+          cx = target.x + (cx - target.x) * frac;
+          cz = target.z + (cz - target.z) * frac;
+          if (!player.inCar) {
+            cy = target.y + (height - (1 - frac) * 0.22) + Math.sin(input.camPitch) * (dist * frac);
           }
         }
       }

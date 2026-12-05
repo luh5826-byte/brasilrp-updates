@@ -1,8 +1,8 @@
 {
-  "otaVersion": 46,
+  "otaVersion": 47,
   "minApkCodeForOta": 48,
-  "changelog": "Redesign completo do HUD de Carro e Helicóptero estilo GTA: ícones SVG limpos, FREIO e RÉ separados, zero sobreposições (GPS/Rádio/Velocidade/Toasts 3s), Modo Debug no menu para FPS/DC/kΔ/ms e mini medidores + botões uniformes no helicóptero.",
-  "totalBytes": 5270278,
+  "changelog": "Remove completamente a Boate Vanilla Unicorn (portal, interior, NPCs e POI) e corrige desempenho para 60 FPS (remove backdrop-filter blur dos botões do HUD sobre WebGL e faz cache de DOM na telemetria do helicóptero).",
+  "totalBytes": 5242223,
   "files": {
     "index.html": {
       "sha256": "c76cc7b267b1a9cd8d0f90def2f087f941dd956847ccab559dae70797223ad54",
@@ -17,20 +17,20 @@
       "size": 34069
     },
     "js/game.js": {
-      "sha256": "93206e4671aa12e6f3ef09edbbcb063bc3d6c702cb1a4d6a52b822dd38b7d88c",
-      "size": 749685
+      "sha256": "858e7fd3ea80986ddb21f65030775b5a7f62fa76053cb9aa63613ee368cde1df",
+      "size": 723769
     },
     "js/map_los_santos.js": {
-      "sha256": "6aebd05166c5c421c0e793d03ed7b852fa7220a7f66ced061bea83c622abd16a",
-      "size": 150267
+      "sha256": "0593f2658766a37391eee5e17daf30033a7fb6dbf81ea8513e3347bf9548ef04",
+      "size": 148738
     },
     "models/chars/mixamo_hero.glb": {
       "sha256": "93731e1e2be218215ca3cf91beb6812f6253aa18f3af61a443f2db4abc3ab51b",
       "size": 4011236
     },
     "style.css": {
-      "sha256": "8fb300f57c3dca466c1689680b416998801f840fb0920c297aa6d5d33bdc0783",
-      "size": 55613
+      "sha256": "7c477c8bc6e6d75562516f4e07a18652a338e7f63fce739e6bd0c43257940feb",
+      "size": 55003
     },
     "models/chars/snake_hiphop_retarget.json": {
       "sha256": "08f16c65341285c51869a73a2d4dc7a80910209e94b7b7365fa8b2db371bb51b",

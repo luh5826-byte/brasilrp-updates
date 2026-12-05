@@ -2850,8 +2850,7 @@ self.onmessage = async function(ev) {
     { type: 'workshop', x: 731.0, z: 1088.0, label: 'LS Customs La Mesa' },
     { type: 'workshop', x: -205.0, z: 1313.0, label: "Benny's Oficina" },
     { type: 'workshop', x: 1175.0, z: -2640.0, label: 'LS Customs Harmony' },
-    // Boates
-    { type: 'job', x: 129.0, z: 1298.0, label: 'Boate Vanilla Unicorn' },
+    // Boates (Vanilla Unicorn removida)
     { type: 'nightclub', x: -564.0, z: -275.0, label: 'Boate Tequi-la-la' },
     { type: 'nightclub', x: -1388.0, z: 588.0, label: 'Bahama Mamas' },
     // Lojas (24/7, Armas, Roupas, Barbearia)
@@ -3395,7 +3394,6 @@ self.onmessage = async function(ev) {
     { name: 'Delegacia LSPD', out: { x: 420, y: 28.61, z: 981 }, in: { x: 424, y: 30.15, z: 981 } },
     { name: 'Hospital Pillbox', out: { x: 305, y: 56.72, z: 589 }, in: { x: 309, y: 58.04, z: 591 } },
     { name: 'LS Customs Centro', out: { x: -360, y: 37.68, z: 131 }, in: { x: -356, y: 38.43, z: 132 } },
-    { name: 'Boate Vanilla Unicorn', out: { x: 125, y: 28.23, z: 1302 }, in: { x: 129, y: -120.0, z: 1298 }, customInterior: 'vanilla_nightclub' },
     { name: 'Loja 24/7 Strawberry', out: { x: 28, y: 28.34, z: 1353 }, in: { x: 27, y: 29.23, z: 1349 } },
     { name: 'Loja de Armas', out: { x: 22, y: 37.15, z: 1100 }, in: { x: 22, y: 37.15, z: 1104 } },
     { name: 'Barbearia', out: { x: -32, y: 62.33, z: 147 }, in: { x: -32, y: 61.31, z: 151 } }
@@ -3429,43 +3427,25 @@ self.onmessage = async function(ev) {
   function ensurePortalMeshes() {
     if (portalMeshes.length > 0 || !state.rootGroup) return;
     const ringGeo = new THREE.CylinderGeometry(0.95, 0.95, 1.45, 22, 1, true);
-    const clubRingGeo = new THREE.CylinderGeometry(1.55, 1.55, 2.2, 24, 1, true);
-    const clubBeamGeo = new THREE.CylinderGeometry(0.45, 1.35, 9.5, 20, 1, true);
     const enterMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.48, side: THREE.DoubleSide, depthWrite: false });
-    const clubMat = new THREE.MeshBasicMaterial({ color: 0xff2d95, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false });
-    const clubBeamMat = new THREE.MeshBasicMaterial({ color: 0xff2d95, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false });
     const exitMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
     for (const p of LS_INTERIOR_PORTALS) {
-      const isClub = p.customInterior === 'vanilla_nightclub';
       const mOut = new THREE.Group();
-      const ringOut = new THREE.Mesh(isClub ? clubRingGeo : ringGeo, isClub ? clubMat : enterMat);
-      ringOut.position.y = isClub ? 1.1 : 0.72;
+      const ringOut = new THREE.Mesh(ringGeo, enterMat);
+      ringOut.position.y = 0.72;
       mOut.add(ringOut);
-      if (isClub) {
-        const beam = new THREE.Mesh(clubBeamGeo, clubBeamMat);
-        beam.position.y = 4.8;
-        mOut.add(beam);
-        const sign = makePortalSignSprite('💃 ENTRAR: VANILLA UNICORN', 'rgba(26,6,28,0.92)', '#ff2d95');
-        sign.position.y = 3.4;
-        mOut.add(sign);
-      }
       mOut.position.set(p.out.x, p.out.y, p.out.z);
       mOut.visible = false;
       state.rootGroup.add(mOut);
 
       const mIn = new THREE.Group();
-      const ringIn = new THREE.Mesh(isClub ? clubRingGeo : ringGeo, exitMat);
-      ringIn.position.y = isClub ? 1.1 : 0.72;
+      const ringIn = new THREE.Mesh(ringGeo, exitMat);
+      ringIn.position.y = 0.72;
       mIn.add(ringIn);
-      if (isClub) {
-        const signIn = makePortalSignSprite('🚪 SAIR PARA A RUA', 'rgba(26,20,6,0.92)', '#fbbf24');
-        signIn.position.y = 2.8;
-        mIn.add(signIn);
-      }
       mIn.position.set(p.in.x, p.in.y, p.in.z);
       mIn.visible = false;
       state.rootGroup.add(mIn);
-      portalMeshes.push({ portal: p, mOut, mIn, isClub });
+      portalMeshes.push({ portal: p, mOut, mIn });
     }
   }
 
@@ -3479,15 +3459,12 @@ self.onmessage = async function(ev) {
       const p = pm.portal;
       const dOutSq = (playerPos.x - p.out.x) ** 2 + (playerPos.z - p.out.z) ** 2;
       const dInSq = (playerPos.x - p.in.x) ** 2 + (playerPos.z - p.in.z) ** 2;
-      const visDistSq = pm.isClub ? 25600 : 8100; // Boate visível a até 160m (inclusive de carro!)
-      pm.mOut.visible = dOutSq < visDistSq;
+      pm.mOut.visible = dOutSq < 8100;
       pm.mIn.visible = dInSq < 8100;
       if (pm.mOut.visible) pm.mOut.scale.set(pulse, 1, pulse);
       if (pm.mIn.visible) pm.mIn.scale.set(pulse, 1, pulse);
       if (allowTeleport && portalCooldown <= 0) {
-        const enterRadSq = pm.isClub ? 5.3 : 2.25;
-        const yTol = pm.isClub ? 4.0 : 2.5;
-        if (dOutSq < enterRadSq && Math.abs(playerPos.y - p.out.y) < yTol) {
+        if (dOutSq < 2.25 && Math.abs(playerPos.y - p.out.y) < 2.5) {
           portalCooldown = 2.4;
           if (!p.customInterior) {
             setPlayerAnchor(p.in.x, p.in.z, true);
