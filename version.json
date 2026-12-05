@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "v1.0.48: Embute Ponte Golden Gate e os 9 carros do Apex Circuit no APK (OTAs voltam a ~800 KB), cache nativo em disco para tiles/atlas de Los Santos, cache de textura GPU ASTC/ETC2 pré-transcodificada (zero WASM repetido) e perfis separados Loading/Gameplay (3 ms/frame).",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.48/BrasilRP_GTA6.apk",
-  "otaVersion": 38,
+  "otaVersion": 39,
   "minApkCodeForOta": 48,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/80126a5c2ebc1d0f39c25c9a195a2079f4cc2aff/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/80126a5c2ebc1d0f39c25c9a195a2079f4cc2aff/ota_manifest.json",
-  "otaChangelog": "Watchdog anti-blur em Los Santos: timeout 12s em downloads, recuperacao de tile preso em loading (>8s) ou gpuReady=false (>3s), fallback automatico a0->a1 KTX2 e +2 slots de emergencia para tiles sob os pes do jogador."
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/e3554440eefecfb90deddb0746f3bc45b8b85e49/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/e3554440eefecfb90deddb0746f3bc45b8b85e49/ota_manifest.json",
+  "otaChangelog": "Fix definitivo do blur e do terreno da casa em Los Santos: aplica recorte uHdBox (vertex+fragment discard) tambem no SLOD2 (que antes nunca era recortado e cobria patios/ruas/rodas da Saveiro com lencol borrado 35cm acima do chao HD)."
 }
