@@ -4810,10 +4810,14 @@
     });
   }
 
-  function normalizeApexVehicleScene(root, targetLen = 4.55) {
+  function normalizeApexVehicleScene(root, targetLen = 4.55, rotY = 0) {
     const wrapper = new THREE.Group();
     const chassis = new THREE.Group();
     chassis.name = 'Chassis';
+    if (rotY) {
+      root.rotation.y += rotY;
+      root.updateMatrixWorld(true);
+    }
     const box = new THREE.Box3().setFromObject(root);
     const sz = new THREE.Vector3();
     box.getSize(sz);
@@ -9640,15 +9644,15 @@
   const SAFEHOUSE_POS = { x: -135.0, y: 0.02, z: -182.0, carX: -129.2, carZ: -182.0 };
 
   const APEX_CIRCUIT_CARS = {
-    ferrari_laferrari: { file: 'ferrari_laferrari_new.glb', name: 'Ferrari LaFerrari', topKmh: 350, accel: 39.0, mass: 1.25, scaleLen: 4.65, price: 85000, spot: { x: 12.0, z: -530.0, yaw: 0.4 } },
-    ferrari_488_pista: { file: 'ferrari_488_pista_widebody.glb', name: 'Ferrari 488 Pista Widebody', topKmh: 332, accel: 37.0, mass: 1.26, scaleLen: 4.60, price: 78000, spot: { x: -804.0, z: -172.0, yaw: 1.1 } },
-    ferrari_296_gt3: { file: 'ferrari_296_gt3.glb', name: 'Ferrari 296 GT3', topKmh: 325, accel: 36.5, mass: 1.24, scaleLen: 4.60, price: 74000, spot: { x: -510.0, z: 240.0, yaw: 0.0 } },
-    ferrari_f40_lb: { file: 'lb_works_ferrari_f40.glb', name: 'LB-Works Ferrari F40', topKmh: 322, accel: 35.5, mass: 1.20, scaleLen: 4.55, price: 72000, spot: { x: -1380.0, z: -420.0, yaw: 0.8 } },
-    mclaren_mp45: { file: 'mclaren_mp45.glb', name: 'McLaren MP4/5 F1', topKmh: 365, accel: 42.0, mass: 0.98, scaleLen: 4.50, price: 98000, spot: { x: -1580.0, z: 690.0, yaw: 1.57 } },
-    maserati_mc12: { file: 'maserati_mc12_gt1_redbull.glb', name: 'Maserati MC12 GT1', topKmh: 342, accel: 38.5, mass: 1.22, scaleLen: 4.75, price: 82000, spot: { x: -740.0, z: 165.0, yaw: -0.6 } },
-    audi_r8_lms: { file: 'audi_r8_lms_2016.glb', name: 'Audi R8 LMS 2016', topKmh: 318, accel: 35.0, mass: 1.28, scaleLen: 4.58, price: 68000, spot: { x: 240.0, z: -110.0, yaw: 0.2 } },
-    camaro_dctm: { file: 'camaro_ls-dctm.glb', name: 'Chevrolet Camaro LS-DCTM', topKmh: 305, accel: 33.5, mass: 1.38, scaleLen: 4.68, price: 62000, spot: { x: -110.0, z: 180.0, yaw: 1.2 } },
-    mustang_drift: { file: 'ford_mustang_gt_drift_spec.glb', name: 'Mustang GT Drift Spec', topKmh: 298, accel: 34.5, mass: 1.30, scaleLen: 4.65, price: 60000, spot: { x: -360.0, z: -260.0, yaw: -0.9 } }
+    ferrari_laferrari: { file: 'ferrari_laferrari_new.glb', name: 'Ferrari LaFerrari', topKmh: 350, accel: 39.0, mass: 1.25, scaleLen: 4.65, rotY: 0, price: 85000, spot: { x: 12.0, z: -530.0, yaw: 0.4 } },
+    ferrari_488_pista: { file: 'ferrari_488_pista_widebody.glb', name: 'Ferrari 488 Pista Widebody', topKmh: 332, accel: 37.0, mass: 1.26, scaleLen: 4.60, rotY: -Math.PI / 2, price: 78000, spot: { x: -804.0, z: -172.0, yaw: 1.1 } },
+    ferrari_296_gt3: { file: 'ferrari_296_gt3.glb', name: 'Ferrari 296 GT3', topKmh: 325, accel: 36.5, mass: 1.24, scaleLen: 4.60, rotY: 0, price: 74000, spot: { x: -510.0, z: 240.0, yaw: 0.0 } },
+    ferrari_f40_lb: { file: 'lb_works_ferrari_f40.glb', name: 'LB-Works Ferrari F40', topKmh: 322, accel: 35.5, mass: 1.20, scaleLen: 4.55, rotY: 0, price: 72000, spot: { x: -1380.0, z: -420.0, yaw: 0.8 } },
+    mclaren_mp45: { file: 'mclaren_mp45.glb', name: 'McLaren MP4/5 F1', topKmh: 365, accel: 42.0, mass: 0.98, scaleLen: 4.50, rotY: 0, price: 98000, spot: { x: -1580.0, z: 690.0, yaw: 1.57 } },
+    maserati_mc12: { file: 'maserati_mc12_gt1_redbull.glb', name: 'Maserati MC12 GT1', topKmh: 342, accel: 38.5, mass: 1.22, scaleLen: 4.75, rotY: 0, price: 82000, spot: { x: -740.0, z: 165.0, yaw: -0.6 } },
+    audi_r8_lms: { file: 'audi_r8_lms_2016.glb', name: 'Audi R8 LMS 2016', topKmh: 318, accel: 35.0, mass: 1.28, scaleLen: 4.58, rotY: 0, price: 68000, spot: { x: 240.0, z: -110.0, yaw: 0.2 } },
+    camaro_dctm: { file: 'camaro_ls-dctm.glb', name: 'Chevrolet Camaro LS-DCTM', topKmh: 305, accel: 33.5, mass: 1.38, scaleLen: 4.68, rotY: Math.PI, price: 62000, spot: { x: -110.0, z: 180.0, yaw: 1.2 } },
+    mustang_drift: { file: 'ford_mustang_gt_drift_spec.glb', name: 'Mustang GT Drift Spec', topKmh: 298, accel: 34.5, mass: 1.30, scaleLen: 4.65, rotY: Math.PI, price: 60000, spot: { x: -360.0, z: -260.0, yaw: -0.9 } }
   };
   const _apexLoadingMap = new Map();
   async function ensureApexVehicleTemplate(typeKey) {
@@ -9658,7 +9662,7 @@
     if (_apexLoadingMap.has(typeKey)) return _apexLoadingMap.get(typeKey);
     const p = loadGLB('models/vehicles/' + cfg.file)
       .then((rawScene) => {
-        const built = normalizeApexVehicleScene(rawScene, 4.55);
+        const built = normalizeApexVehicleScene(rawScene, 4.55, cfg.rotY || 0);
         if (vehicleTemplates) vehicleTemplates[typeKey] = built;
         return built;
       })
@@ -11176,8 +11180,9 @@
     try { updateNPCs(dt); } catch (e) {}
     try { updateTraffic(dt); } catch (e) {}
     try { updateTrafficLights(dt); } catch (e) {}
-    try { updateCarAccessAndDriver(dt); } catch (e) {}
+    // Atualiza gravidade/suspensão/matrizes dos veículos ANTES de posicionar o motorista no banco (evita personagem sair do carro em quedas altas!)
     try { updateVehiclesVisuals(dt); } catch (e) {}
+    try { updateCarAccessAndDriver(dt); } catch (e) {}
     updatePunchFx(dt);
     updateGpsRoadIndicators();
     updateSmoke(dt);
@@ -11454,11 +11459,17 @@
 
     const car = player.inCar;
     if (!car || !player.mesh) return;
+    player.pos.copy(car.pos);
+    player.velY = car.velY || 0;
+    player.grounded = Boolean(car.grounded);
+    player.fallIntensity = 0;
+    player.airTime = 0;
     player.mesh.visible = !player.firstPersonCar;
     if (!player.mesh.visible) return;
     const seat = player.seat || ((car.parts && car.parts.driverSeatOffset) ? car.parts.driverSeatOffset : { x: 0.35, y: -0.31, z: -0.22 });
     car.mesh.updateMatrixWorld(true);
     const bodyRef = (car.parts && car.parts.chassis) ? car.parts.chassis : car.mesh;
+    bodyRef.updateMatrixWorld(true);
     if (!window._seatWorldPos) {
       window._seatWorldPos = new THREE.Vector3();
       window._seatWorldQuat = new THREE.Quaternion();
@@ -11745,6 +11756,9 @@
 
     if (inWater) {
       player.wetness = Math.min(1.0, (player.wetness || 0) + dt * 1.6);
+      player.fallStartY = player.pos.y;
+      player.airTime = 0;
+      player.fallIntensity = 0;
       const diveHold = Boolean(keys['KeyC'] || keys['ShiftLeft'] || keys['ControlLeft']);
       const targetSwimY = diveHold ? (waveSurfY - 2.15) : (waveSurfY - 0.52);
       player.velY += (targetSwimY - player.pos.y) * 10 * dt;
@@ -11770,36 +11784,80 @@
         const dryRate = isSprinting ? 0.036 : 0.022;
         player.wetness = Math.max(0.0, player.wetness - dt * dryRate);
       }
-      player.mesh.rotation.x = 0;
+      if ((player.crouchTimer || 0) > 0) {
+        player.crouchTimer = Math.max(0, player.crouchTimer - dt);
+      }
       clampOceanBounds(player.pos);
       if (gy === null && activeMapMode === 'ls' && !isWaterAt(player.pos.x, player.pos.z) && !isOutsideIsland(player.pos.x, player.pos.z)) {
         // Terreno remoto ainda carregando no Worker/localGrid: segura o jogador sem cair no vazio nem morrer!
         player.velY = 0;
         player.grounded = true;
+        player.airTime = 0;
+        player.fallIntensity = 0;
+        player.fallStartY = player.pos.y;
       } else {
+        const wasGrounded = Boolean(player.grounded);
+        if (wasGrounded) {
+          player.fallStartY = player.pos.y;
+        }
         player.velY -= 22 * dt;
         player.pos.y += player.velY * dt;
 
         if (gy !== null && player.pos.y <= gy + 0.08 && player.velY <= 0) {
-          if (player.velY < -14) {
-            const fallDmg = Math.min(80, Math.round((Math.abs(player.velY) - 13) * 6));
+          const fallHeight = Math.max(0, (player.fallStartY !== undefined ? player.fallStartY : player.pos.y) - gy);
+          const impactVel = Math.abs(player.velY);
+          if (fallHeight > 4.0 || impactVel > 13.5) {
+            const dmgFromHeight = Math.max(0, (fallHeight - 3.8) * 6.5);
+            const dmgFromVel = Math.max(0, (impactVel - 13.0) * 5.2);
+            const fallDmg = Math.min(95, Math.max(6, Math.round(Math.max(dmgFromHeight, dmgFromVel))));
             player.hp = Math.max(0, player.hp - fallDmg);
             ui.hpFill.style.width = player.hp + '%';
-            vibrate(70);
+            player.crouchTimer = Math.min(0.65, 0.28 + fallHeight * 0.025);
+            player.springVel = (player.springVel || 0) - Math.min(18, 6 + impactVel * 0.55);
+            vibrate(Math.min(160, 45 + fallDmg * 1.4));
+            camShakeTimer = Math.max(camShakeTimer, 0.28);
+            camShakePower = Math.max(camShakePower, Math.min(0.45, 0.12 + fallDmg * 0.004));
+            if (AudioFX && AudioFX.curbThump) AudioFX.curbThump(Math.min(1.0, 0.55 + fallDmg * 0.008));
+            if (ui.screenFx) {
+              ui.screenFx.classList.add('damage-flash');
+              setTimeout(() => ui.screenFx && ui.screenFx.classList.remove('damage-flash'), 260);
+            }
+            showToast(`💥 Queda de ${fallHeight.toFixed(1)}m! -${fallDmg} HP`, 2200);
             if (player.hp <= 0) {
               respawnAtHospital('Você morreu na queda!');
               return;
             }
+          } else if (impactVel > 6.5) {
+            player.crouchTimer = Math.max(player.crouchTimer || 0, 0.18);
+            player.springVel = (player.springVel || 0) - 5.5;
           }
-          player.pos.y = gy; player.velY = 0; player.grounded = true;
-        } else if (gy === null && player.pos.y < -15.5) {
-          respawnAtHospital('Caiu no mar!');
-          return;
-        } else if (player.pos.y < -36) {
-          respawnAtHospital('Caiu fora do mapa!');
-          return;
+          player.pos.y = gy;
+          player.velY = 0;
+          player.grounded = true;
+          player.airTime = 0;
+          player.fallIntensity = 0;
+          player.fallStartY = gy;
+        } else {
+          player.grounded = false;
+          player.airTime = (player.airTime || 0) + dt;
+          if (player.fallStartY === undefined || player.pos.y > player.fallStartY) {
+            player.fallStartY = player.pos.y;
+          }
+          const targetFall = (player.velY < -6.5 || player.airTime > 0.45)
+            ? Math.max(0, Math.min(1, Math.max((-player.velY - 5.5) / 13.0, (player.airTime - 0.35) * 1.4)))
+            : 0;
+          player.fallIntensity = (player.fallIntensity || 0) + (targetFall - (player.fallIntensity || 0)) * Math.min(1, dt * 8.0);
+          if (gy === null && player.pos.y < -15.5) {
+            respawnAtHospital('Caiu no mar!');
+            return;
+          } else if (player.pos.y < -36) {
+            respawnAtHospital('Caiu fora do mapa!');
+            return;
+          }
         }
       }
+      const fInt = player.fallIntensity || 0;
+      player.mesh.rotation.x = fInt > 0.05 ? (0.26 * fInt + Math.sin(performance.now() * 0.015) * 0.05 * fInt) : 0;
     }
 
     player.mesh.position.copy(player.pos);
@@ -13453,9 +13511,12 @@
         n.springVel = (n.springVel || 0) + ((targetBounce - (n.springPos || 0)) * 46 - (n.springVel || 0) * 4.6) * dt;
         n.springPos = Math.max(-0.38, Math.min(0.38, (n.springPos || 0) + n.springVel * dt));
 
-        const targetHair = (0.04 + Math.sin(t * 1.8) * 0.05) * (1 - mb) + (0.14 + s * 0.11) * mb;
-        n.hairVel = (n.hairVel || 0) + ((targetHair - (n.hairSway || 0)) * 32 - (n.hairVel || 0) * 4.8 - (n.velY || 0) * 0.05) * dt;
-        n.hairSway = Math.max(-0.42, Math.min(0.42, (n.hairSway || 0) + n.hairVel * dt));
+        const fallAmt = Math.max(0, Math.min(1, n.fallIntensity || ((n.grounded === false && (n.velY || 0) < -7.5) ? ((-n.velY - 7.5) / 12.0) : 0)));
+        const fallWindUp = fallAmt * (0.85 + Math.sin(t * 21.0) * 0.25);
+
+        const targetHair = (0.04 + Math.sin(t * 1.8) * 0.05) * (1 - mb) + (0.14 + s * 0.11) * mb + fallWindUp * 0.95;
+        n.hairVel = (n.hairVel || 0) + ((targetHair - (n.hairSway || 0)) * (32 + fallAmt * 28) - (n.hairVel || 0) * 4.4 - (n.velY || 0) * (0.05 + fallAmt * 0.08)) * dt;
+        n.hairSway = Math.max(-0.55, Math.min(1.15, (n.hairSway || 0) + n.hairVel * dt));
 
         if (n.customRoot) {
           const stepBob = Math.abs(c) * 0.028 * mb;
@@ -13463,9 +13524,11 @@
         }
 
         const sb = (n.sprintBlend || 0) * mb;
-        if (r.hips) setBoneWorldDelta(n, r.hips, (isCrouching ? 0.08 : 0) + ab * 0.12, s * (0.10 * mb + 0.05 * sb), c * 0.045 * mb + Math.sin(t * 1.4) * 0.015 * ib);
-        if (r.spine) setBoneWorldDelta(n, r.spine, (isCrouching ? 0.12 : 0) + (0.04 * mb + 0.14 * sb) + Math.sin(t * 2.2) * 0.025 * ib + ab * 0.10, -s * (0.06 * mb + 0.04 * sb), 0);
-        if (r.chest) setBoneWorldDelta(n, r.chest, Math.sin(t * 2.4) * 0.028 * (1 - mb * 0.5) + 0.04 * mb + 0.06 * sb, -s * 0.04 * mb, 0);
+        const flailA = Math.sin(t * 15.5) * fallAmt;
+        const flailB = Math.cos(t * 13.8) * fallAmt;
+        if (r.hips) setBoneWorldDelta(n, r.hips, (isCrouching ? 0.08 : 0) + ab * 0.12 + fallAmt * 0.18, s * (0.10 * mb + 0.05 * sb) + flailB * 0.14, c * 0.045 * mb + Math.sin(t * 1.4) * 0.015 * ib + flailA * 0.10);
+        if (r.spine) setBoneWorldDelta(n, r.spine, (isCrouching ? 0.12 : 0) + (0.04 * mb + 0.14 * sb) + Math.sin(t * 2.2) * 0.025 * ib + ab * 0.10 + fallAmt * 0.22, -s * (0.06 * mb + 0.04 * sb) - flailA * 0.12, flailB * 0.08);
+        if (r.chest) setBoneWorldDelta(n, r.chest, Math.sin(t * 2.4) * 0.028 * (1 - mb * 0.5) + 0.04 * mb + 0.06 * sb + fallAmt * 0.12, -s * 0.04 * mb + flailA * 0.09, 0);
 
         // Física real de busto (CC_Base_L_Breast / CC_Base_R_Breast)
         const bustL = n.springPos + (isWalking ? s * 0.04 : 0);
@@ -13474,18 +13537,20 @@
         if (r.bustL) setBoneWorldDelta(n, r.bustL, -bustL, 0, bustRz);
         if (r.bustR) setBoneWorldDelta(n, r.bustR, -bustR, 0, -bustRz);
 
-        // Cabelo / Roupas (jaqueta/casaco) / Orelhas / Saia balançando com física de mola e vento
+        // Cabelo / Roupas (jaqueta/casaco/saia) balançando com física de mola e vento forte na queda livre
         if (r.extraHair && r.extraHair.length > 0) {
           for (let i = 0; i < r.extraHair.length; i++) {
             const bName = r.extraHair[i];
             const lb = bName.toLowerCase();
-            if (lb.includes('cloth') || lb.includes('coat') || lb.includes('jacket')) {
+            const windFlutter = fallAmt > 0.02 ? (Math.sin(t * 24.0 + i * 1.7) * 0.36 * fallAmt) : 0;
+            const windLift = fallAmt > 0.02 ? (0.68 * fallAmt + Math.cos(t * 19.0 + i * 1.1) * 0.20 * fallAmt) : 0;
+            if (lb.includes('cloth') || lb.includes('coat') || lb.includes('jacket') || lb.includes('skirt')) {
               const dirSign = lb.includes('front') ? -1 : 1;
-              const clothPitch = (n.hairSway * 0.45 + (isWalking ? Math.abs(s) * (0.12 + 0.14 * sb) : Math.sin(t * 1.9) * 0.025)) * dirSign;
-              const clothRoll = isWalking ? (c * (0.09 + 0.06 * sb)) : Math.sin(t * 1.5 + i) * 0.02;
+              const clothPitch = (n.hairSway * 0.52 + windLift + (isWalking ? Math.abs(s) * (0.12 + 0.14 * sb) : Math.sin(t * 1.9) * 0.025)) * dirSign;
+              const clothRoll = (isWalking ? (c * (0.09 + 0.06 * sb)) : Math.sin(t * 1.5 + i) * 0.02) + windFlutter;
               setBoneWorldDelta(n, bName, clothPitch, 0, clothRoll);
             } else {
-              setBoneWorldDelta(n, bName, n.hairSway * 0.68, 0, (isWalking ? c * 0.08 : Math.sin(t * 1.6 + i) * 0.03));
+              setBoneWorldDelta(n, bName, n.hairSway * 0.78 + windLift * 0.85, 0, (isWalking ? c * 0.08 : Math.sin(t * 1.6 + i) * 0.03) + windFlutter);
             }
           }
         }
@@ -13545,16 +13610,19 @@
             n.customRoot.position.y += ikHipDrop;
           }
 
-          applyClampedBoneDelta(n, r.thighL, 'thigh', (-s * strideAmp) + (-0.75) * ab + ikThighL, 0, 0);
-          applyClampedBoneDelta(n, r.thighR, 'thigh', (s * strideAmp) + (0.20) * ab + ikThighR, 0, 0);
-          applyClampedBoneDelta(n, r.calfL, 'calf', 0.05 * ib + kneeLWalk + 1.25 * ab + ikKneeL, 0, 0);
-          applyClampedBoneDelta(n, r.calfR, 'calf', 0.05 * ib + kneeRWalk + 0.55 * ab + ikKneeR, 0, 0);
-          applyClampedBoneDelta(n, r.footL, 'foot', footLWalk * mb + 0.25 * ab - ikKneeL * 0.35, 0, 0);
-          applyClampedBoneDelta(n, r.footR, 'foot', footRWalk * mb + 0.20 * ab - ikKneeR * 0.35, 0, 0);
+          const fallLegCycle = Math.sin(t * 13.0) * 0.58 * fallAmt;
+          applyClampedBoneDelta(n, r.thighL, 'thigh', (-s * strideAmp) + (-0.75) * ab + ikThighL - fallAmt * 0.35 + fallLegCycle, 0, -0.18 * fallAmt);
+          applyClampedBoneDelta(n, r.thighR, 'thigh', (s * strideAmp) + (0.20) * ab + ikThighR - fallAmt * 0.55 - fallLegCycle, 0, 0.18 * fallAmt);
+          applyClampedBoneDelta(n, r.calfL, 'calf', 0.05 * ib + kneeLWalk + 1.25 * ab + ikKneeL + Math.max(0, -fallLegCycle) * 0.85, 0, 0);
+          applyClampedBoneDelta(n, r.calfR, 'calf', 0.05 * ib + kneeRWalk + 0.55 * ab + ikKneeR + 0.65 * fallAmt + Math.max(0, fallLegCycle) * 0.85, 0, 0);
+          applyClampedBoneDelta(n, r.footL, 'foot', footLWalk * mb + 0.25 * ab - ikKneeL * 0.35 + 0.35 * fallAmt, 0, 0);
+          applyClampedBoneDelta(n, r.footR, 'foot', footRWalk * mb + 0.20 * ab - ikKneeR * 0.35 + 0.35 * fallAmt, 0, 0);
           const armSwing = 0.38 * mb + 0.28 * sb;
           const armClear = 0.11 * (1 - sb * 0.2) + 0.16 * sb;
-          if (r.armL) setBoneWorldDelta(n, r.armL, (-0.06 + g1 * 0.06) * ib + (s * armSwing) + (-0.72) * ab, 0, (armClear + g2 * 0.03) * ib + armClear * mb + 0.34 * ab);
-          if (r.armR) setBoneWorldDelta(n, r.armR, (-0.06 - g2 * 0.06) * ib + (-s * armSwing) + (-0.62) * ab, 0, (-armClear - g1 * 0.03) * ib - armClear * mb - 0.34 * ab);
+          const fallArmL = (-1.65 + flailA * 0.52) * fallAmt;
+          const fallArmR = (-1.65 - flailA * 0.52) * fallAmt;
+          if (r.armL) setBoneWorldDelta(n, r.armL, (-0.06 + g1 * 0.06) * ib + (s * armSwing) + (-0.72) * ab * (1 - fallAmt) + fallArmL, 0, (armClear + g2 * 0.03) * ib + armClear * mb + 0.34 * ab + (0.58 + flailB * 0.28) * fallAmt);
+          if (r.armR) setBoneWorldDelta(n, r.armR, (-0.06 - g2 * 0.06) * ib + (-s * armSwing) + (-0.62) * ab * (1 - fallAmt) + fallArmR, 0, (-armClear - g1 * 0.03) * ib - armClear * mb - 0.34 * ab + (-0.58 + flailB * 0.28) * fallAmt);
           const idleBendL = 0.18 + Math.max(0, g1) * 0.10;
           const idleBendR = 0.18 + Math.max(0, -g2) * 0.10;
           const walkBendL = (0.24 * mb + 0.42 * sb) + Math.max(0, -s) * (0.48 * mb + 0.25 * sb);

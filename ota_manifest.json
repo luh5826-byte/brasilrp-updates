@@ -1,12 +1,12 @@
 {
-  "otaVersion": 30,
+  "otaVersion": 31,
   "minApkCodeForOta": 48,
-  "changelog": "Nitidez Ultra + Etapa 4: MSAA nativo em high-end, DPR Ultra ate 2.0-2.25x, mipmaps liberados no atlas LC (maxGrad 4.0) e highp garantido em UVs.",
-  "totalBytes": 1107611,
+  "changelog": "Fix carros Apex (Camaro/Mustang/Ferrari 488 alinhados +Z com rodas dianteiras e banco corretos), fix personagem saindo do carro em quedas altas, e animacao de queda livre com fisica de cabelo/roupas e dano de queda.",
+  "totalBytes": 1112569,
   "files": {
     "index.html": {
-      "sha256": "847363c3dc78740c8e92085e8eb8085947addd68f091353fb78b44f1ab96f540",
-      "size": 116135
+      "sha256": "a8ca37e35f57c4f052137429878b82f7752c86ab9a9842fec63677644acac6a7",
+      "size": 116604
     },
     "js/airplanes.js": {
       "sha256": "4fffa3fa30d04f7a0766af18b8d686946f3f948a826962566edce27a5ded2909",
@@ -17,8 +17,8 @@
       "size": 34069
     },
     "js/game.js": {
-      "sha256": "6fe0e53cd9085c29d5f6c8fe6f24b43d1a2c8983e103377946a31db1dcec8677",
-      "size": 707428
+      "sha256": "982a6aa2bed23a5ec204cd002bd5866d521e68ef667862d145916cc4ce043276",
+      "size": 711917
     },
     "js/map_los_santos.js": {
       "sha256": "d4841963f920c708509c5eff4d36e0eaf882542e4b9635aac82b4fbdebc1286c",
