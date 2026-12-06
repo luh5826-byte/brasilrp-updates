@@ -9699,7 +9699,10 @@
     maserati_mc12: { file: 'maserati_mc12_gt1_redbull.glb', name: 'Maserati MC12 GT1', topKmh: 330, accel: 31.5, mass: 1.22, scaleLen: 4.75, rotY: 0, price: 82000, spot: { x: -740.0, z: 165.0, yaw: -0.6 } },
     audi_r8_lms: { file: 'audi_r8_lms_2016.glb', name: 'Audi R8 LMS 2016', topKmh: 278, accel: 30.0, mass: 1.28, scaleLen: 4.58, rotY: 0, price: 68000, spot: { x: 240.0, z: -110.0, yaw: 0.2 } },
     camaro_dctm: { file: 'camaro_ls-dctm.glb', name: 'Chevrolet Camaro LS-DCTM', topKmh: 290, accel: 25.5, mass: 1.38, scaleLen: 4.68, rotY: Math.PI, price: 62000, spot: { x: -110.0, z: 180.0, yaw: 1.2 } },
-    mustang_drift: { file: 'ford_mustang_gt_drift_spec.glb', name: 'Mustang GT Drift Spec', topKmh: 250, accel: 27.0, mass: 1.30, scaleLen: 4.65, rotY: Math.PI, price: 60000, spot: { x: -360.0, z: -260.0, yaw: -0.9 } }
+    mustang_drift: { file: 'ford_mustang_gt_drift_spec.glb', name: 'Mustang GT Drift Spec', topKmh: 250, accel: 27.0, mass: 1.30, scaleLen: 4.65, rotY: Math.PI, price: 60000, spot: { x: -360.0, z: -260.0, yaw: -0.9 } },
+    gta5_adder: { file: 'gta5_adder.glb', name: 'Truffade Adder (GTA V)', topKmh: 348, accel: 34.5, mass: 1.80, scaleLen: 4.35, rotY: 0, price: 0, spot: { x: -124.0, z: -176.0, yaw: 0.4 } },
+    gta5_police3: { file: 'gta5_police3.glb', name: 'Viatura Interceptor LSPD', topKmh: 265, accel: 27.5, mass: 1.75, scaleLen: 5.05, rotY: 0, price: 0, spot: { x: -119.0, z: -176.0, yaw: 0.4 } },
+    gta5_bati: { file: 'gta5_bati.glb', name: 'Pegassi Bati 801 (Moto)', topKmh: 295, accel: 36.0, mass: 0.25, scaleLen: 2.05, rotY: 0, price: 0, spot: { x: -114.0, z: -176.0, yaw: 0.4 } }
   };
   const _apexLoadingMap = new Map();
   async function ensureApexVehicleTemplate(typeKey) {
@@ -9709,7 +9712,7 @@
     if (_apexLoadingMap.has(typeKey)) return _apexLoadingMap.get(typeKey);
     const p = loadGLB('models/vehicles/' + cfg.file)
       .then((rawScene) => {
-        const built = normalizeApexVehicleScene(rawScene, 4.55, cfg.rotY || 0);
+        const built = normalizeApexVehicleScene(rawScene, cfg.scaleLen || 4.55, cfg.rotY || 0);
         if (vehicleTemplates) vehicleTemplates[typeKey] = built;
         return built;
       })
@@ -9828,6 +9831,9 @@
     audi_r8_lms: 68000,
     camaro_dctm: 62000,
     mustang_drift: 60000,
+    gta5_adder: 0,
+    gta5_police3: 0,
+    gta5_bati: 0,
     helicopter: 95000
   };
 

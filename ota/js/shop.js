@@ -6,6 +6,9 @@
   function B() { return window.BrasilRPBridge; }
 
   const VEHICLE_SHOP = [
+    { key: 'gta5_adder',            glb: 'models/vehicles/gta5_adder.glb',            name: 'Truffade Adder (GTA V)', desc: 'Piloto Grátis • 348 km/h',  price: 0,     coins: 0,   icon: '🏎️', stats: [['Velocidade', 99], ['Aceleração', 98], ['Resistência', 86]] },
+    { key: 'gta5_police3',          glb: 'models/vehicles/gta5_police3.glb',          name: 'Interceptor LSPD',       desc: 'Viatura GTA V • 265 km/h',  price: 0,     coins: 0,   icon: '🚓', stats: [['Velocidade', 86], ['Aceleração', 88], ['Resistência', 94]] },
+    { key: 'gta5_bati',             glb: 'models/vehicles/gta5_bati.glb',             name: 'Pegassi Bati 801',       desc: 'Moto GTA V • 295 km/h',     price: 0,     coins: 0,   icon: '🏍️', stats: [['Velocidade', 93], ['Aceleração', 99], ['Agilidade', 98]] },
     { key: 'saveiro_brasil',        glb: 'models/vehicles/saveiro_brasil.glb',        name: 'VW Saveiro Cross',      desc: 'FRW4A84 • Bandeira BR',     price: 0,     coins: 0,   icon: '🛻', stats: [['Velocidade', 72], ['Aceleração', 70], ['Resistência', 85]] },
     { key: 'car_gol',               glb: 'models/vehicles/gol_gti_g2.glb',            name: 'Gol Bola GTi G2',       desc: 'Clássico BR • Turbo',       price: 0,     coins: 0,   icon: '🚗', stats: [['Velocidade', 76], ['Aceleração', 78], ['Resistência', 74]] },
     { key: 'ford_mustang_gtd',      glb: 'models/vehicles/ford_mustang_gtd.glb',      name: 'Ford Mustang GTD',      desc: 'Supercharged • 296 km/h',   price: 35000, coins: 120, icon: '🏎️', stats: [['Velocidade', 96], ['Aceleração', 94], ['Resistência', 82]] },

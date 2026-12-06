@@ -1,24 +1,36 @@
 {
-  "otaVersion": 4,
+  "otaVersion": 5,
   "minApkCodeForOta": 53,
-  "changelog": "Correção crítica: erro ao selecionar Los Santos no Lobby (ReferenceError na variável de spawn) resolvido!",
-  "totalBytes": 992143,
+  "changelog": "3 veículos GTA V prontos para teste grátis na Loja 3D e Garagem: Truffade Adder (348 km/h), Viatura Interceptor LSPD (265 km/h) e Moto Pegassi Bati 801 (295 km/h) com rodas 3D e física calibrada!",
+  "totalBytes": 3842489,
   "files": {
     "index.html": {
       "sha256": "9160a1372aa0aae893e972752d1556024df8b26695ef90f6a6da2e2eaf45ddca",
       "size": 142012
     },
     "js/game.js": {
-      "sha256": "26747a7d4985c2205033bf3868c3eec144e99069bbb09c8a86bad1f536803aa4",
-      "size": 749118
+      "sha256": "a153bdbedd484b889d17f79931348a05dac7936ac342336af4fcbbd701a5ffc8",
+      "size": 749770
     },
     "js/multiplayer.js": {
       "sha256": "23973d50c23149fc60eb1af5da3472c1ab4a16438fc8f3803c135c4a4f615ce3",
       "size": 61726
     },
     "js/shop.js": {
-      "sha256": "0521d2e67e92c6784fda220ac98bf1dffa0e5118ac6c00cc05bf6131cbf99080",
-      "size": 39287
+      "sha256": "76f9a216b8ed6b31d325e5d4c6917fc7c47f592aaea8dc686350b9b8022b21c1",
+      "size": 40101
+    },
+    "models/vehicles/gta5_adder.glb": {
+      "sha256": "b07806b3f8ff0d18e797674dd67ca21c4cde2f593da6d51c50d4a37e88525ade",
+      "size": 909860
+    },
+    "models/vehicles/gta5_bati.glb": {
+      "sha256": "e75e37f57960abb6135b81ff6574355a209b0e7452e931b551057e935684bbed",
+      "size": 969288
+    },
+    "models/vehicles/gta5_police3.glb": {
+      "sha256": "464a9b8642d18e33badbf6b587f0955db26d28a9dc3bb7553b2cf44d315cb44f",
+      "size": 969732
     }
   },
   "deleted": []
