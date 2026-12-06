@@ -1,16 +1,16 @@
 {
-  "otaVersion": 11,
+  "otaVersion": 12,
   "minApkCodeForOta": 53,
-  "changelog": "Otimização de FPS e correção da trepidação em personagens e veículos: física de molas estabilizada com sub-stepping, suavização de câmera/dt, cache de terreno otimizado, sombras sob demanda e guarda adaptativa de FPS!",
-  "totalBytes": 8301696,
+  "changelog": "Gráficos Ultra 100% restaurados (DPR 2.0/2.25, Sombras 2048, Anisotropia 8x, zero serrilhado) mantendo otimização de CPU, física sem trepidação e vibração háptica!",
+  "totalBytes": 8330742,
   "files": {
     "index.html": {
       "sha256": "c9ccf01f371087b3dd9e00748f52896778a4e7d61b7405eb0de6ee481e1a99dd",
       "size": 145172
     },
     "js/game.js": {
-      "sha256": "4f89884d755d8b27022290eb2dc5228d939e69a44d57edaab8570924fd756d0b",
-      "size": 782916
+      "sha256": "972aecfecb44928f0ca2966ea3bff693d17f2b6786e89cccc01cac88de7fca21",
+      "size": 786287
     },
     "js/multiplayer.js": {
       "sha256": "23973d50c23149fc60eb1af5da3472c1ab4a16438fc8f3803c135c4a4f615ce3",
@@ -47,6 +47,10 @@
     "models/vehicles/gta5_police3.glb": {
       "sha256": "464a9b8642d18e33badbf6b587f0955db26d28a9dc3bb7553b2cf44d315cb44f",
       "size": 969732
+    },
+    "js/weapons.js": {
+      "sha256": "4f73732c4471d381dd1937c639e418d5fd8fc6406215254e11687f4e2fb7d134",
+      "size": 25675
     }
   },
   "deleted": []

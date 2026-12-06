@@ -459,9 +459,96 @@
     }
   };
 
-  function vibrate(ms) {
-    if (window.BrasilNative && typeof window.BrasilNative.vibrate === 'function') {
-      window.BrasilNative.vibrate(ms);
+  function _playWebGamepadRumble(left01, right01, ms) {
+    try {
+      if (!navigator.getGamepads) return;
+      const pads = navigator.getGamepads();
+      if (!pads) return;
+      for (let i = 0; i < pads.length; i++) {
+        const gp = pads[i];
+        if (!gp) continue;
+        const act = gp.vibrationActuator || (gp.hapticActuators && gp.hapticActuators[0]);
+        if (act && typeof act.playEffect === 'function') {
+          act.playEffect('dual-rumble', {
+            startDelay: 0,
+            duration: Math.max(15, Math.min(ms, 500)),
+            weakMagnitude: Math.max(0, Math.min(1, right01)),
+            strongMagnitude: Math.max(0, Math.min(1, left01))
+          }).catch(() => {});
+        }
+      }
+    } catch (e) {}
+  }
+
+  function vibrate(ms, intensity = null) {
+    const dur = Math.max(8, Math.min(Math.round(ms || 20), 500));
+    const amp = intensity !== null && intensity !== undefined
+      ? Math.max(1, Math.min(255, Math.round((intensity <= 1.0 ? intensity * 255 : intensity))))
+      : Math.max(70, Math.min(255, Math.round(75 + (dur / 180) * 180)));
+    if (window.BrasilNative) {
+      if (typeof window.BrasilNative.vibrateEx === 'function') {
+        try { window.BrasilNative.vibrateEx(dur, amp); } catch (e) {}
+      } else if (typeof window.BrasilNative.vibrate === 'function') {
+        try { window.BrasilNative.vibrate(dur); } catch (e) {}
+      }
+    } else if (navigator.vibrate) {
+      try { navigator.vibrate(dur); } catch (e) {}
+    }
+    if (padState && padState.active && !(window.BrasilNative && typeof window.BrasilNative.hasGamepadRumble === 'function' && window.BrasilNative.hasGamepadRumble())) {
+      const f = amp / 255;
+      _playWebGamepadRumble(f, f * 0.85, dur);
+    }
+  }
+
+  function vibrateRumble(left01, right01, ms = 60) {
+    const l = Math.max(0, Math.min(1, Number(left01) || 0));
+    const r = Math.max(0, Math.min(1, Number(right01) || 0));
+    const dur = Math.max(10, Math.min(Math.round(ms || 60), 600));
+    if (window.BrasilNative && typeof window.BrasilNative.rumble === 'function') {
+      try { window.BrasilNative.rumble(Math.round(l * 255), Math.round(r * 255), dur); } catch (e) {}
+    } else {
+      vibrate(dur, Math.max(l, r));
+    }
+    if (padState && padState.active && !(window.BrasilNative && typeof window.BrasilNative.hasGamepadRumble === 'function' && window.BrasilNative.hasGamepadRumble())) {
+      _playWebGamepadRumble(l, r, dur);
+    }
+  }
+
+  function vibratePreset(preset, scale = 1.0) {
+    const sc = Math.max(0.25, Math.min(1.5, Number(scale) || 1.0));
+    if (window.BrasilNative && typeof window.BrasilNative.vibratePreset === 'function') {
+      try { window.BrasilNative.vibratePreset(String(preset || 'ui_tap'), sc); } catch (e) {}
+    } else {
+      const fallbackMap = {
+        explosion: [180, 1.0],
+        crash_heavy: [95, 0.95],
+        crash_light: [42, 0.6],
+        gunshot: [24, 0.82],
+        shotgun: [55, 0.96],
+        curb: [16, 0.38],
+        burnout: [30, 0.46],
+        punch_heavy: [50, 0.88],
+        punch_light: [24, 0.54],
+        ui_tap: [12, 0.28]
+      };
+      const fb = fallbackMap[preset] || [30, 0.55];
+      vibrate(fb[0], Math.min(1.0, fb[1] * sc));
+    }
+    if (padState && padState.active && !(window.BrasilNative && typeof window.BrasilNative.hasGamepadRumble === 'function' && window.BrasilNative.hasGamepadRumble())) {
+      const webMap = {
+        explosion: [1.0, 0.85, 220],
+        crash_heavy: [0.95, 0.70, 140],
+        crash_light: [0.55, 0.45, 55],
+        gunshot: [0.45, 0.85, 32],
+        shotgun: [0.90, 0.75, 75],
+        curb: [0.25, 0.35, 22],
+        burnout: [0.35, 0.50, 42],
+        punch_heavy: [0.80, 0.65, 65],
+        punch_light: [0.40, 0.50, 28],
+        ui_tap: [0.12, 0.20, 15]
+      };
+      const wm = webMap[preset] || [0.4, 0.4, 35];
+      _playWebGamepadRumble(Math.min(1, wm[0] * sc), Math.min(1, wm[1] * sc), wm[2]);
     }
   }
 
@@ -555,23 +642,25 @@
   const isHighEndDevice = !isTvOrLowRam && deviceRamMb >= 5500;
   if (isHighEndDevice && !save._ota15UltraAuto) {
     save._ota15UltraAuto = true;
-    save.gfxQuality = 'high';
-    save.anisotropy = 4;
-    save.shadowMode = 1024;
-    save.shadowThrottle = 6;
+    save.gfxQuality = 'ultra';
+    save.anisotropy = 8;
+    save.shadowMode = 2048;
+    save.shadowThrottle = 4;
     persistSave();
   }
   if (isHighEndDevice && !save._ota26FpsFix) {
     save._ota26FpsFix = true;
     save.aaLevel = 2;
     save.antialias = false;
-    save.shadowThrottle = 6;
+    save.shadowThrottle = 4;
     persistSave();
   }
-  if (!save._ota11PerfFix) {
-    save._ota11PerfFix = true;
-    if ((save.shadowThrottle || 0) < 6) save.shadowThrottle = 6;
-    if ((save.shadowMode || 0) > 1024 && !save._userManualShadow) save.shadowMode = 1024;
+  if (isHighEndDevice && !save._ota12RestoreUltra) {
+    save._ota12RestoreUltra = true;
+    save.gfxQuality = 'ultra';
+    save.anisotropy = 8;
+    save.shadowMode = 2048;
+    save.shadowThrottle = 4;
     persistSave();
   }
 
@@ -594,9 +683,9 @@
   const tvSafeDpr = Math.min(0.65, 1152 / Math.max(window.innerWidth || 1280, 1));
   const gfxQualities = {
     low: { dpr: isTvOrLowRam ? tvSafeDpr : 0.78, shadows: false, shadowSize: 512, far: isTvOrLowRam ? 220 : 280 },
-    medium: { dpr: Math.min(window.devicePixelRatio || 1, isTvOrLowRam ? 0.78 : 1.05), shadows: !isTvOrLowRam, shadowSize: 1024, far: 450 },
-    high: { dpr: Math.min(window.devicePixelRatio || 1, 1.32), shadows: true, shadowSize: 1024, far: 680 },
-    ultra: { dpr: Math.min(window.devicePixelRatio || 1, 1.55), shadows: true, shadowSize: 1024, far: 980 }
+    medium: { dpr: Math.min(window.devicePixelRatio || 1, isTvOrLowRam ? 0.78 : 1.08), shadows: !isTvOrLowRam, shadowSize: 1024, far: 450 },
+    high: { dpr: Math.min(window.devicePixelRatio || 1, 1.45), shadows: true, shadowSize: 1024, far: 720 },
+    ultra: { dpr: Math.min(window.devicePixelRatio || 1, 2.00), shadows: true, shadowSize: 2048, far: 1250 }
   };
   let currentGfxQuality = isTvOrLowRam ? 'low' : (save.gfxQuality && gfxQualities[save.gfxQuality] ? save.gfxQuality : (isHighEndDevice ? 'ultra' : 'medium'));
   let targetFps = isTvOrLowRam ? 30 : 120;
@@ -822,9 +911,9 @@
       const cfg = gfxQualities[currentGfxQuality];
       const aaLv = (typeof save.aaLevel === 'number') ? save.aaLevel : (isTvOrLowRam ? 0 : 2);
       const devDpr = window.devicePixelRatio || 1;
-      const aaMinDpr = aaLv >= 4 ? Math.min(devDpr, 1.75) : aaLv === 3 ? Math.min(devDpr, 1.55) : aaLv === 2 ? Math.max(cfg.dpr, 1.12) : cfg.dpr;
+      const aaMinDpr = aaLv >= 4 ? Math.min(devDpr, 2.25) : aaLv === 3 ? Math.min(devDpr, 2.00) : aaLv === 2 ? Math.max(cfg.dpr, 1.18) : cfg.dpr;
       const rawDpr = aaLv === 0 ? Math.min(cfg.dpr, 0.90) : Math.max(cfg.dpr, aaMinDpr);
-      const maxDprByQ = currentGfxQuality === 'low' ? 0.85 : currentGfxQuality === 'medium' ? 1.12 : currentGfxQuality === 'high' ? 1.38 : (aaLv >= 4 ? 1.75 : (aaLv >= 3 ? 1.55 : 1.45));
+      const maxDprByQ = currentGfxQuality === 'low' ? 0.85 : currentGfxQuality === 'medium' ? 1.18 : currentGfxQuality === 'high' ? 1.55 : (aaLv >= 4 ? 2.25 : (aaLv >= 3 ? 2.00 : 1.85));
       const finalDpr = Math.min(devDpr, Math.min(rawDpr, maxDprByQ));
       const useShadows = (typeof save.shadowMode === 'number') ? (save.shadowMode > 0) : cfg.shadows;
       const maxTex = (renderer.capabilities && renderer.capabilities.maxTextureSize) ? renderer.capabilities.maxTextureSize : 4096;
@@ -3826,7 +3915,7 @@
     exPos.y += 0.85;
 
     AudioFX.explosion();
-    vibrate(200);
+    vibratePreset('explosion', 1.0);
     camShakeTimer = 0.65;
     camShakePower = 0.65;
 
@@ -11121,6 +11210,8 @@
         refreshMoneyUI,
         AudioFX,
         vibrate,
+        vibrateRumble,
+        vibratePreset,
         spawnVehicle,
         vehicleTemplates,
         paintVehicle,
@@ -11713,9 +11804,6 @@
   let shadowFrameSkip = 0;
   let _lastShadowX = 1e9, _lastShadowZ = 1e9, _lastShadowMs = 0;
   let _smoothDt = 0.01667;
-  let _perfEmaMs = 16.67;
-  let _perfLowTimer = 0;
-  let _perfDynLevel = 0; // 0 = normal, 1 = alívio leve, 2 = alívio forte
   const _springOut = { val: 0, vel: 0 };
   function expFactor(rate, dt) {
     return 1.0 - Math.exp(-rate * dt);
@@ -11764,36 +11852,17 @@
     const dt = _smoothDt;
     lastTime = now;
     if (renderer.shadowMap.enabled) {
-      const baseRate = Math.max(4, save.shadowThrottle || 6) + (_perfDynLevel * 4);
+      const baseRate = Math.max(2, save.shadowThrottle || 4);
       shadowFrameSkip = (shadowFrameSkip + 1) % baseRate;
       if (shadowFrameSkip === 0) {
         const spF = player.inCar ? player.inCar.pos : player.pos;
         const movedSq = (spF.x - _lastShadowX) * (spF.x - _lastShadowX) + (spF.z - _lastShadowZ) * (spF.z - _lastShadowZ);
-        if (movedSq > 0.16 || (now - _lastShadowMs) > 320) {
+        if (movedSq > 0.16 || (now - _lastShadowMs) > 280) {
           renderer.shadowMap.needsUpdate = true;
           _lastShadowX = spF.x;
           _lastShadowZ = spF.z;
           _lastShadowMs = now;
         }
-      }
-    }
-    // Guarda adaptativa de FPS: se frame time real passar de 36ms (<27 FPS) por 2.5s, alivia DPR/sombras suavemente
-    if (rawElapsed > 4 && rawElapsed < 250 && gameMode === 'playing' && !isPaused) {
-      _perfEmaMs = _perfEmaMs * 0.94 + rawElapsed * 0.06;
-      if (_perfEmaMs > 36.0 && _perfDynLevel < 2) {
-        _perfLowTimer += rawDt;
-        if (_perfLowTimer > 2.5) {
-          _perfLowTimer = 0;
-          _perfDynLevel++;
-          const curPr = renderer.getPixelRatio ? renderer.getPixelRatio() : 1.0;
-          const capPr = _perfDynLevel === 1 ? 1.15 : 0.92;
-          if (curPr > capPr) {
-            renderer.setPixelRatio(capPr);
-            renderer.setSize(window.innerWidth, window.innerHeight, false);
-          }
-        }
-      } else {
-        _perfLowTimer = Math.max(0, _perfLowTimer - rawDt * 0.5);
       }
     }
     if (oceanWarnCooldown > 0) oceanWarnCooldown -= dt;
@@ -12643,7 +12712,7 @@
           const hitDmg = Math.min(28, Math.round(tc.speed * 1.6));
           player.hp = Math.max(0, player.hp - hitDmg);
           if (ui.hpFill) ui.hpFill.style.width = player.hp + '%';
-          vibrate(85);
+          vibratePreset('crash_heavy', Math.min(1.2, 0.65 + tc.speed * 0.04));
           if (AudioFX && AudioFX.crash) AudioFX.crash();
           if (window.BrasilUAL2 && typeof window.BrasilUAL2.playOnce === 'function') {
             try { window.BrasilUAL2.playOnce('LayToIdle'); } catch (e) {}
@@ -13275,7 +13344,7 @@
     car.nitroActive = Boolean(nitroBtn && car.nitro > 1.0 && gas && forwardSpeed > 3.0);
     if (car.nitroActive) {
       car.nitro = Math.max(0, car.nitro - 24.0 * dt);
-      if (Math.random() < 0.35) vibrate(12);
+      if (Math.random() < 0.35) vibrateRumble(0.28, 0.52, 34);
     } else {
       car.nitro = Math.min(100, car.nitro + (4.0 + Math.abs(lateralSpeed) * 0.45) * dt);
     }
@@ -13305,7 +13374,7 @@
       if (Math.abs(car.steerAngle) > 0.12) {
         car.yaw += car.steerAngle * 1.35 * car.burnoutHeat * dt;
       }
-      if (Math.random() < 0.35) vibrate(13);
+      if (Math.random() < 0.35) vibrateRumble(0.45 * (car.burnoutHeat || 0.5), 0.72 * (car.burnoutHeat || 0.5), 38);
       camShakeTimer = Math.max(camShakeTimer, 0.08);
       camShakePower = Math.max(camShakePower, 0.042 * car.burnoutHeat);
     } else {
@@ -13504,7 +13573,9 @@
         spawnCrashSparksAndDebris(hitPos, hitNorm, speedKmh);
       }
       if (speedKmh > 24) {
-        AudioFX.crash(); vibrate(Math.min(110, Math.round(35 + speedKmh * 0.45)));
+        AudioFX.crash();
+        if (speedKmh > 65) vibratePreset('crash_heavy', Math.min(1.25, speedKmh / 105));
+        else vibrateRumble(Math.min(1.0, speedKmh / 95), Math.min(0.85, speedKmh / 110), Math.min(110, Math.round(35 + speedKmh * 0.45)));
         applyCarDamage(speedKmh);
         deformVehicleMesh(car, hitPos, hitNorm, speedKmh);
         // Torque de quina + balanço de suspensão + salto de impacto forte estilo GTA V
@@ -13582,7 +13653,9 @@
             const cPos = new THREE.Vector3(car.pos.x + nx * carRad, car.pos.y + 0.65, car.pos.z + nz * carRad);
             const pushCar = new THREE.Vector3(-nx, 0.2, -nz).normalize();
             const pushOther = new THREE.Vector3(nx, 0.2, nz).normalize();
-            AudioFX.crash(); vibrate(Math.min(100, Math.round(40 + impactKmh * 0.4)));
+            AudioFX.crash();
+            if (impactKmh > 62) vibratePreset('crash_heavy', Math.min(1.2, impactKmh / 100));
+            else vibrateRumble(Math.min(0.95, impactKmh / 90), Math.min(0.80, impactKmh / 105), Math.min(100, Math.round(40 + impactKmh * 0.4)));
             applyCarDamage(impactKmh);
             other.hp = Math.max(0, other.hp - Math.min(14, (relVn - 5.0) * 0.75));
             spawnCrashSparksAndDebris(cPos, pushCar, impactKmh);
@@ -13913,7 +13986,7 @@
               }
               if (v === player.inCar && absSpd > 0.6) {
                 AudioFX.curbThump(Math.min(1.0, (climbedCurb ? 0.45 : 0.30) + absSpd * 0.045));
-                vibrate(climbedCurb ? 14 : 9);
+                vibratePreset('curb', climbedCurb ? 1.0 : 0.72);
               }
             }
           }
@@ -15437,7 +15510,7 @@
               ui.hpFill.style.width = player.hp + '%';
               spawnPunchImpact(player.pos.x, player.pos.y + 1.2, player.pos.z, isHeavy);
               AudioFX.punchHit(isHeavy);
-              vibrate(isHeavy ? 50 : 32);
+              vibratePreset(isHeavy ? 'punch_heavy' : 'punch_light', 1.0);
               camShakeTimer = Math.max(camShakeTimer, isHeavy ? 0.18 : 0.11);
               camShakePower = Math.max(camShakePower, isHeavy ? 0.14 : 0.08);
               if (player.hp <= 0) { respawnAtHospital('Nocauteado na briga de rua!'); return; }

@@ -1,0 +1,732 @@
+(() => {
+  'use strict';
+
+  function B() { return window.BrasilRPBridge; }
+
+  // =========================================================================
+  // CATÁLOGO DE ARMAS 3D (Ultimate Gun Pack by Quaternius - CC0)
+  // =========================================================================
+  const WEAPON_CATALOG = [
+    {
+      id: 'pistol_9mm', name: 'Pistola 9mm', cat: 'Pistola', icon: '🔫',
+      glb: 'models/weapons/pistol_9mm.glb',
+      price: 0, dmg: 28, cooldownMs: 300, range: 44, pellets: 1, spread: 0.018,
+      mag: 15, ammoPack: 30, ammoPrice: 120, sound: 'pistol', muzzleZ: -0.26
+    },
+    {
+      id: 'revolver_38', name: 'Revólver .38', cat: 'Revólver', icon: '🔫',
+      glb: 'models/weapons/revolver_38.glb',
+      price: 2400, dmg: 48, cooldownMs: 520, range: 50, pellets: 1, spread: 0.014,
+      mag: 6, ammoPack: 18, ammoPrice: 150, sound: 'heavy_pistol', muzzleZ: -0.28
+    },
+    {
+      id: 'pistol_deagle', name: 'Desert Eagle .50', cat: 'Pistola', icon: '🔫',
+      glb: 'models/weapons/pistol_deagle.glb',
+      price: 3200, dmg: 58, cooldownMs: 440, range: 54, pellets: 1, spread: 0.015,
+      mag: 8, ammoPack: 24, ammoPrice: 200, sound: 'heavy_pistol', muzzleZ: -0.30
+    },
+    {
+      id: 'smg_uzi', name: 'Micro Uzi', cat: 'SMG', icon: '🔫',
+      glb: 'models/weapons/smg_uzi.glb',
+      price: 4200, dmg: 19, cooldownMs: 115, range: 38, pellets: 1, spread: 0.042,
+      mag: 32, ammoPack: 64, ammoPrice: 240, sound: 'smg', muzzleZ: -0.36
+    },
+    {
+      id: 'smg_mp5', name: 'SMG MP5', cat: 'SMG', icon: '🔫',
+      glb: 'models/weapons/smg_mp5.glb',
+      price: 4800, dmg: 24, cooldownMs: 130, range: 48, pellets: 1, spread: 0.028,
+      mag: 30, ammoPack: 60, ammoPrice: 260, sound: 'smg', muzzleZ: -0.44
+    },
+    {
+      id: 'shotgun_sawed', name: 'Cano Serrado', cat: 'Shotgun', icon: '💥',
+      glb: 'models/weapons/shotgun_sawed.glb',
+      price: 5500, dmg: 18, cooldownMs: 780, range: 22, pellets: 5, spread: 0.095,
+      mag: 4, ammoPack: 12, ammoPrice: 220, sound: 'shotgun', muzzleZ: -0.46
+    },
+    {
+      id: 'shotgun_12', name: 'Escopeta 12', cat: 'Shotgun', icon: '💥',
+      glb: 'models/weapons/shotgun_12.glb',
+      price: 6800, dmg: 17, cooldownMs: 720, range: 28, pellets: 6, spread: 0.075,
+      mag: 8, ammoPack: 16, ammoPrice: 280, sound: 'shotgun', muzzleZ: -0.64
+    },
+    {
+      id: 'rifle_ak', name: 'Fuzil AK-47', cat: 'Rifle', icon: '🎯',
+      glb: 'models/weapons/rifle_ak.glb',
+      price: 9500, dmg: 38, cooldownMs: 150, range: 74, pellets: 1, spread: 0.024,
+      mag: 30, ammoPack: 60, ammoPrice: 350, sound: 'rifle', muzzleZ: -0.68
+    },
+    {
+      id: 'rifle_m4', name: 'Fuzil M4A1', cat: 'Rifle', icon: '🎯',
+      glb: 'models/weapons/rifle_m4.glb',
+      price: 11000, dmg: 36, cooldownMs: 130, range: 78, pellets: 1, spread: 0.018,
+      mag: 30, ammoPack: 60, ammoPrice: 380, sound: 'rifle', muzzleZ: -0.66
+    },
+    {
+      id: 'rifle_bullpup', name: 'Bullpup AUG', cat: 'Rifle', icon: '🎯',
+      glb: 'models/weapons/rifle_bullpup.glb',
+      price: 12500, dmg: 40, cooldownMs: 140, range: 84, pellets: 1, spread: 0.015,
+      mag: 30, ammoPack: 60, ammoPrice: 400, sound: 'rifle', muzzleZ: -0.58
+    },
+    {
+      id: 'sniper_awp', name: 'Sniper AWP .50', cat: 'Sniper', icon: '🔭',
+      glb: 'models/weapons/sniper_awp.glb',
+      price: 16000, dmg: 115, cooldownMs: 1100, range: 135, pellets: 1, spread: 0.004,
+      mag: 5, ammoPack: 10, ammoPrice: 450, sound: 'sniper', muzzleZ: -0.86
+    }
+  ];
+
+  const WEAPON_BY_ID = {};
+  for (const w of WEAPON_CATALOG) WEAPON_BY_ID[w.id] = w;
+
+  // Cache de templates GLB carregados
+  const templateCache = new Map();
+  const loadingPromises = new Map();
+  let gltfLoader = null;
+
+  function getLoader() {
+    if (!gltfLoader && window.THREE && THREE.GLTFLoader) {
+      gltfLoader = new THREE.GLTFLoader();
+    }
+    return gltfLoader;
+  }
+
+  function loadWeaponTemplate(weaponId) {
+    const def = WEAPON_BY_ID[weaponId];
+    if (!def) return Promise.resolve(null);
+    if (templateCache.has(weaponId)) return Promise.resolve(templateCache.get(weaponId));
+    if (loadingPromises.has(weaponId)) return loadingPromises.get(weaponId);
+
+    const loader = getLoader();
+    if (!loader) return Promise.resolve(null);
+
+    const p = new Promise((resolve) => {
+      loader.load(
+        def.glb,
+        (gltf) => {
+          const root = gltf.scene || new THREE.Group();
+          root.traverse((o) => {
+            if (o.isMesh) {
+              o.castShadow = false;
+              o.receiveShadow = false;
+              o.frustumCulled = false;
+            }
+          });
+          templateCache.set(weaponId, root);
+          loadingPromises.delete(weaponId);
+          resolve(root);
+        },
+        undefined,
+        () => {
+          loadingPromises.delete(weaponId);
+          resolve(null);
+        }
+      );
+    });
+    loadingPromises.set(weaponId, p);
+    return p;
+  }
+
+  // =========================================================================
+  // ESTADO PERSISTENTE NO SAVE DO JOGADOR
+  // =========================================================================
+  function ensureSaveWeapons() {
+    const b = B();
+    if (!b || !b.save) return null;
+    if (!b.save.weapons || typeof b.save.weapons !== 'object') {
+      b.save.weapons = {
+        owned: ['pistol_9mm'],
+        ammo: { pistol_9mm: 30 },
+        equipped: ''
+      };
+    }
+    if (!Array.isArray(b.save.weapons.owned)) b.save.weapons.owned = ['pistol_9mm'];
+    if (!b.save.weapons.owned.includes('pistol_9mm')) b.save.weapons.owned.push('pistol_9mm');
+    if (!b.save.weapons.ammo || typeof b.save.weapons.ammo !== 'object') b.save.weapons.ammo = { pistol_9mm: 30 };
+    if (typeof b.save.weapons.ammo.pistol_9mm !== 'number') b.save.weapons.ammo.pistol_9mm = 30;
+    if (typeof b.save.weapons.equipped !== 'string') b.save.weapons.equipped = '';
+    return b.save.weapons;
+  }
+
+  function getEquippedId() {
+    const w = ensureSaveWeapons();
+    if (!w || !w.equipped || !WEAPON_BY_ID[w.equipped]) return '';
+    return w.equipped;
+  }
+
+  function getEquippedDef() {
+    const id = getEquippedId();
+    return id ? WEAPON_BY_ID[id] : null;
+  }
+
+  function getAmmo(weaponId) {
+    const w = ensureSaveWeapons();
+    if (!w) return 0;
+    return Math.max(0, Math.floor(w.ammo[weaponId] || 0));
+  }
+
+  // =========================================================================
+  // ÁUDIO DE TIRO REALISTA (WEB AUDIO API)
+  // =========================================================================
+  let gunAudioCtx = null;
+  let noiseBuf = null;
+
+  function getGunAudioCtx() {
+    if (!gunAudioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      gunAudioCtx = new AC();
+    }
+    if (gunAudioCtx.state === 'suspended') {
+      try { gunAudioCtx.resume(); } catch (_) {}
+    }
+    if (!noiseBuf && gunAudioCtx) {
+      const len = Math.floor(gunAudioCtx.sampleRate * 0.45);
+      noiseBuf = gunAudioCtx.createBuffer(1, len, gunAudioCtx.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.25));
+      }
+    }
+    return gunAudioCtx;
+  }
+
+  function playGunSound(kind) {
+    const b = B();
+    if (b && typeof b.getSoundEnabled === 'function' && !b.getSoundEnabled()) return;
+    const ctx = getGunAudioCtx();
+    if (!ctx || !noiseBuf) return;
+
+    const now = ctx.currentTime;
+    const cfg = {
+      pistol:       { dur: 0.14, freq: 1100, q: 1.1, punchHz: 180, gain: 0.32 },
+      heavy_pistol: { dur: 0.22, freq: 780,  q: 0.9, punchHz: 130, gain: 0.42 },
+      smg:          { dur: 0.10, freq: 1450, q: 1.3, punchHz: 210, gain: 0.26 },
+      shotgun:      { dur: 0.34, freq: 520,  q: 0.7, punchHz: 95,  gain: 0.52 },
+      rifle:        { dur: 0.17, freq: 920,  q: 1.0, punchHz: 150, gain: 0.36 },
+      sniper:       { dur: 0.42, freq: 620,  q: 0.8, punchHz: 85,  gain: 0.55 },
+      empty:        { dur: 0.04, freq: 2400, q: 3.0, punchHz: 600, gain: 0.14 }
+    }[kind] || { dur: 0.15, freq: 1000, q: 1.0, punchHz: 160, gain: 0.30 };
+
+    try {
+      // Estouro de pólvora (ruído filtrado)
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuf;
+      const filt = ctx.createBiquadFilter();
+      filt.type = kind === 'empty' ? 'highpass' : 'bandpass';
+      filt.frequency.setValueAtTime(cfg.freq, now);
+      filt.Q.setValueAtTime(cfg.q, now);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(cfg.gain, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + cfg.dur);
+
+      src.connect(filt);
+      filt.connect(g);
+      g.connect(ctx.destination);
+      src.start(now);
+      src.stop(now + cfg.dur + 0.02);
+
+      // Grave de impacto do disparo
+      if (kind !== 'empty') {
+        const osc = ctx.createOscillator();
+        const og = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(cfg.punchHz, now);
+        osc.frequency.exponentialRampToValueAtTime(34, now + cfg.dur * 0.7);
+        og.gain.setValueAtTime(cfg.gain * 0.75, now);
+        og.gain.exponentialRampToValueAtTime(0.001, now + cfg.dur * 0.7);
+        osc.connect(og);
+        og.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + cfg.dur * 0.75);
+      }
+    } catch (_) {}
+  }
+
+  // =========================================================================
+  // ANEXAÇÃO 3D NA MÃO DO PROTAGONISTA E TRAÇANTES / MUZZLE FLASH
+  // =========================================================================
+  let playerWeaponHolder = null;
+  let currentMountedId = '';
+  let currentMountedMesh = null;
+  let lastPlayerMeshRef = null;
+  let recoilTimer = 0;
+  let lastShotMs = 0;
+
+  const activeTracers = [];
+  const tracerMat = new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.92 });
+  const impactMat = new THREE.MeshBasicMaterial({ color: 0xff8c1a, transparent: true, opacity: 0.95 });
+  const muzzleMat = new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.95 });
+  const muzzleGeo = new THREE.SphereGeometry(0.065, 6, 6);
+  const impactGeo = new THREE.SphereGeometry(0.09, 6, 6);
+  let muzzleFlashMesh = null;
+  let muzzleFlashTimer = 0;
+
+  function ensurePlayerWeaponHolder() {
+    const b = B();
+    if (!b || !b.player || !b.player.mesh) return null;
+
+    if (lastPlayerMeshRef !== b.player.mesh) {
+      if (playerWeaponHolder && playerWeaponHolder.parent) {
+        playerWeaponHolder.parent.remove(playerWeaponHolder);
+      }
+      playerWeaponHolder = new THREE.Group();
+      playerWeaponHolder.name = 'BrasilPlayerWeaponHolder';
+      b.player.mesh.add(playerWeaponHolder);
+      lastPlayerMeshRef = b.player.mesh;
+      currentMountedId = '';
+      currentMountedMesh = null;
+    }
+    return playerWeaponHolder;
+  }
+
+  function syncPlayerWeaponVisual() {
+    const holder = ensurePlayerWeaponHolder();
+    if (!holder) return;
+    const eqId = getEquippedId();
+
+    if (!eqId) {
+      if (currentMountedMesh) {
+        holder.remove(currentMountedMesh);
+        currentMountedMesh = null;
+      }
+      currentMountedId = '';
+      updateHudBadges();
+      return;
+    }
+
+    if (eqId === currentMountedId && currentMountedMesh) {
+      updateHudBadges();
+      return;
+    }
+
+    currentMountedId = eqId;
+    if (currentMountedMesh) {
+      holder.remove(currentMountedMesh);
+      currentMountedMesh = null;
+    }
+
+    loadWeaponTemplate(eqId).then((tpl) => {
+      if (!tpl || getEquippedId() !== eqId) return;
+      const h = ensurePlayerWeaponHolder();
+      if (!h) return;
+      if (currentMountedMesh) h.remove(currentMountedMesh);
+      const clone = tpl.clone(true);
+      h.add(clone);
+      currentMountedMesh = clone;
+
+      // Muzzle flash na ponta do cano
+      const def = WEAPON_BY_ID[eqId];
+      if (!muzzleFlashMesh) {
+        muzzleFlashMesh = new THREE.Mesh(muzzleGeo, muzzleMat);
+      }
+      if (muzzleFlashMesh.parent) muzzleFlashMesh.parent.remove(muzzleFlashMesh);
+      muzzleFlashMesh.position.set(0, 0.04, (def && def.muzzleZ) || -0.35);
+      muzzleFlashMesh.visible = false;
+      h.add(muzzleFlashMesh);
+      ensureTickRunning();
+    });
+
+    updateHudBadges();
+    ensureTickRunning();
+  }
+
+  function updateHudBadges() {
+    const def = getEquippedDef();
+    const wBtn = document.getElementById('btnWeaponHud');
+    const pBtn = document.getElementById('btnPunch');
+    if (wBtn) {
+      if (def) {
+        const ammo = getAmmo(def.id);
+        wBtn.innerHTML = `<span style="font-size:15px;line-height:1">${def.icon}</span><span style="font-size:9px;font-weight:800;color:#fde047;display:block;line-height:1;margin-top:1px">${ammo}</span>`;
+        wBtn.title = `${def.name} (${ammo} balas)`;
+      } else {
+        wBtn.innerHTML = '🔫';
+        wBtn.title = 'Armas & Equipamentos';
+      }
+    }
+    if (pBtn) {
+      if (def) {
+        pBtn.innerHTML = '🎯';
+        pBtn.title = `Atirar (${def.name})`;
+      } else {
+        pBtn.innerHTML = '👊';
+        pBtn.title = 'Ação / Soco';
+      }
+    }
+  }
+
+  // =========================================================================
+  // ANEXAÇÃO DE ARMA EM JOGADORES REMOTOS (MULTIPLAYER)
+  // =========================================================================
+  function syncRemoteWeapon(rp, weaponId) {
+    if (!rp || !rp.mesh) return;
+    const wid = (weaponId && WEAPON_BY_ID[weaponId]) ? weaponId : '';
+    if (rp._mountedWeaponId === wid) return;
+    rp._mountedWeaponId = wid;
+
+    if (rp._weaponHolder) {
+      while (rp._weaponHolder.children.length) {
+        rp._weaponHolder.remove(rp._weaponHolder.children[0]);
+      }
+    }
+    if (!wid) return;
+
+    if (!rp._weaponHolder) {
+      rp._weaponHolder = new THREE.Group();
+      rp._weaponHolder.position.set(0.22, 1.02, -0.22);
+      rp.mesh.add(rp._weaponHolder);
+    }
+
+    loadWeaponTemplate(wid).then((tpl) => {
+      if (!tpl || !rp.mesh || rp._mountedWeaponId !== wid || !rp._weaponHolder) return;
+      while (rp._weaponHolder.children.length) {
+        rp._weaponHolder.remove(rp._weaponHolder.children[0]);
+      }
+      rp._weaponHolder.add(tpl.clone(true));
+    });
+  }
+
+  // =========================================================================
+  // DISPARO (HITSCAN + TRAÇANTE + DANO EM NPCs / CARROS / PVP)
+  // =========================================================================
+  function spawnTracer(startPos, endPos, hit) {
+    const b = B();
+    if (!b || !b.scene) return;
+    const dist = startPos.distanceTo(endPos);
+    if (dist < 0.2) return;
+
+    const geo = new THREE.CylinderGeometry(0.012, 0.012, dist, 4, 1, true);
+    geo.rotateX(Math.PI / 2);
+    const mesh = new THREE.Mesh(geo, tracerMat);
+    mesh.position.copy(startPos).add(endPos).multiplyScalar(0.5);
+    mesh.lookAt(endPos);
+    mesh.frustumCulled = false;
+    b.scene.add(mesh);
+
+    let spark = null;
+    if (hit) {
+      spark = new THREE.Mesh(impactGeo, impactMat);
+      spark.position.copy(endPos);
+      b.scene.add(spark);
+    }
+    activeTracers.push({ mesh, geo, spark, life: 0.09 });
+  }
+
+  function fireEquippedWeapon() {
+    const b = B();
+    if (!b || !b.player || b.player.inCar) return false;
+    if (typeof b.getGameMode === 'function' && b.getGameMode() !== 'playing') return false;
+
+    const def = getEquippedDef();
+    if (!def) return false; // Sem arma equipada -> deixar o soco normal rodar!
+
+    const now = performance.now();
+    if (now - lastShotMs < def.cooldownMs) return true;
+    lastShotMs = now;
+
+    const wSave = ensureSaveWeapons();
+    const curAmmo = getAmmo(def.id);
+    if (curAmmo <= 0) {
+      playGunSound('empty');
+      b.showToast(`🔫 ${def.name} sem munição! Toque no ícone de arma para recarregar.`, 2000);
+      return true;
+    }
+
+    wSave.ammo[def.id] = curAmmo - 1;
+    b.persistSave();
+    updateHudBadges();
+
+    playGunSound(def.sound);
+    if (b.vibratePreset) {
+      b.vibratePreset(def.sound === 'shotgun' || def.sound === 'sniper' ? 'shotgun' : 'gunshot', 1.0);
+    } else if (b.vibrate) {
+      b.vibrate(def.sound === 'shotgun' || def.sound === 'sniper' ? 55 : 24);
+    }
+    recoilTimer = 0.14;
+    muzzleFlashTimer = 0.055;
+    if (muzzleFlashMesh) {
+      muzzleFlashMesh.visible = true;
+      muzzleFlashMesh.scale.setScalar(0.85 + Math.random() * 0.55);
+    }
+
+    // Direção do tiro: frente do protagonista (-sin(yaw), 0, -cos(yaw))
+    const fwdX = -Math.sin(b.player.yaw);
+    const fwdZ = -Math.cos(b.player.yaw);
+    const rightX = Math.cos(b.player.yaw);
+    const rightZ = -Math.sin(b.player.yaw);
+
+    const origin = new THREE.Vector3(
+      b.player.pos.x + rightX * 0.22 + fwdX * 0.45,
+      b.player.pos.y + 1.12,
+      b.player.pos.z + rightZ * 0.22 + fwdZ * 0.45
+    );
+
+    let totalNpcHits = 0;
+    let totalCarHits = 0;
+    let lastHitNpc = null;
+
+    for (let pIdx = 0; pIdx < def.pellets; pIdx++) {
+      const spX = (Math.random() - 0.5) * def.spread;
+      const spY = (Math.random() - 0.5) * def.spread * 0.6;
+      const dir = new THREE.Vector3(
+        fwdX + rightX * spX,
+        spY,
+        fwdZ + rightZ * spX
+      ).normalize();
+
+      let bestDist = def.range;
+      let hitNpc = null;
+      let hitCar = null;
+      let hitPoint = origin.clone().addScaledVector(dir, def.range);
+
+      // 1. Checar NPCs no cone de tiro
+      for (const n of (b.npcs || [])) {
+        if (!n || n.dead || !n.pos) continue;
+        const dx = n.pos.x - origin.x;
+        const dy = (n.pos.y + 1.0) - origin.y;
+        const dz = n.pos.z - origin.z;
+        const proj = dx * dir.x + dy * dir.y + dz * dir.z;
+        if (proj < 0.3 || proj > bestDist) continue;
+        const px = dx - dir.x * proj;
+        const py = dy - dir.y * proj;
+        const pz = dz - dir.z * proj;
+        const perp = Math.hypot(px, pz);
+        const hitRadius = 0.65 + proj * 0.015; // leve assistência mobile
+        if (perp < hitRadius && Math.abs(py) < 1.15) {
+          bestDist = proj;
+          hitNpc = n;
+          hitCar = null;
+          hitPoint.set(n.pos.x, n.pos.y + 1.05, n.pos.z);
+        }
+      }
+
+      // 2. Checar veículos
+      for (const v of (b.vehicles || [])) {
+        if (!v || !v.pos) continue;
+        const dx = v.pos.x - origin.x;
+        const dy = (v.pos.y + 0.8) - origin.y;
+        const dz = v.pos.z - origin.z;
+        const proj = dx * dir.x + dy * dir.y + dz * dir.z;
+        if (proj < 0.5 || proj > bestDist) continue;
+        const px = dx - dir.x * proj;
+        const py = dy - dir.y * proj;
+        const pz = dz - dir.z * proj;
+        if (Math.hypot(px, pz) < 1.55 && Math.abs(py) < 1.35) {
+          bestDist = proj;
+          hitCar = v;
+          hitNpc = null;
+          hitPoint.set(origin.x + dir.x * proj, origin.y + dir.y * proj, origin.z + dir.z * proj);
+        }
+      }
+
+      spawnTracer(origin, hitPoint, !!(hitNpc || hitCar));
+
+      if (hitNpc) {
+        totalNpcHits++;
+        lastHitNpc = hitNpc;
+        if (hitNpc.isJobNpc) {
+          hitNpc.springVel = (hitNpc.springVel || 0) + 1.5;
+        } else {
+          hitNpc.hp = Math.max(0, (hitNpc.hp || 100) - def.dmg);
+          if (hitNpc.hp <= 0) {
+            hitNpc.dead = true;
+            if (hitNpc.vel) hitNpc.vel.set(dir.x * 5.5, 0, dir.z * 5.5);
+            hitNpc.velY = 1.8;
+            hitNpc.knockTimer = 9.5;
+            const loot = 40 + Math.floor(Math.random() * 85);
+            b.save.cash = (b.save.cash || 0) + loot;
+            b.persistSave();
+            if (b.refreshMoneyUI) b.refreshMoneyUI();
+            b.player.wanted = Math.min(5, (b.player.wanted || 0) + 1);
+            b.player.wantedTimer = 30;
+          } else {
+            hitNpc.hitStagger = 0.45;
+            if (hitNpc.isGangNpc) {
+              hitNpc.hostileToPlayer = true;
+            } else {
+              hitNpc.aiState = 'flee';
+              hitNpc.aiTimer = 6.0;
+              hitNpc.yaw = Math.atan2(-dir.x, -dir.z);
+            }
+          }
+        }
+      } else if (hitCar) {
+        totalCarHits++;
+        hitCar.hp = Math.max(0, (hitCar.hp || 100) - Math.round(def.dmg * 0.35));
+      }
+    }
+
+    if (totalNpcHits > 0 && lastHitNpc) {
+      if (lastHitNpc.dead) {
+        b.showToast(`💥 Alvo abatido com ${def.name}! Procurado!`, 1800);
+      } else if (!lastHitNpc.isJobNpc) {
+        b.showToast(`🎯 Acerto (${def.name}) • HP alvo: ${Math.round(lastHitNpc.hp)}%`, 1000);
+      }
+    } else if (totalCarHits > 0) {
+      b.showToast(`💥 Veículo alvejado!`, 900);
+    }
+
+    // PvP online (se houver jogador remoto na linha de tiro)
+    if (window.BrasilMP && typeof window.BrasilMP.tryPvpShoot === 'function') {
+      window.BrasilMP.tryPvpShoot(def.id, def.name, def.dmg * Math.min(2, def.pellets), def.range);
+    }
+
+    return true;
+  }
+
+  // =========================================================================
+  // COMPRA, EQUIPAÇÃO E MUNIÇÃO
+  // =========================================================================
+  function buyWeapon(weaponId) {
+    const b = B();
+    const def = WEAPON_BY_ID[weaponId];
+    const wSave = ensureSaveWeapons();
+    if (!b || !def || !wSave) return false;
+    if (wSave.owned.includes(weaponId)) return equipWeapon(weaponId);
+    if (!b.spendMoney(def.price)) {
+      b.showToast(`💰 ${def.name} custa R$ ${def.price.toLocaleString('pt-BR')}!`);
+      return false;
+    }
+    wSave.owned.push(weaponId);
+    wSave.ammo[weaponId] = (wSave.ammo[weaponId] || 0) + def.mag * 2;
+    wSave.equipped = weaponId;
+    b.persistSave();
+    if (b.AudioFX) b.AudioFX.coin();
+    syncPlayerWeaponVisual();
+    b.showToast(`🔫 ${def.name} comprada e equipada (+${def.mag * 2} balas)!`);
+    return true;
+  }
+
+  function buyAmmo(weaponId) {
+    const b = B();
+    const def = WEAPON_BY_ID[weaponId];
+    const wSave = ensureSaveWeapons();
+    if (!b || !def || !wSave) return false;
+    if (!b.spendMoney(def.ammoPrice)) {
+      b.showToast(`💰 Munição custa R$ ${def.ammoPrice}!`);
+      return false;
+    }
+    wSave.ammo[weaponId] = (wSave.ammo[weaponId] || 0) + def.ammoPack;
+    b.persistSave();
+    if (b.AudioFX) b.AudioFX.coin();
+    updateHudBadges();
+    b.showToast(`📦 +${def.ammoPack} balas para ${def.name}!`);
+    return true;
+  }
+
+  function equipWeapon(weaponId) {
+    const b = B();
+    const wSave = ensureSaveWeapons();
+    if (!b || !wSave) return false;
+    if (!weaponId || weaponId === 'fists') {
+      wSave.equipped = '';
+      b.persistSave();
+      syncPlayerWeaponVisual();
+      b.showToast('👊 Desarmado (Punhos)');
+      return true;
+    }
+    if (!WEAPON_BY_ID[weaponId] || !wSave.owned.includes(weaponId)) return false;
+    wSave.equipped = weaponId;
+    b.persistSave();
+    syncPlayerWeaponVisual();
+    b.showToast(`🔫 ${WEAPON_BY_ID[weaponId].name} equipada!`);
+    return true;
+  }
+
+  // =========================================================================
+  // LOOP DE ATUALIZAÇÃO SOB DEMANDA (0 CPU QUANDO DESARMADO E SEM TRAÇANTES)
+  // =========================================================================
+  let lastFrameMs = performance.now();
+  let tickRunning = false;
+
+  function ensureTickRunning() {
+    if (tickRunning) return;
+    if (!getEquippedId() && activeTracers.length === 0 && muzzleFlashTimer <= 0) return;
+    tickRunning = true;
+    lastFrameMs = performance.now();
+    requestAnimationFrame(tick);
+  }
+
+  function tick() {
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - lastFrameMs) / 1000);
+    lastFrameMs = now;
+
+    const b = B();
+    const eqId = getEquippedId();
+    if (!b || !b.player || (!eqId && activeTracers.length === 0 && muzzleFlashTimer <= 0)) {
+      if (playerWeaponHolder) playerWeaponHolder.visible = false;
+      tickRunning = false;
+      return;
+    }
+
+    // Atualiza holder da arma do jogador
+    if (b.player.mesh) {
+      const holder = ensurePlayerWeaponHolder();
+      if (eqId && currentMountedId !== eqId) {
+        syncPlayerWeaponVisual();
+      }
+      if (holder) {
+        holder.visible = !!(eqId && !b.player.inCar);
+        if (holder.visible) {
+          recoilTimer = Math.max(0, recoilTimer - dt);
+          const kick = recoilTimer > 0 ? Math.sin((recoilTimer / 0.14) * Math.PI) : 0;
+          const bob = Math.sin(now * 0.005) * 0.012;
+          holder.position.set(0.22, 1.02 + bob + kick * 0.03, -0.24 + kick * 0.09);
+          holder.rotation.set(kick * 0.24, 0, 0);
+        }
+      }
+    }
+
+    if (muzzleFlashTimer > 0) {
+      muzzleFlashTimer -= dt;
+      if (muzzleFlashTimer <= 0 && muzzleFlashMesh) {
+        muzzleFlashMesh.visible = false;
+      }
+    }
+
+    // Atualiza traçantes ativos
+    for (let i = activeTracers.length - 1; i >= 0; i--) {
+      const tr = activeTracers[i];
+      tr.life -= dt;
+      if (tr.life <= 0) {
+        if (b.scene) {
+          b.scene.remove(tr.mesh);
+          if (tr.spark) b.scene.remove(tr.spark);
+        }
+        tr.geo.dispose();
+        activeTracers.splice(i, 1);
+      }
+    }
+
+    requestAnimationFrame(tick);
+  }
+
+  // Inicialização diferida após o BrasilRPBridge estar pronto
+  const initTimer = setInterval(() => {
+    const b = B();
+    if (b && b.player && b.save) {
+      clearInterval(initTimer);
+      ensureSaveWeapons();
+      syncPlayerWeaponVisual();
+      ensureTickRunning();
+    }
+  }, 400);
+
+  window.BrasilWeapons = {
+    CATALOG: WEAPON_CATALOG,
+    getById: (id) => WEAPON_BY_ID[id] || null,
+    getEquippedId,
+    getEquippedDef,
+    getAmmo,
+    ensureSaveWeapons,
+    buyWeapon,
+    buyAmmo,
+    equipWeapon,
+    fireEquippedWeapon,
+    syncPlayerWeaponVisual,
+    syncRemoteWeapon,
+    updateHudBadges
+  };
+})();
