@@ -1,16 +1,24 @@
 {
-  "otaVersion": 1,
+  "otaVersion": 2,
   "minApkCodeForOta": 49,
-  "changelog": "Multiplayer espelho real (carrega o carro exato e a cor do outro jogador sob demanda, carro permanece estacionado quando o jogador desce) + correção definitiva do microfone/voz por proximidade.",
-  "totalBytes": 199603,
+  "changelog": "Aviões TAM/GOL elevados para 185–285m (sempre acima de todos os prédios em LC e LS, sem passar baixo perto do McDonald's) com som 3D de turbina/Doppler reforçado até 950m + espelho real de carros e fix do microfone no Multiplayer.",
+  "totalBytes": 221254,
   "files": {
     "js/game.js": {
-      "sha256": "995afec2a5ae35356c767d419465ff62cf1230081ed128836c96f4cf2a09909e",
+      "sha256": "95eb28338880a39ec67ddfb301b48d5ac9a321eac70c8c2652254698679396b7",
       "size": 188828
     },
     "js/multiplayer.js": {
-      "sha256": "dbe080522c0d09937c3b73eaa47aa5d12f4b0212cc4a1b668b5f1b6f491171c7",
+      "sha256": "f874999fd0283d344ff9224d36a59e8c75d46e311d7e27751bca66f70bbd72ac",
       "size": 10775
+    },
+    "js/airplanes.js": {
+      "sha256": "3393c1924475a1b2d3baf760e0322ced8d2014dd840c5f9e51214ddc0b09777f",
+      "size": 13187
+    },
+    "js/audio_world.js": {
+      "sha256": "c23fe2d7b148899ffcd0a72684e5564ba30c2223f70958073181da060130a393",
+      "size": 8464
     }
   }
 }
