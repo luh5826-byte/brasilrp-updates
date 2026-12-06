@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Notificações nativas do Android na barra de notificações (mesmo com o jogo fechado) + melhorias de sistema.",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.50/BrasilRP_GTA6.apk",
-  "otaVersion": 2,
+  "otaVersion": 3,
   "minApkCodeForOta": 50,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/114d0cf9ee9a0f5f19614b94a2bd1fdf0b862802/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/114d0cf9ee9a0f5f19614b94a2bd1fdf0b862802/ota_manifest.json",
-  "otaChangelog": "Todas as 42 animações da Universal Animation Library 2 com retargeting universal (Emotes RP, Combate, Parkour e Zumbi) + sync no multiplayer!"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/56d13a492c9a4fe532797b748adf320803af13e7/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/56d13a492c9a4fe532797b748adf320803af13e7/ota_manifest.json",
+  "otaChangelog": "Correção de renderização dos picos mais altos das montanhas (alcance de visão, HD/SLOD sem buracos) e colisão sólida do helicóptero contra encostas e topos!"
 }
