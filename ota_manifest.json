@@ -1,23 +1,23 @@
 {
-  "otaVersion": 2,
+  "otaVersion": 3,
   "minApkCodeForOta": 49,
-  "changelog": "Aviões TAM/GOL elevados para 185–285m (sempre acima de todos os prédios em LC e LS, sem passar baixo perto do McDonald's) com som 3D de turbina/Doppler reforçado até 950m + espelho real de carros e fix do microfone no Multiplayer.",
-  "totalBytes": 221254,
+  "changelog": "Telemetria completa em tempo real (vitalidade, grana, carros, missões, cidade, FPS) + correção definitiva das notificações Push (polling 12s + ao voltar pro jogo + som/banner garantidos) + melhorias dos aviões e multiplayer.",
+  "totalBytes": 222075,
   "files": {
     "js/game.js": {
-      "sha256": "95eb28338880a39ec67ddfb301b48d5ac9a321eac70c8c2652254698679396b7",
-      "size": 188828
+      "sha256": "eb62856299bd94bb9054b262c89e7b455d747585f5cb36fcb3d9c2472529a663",
+      "size": 189383
     },
     "js/multiplayer.js": {
-      "sha256": "f874999fd0283d344ff9224d36a59e8c75d46e311d7e27751bca66f70bbd72ac",
-      "size": 10775
+      "sha256": "d3e3e4f783a51c73c0286a0c511bbc68e67d0402643c34d3c9b87b84a0d746db",
+      "size": 11041
     },
     "js/airplanes.js": {
-      "sha256": "3393c1924475a1b2d3baf760e0322ced8d2014dd840c5f9e51214ddc0b09777f",
+      "sha256": "6a8d4fc0837d2fda38fef698ae1d346cee06c63073e73ed197a754877d0e0a03",
       "size": 13187
     },
     "js/audio_world.js": {
-      "sha256": "c23fe2d7b148899ffcd0a72684e5564ba30c2223f70958073181da060130a393",
+      "sha256": "f97b7e8668abe81702f1ad79b2a0af6b0d1659689ead3f8986fe35db799cdb4e",
       "size": 8464
     }
   }
