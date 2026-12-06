@@ -1,20 +1,20 @@
 {
-  "otaVersion": 2,
+  "otaVersion": 3,
   "minApkCodeForOta": 53,
-  "changelog": "Nova Loja Oficial acessível direto no Lobby! Recompensas por vídeo, Bônus Diário 7 dias, 💎 BRP Coins, Concessionária, Arsenal 3D, Pacotes VIP e Itens RP!",
-  "totalBytes": 220484,
+  "changelog": "Novo visual Showroom 3D da Loja Oficial no Lobby! Pré-visualização 3D giratória (arraste 360°) de carros, armas e itens + barras de atributos + scroll suave por toque!",
+  "totalBytes": 243025,
   "files": {
     "index.html": {
-      "sha256": "f76673a353213dafca9d4be5614ac7cc6a1e7a05860c51842ca2ac6322238624",
-      "size": 136177
+      "sha256": "9160a1372aa0aae893e972752d1556024df8b26695ef90f6a6da2e2eaf45ddca",
+      "size": 142012
     },
     "js/multiplayer.js": {
       "sha256": "23973d50c23149fc60eb1af5da3472c1ab4a16438fc8f3803c135c4a4f615ce3",
       "size": 61726
     },
     "js/shop.js": {
-      "sha256": "75e75c51e1c856e1234a9cc948c8cec6993d589e0b00580ee24a7827dbfcc624",
-      "size": 22581
+      "sha256": "0521d2e67e92c6784fda220ac98bf1dffa0e5118ac6c00cc05bf6131cbf99080",
+      "size": 39287
     }
   },
   "deleted": []

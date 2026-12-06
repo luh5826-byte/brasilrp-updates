@@ -1900,46 +1900,96 @@
     </div>
   </div>
 
-  <!-- MODAL LOJA OFICIAL BRASIL RP (ACESSO NO LOBBY) -->
+  <!-- MODAL LOJA OFICIAL BRASIL RP (ESTILO SHOWROOM GTA VI + PRÉ-VISUALIZAÇÃO 3D) -->
   <style>
-    .shop-modal-card { width:min(94vw, 720px); max-height:88vh; display:flex; flex-direction:column; padding:14px 16px; background:rgba(10,15,28,0.96); border:1.5px solid rgba(245,196,81,0.45); border-radius:16px; box-shadow:0 20px 60px rgba(0,0,0,0.75); }
-    .shop-top-row { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
-    .shop-bals { display:flex; gap:6px; flex-wrap:wrap; }
-    .shop-bal-pill { background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); border-radius:99px; padding:4px 10px; font-size:11.5px; font-weight:800; color:#f8fafc; }
-    .shop-tabs { display:flex; gap:5px; overflow-x:auto; padding-bottom:6px; margin-bottom:8px; border-bottom:1px solid rgba(255,255,255,0.1); }
-    .shop-body { overflow-y:auto; flex:1; padding-right:4px; }
-    .shop-banner-card { background:linear-gradient(135deg, rgba(245,158,11,0.22), rgba(56,189,248,0.14)); border:1px solid rgba(250,204,21,0.45); border-radius:12px; padding:10px 12px; margin-bottom:8px; }
-    .shop-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(195px, 1fr)); gap:8px; }
-    .shop-card { background:rgba(17,24,39,0.88); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:10px; display:flex; flex-direction:column; gap:6px; }
-    .shop-card-top { display:flex; align-items:center; gap:6px; font-size:12.5px; color:#f8fafc; }
+    #brpShopModal { background:radial-gradient(circle at 50% 45%, rgba(12,20,38,0.88), rgba(3,6,14,0.96)); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); padding:8px; box-sizing:border-box; }
+    .shop-modal-card { width:min(97vw, 920px); height:min(94vh, 560px); display:flex; flex-direction:column; padding:10px 14px 12px; background:linear-gradient(165deg, rgba(13,20,36,0.97) 0%, rgba(7,11,22,0.98) 100%); border:1.5px solid rgba(245,196,81,0.42); border-radius:18px; box-shadow:0 24px 70px rgba(0,0,0,0.82), inset 0 1px 0 rgba(255,255,255,0.08); overflow:hidden; box-sizing:border-box; }
+    .shop-top-row { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-shrink:0; padding-bottom:8px; border-bottom:1px solid rgba(255,255,255,0.08); }
+    .shop-brand { display:flex; align-items:center; gap:8px; }
+    .shop-brand-ico { width:30px; height:30px; border-radius:9px; background:linear-gradient(135deg,#f59e0b,#eab308); color:#0b111c; display:flex; align-items:center; justify-content:center; font-size:16px; font-weight:900; box-shadow:0 4px 14px rgba(245,158,11,0.4); }
+    .shop-title-txt { font-size:15px; font-weight:900; letter-spacing:.5px; background:linear-gradient(90deg,#fff,#fde047); -webkit-background-clip:text; -webkit-text-fill-color:transparent; line-height:1.1; }
+    .shop-sub-txt { font-size:9.5px; color:#94a3b8; font-weight:700; letter-spacing:.4px; }
+    .shop-bals { display:flex; gap:5px; align-items:center; flex-wrap:wrap; }
+    .shop-bal-pill { background:rgba(15,23,42,0.85); border:1px solid rgba(255,255,255,0.12); border-radius:99px; padding:4px 10px; font-size:11px; font-weight:800; color:#f8fafc; box-shadow:inset 0 1px 0 rgba(255,255,255,0.05); }
+    .shop-close-x { width:32px; height:32px; border-radius:10px; border:1px solid rgba(248,113,113,0.45); background:rgba(239,68,68,0.18); color:#fecaca; font-size:15px; font-weight:900; cursor:pointer; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .shop-close-x:active { transform:scale(0.92); background:rgba(239,68,68,0.35); }
+    .shop-tabs { display:flex; gap:6px; overflow-x:auto; flex-shrink:0; padding:8px 0 7px; scrollbar-width:none; -webkit-overflow-scrolling:touch; touch-action:pan-x; }
+    .shop-tabs::-webkit-scrollbar { display:none; }
+    .shop-tab-btn { flex-shrink:0; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.04); color:#cbd5e1; border-radius:10px; padding:6px 12px; font-size:11.5px; font-weight:800; cursor:pointer; transition:all .15s; }
+    .shop-tab-btn.active { background:linear-gradient(135deg,#f59e0b,#d97706); color:#090d16; border-color:#fde047; box-shadow:0 4px 14px rgba(245,158,11,0.35); }
+    .shop-split { display:grid; grid-template-columns:minmax(220px, 37%) 1fr; gap:10px; flex:1; min-height:0; overflow:hidden; }
+    .shop-preview-pane { background:radial-gradient(circle at 50% 28%, rgba(245,196,81,0.14), rgba(10,16,30,0.96) 72%); border:1px solid rgba(245,196,81,0.28); border-radius:14px; padding:8px; display:flex; flex-direction:column; gap:5px; overflow-y:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y; min-height:0; }
+    .shop-preview-wrap { position:relative; width:100%; height:148px; flex-shrink:0; border-radius:10px; overflow:hidden; background:radial-gradient(circle at 50% 58%, #1a2944 0%, #070c18 75%); border:1px solid rgba(255,255,255,0.08); touch-action:none; cursor:grab; }
+    #shopPreviewCanvas { width:100%; height:100%; display:block; }
+    .shop-preview-badge { position:absolute; top:6px; left:6px; font-size:9px; font-weight:900; padding:2px 8px; border-radius:99px; background:rgba(6,10,20,0.82); color:#fde047; border:1px solid rgba(250,204,21,0.4); letter-spacing:.4px; }
+    .shop-preview-hint { position:absolute; bottom:5px; right:6px; font-size:9px; color:rgba(226,232,240,0.78); background:rgba(6,10,20,0.68); padding:2px 6px; border-radius:6px; pointer-events:none; }
+    .shop-preview-loading { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:800; color:#fde047; background:rgba(6,10,20,0.58); }
+    .shop-preview-loading.hidden { display:none; }
+    .shop-preview-name { font-size:13px; font-weight:900; color:#f8fafc; line-height:1.15; }
+    .shop-preview-desc { font-size:10.5px; color:#94a3b8; line-height:1.3; }
+    .shop-stat-row { display:flex; flex-direction:column; gap:2px; margin-top:3px; }
+    .shop-stat-lbl { display:flex; justify-content:space-between; font-size:9.5px; color:#cbd5e1; font-weight:700; }
+    .shop-stat-bar { height:5px; background:rgba(255,255,255,0.08); border-radius:99px; overflow:hidden; }
+    .shop-stat-fill { height:100%; border-radius:99px; background:linear-gradient(90deg, #f59e0b, #38bdf8); }
+    .shop-body { overflow-y:scroll; -webkit-overflow-scrolling:touch; touch-action:pan-y; overscroll-behavior:contain; flex:1; min-height:0; padding:2px 6px 18px 2px; }
+    .shop-body::-webkit-scrollbar { width:5px; }
+    .shop-body::-webkit-scrollbar-track { background:rgba(255,255,255,0.04); border-radius:99px; }
+    .shop-body::-webkit-scrollbar-thumb { background:rgba(245,196,81,0.45); border-radius:99px; }
+    .shop-banner-card { background:linear-gradient(135deg, rgba(245,158,11,0.24), rgba(56,189,248,0.14)); border:1px solid rgba(250,204,21,0.5); border-radius:13px; padding:10px 12px; margin-bottom:8px; box-shadow:0 6px 20px rgba(0,0,0,0.3); }
+    .shop-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(168px, 1fr)); gap:8px; }
+    .shop-card { background:linear-gradient(160deg, rgba(22,31,52,0.92), rgba(13,19,34,0.96)); border:1px solid rgba(255,255,255,0.1); border-radius:13px; padding:10px; display:flex; flex-direction:column; gap:5px; cursor:pointer; transition:border-color .15s, transform .12s, box-shadow .15s; }
+    .shop-card:active { transform:scale(0.98); }
+    .shop-card.selected { border-color:#f5c451; box-shadow:0 0 0 1px rgba(245,196,81,0.4), 0 8px 22px rgba(245,158,11,0.18); background:linear-gradient(160deg, rgba(32,45,74,0.96), rgba(16,24,42,0.98)); }
+    .shop-card-top { display:flex; align-items:center; gap:6px; font-size:12px; font-weight:800; color:#f8fafc; }
     .shop-ico { font-size:17px; }
-    .shop-card-desc { font-size:11px; color:#94a3b8; line-height:1.35; }
+    .shop-card-desc { font-size:10.5px; color:#94a3b8; line-height:1.35; }
     .shop-buy-btn { margin-top:auto; width:100%; }
-    .shop-owned-tag { margin-top:auto; text-align:center; font-size:11px; font-weight:800; color:#4ade80; padding:5px; border-radius:8px; background:rgba(34,197,94,0.12); border:1px solid rgba(34,197,94,0.3); }
-    .shop-ad-overlay { position:fixed; inset:0; z-index:100005; background:rgba(4,8,18,0.92); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; color:#f8fafc; }
+    .shop-owned-tag { margin-top:auto; text-align:center; font-size:10.5px; font-weight:800; color:#4ade80; padding:5px; border-radius:8px; background:rgba(34,197,94,0.14); border:1px solid rgba(34,197,94,0.35); }
+    .shop-ad-overlay { position:fixed; inset:0; z-index:100005; background:rgba(4,8,18,0.94); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; color:#f8fafc; }
+    @media (max-width: 560px) {
+      .shop-split { grid-template-columns:1fr; overflow-y:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y; }
+      .shop-preview-wrap { height:130px; }
+      .shop-body { overflow-y:visible; }
+    }
   </style>
   <div id="brpShopModal" class="modal hidden" style="z-index:99995">
     <div class="shop-modal-card">
       <div class="shop-top-row">
-        <div>
-          <div class="game-title" style="font-size:18px;margin:0;text-align:left">🛒 LOJA OFICIAL BRASIL RP</div>
-          <div class="game-subtitle" style="margin:0;text-align:left">RECOMPENSAS, CARROS, ARMAS 3D &amp; VIP</div>
+        <div class="shop-brand">
+          <div class="shop-brand-ico">🛒</div>
+          <div>
+            <div class="shop-title-txt">LOJA BRASIL RP</div>
+            <div class="shop-sub-txt">SHOWROOM 3D • TOQUE PARA PRÉ-VISUALIZAR</div>
+          </div>
         </div>
         <div class="shop-bals">
           <span class="shop-bal-pill" id="shopBalCash" style="color:#4ade80">R$ 0</span>
           <span class="shop-bal-pill" id="shopBalBank" style="color:#38bdf8">R$ 0</span>
           <span class="shop-bal-pill" id="shopBalCoins" style="color:#e9d5ff">0 💎</span>
+          <button id="btnCloseShopModal" class="shop-close-x" aria-label="Fechar Loja">✕</button>
         </div>
       </div>
       <div class="shop-tabs" id="shopTabsBar">
-        <button class="pill-btn active" data-shoptab="rewards">🎬 Recompensas</button>
-        <button class="pill-btn" data-shoptab="vehicles">🚗 Carros</button>
-        <button class="pill-btn" data-shoptab="weapons">🔫 Armas 3D</button>
-        <button class="pill-btn" data-shoptab="vip">💎 VIP</button>
-        <button class="pill-btn" data-shoptab="items">🎒 Itens RP</button>
+        <button class="shop-tab-btn active" data-shoptab="vehicles">🚗 Carros</button>
+        <button class="shop-tab-btn" data-shoptab="weapons">🔫 Armas 3D</button>
+        <button class="shop-tab-btn" data-shoptab="rewards">🎬 Recompensas</button>
+        <button class="shop-tab-btn" data-shoptab="vip">💎 VIP</button>
+        <button class="shop-tab-btn" data-shoptab="items">🎒 Itens RP</button>
       </div>
-      <div id="shopModalBody" class="shop-body"></div>
-      <button id="btnCloseShopModal" class="btn-secondary" style="width:100%;margin-top:8px">FECHAR LOJA</button>
+      <div class="shop-split">
+        <div class="shop-preview-pane">
+          <div class="shop-preview-wrap" id="shopPreviewWrap">
+            <canvas id="shopPreviewCanvas"></canvas>
+            <span class="shop-preview-badge" id="shopPreviewBadge">3D AO VIVO</span>
+            <span class="shop-preview-hint">👆 Arraste 360°</span>
+            <div class="shop-preview-loading hidden" id="shopPreviewLoading">Carregando 3D...</div>
+          </div>
+          <div class="shop-preview-name" id="shopPreviewName">Selecione um item</div>
+          <div class="shop-preview-desc" id="shopPreviewDesc">Toque em qualquer carro, arma ou item para ver em 3D.</div>
+          <div id="shopPreviewStats"></div>
+        </div>
+        <div id="shopModalBody" class="shop-body"></div>
+      </div>
     </div>
   </div>
   <div id="shopAdOverlay" class="shop-ad-overlay hidden">
