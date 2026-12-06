@@ -1,16 +1,16 @@
 {
-  "otaVersion": 5,
+  "otaVersion": 6,
   "minApkCodeForOta": 53,
-  "changelog": "3 veículos GTA V prontos para teste grátis na Loja 3D e Garagem: Truffade Adder (348 km/h), Viatura Interceptor LSPD (265 km/h) e Moto Pegassi Bati 801 (295 km/h) com rodas 3D e física calibrada!",
-  "totalBytes": 3842489,
+  "changelog": "Os 3 veículos GTA V (Truffade Adder, Interceptor LSPD e Pegassi Bati 801) agora aparecem direto na Garagem do Lobby, na Garagem Delivery do Celular e na Loja 3D (já desbloqueados para teste)!",
+  "totalBytes": 3843870,
   "files": {
     "index.html": {
-      "sha256": "9160a1372aa0aae893e972752d1556024df8b26695ef90f6a6da2e2eaf45ddca",
-      "size": 142012
+      "sha256": "214959d4d3368ef6e9e5fa9bc2fee506f744977e7b2b68976280935d9113bbc3",
+      "size": 142809
     },
     "js/game.js": {
-      "sha256": "a153bdbedd484b889d17f79931348a05dac7936ac342336af4fcbbd701a5ffc8",
-      "size": 749770
+      "sha256": "e6fd4772a50a67d05d67b2905d0bb3ea9434248de5e6d76bbf9fcd70e0c0efb5",
+      "size": 750354
     },
     "js/multiplayer.js": {
       "sha256": "23973d50c23149fc60eb1af5da3472c1ab4a16438fc8f3803c135c4a4f615ce3",

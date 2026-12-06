@@ -45,6 +45,9 @@
   } catch (e) {}
   if (!Array.isArray(save.ownedVehicles)) save.ownedVehicles = ['saveiro_brasil', 'car_gol'];
   if (!save.ownedVehicles.includes('saveiro_brasil')) save.ownedVehicles.push('saveiro_brasil');
+  for (const _pk of ['gta5_adder', 'gta5_police3', 'gta5_bati']) {
+    if (!save.ownedVehicles.includes(_pk)) save.ownedVehicles.push(_pk);
+  }
   if (!save.ownedVehicles.includes('car_gol')) save.ownedVehicles.push('car_gol');
   if (!save.tuning || typeof save.tuning !== 'object') save.tuning = {};
   if (!save.items || typeof save.items !== 'object') save.items = { medkit: 1, energy: 1, armor: 0, taser: 0 };
@@ -9931,6 +9934,9 @@
     };
   });
 
+  if (el('phCallGta5Adder')) el('phCallGta5Adder').onclick = () => deliverPhoneCar('gta5_adder', '🏎️ Truffade Adder (GTA V)');
+  if (el('phCallGta5Police3')) el('phCallGta5Police3').onclick = () => deliverPhoneCar('gta5_police3', '🚓 Interceptor LSPD (GTA V)');
+  if (el('phCallGta5Bati')) el('phCallGta5Bati').onclick = () => deliverPhoneCar('gta5_bati', '🏍️ Pegassi Bati 801 (GTA V)');
   if (el('phCallHeli')) el('phCallHeli').onclick = () => deliverPhoneCar('helicopter', '🚁 Helicóptero ALH Dhruv');
   if (el('phCallMustang')) el('phCallMustang').onclick = () => deliverPhoneCar('ford_mustang_gtd', '🏎️ Ford Mustang GTD');
   if (el('phCallGt300')) el('phCallGt300').onclick = () => deliverPhoneCar('toyota_gr_supra_gt300', '🏁 Toyota GR Supra GT300');
@@ -10186,7 +10192,7 @@
       ui.loadFill.style.width = '45%';
 
       // Lazy Loading de veículos: no boot carrega apenas o carro inicial escolhido pelo jogador
-      const starterCarKey = (save.starterCar && BASE_VEHICLE_FILES[save.starterCar]) ? save.starterCar : 'saveiro_brasil';
+      const starterCarKey = (save.starterCar && (BASE_VEHICLE_FILES[save.starterCar] || APEX_CIRCUIT_CARS[save.starterCar])) ? save.starterCar : 'saveiro_brasil';
       const [coolManScene, npcJobScene, npcDoaScene, fuseWomanScene, claudeScene, gtaSaGangScene, trafficPackScene, swatGuardScene, swatVehicleScene, policeSetScene, atmScene, jobScene] = await Promise.all([
         loadGLB('models/chars/cool_man.glb'),
         loadGLB('models/chars/npc_outer_plane.glb'),
