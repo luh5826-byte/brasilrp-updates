@@ -48,8 +48,8 @@
     "size": 930201
   },
   "index.html": {
-    "sha256": "d124bf4e4d1e2e181df8c5f38acce102415f8c7ae2d209ac0b7877d0af015980",
-    "size": 131718
+    "sha256": "c9ccf01f371087b3dd9e00748f52896778a4e7d61b7405eb0de6ee481e1a99dd",
+    "size": 145172
   },
   "js/BasisTextureLoader.js": {
     "sha256": "912c6d7b4c1bc110f6e7c4f75f47902ce5e2b662ace029566d9538bd970bb34c",
@@ -100,8 +100,8 @@
     "size": 53604
   },
   "js/game.js": {
-    "sha256": "e8e3a3f4b2017b4d535524869cf4ea37494b85abfb00ad518bb5d19cb61524b9",
-    "size": 749097
+    "sha256": "972aecfecb44928f0ca2966ea3bff693d17f2b6786e89cccc01cac88de7fca21",
+    "size": 786287
   },
   "js/map_los_santos.js": {
     "sha256": "d5318f60a36307c28e8928b5af9884e9e8eb1f006311e4dd572634fefcec91e1",
@@ -112,12 +112,16 @@
     "size": 44035
   },
   "js/multiplayer.js": {
-    "sha256": "6f7038e2b3563d75e092101e1d133421b554f098d32d2871f7c7fadc061bd12c",
-    "size": 59321
+    "sha256": "23973d50c23149fc60eb1af5da3472c1ab4a16438fc8f3803c135c4a4f615ce3",
+    "size": 61726
   },
   "js/police_rp.js": {
     "sha256": "283dffa673eeb232fb1efc065172884f92ccdc6d9eb7f6a6badefd2b732ac81e",
     "size": 19969
+  },
+  "js/shop.js": {
+    "sha256": "76f9a216b8ed6b31d325e5d4c6917fc7c47f592aaea8dc686350b9b8022b21c1",
+    "size": 40101
   },
   "js/telemetry_crash.js": {
     "sha256": "b7240877ddd2c2daf70c4ef9b55839127cd863687d93e3c0159fb3b1772483ce",
@@ -132,12 +136,12 @@
     "size": 14458
   },
   "js/weapons.js": {
-    "sha256": "354ce4237388b3e2807f6ac58388a8fc192ca1cc15ea68212c06fa11dc6f79ea",
-    "size": 25524
+    "sha256": "4f73732c4471d381dd1937c639e418d5fd8fc6406215254e11687f4e2fb7d134",
+    "size": 25675
   },
   "js/world_content.js": {
-    "sha256": "1e16fba8bfc81e53ba0c958e3fc4497594941439872c052ed56ec952574b69cc",
-    "size": 40378
+    "sha256": "32ec1bf533f1958dc9e840e618db73c18474b49ba6a1763f9df6b148eb7048e3",
+    "size": 40653
   },
   "ls_base/manifest.json": {
     "sha256": "9fac742ae604baf70724cf22ebf589091df576efd1fab63deafc1aa00904e730",
@@ -631,6 +635,18 @@
     "sha256": "2f13acf11826b30067b268f763c11ab1ec08e7400839814cce3178145f7c9754",
     "size": 780544
   },
+  "models/interiors/ls_int_ammu.glb": {
+    "sha256": "403b701b932b19810e005b5e17c0df50d2e2bdc17a19262c0a31625b9aa67414",
+    "size": 1864388
+  },
+  "models/interiors/ls_int_bank.glb": {
+    "sha256": "a9df9400c56b59f2d407adc39cf1614b9d837404ff59d452a6b737b13025064f",
+    "size": 1971300
+  },
+  "models/interiors/ls_int_club.glb": {
+    "sha256": "44c573024b9b91bdbe6ad5d052694bc2b2f62a51256596ebc189aa064aa852fe",
+    "size": 546560
+  },
   "models/map/chunk_0_1.glb": {
     "sha256": "385c25c4ea98e63323f3e0814054535eb0a68ebcd5bc07c54455c083335a9a52",
     "size": 28600
@@ -1066,6 +1082,18 @@
   "models/vehicles/gol_gti_prototipo.glb": {
     "sha256": "31de5cfc26ea21146199a9e7d347d8522da5781f57dc3b039b77716f883cf4d0",
     "size": 1198524
+  },
+  "models/vehicles/gta5_adder.glb": {
+    "sha256": "b07806b3f8ff0d18e797674dd67ca21c4cde2f593da6d51c50d4a37e88525ade",
+    "size": 909860
+  },
+  "models/vehicles/gta5_bati.glb": {
+    "sha256": "e75e37f57960abb6135b81ff6574355a209b0e7452e931b551057e935684bbed",
+    "size": 969288
+  },
+  "models/vehicles/gta5_police3.glb": {
+    "sha256": "464a9b8642d18e33badbf6b587f0955db26d28a9dc3bb7553b2cf44d315cb44f",
+    "size": 969732
   },
   "models/vehicles/helicopter.glb": {
     "sha256": "42e95e666cd79fd534405695cd69724ddd264529cb27e5cba06ef4d0ff6e8fff",
