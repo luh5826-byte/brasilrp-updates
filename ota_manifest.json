@@ -1,16 +1,16 @@
 {
-  "otaVersion": 10,
+  "otaVersion": 11,
   "minApkCodeForOta": 53,
-  "changelog": "Correção do spawn dos carros na Garagem do Lobby e Entrega do Celular: evita apagar veículos distantes, protege contra cliques rápidos e traz o carro direto para a via à sua frente!",
-  "totalBytes": 8299041,
+  "changelog": "Otimização de FPS e correção da trepidação em personagens e veículos: física de molas estabilizada com sub-stepping, suavização de câmera/dt, cache de terreno otimizado, sombras sob demanda e guarda adaptativa de FPS!",
+  "totalBytes": 8301696,
   "files": {
     "index.html": {
       "sha256": "c9ccf01f371087b3dd9e00748f52896778a4e7d61b7405eb0de6ee481e1a99dd",
       "size": 145172
     },
     "js/game.js": {
-      "sha256": "313c6d8599e2055949faf4ada6f593f261cd61347b4366ac693a7bff20f9b9d0",
-      "size": 780261
+      "sha256": "4f89884d755d8b27022290eb2dc5228d939e69a44d57edaab8570924fd756d0b",
+      "size": 782916
     },
     "js/multiplayer.js": {
       "sha256": "23973d50c23149fc60eb1af5da3472c1ab4a16438fc8f3803c135c4a4f615ce3",

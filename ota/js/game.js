@@ -555,17 +555,23 @@
   const isHighEndDevice = !isTvOrLowRam && deviceRamMb >= 5500;
   if (isHighEndDevice && !save._ota15UltraAuto) {
     save._ota15UltraAuto = true;
-    save.gfxQuality = 'ultra';
-    save.anisotropy = 8;
-    save.shadowMode = 2048;
-    save.shadowThrottle = 3;
+    save.gfxQuality = 'high';
+    save.anisotropy = 4;
+    save.shadowMode = 1024;
+    save.shadowThrottle = 6;
     persistSave();
   }
   if (isHighEndDevice && !save._ota26FpsFix) {
     save._ota26FpsFix = true;
     save.aaLevel = 2;
     save.antialias = false;
-    save.shadowThrottle = 4;
+    save.shadowThrottle = 6;
+    persistSave();
+  }
+  if (!save._ota11PerfFix) {
+    save._ota11PerfFix = true;
+    if ((save.shadowThrottle || 0) < 6) save.shadowThrottle = 6;
+    if ((save.shadowMode || 0) > 1024 && !save._userManualShadow) save.shadowMode = 1024;
     persistSave();
   }
 
@@ -588,9 +594,9 @@
   const tvSafeDpr = Math.min(0.65, 1152 / Math.max(window.innerWidth || 1280, 1));
   const gfxQualities = {
     low: { dpr: isTvOrLowRam ? tvSafeDpr : 0.78, shadows: false, shadowSize: 512, far: isTvOrLowRam ? 220 : 280 },
-    medium: { dpr: Math.min(window.devicePixelRatio || 1, isTvOrLowRam ? 0.78 : 1.08), shadows: !isTvOrLowRam, shadowSize: 1024, far: 450 },
-    high: { dpr: Math.min(window.devicePixelRatio || 1, 1.45), shadows: true, shadowSize: 1024, far: 720 },
-    ultra: { dpr: Math.min(window.devicePixelRatio || 1, 2.00), shadows: true, shadowSize: 2048, far: 1250 }
+    medium: { dpr: Math.min(window.devicePixelRatio || 1, isTvOrLowRam ? 0.78 : 1.05), shadows: !isTvOrLowRam, shadowSize: 1024, far: 450 },
+    high: { dpr: Math.min(window.devicePixelRatio || 1, 1.32), shadows: true, shadowSize: 1024, far: 680 },
+    ultra: { dpr: Math.min(window.devicePixelRatio || 1, 1.55), shadows: true, shadowSize: 1024, far: 980 }
   };
   let currentGfxQuality = isTvOrLowRam ? 'low' : (save.gfxQuality && gfxQualities[save.gfxQuality] ? save.gfxQuality : (isHighEndDevice ? 'ultra' : 'medium'));
   let targetFps = isTvOrLowRam ? 30 : 120;
@@ -816,9 +822,9 @@
       const cfg = gfxQualities[currentGfxQuality];
       const aaLv = (typeof save.aaLevel === 'number') ? save.aaLevel : (isTvOrLowRam ? 0 : 2);
       const devDpr = window.devicePixelRatio || 1;
-      const aaMinDpr = aaLv >= 4 ? Math.min(devDpr, 2.25) : aaLv === 3 ? Math.min(devDpr, 2.00) : aaLv === 2 ? Math.max(cfg.dpr, 1.18) : cfg.dpr;
+      const aaMinDpr = aaLv >= 4 ? Math.min(devDpr, 1.75) : aaLv === 3 ? Math.min(devDpr, 1.55) : aaLv === 2 ? Math.max(cfg.dpr, 1.12) : cfg.dpr;
       const rawDpr = aaLv === 0 ? Math.min(cfg.dpr, 0.90) : Math.max(cfg.dpr, aaMinDpr);
-      const maxDprByQ = currentGfxQuality === 'low' ? 0.85 : currentGfxQuality === 'medium' ? 1.18 : currentGfxQuality === 'high' ? 1.55 : (aaLv >= 4 ? 2.25 : (aaLv >= 3 ? 2.00 : 1.85));
+      const maxDprByQ = currentGfxQuality === 'low' ? 0.85 : currentGfxQuality === 'medium' ? 1.12 : currentGfxQuality === 'high' ? 1.38 : (aaLv >= 4 ? 1.75 : (aaLv >= 3 ? 1.55 : 1.45));
       const finalDpr = Math.min(devDpr, Math.min(rawDpr, maxDprByQ));
       const useShadows = (typeof save.shadowMode === 'number') ? (save.shadowMode > 0) : cfg.shadows;
       const maxTex = (renderer.capabilities && renderer.capabilities.maxTextureSize) ? renderer.capabilities.maxTextureSize : 4096;
@@ -3629,27 +3635,28 @@
 
   // --- Patch Local de Triângulos 3D para Raycast Milimétrico de Degraus de Escadas e Meio-Fios ---
   // Extrai apenas os triângulos horizontais/inclinados da malha 3D real dentro de 14m×14m ao redor do carro (custo ~0.015ms/roda)
-  const localMeshPatch = { cx: 1e9, cz: 1e9, chunkCount: -1, data: new Float32Array(0), count: 0 };
+  const localMeshPatch = { cx: 1e9, cz: 1e9, chunkCount: -1, valid: false, data: new Float32Array(0), count: 0 };
   function ensureLocalMeshPatch(wx, wz) {
     const dx = wx - localMeshPatch.cx;
     const dz = wz - localMeshPatch.cz;
     if (activeMapMode === 'ls') {
       const lsVer = (window.BrasilLosSantos && window.BrasilLosSantos.getTileVersion) ? window.BrasilLosSantos.getTileVersion() : 0;
-      if (dx * dx + dz * dz < 36.0 && localMeshPatch.chunkCount === lsVer && localMeshPatch.count > 0) return;
+      if (localMeshPatch.valid && dx * dx + dz * dz < 64.0 && localMeshPatch.chunkCount === lsVer) return;
       const tmp = [];
       if (window.BrasilLosSantos && window.BrasilLosSantos.collectMeshPatch) {
-        window.BrasilLosSantos.collectMeshPatch(wx, wz, 8.5, tmp);
+        window.BrasilLosSantos.collectMeshPatch(wx, wz, 6.5, tmp);
       }
       localMeshPatch.cx = wx;
       localMeshPatch.cz = wz;
       localMeshPatch.chunkCount = lsVer;
+      localMeshPatch.valid = true;
       localMeshPatch.data = Float32Array.from(tmp);
       localMeshPatch.count = tmp.length / 13;
       return;
     }
-    if (dx * dx + dz * dz < 14.0 && localMeshPatch.chunkCount === loadedChunks.size && localMeshPatch.count > 0) return;
+    if (localMeshPatch.valid && dx * dx + dz * dz < 25.0 && localMeshPatch.chunkCount === loadedChunks.size) return;
 
-    const halfBox = 8.5;
+    const halfBox = 6.8;
     const minX = wx - halfBox, maxX = wx + halfBox;
     const minZ = wz - halfBox, maxZ = wz + halfBox;
     const tmp = [];
@@ -3696,6 +3703,7 @@
     localMeshPatch.cx = wx;
     localMeshPatch.cz = wz;
     localMeshPatch.chunkCount = loadedChunks.size;
+    localMeshPatch.valid = true;
     localMeshPatch.data = Float32Array.from(tmp);
     localMeshPatch.count = tmp.length / 13;
   }
@@ -3741,7 +3749,7 @@
   // Perfil circular do pneu (R≈0.34m): rola suavemente sobre quinas de degraus e meio-fios sem saltos quadrados!
   function sampleCircularWheelGround(wx, wz, fwdX, fwdZ, refY, fastSingle) {
     const h0 = sampleExactMeshGround(wx, wz, refY, 0.95, 1.8);
-    if (fastSingle) return h0;
+    if (fastSingle || localMeshPatch.count > 420) return h0;
     const hF = sampleExactMeshGround(wx + fwdX * 0.24, wz + fwdZ * 0.24, refY, 0.95, 1.8);
     const hB = sampleExactMeshGround(wx - fwdX * 0.24, wz - fwdZ * 0.24, refY, 0.95, 1.8);
     let best = h0;
@@ -4073,7 +4081,7 @@
         cur = cur.parent;
       }
       const posAttr = o.geometry.attributes.position;
-      if (posAttr.count < 16 || posAttr.count > 45000) return;
+      if (posAttr.count < 16 || posAttr.count > 22000) return;
       // Clona geometria sob demanda apenas na primeira colisão para não afetar outros carros
       o.geometry = o.geometry.clone();
       const clonedPos = o.geometry.attributes.position;
@@ -4158,7 +4166,7 @@
       }
       if (touched) {
         posAttr.needsUpdate = true;
-        m.geometry.computeVertexNormals();
+        if (posAttr.count <= 4000) m.geometry.computeVertexNormals();
       }
     }
   }
@@ -11703,6 +11711,33 @@
 
   let minimapTimer = 0;
   let shadowFrameSkip = 0;
+  let _lastShadowX = 1e9, _lastShadowZ = 1e9, _lastShadowMs = 0;
+  let _smoothDt = 0.01667;
+  let _perfEmaMs = 16.67;
+  let _perfLowTimer = 0;
+  let _perfDynLevel = 0; // 0 = normal, 1 = alívio leve, 2 = alívio forte
+  const _springOut = { val: 0, vel: 0 };
+  function expFactor(rate, dt) {
+    return 1.0 - Math.exp(-rate * dt);
+  }
+  function stepSpring(val, vel, target, stiffness, damping, dt, minV, maxV) {
+    const safeDt = Math.min(0.05, Math.max(0.0001, dt));
+    const subSteps = safeDt > 0.012 ? Math.min(4, Math.ceil(safeDt / 0.012)) : 1;
+    const h = safeDt / subSteps;
+    const dampMul = Math.exp(-damping * h);
+    let x = val || 0;
+    let v = vel || 0;
+    for (let i = 0; i < subSteps; i++) {
+      v = (v + (target - x) * stiffness * h) * dampMul;
+      x += v * h;
+    }
+    if (minV !== undefined && x < minV) { x = minV; if (v < 0) v = 0; }
+    if (maxV !== undefined && x > maxV) { x = maxV; if (v > 0) v = 0; }
+    if (Math.abs(target - x) < 1e-4 && Math.abs(v) < 1e-3) { x = target; v = 0; }
+    _springOut.val = x;
+    _springOut.vel = v;
+    return _springOut;
+  }
   function loop(now) {
     requestAnimationFrame(loop);
     if (_vsyncLastNow > 0) {
@@ -11722,14 +11757,45 @@
     } else {
       _nextFrameAt = now;
     }
-    if (renderer.shadowMap.enabled) {
-      const rate = Math.max(1, save.shadowThrottle || 5);
-      shadowFrameSkip = (shadowFrameSkip + 1) % rate;
-      if (shadowFrameSkip === 0) renderer.shadowMap.needsUpdate = true;
-    }
     const _frameCpuT0 = performance.now();
-    const dt = Math.min(0.05, rawElapsed / 1000);
+    const rawDt = Math.min(0.045, Math.max(0.002, rawElapsed / 1000));
+    // Suavização leve de dt absorve micro-spikes de GC/shadow sem criar atraso nem trepidação
+    _smoothDt = (Math.abs(rawDt - _smoothDt) > 0.022) ? rawDt : (_smoothDt * 0.72 + rawDt * 0.28);
+    const dt = _smoothDt;
     lastTime = now;
+    if (renderer.shadowMap.enabled) {
+      const baseRate = Math.max(4, save.shadowThrottle || 6) + (_perfDynLevel * 4);
+      shadowFrameSkip = (shadowFrameSkip + 1) % baseRate;
+      if (shadowFrameSkip === 0) {
+        const spF = player.inCar ? player.inCar.pos : player.pos;
+        const movedSq = (spF.x - _lastShadowX) * (spF.x - _lastShadowX) + (spF.z - _lastShadowZ) * (spF.z - _lastShadowZ);
+        if (movedSq > 0.16 || (now - _lastShadowMs) > 320) {
+          renderer.shadowMap.needsUpdate = true;
+          _lastShadowX = spF.x;
+          _lastShadowZ = spF.z;
+          _lastShadowMs = now;
+        }
+      }
+    }
+    // Guarda adaptativa de FPS: se frame time real passar de 36ms (<27 FPS) por 2.5s, alivia DPR/sombras suavemente
+    if (rawElapsed > 4 && rawElapsed < 250 && gameMode === 'playing' && !isPaused) {
+      _perfEmaMs = _perfEmaMs * 0.94 + rawElapsed * 0.06;
+      if (_perfEmaMs > 36.0 && _perfDynLevel < 2) {
+        _perfLowTimer += rawDt;
+        if (_perfLowTimer > 2.5) {
+          _perfLowTimer = 0;
+          _perfDynLevel++;
+          const curPr = renderer.getPixelRatio ? renderer.getPixelRatio() : 1.0;
+          const capPr = _perfDynLevel === 1 ? 1.15 : 0.92;
+          if (curPr > capPr) {
+            renderer.setPixelRatio(capPr);
+            renderer.setSize(window.innerWidth, window.innerHeight, false);
+          }
+        }
+      } else {
+        _perfLowTimer = Math.max(0, _perfLowTimer - rawDt * 0.5);
+      }
+    }
     if (oceanWarnCooldown > 0) oceanWarnCooldown -= dt;
     pollGamepad(dt);
     if (window.BrasilAudio && window.BrasilAudio.tick) try { window.BrasilAudio.tick(dt); } catch (e) {}
@@ -12431,9 +12497,9 @@
     }
 
     if (player.velX === undefined) { player.velX = 0; player.velZ = 0; player.turnLean = 0; player.sprintBlend = 0; player.crouchBlend = 0; player.pitchLean = 0; }
-    player.sprintBlend += ((isSprinting ? 1 : 0) - player.sprintBlend) * Math.min(1, dt * 8.0);
+    player.sprintBlend += ((isSprinting ? 1 : 0) - player.sprintBlend) * expFactor(8.0, dt);
     const wantCrouchBlend = (isCrouching || (player.crouchTimer || 0) > 0) ? 1 : 0;
-    player.crouchBlend += (wantCrouchBlend - (player.crouchBlend || 0)) * Math.min(1, dt * 11.0);
+    player.crouchBlend += (wantCrouchBlend - (player.crouchBlend || 0)) * expFactor(11.0, dt);
 
     let targetVx = 0, targetVz = 0;
     let yawDiffForLean = 0;
@@ -12507,17 +12573,16 @@
       player.yaw += diff * Math.min(1, dt * 12);
     }
 
-    // Física estilo GTA 5: aceleração responsiva e desaceleração com peso/inércia
+    // Física estilo GTA 5: aceleração responsiva e desaceleração com peso/inércia (exponencial = zero trepidação em qualquer FPS)
     const rate = isKnocked ? 3.5 : (isRolling ? 18.0 : (mag > 0.08 ? 11.5 : 7.8));
-    const prevHorizSpeed = Math.hypot(player.velX, player.velZ);
-    player.velX += (targetVx - player.velX) * Math.min(1, dt * rate);
-    player.velZ += (targetVz - player.velZ) * Math.min(1, dt * rate);
+    const velAlpha = expFactor(rate, dt);
+    player.velX += (targetVx - player.velX) * velAlpha;
+    player.velZ += (targetVz - player.velZ) * velAlpha;
     const curHorizSpeed = Math.hypot(player.velX, player.velZ);
-    const accelDelta = (curHorizSpeed - prevHorizSpeed) / Math.max(dt, 0.016);
     const wantPitchLean = isCrouching
-      ? 0.24
-      : Math.max(-0.16, Math.min(0.18, (player.sprintBlend * 0.11) + accelDelta * 0.014));
-    player.pitchLean += (wantPitchLean - (player.pitchLean || 0)) * Math.min(1, dt * 9.0);
+      ? 0.22
+      : Math.max(0, Math.min(0.14, (player.sprintBlend * 0.11) + Math.min(0.03, curHorizSpeed * 0.006)));
+    player.pitchLean += (wantPitchLean - (player.pitchLean || 0)) * expFactor(8.5, dt);
 
     if (curHorizSpeed > 0.02) {
       player.pos.x += player.velX * dt;
@@ -12525,8 +12590,8 @@
       resolveMapWallCollision(player.pos, activeMapMode === 'ls' ? 0.34 : 0.65);
     }
 
-    const targetLean = Math.max(-0.18, Math.min(0.18, yawDiffForLean * Math.min(1, curHorizSpeed / 8.0) * 0.25));
-    player.turnLean += (targetLean - player.turnLean) * Math.min(1, dt * 10.0);
+    const targetLean = Math.max(-0.16, Math.min(0.16, yawDiffForLean * Math.min(1, curHorizSpeed / 8.0) * 0.22));
+    player.turnLean += (targetLean - player.turnLean) * expFactor(9.0, dt);
 
     if (curHorizSpeed > 0.35) {
       player.walkPhase += dt * (3.2 + curHorizSpeed * 0.85);
@@ -13376,7 +13441,7 @@
     const newForwardSpeed = car.vel.dot(forwardDir);
     const newLateralSpeed = car.vel.dot(rightDir);
     const lateralGrip = car.apexPhysics ? (drift ? 2.6 : 18.5) : (drift ? 3.2 : 22.0);
-    const dampedLateral = newLateralSpeed * Math.max(0, 1.0 - lateralGrip * dt);
+    const dampedLateral = newLateralSpeed * Math.exp(-lateralGrip * dt);
 
     car.vel.copy(forwardDir).multiplyScalar(newForwardSpeed).addScaledVector(rightDir, dampedLateral);
     const hitMapWall = resolveVehicleMapCollision(car, dt, forwardDir);
@@ -13656,10 +13721,10 @@
     const targetPitch = car.burnoutActive
       ? (-0.034 * (car.burnoutHeat || 0.5) + Math.sin(nowMs * 0.052) * 0.009 * (car.burnoutHeat || 0.5))
       : (brake ? 0.048 : (gas ? (car.nitroActive ? -0.052 : -0.032) : 0));
-    car.rollVel = (car.rollVel || 0) + ((targetRoll - (car.roll || 0)) * 78 - (car.rollVel || 0) * 11.5) * dt;
-    car.pitchVel = (car.pitchVel || 0) + ((targetPitch - (car.pitch || 0)) * 72 - (car.pitchVel || 0) * 11.0) * dt;
-    car.roll = Math.max(-0.18, Math.min(0.18, (car.roll || 0) + car.rollVel * dt));
-    car.pitch = Math.max(-0.15, Math.min(0.15, (car.pitch || 0) + car.pitchVel * dt));
+    const rSp = stepSpring(car.roll || 0, car.rollVel || 0, targetRoll, 78, 12.5, dt, -0.18, 0.18);
+    car.roll = rSp.val; car.rollVel = rSp.vel;
+    const pSp = stepSpring(car.pitch || 0, car.pitchVel || 0, targetPitch, 72, 12.0, dt, -0.15, 0.15);
+    car.pitch = pSp.val; car.pitchVel = pSp.vel;
 
     player.pos.copy(car.pos);
     const spdInt = Math.round(speedKmh);
@@ -13797,7 +13862,7 @@
         if (bridgeH !== null && wheelRefY >= bridgeH - 3.5) {
           return { wx, wz, h: bridgeH, fromMesh: true };
         }
-        const exact = useExactMesh ? sampleCircularWheelGround(wx, wz, fwdX, fwdZ, wheelRefY, absSpd < 0.35) : null;
+        const exact = useExactMesh ? sampleCircularWheelGround(wx, wz, fwdX, fwdZ, wheelRefY, absSpd < 1.2) : null;
         let h = exact !== null ? exact : getWalkableGround(wx, wz, wheelRefY, 1.15);
         // Trava picos absurdos isolados de mureta/corrimão lateral para nunca arremessar o carro para cima
         if (h !== null && h - wheelRefY > 0.58) h = wheelRefY + 0.58;
@@ -13956,21 +14021,12 @@
         }
         const targetGy = v.smoothGy;
 
-        // Mola-amortecedor super-amortecida: sobe degraus, escadas e meio-fios com fluidez real sem trepidar no asfalto!
+        // Mola-amortecedor super-amortecida com sub-stepping (incondicionalmente estável em qualquer FPS = ZERO trepidação!)
         const errY = targetGy - v.pos.y;
         const springK = errY > 0 ? 62.0 : 72.0;
-        const dampC = 19.5;
-        v.velY += (errY * springK - v.velY * dampC) * dt;
-        // Limita velocidade máxima de subida em degrau para manter movimento 100% orgânico e sedoso
-        if (v.velY > 4.2) v.velY = 4.2;
-        if (v.velY < -7.5) v.velY = -7.5;
-        v.pos.y += v.velY * dt;
-
-        // Batente mecânico inferior da suspensão (comprime até 16cm no máximo para o assoalho nunca entrar no chão)
-        if (v.pos.y < targetGy - 0.16) {
-          v.pos.y = targetGy - 0.16;
-          if (v.velY < 0) v.velY = 0;
-        }
+        const ySp = stepSpring(v.pos.y, v.velY || 0, targetGy, springK, 19.5, dt, targetGy - 0.16, undefined);
+        v.pos.y = ySp.val;
+        v.velY = Math.max(-7.5, Math.min(4.2, ySp.vel));
         // Quando quase em repouso no plano, estabiliza sem micro-tremor
         if (Math.abs(targetGy - v.pos.y) < 0.008 && Math.abs(v.velY) < 0.04) {
           v.pos.y = targetGy;
@@ -14020,25 +14076,31 @@
           v.angVel *= Math.max(0, 1 - dt * 4.5);
         }
         // Amortecimento natural das molas de carroceria em veículos estacionados após empurrão
-        v.rollVel = (v.rollVel || 0) + (-(v.roll || 0) * 65 - (v.rollVel || 0) * 10) * dt;
-        v.pitchVel = (v.pitchVel || 0) + (-(v.pitch || 0) * 65 - (v.pitchVel || 0) * 10) * dt;
-        v.roll = (v.roll || 0) + v.rollVel * dt;
-        v.pitch = (v.pitch || 0) + v.pitchVel * dt;
+        if (Math.abs(v.roll || 0) > 1e-4 || Math.abs(v.rollVel || 0) > 1e-3) {
+          const rs = stepSpring(v.roll || 0, v.rollVel || 0, 0, 65, 11.5, dt, -0.25, 0.25);
+          v.roll = rs.val; v.rollVel = rs.vel;
+        }
+        if (Math.abs(v.pitch || 0) > 1e-4 || Math.abs(v.pitchVel || 0) > 1e-3) {
+          const ps = stepSpring(v.pitch || 0, v.pitchVel || 0, 0, 65, 11.5, dt, -0.25, 0.25);
+          v.pitch = ps.val; v.pitchVel = ps.vel;
+        }
       }
 
-      // Inclinação 3D do veículo com mola-amortecedor super-amortecida (zero trepidação no asfalto!)
+      // Inclinação 3D do veículo com mola-amortecedor super-amortecida (zero trepidação no asfalto em qualquer FPS!)
       if (v.grounded) {
         const cleanPitch = Math.abs(targetSlopePitch) < 0.018 ? 0 : targetSlopePitch;
         const cleanRoll = Math.abs(targetSlopeRoll) < 0.018 ? 0 : targetSlopeRoll;
-        v.slopePitchVel = (v.slopePitchVel || 0) + ((cleanPitch - (v.slopePitch || 0)) * 44 - (v.slopePitchVel || 0) * 16.5) * dt;
-        v.slopeRollVel = (v.slopeRollVel || 0) + ((cleanRoll - (v.slopeRoll || 0)) * 44 - (v.slopeRollVel || 0) * 16.5) * dt;
-        v.slopePitch = Math.max(-0.56, Math.min(0.56, (v.slopePitch || 0) + v.slopePitchVel * dt));
-        v.slopeRoll = Math.max(-0.40, Math.min(0.40, (v.slopeRoll || 0) + v.slopeRollVel * dt));
+        const sp = stepSpring(v.slopePitch || 0, v.slopePitchVel || 0, cleanPitch, 44, 16.5, dt, -0.56, 0.56);
+        v.slopePitch = sp.val; v.slopePitchVel = sp.vel;
+        const sr = stepSpring(v.slopeRoll || 0, v.slopeRollVel || 0, cleanRoll, 44, 16.5, dt, -0.40, 0.40);
+        v.slopeRoll = sr.val; v.slopeRollVel = sr.vel;
       } else {
-        v.slopePitchVel = (v.slopePitchVel || 0) * Math.max(0, 1 - dt * 5);
-        v.slopeRollVel = (v.slopeRollVel || 0) * Math.max(0, 1 - dt * 5);
-        v.slopePitch = (v.slopePitch || 0) * Math.max(0, 1 - dt * 3.0);
-        v.slopeRoll = (v.slopeRoll || 0) * Math.max(0, 1 - dt * 3.0);
+        const airDamp5 = Math.exp(-5.0 * dt);
+        const airDamp3 = Math.exp(-3.0 * dt);
+        v.slopePitchVel = (v.slopePitchVel || 0) * airDamp5;
+        v.slopeRollVel = (v.slopeRollVel || 0) * airDamp5;
+        v.slopePitch = (v.slopePitch || 0) * airDamp3;
+        v.slopeRoll = (v.slopeRoll || 0) * airDamp3;
       }
       v.mesh.rotation.order = 'YXZ';
       v.mesh.rotation.set(v.slopePitch || 0, v.yaw, v.slopeRoll || 0);
@@ -14083,9 +14145,10 @@
             // No ar (salto): suspensão estende para baixo (droop realista)
             targetSusp = -0.095;
           }
-          // Mola-amortecedor de roda (Hooke + Damping)
-          w.suspVel = (w.suspVel || 0) + ((targetSusp - (w.suspY || 0)) * 185 - (w.suspVel || 0) * 17) * dt;
-          w.suspY = Math.max(-0.12, Math.min(0.14, (w.suspY || 0) + w.suspVel * dt));
+          // Mola-amortecedor de roda com sub-stepping (estável em qualquer FPS, zero vibração!)
+          const ws = stepSpring(w.suspY || 0, w.suspVel || 0, targetSusp, 185, 18.5, dt, -0.12, 0.14);
+          w.suspY = ws.val;
+          w.suspVel = ws.vel;
           w.steerPivot.position.y = w.baseY + w.suspY;
           meanWheelSusp += w.suspY;
           stairBodyPitch -= w.suspY * (w.localZ >= 0 ? 1 : -1) * 0.14;
@@ -14096,8 +14159,9 @@
 
       // Mola vertical + balanço suave da carroceria (bodyGroup: inclui lataria, portas e cabine juntas)
       const targetHeave = Math.max(-0.06, Math.min(0.08, meanWheelSusp * 0.55));
-      v.suspHeaveVel = (v.suspHeaveVel || 0) + ((targetHeave - (v.suspHeave || 0)) * 85 - (v.suspHeaveVel || 0) * 12) * dt;
-      v.suspHeave = Math.max(-0.08, Math.min(0.09, (v.suspHeave || 0) + v.suspHeaveVel * dt));
+      const hs = stepSpring(v.suspHeave || 0, v.suspHeaveVel || 0, targetHeave, 85, 13.0, dt, -0.08, 0.09);
+      v.suspHeave = hs.val;
+      v.suspHeaveVel = hs.vel;
 
       if (v.parts.chassis) {
         v.parts.chassis.position.y = v.suspHeave;
@@ -14706,15 +14770,17 @@
         if (isCrouching) targetBounce = -0.14;
         else if (isAirborne) targetBounce = Math.max(-0.32, Math.min(0.32, -(n.velY || 0) * 0.055));
 
-        n.springVel = (n.springVel || 0) + ((targetBounce - (n.springPos || 0)) * 46 - (n.springVel || 0) * 4.6) * dt;
-        n.springPos = Math.max(-0.38, Math.min(0.38, (n.springPos || 0) + n.springVel * dt));
+        const bSp = stepSpring(n.springPos || 0, n.springVel || 0, targetBounce, 46, 5.2, dt, -0.38, 0.38);
+        n.springPos = bSp.val;
+        n.springVel = bSp.vel;
 
         const fallAmt = Math.max(0, Math.min(1, n.fallIntensity || ((n.grounded === false && (n.velY || 0) < -7.5) ? ((-n.velY - 7.5) / 12.0) : 0)));
         const fallWindUp = fallAmt * (0.85 + Math.sin(t * 21.0) * 0.25);
 
         const targetHair = (0.04 + Math.sin(t * 1.8) * 0.05) * (1 - mb) + (0.14 + s * 0.11) * mb + fallWindUp * 0.95;
-        n.hairVel = (n.hairVel || 0) + ((targetHair - (n.hairSway || 0)) * (32 + fallAmt * 28) - (n.hairVel || 0) * 4.4 - (n.velY || 0) * (0.05 + fallAmt * 0.08)) * dt;
-        n.hairSway = Math.max(-0.55, Math.min(1.15, (n.hairSway || 0) + n.hairVel * dt));
+        const hSp = stepSpring(n.hairSway || 0, (n.hairVel || 0) - (n.velY || 0) * (0.05 + fallAmt * 0.08) * Math.min(0.05, dt), targetHair, 32 + fallAmt * 28, 5.0, dt, -0.55, 1.15);
+        n.hairSway = hSp.val;
+        n.hairVel = hSp.vel;
 
         if (n.customRoot) {
           const stepBob = Math.abs(c) * 0.028 * mb;
@@ -15504,12 +15570,13 @@
         if (resolveMapWallCollision(n.pos, 0.65)) n.yaw = steerNpcSmart(n, n.yaw + Math.PI * 0.5, n.pos.y);
       }
 
-      // Colisão sólida de NPCs com carros (apenas perto do jogador) e outros NPCs
-      if (distP < 58) {
+      // Colisão sólida de NPCs com carros (apenas perto do jogador) e outros NPCs (otimizado com distSq)
+      if (distP < 52) {
         for (const v of vehicles) {
           const vdx = n.pos.x - v.pos.x, vdz = n.pos.z - v.pos.z;
-          const vd = Math.hypot(vdx, vdz);
-          if (vd > 0.001 && vd < 1.85) {
+          const vdSq = vdx * vdx + vdz * vdz;
+          if (vdSq > 1e-6 && vdSq < 3.4225) {
+            const vd = Math.sqrt(vdSq);
             n.pos.x += (vdx / vd) * (1.85 - vd);
             n.pos.z += (vdz / vd) * (1.85 - vd);
             n.yaw += Math.PI * 0.6;
@@ -15517,9 +15584,10 @@
         }
         for (const tc of trafficCars) {
           const vdx = n.pos.x - tc.pos.x, vdz = n.pos.z - tc.pos.z;
-          const vd = Math.hypot(vdx, vdz);
           const minD = tc.radius + 0.45;
-          if (vd > 0.001 && vd < minD) {
+          const vdSq = vdx * vdx + vdz * vdz;
+          if (vdSq > 1e-6 && vdSq < minD * minD) {
+            const vd = Math.sqrt(vdSq);
             n.pos.x += (vdx / vd) * (minD - vd);
             n.pos.z += (vdz / vd) * (minD - vd);
             if (tc.speed > 8.5 && !n.dead) {
@@ -15532,12 +15600,13 @@
           }
         }
       }
-      if (distP < 48) {
+      if (distP < 34) {
         for (const other of npcs) {
           if (other === n) continue;
           const ndx = n.pos.x - other.pos.x, ndz = n.pos.z - other.pos.z;
-          const nd = Math.hypot(ndx, ndz);
-          if (nd > 0.001 && nd < 0.78) {
+          const ndSq = ndx * ndx + ndz * ndz;
+          if (ndSq > 1e-6 && ndSq < 0.6084) {
+            const nd = Math.sqrt(ndSq);
             const push = (0.78 - nd) * 0.5;
             n.pos.x += (ndx / nd) * push;
             n.pos.z += (ndz / nd) * push;
@@ -15547,8 +15616,9 @@
 
       const gy = getWalkableGround(n.pos.x, n.pos.z, n.pos.y) ?? getGroundHeight(n.pos.x, n.pos.z);
       if (gy !== null && gy >= -30.0 && gy <= 75.0) {
-        if (Math.abs(gy - n.pos.y) < 1.8) {
-          n.pos.y = gy;
+        const diffY = gy - n.pos.y;
+        if (Math.abs(diffY) < 1.8) {
+          n.pos.y += diffY * expFactor(22.0, dt);
         } else if (n.pos.y > gy && (n.pos.y - gy) < 6.5) {
           n.pos.y = Math.max(gy, n.pos.y - 9.8 * dt);
         } else {
@@ -17063,10 +17133,11 @@
       const ky = 1.0 - Math.exp(-12.0 * dt);
       camFollow.y += (realTarget.y - camFollow.y) * ky;
     } else {
-      const kXZ = Math.min(1, dt * GTA.camFollowRate);
+      const kXZ = expFactor(GTA.camFollowRate, dt);
+      const kY = expFactor(GTA.camFollowRateY, dt);
       camFollow.x += (realTarget.x - camFollow.x) * kXZ;
       camFollow.z += (realTarget.z - camFollow.z) * kXZ;
-      camFollow.y += (realTarget.y - camFollow.y) * Math.min(1, dt * GTA.camFollowRateY);
+      camFollow.y += (realTarget.y - camFollow.y) * kY;
     }
     const target = camFollow;
     const isHeliCam = !!(player.inCar && player.inCar.isHelicopter);
