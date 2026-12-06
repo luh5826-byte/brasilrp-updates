@@ -1,16 +1,16 @@
 {
-  "otaVersion": 8,
+  "otaVersion": 9,
   "minApkCodeForOta": 53,
-  "changelog": "3 Interiores 3D entráveis reais do GTA V: Banco Pacific Standard (assalto ao cofre), Ammu-Nation Loja de Armas (+30 munição) e Boate Club VIP (Drink +100% HP) — acesse pelo GPS do Celular!",
-  "totalBytes": 8249202,
+  "changelog": "Movimentação Total GTA V do Personagem: Agachar/Furtivo (botão no HUD / tecla C), Rolamento de Combate/Esquiva (botão no HUD / tecla Q), Escalada automática de mureta (Vault), Giro 180° com pivot/momentum, inclinação corporal em sprint/parada e atropelamento com queda/levantar!",
+  "totalBytes": 8256572,
   "files": {
     "index.html": {
-      "sha256": "393c4ad5a61637ac7602bab99cb5a663276aade037257161b4a7614f6abd2b75",
-      "size": 144390
+      "sha256": "c9ccf01f371087b3dd9e00748f52896778a4e7d61b7405eb0de6ee481e1a99dd",
+      "size": 145172
     },
     "js/game.js": {
-      "sha256": "a2310e5e0616590a0fe83224c54e225c86cb350b5ad41bb2ad759e07c2a3e8b5",
-      "size": 771857
+      "sha256": "c144ce361b4e8bf4241104172655c68abd1b181ca453caacdcac26a46f5b00b5",
+      "size": 778445
     },
     "js/multiplayer.js": {
       "sha256": "23973d50c23149fc60eb1af5da3472c1ab4a16438fc8f3803c135c4a4f615ce3",

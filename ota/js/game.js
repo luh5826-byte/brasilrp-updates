@@ -12268,8 +12268,10 @@
 
   const GTA = {
     walkSpeed: 1.7,      // joystick pouco inclinado
+    crouchSpeed: 1.35,   // modo agachado / furtivo
     runSpeed: 3.8,       // joystick no máximo (corrida padrão, como no GTA)
     sprintSpeed: 5.6,    // botão de sprint
+    rollSpeed: 6.8,      // impulso de rolamento de combate
     walkStick: 0.45,     // inclinação em que chega na velocidade de andar
     runStick: 0.85,      // inclinação em que chega na velocidade de corrida
     strideBase: 1.3,     // passos: maior = passos mais lentos e longos
@@ -12278,6 +12280,52 @@
     camFollowRateY: 6,   // atraso vertical (pulos e degraus)
     sprintFovBoost: 8,   // graus de FOV extra no sprint (0 desliga)
   };
+
+  function togglePlayerCrouch() {
+    if (player.inCar || player.inWater || (player.knockdownTimer || 0) > 0) return;
+    player.crouching = !player.crouching;
+    if (player.crouching) {
+      input.sprint = false;
+      if (ui.btnSprint) ui.btnSprint.classList.remove('active');
+    }
+    const bc = el('btnCrouch');
+    if (bc) bc.classList.toggle('active', Boolean(player.crouching));
+  }
+
+  function triggerCombatRoll() {
+    if (player.inCar || player.inWater || !player.grounded) return;
+    if ((player.rollTimer || 0) > 0 || (player.knockdownTimer || 0) > 0) return;
+    if ((player.stamina || 0) < 16) {
+      showToast('⚡ Sem estamina para esquivar!', 1200);
+      return;
+    }
+    player.stamina = Math.max(0, player.stamina - 16);
+    player.rollTimer = 0.50;
+    player.rollDuration = 0.50;
+    const rollAng = (Math.hypot(input.joyX || 0, input.joyY || 0) > 0.15)
+      ? (Math.atan2(-(input.joyX || 0), -(input.joyY || 0)) + input.camYaw)
+      : player.yaw;
+    player.yaw = rollAng;
+    player.rollDirX = -Math.sin(rollAng);
+    player.rollDirZ = -Math.cos(rollAng);
+    player.velX = player.rollDirX * GTA.rollSpeed;
+    player.velZ = player.rollDirZ * GTA.rollSpeed;
+    player.crouchTimer = Math.max(player.crouchTimer || 0, 0.28);
+    if (AudioFX && AudioFX.curbThump) AudioFX.curbThump(0.35);
+    vibrate(25);
+  }
+
+  if (el('btnCrouch')) {
+    el('btnCrouch').addEventListener('pointerdown', (e) => { e.preventDefault(); togglePlayerCrouch(); });
+  }
+  if (el('btnRoll')) {
+    el('btnRoll').addEventListener('pointerdown', (e) => { e.preventDefault(); triggerCombatRoll(); });
+  }
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat || player.inCar) return;
+    if (e.code === 'KeyC') togglePlayerCrouch();
+    if (e.code === 'KeyQ') triggerCombatRoll();
+  });
 
   function applyPlayerWetnessVisual(wet) {
     if (!player.mesh) return;
@@ -12308,9 +12356,20 @@
 
   function updatePlayer(dt, jx, jy) {
     const mag = Math.min(1, Math.hypot(jx, jy));
-    const isSprinting = (input.sprint || keys['ShiftLeft']) && player.stamina > 5 && mag > 0.2;
+    const isRolling = (player.rollTimer || 0) > 0;
+    const isKnocked = (player.knockdownTimer || 0) > 0;
+    if (isRolling) player.rollTimer = Math.max(0, player.rollTimer - dt);
+    if (isKnocked) player.knockdownTimer = Math.max(0, player.knockdownTimer - dt);
+    if ((player.pivotTimer || 0) > 0) player.pivotTimer = Math.max(0, player.pivotTimer - dt);
+    if ((player.vaultTimer || 0) > 0) player.vaultTimer = Math.max(0, player.vaultTimer - dt);
+
+    const isCrouching = Boolean(player.crouching) && !isRolling && !isKnocked && !player.inWater;
+    const isSprinting = !isCrouching && !isRolling && !isKnocked && (input.sprint || keys['ShiftLeft']) && player.stamina > 5 && mag > 0.2;
     let speed;
-    if (isSprinting) speed = GTA.sprintSpeed * Math.max(0.6, mag);
+    if (isKnocked) speed = 0;
+    else if (isRolling) speed = GTA.rollSpeed;
+    else if (isCrouching) speed = GTA.crouchSpeed * mag;
+    else if (isSprinting) speed = GTA.sprintSpeed * Math.max(0.6, mag);
     else if (mag < GTA.walkStick) speed = GTA.walkSpeed * (mag / GTA.walkStick);
     else {
       const t = Math.min(1, (mag - GTA.walkStick) / (GTA.runStick - GTA.walkStick));
@@ -12325,8 +12384,10 @@
       ui.stamFill.style.width = stamInt + '%';
     }
 
-    if (player.velX === undefined) { player.velX = 0; player.velZ = 0; player.turnLean = 0; player.sprintBlend = 0; }
+    if (player.velX === undefined) { player.velX = 0; player.velZ = 0; player.turnLean = 0; player.sprintBlend = 0; player.crouchBlend = 0; player.pitchLean = 0; }
     player.sprintBlend += ((isSprinting ? 1 : 0) - player.sprintBlend) * Math.min(1, dt * 8.0);
+    const wantCrouchBlend = (isCrouching || (player.crouchTimer || 0) > 0) ? 1 : 0;
+    player.crouchBlend += (wantCrouchBlend - (player.crouchBlend || 0)) * Math.min(1, dt * 11.0);
 
     let targetVx = 0, targetVz = 0;
     let yawDiffForLean = 0;
@@ -12365,7 +12426,13 @@
         }
       }
     }
-    if (!carWalkApproach.active && mag > 0.08) {
+    if (isRolling) {
+      targetVx = (player.rollDirX || 0) * GTA.rollSpeed;
+      targetVz = (player.rollDirZ || 0) * GTA.rollSpeed;
+    } else if (isKnocked) {
+      targetVx = 0;
+      targetVz = 0;
+    } else if (!carWalkApproach.active && mag > 0.08) {
       const moveAngle = Math.atan2(-jx, -jy) + input.camYaw;
       const dirX = -Math.sin(moveAngle);
       const dirZ = -Math.cos(moveAngle);
@@ -12376,7 +12443,16 @@
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       yawDiffForLean = diff;
-      const turnRate = isSprinting ? 7.2 : 9.8;
+
+      // Giro 180° correndo (Pivot GTA V com freio de momentum)
+      const curSpdNow = Math.hypot(player.velX, player.velZ);
+      if (Math.abs(diff) > 2.15 && curSpdNow > 2.8 && (player.pivotTimer || 0) <= 0 && player.grounded) {
+        player.pivotTimer = 0.24;
+        player.velX *= 0.35;
+        player.velZ *= 0.35;
+        if (AudioFX && AudioFX.curbThump) AudioFX.curbThump(0.22);
+      }
+      const turnRate = isCrouching ? 8.5 : (isSprinting ? 7.2 : 9.8);
       player.yaw += diff * Math.min(1, dt * turnRate);
     } else if (player.firstPersonFoot) {
       let diff = input.camYaw - player.yaw;
@@ -12386,10 +12462,16 @@
     }
 
     // Física estilo GTA 5: aceleração responsiva e desaceleração com peso/inércia
-    const rate = mag > 0.08 ? 13.5 : 9.5;
+    const rate = isKnocked ? 3.5 : (isRolling ? 18.0 : (mag > 0.08 ? 11.5 : 7.8));
+    const prevHorizSpeed = Math.hypot(player.velX, player.velZ);
     player.velX += (targetVx - player.velX) * Math.min(1, dt * rate);
     player.velZ += (targetVz - player.velZ) * Math.min(1, dt * rate);
     const curHorizSpeed = Math.hypot(player.velX, player.velZ);
+    const accelDelta = (curHorizSpeed - prevHorizSpeed) / Math.max(dt, 0.016);
+    const wantPitchLean = isCrouching
+      ? 0.24
+      : Math.max(-0.16, Math.min(0.18, (player.sprintBlend * 0.11) + accelDelta * 0.014));
+    player.pitchLean += (wantPitchLean - (player.pitchLean || 0)) * Math.min(1, dt * 9.0);
 
     if (curHorizSpeed > 0.02) {
       player.pos.x += player.velX * dt;
@@ -12439,11 +12521,55 @@
 
     for (const tc of trafficCars) {
       if (resolveEntityCarOBB(player.pos, 0.46, tc.pos, tc.yaw, 0.98, Math.max(2.1, tc.radius * 1.15))) {
+        if (tc.speed > 5.5 && !isRolling && !isKnocked) {
+          // Atropelamento real estilo GTA V (arremesso + queda + levantar)
+          const kDirX = Math.sin(tc.yaw), kDirZ = Math.cos(tc.yaw);
+          player.knockdownTimer = 1.35;
+          player.velX = kDirX * Math.min(10.5, tc.speed * 0.85);
+          player.velZ = kDirZ * Math.min(10.5, tc.speed * 0.85);
+          player.velY = 4.2;
+          player.grounded = false;
+          const hitDmg = Math.min(28, Math.round(tc.speed * 1.6));
+          player.hp = Math.max(0, player.hp - hitDmg);
+          if (ui.hpFill) ui.hpFill.style.width = player.hp + '%';
+          vibrate(85);
+          if (AudioFX && AudioFX.crash) AudioFX.crash();
+          if (window.BrasilUAL2 && typeof window.BrasilUAL2.playOnce === 'function') {
+            try { window.BrasilUAL2.playOnce('LayToIdle'); } catch (e) {}
+          }
+          if (player.hp <= 0) {
+            respawnAtHospital('Você foi atropelado!');
+            return;
+          }
+        }
         if (tc.speed > 5.0) tc.speed *= 0.2;
       }
     }
 
-    if ((input.jumpPressed || keys['Space']) && player.grounded) { player.velY = 8.2; player.grounded = false; }
+    if ((input.jumpPressed || keys['Space']) && player.grounded && !isKnocked && !isRolling) {
+      if (player.crouching) {
+        togglePlayerCrouch();
+      } else {
+        // Escalada / Vault automática se houver mureta/degrau à frente (0.45m a 1.65m)
+        const fX = -Math.sin(player.yaw), fZ = -Math.cos(player.yaw);
+        const aheadY = getWalkableGround(player.pos.x + fX * 0.95, player.pos.z + fZ * 0.95, player.pos.y + 1.65, 1.7);
+        const stepH = aheadY !== null ? (aheadY - player.pos.y) : 0;
+        if (mag > 0.2 && stepH >= 0.45 && stepH <= 1.65) {
+          player.velY = Math.max(7.2, Math.sqrt(2 * 22 * (stepH + 0.35)));
+          player.velX = fX * 3.8;
+          player.velZ = fZ * 3.8;
+          player.vaultTimer = 0.45;
+          player.grounded = false;
+          if (window.BrasilUAL2 && typeof window.BrasilUAL2.playOnce === 'function') {
+            try { window.BrasilUAL2.playOnce('ClimbUp_1m'); } catch (e) {}
+          }
+          if (AudioFX && AudioFX.curbThump) AudioFX.curbThump(0.3);
+        } else {
+          player.velY = 8.2;
+          player.grounded = false;
+        }
+      }
+    }
     input.jumpPressed = false;
 
     const gy = getWalkableGround(player.pos.x, player.pos.z, player.pos.y);
@@ -12558,10 +12684,24 @@
         }
       }
       const fInt = player.fallIntensity || 0;
-      player.mesh.rotation.x = fInt > 0.05 ? (0.26 * fInt + Math.sin(performance.now() * 0.015) * 0.05 * fInt) : 0;
+      if (isKnocked) {
+        const kProg = Math.min(1, (player.knockdownTimer || 0) / 1.35);
+        player.mesh.rotation.x = -1.42 * Math.sin(kProg * Math.PI * 0.75);
+      } else if (isRolling) {
+        const rProg = 1.0 - (player.rollTimer / (player.rollDuration || 0.50));
+        player.mesh.rotation.x = rProg * Math.PI * 2.0;
+      } else {
+        player.mesh.rotation.x = fInt > 0.05
+          ? (0.26 * fInt + Math.sin(performance.now() * 0.015) * 0.05 * fInt)
+          : (player.pitchLean || 0);
+      }
     }
 
     player.mesh.position.copy(player.pos);
+    if (!inWater) {
+      player.mesh.position.y -= (player.crouchBlend || 0) * 0.24;
+      if (isRolling) player.mesh.position.y += Math.sin((1.0 - player.rollTimer / (player.rollDuration || 0.50)) * Math.PI) * 0.35;
+    }
     // npc_outer_plane.glb tem o rosto voltado para +Z em Three.js, então somamos Math.PI para andar sempre de frente!
     player.mesh.rotation.y = player.yaw + Math.PI;
     player.mesh.rotation.z = inWater ? 0 : (player.turnLean || 0);
