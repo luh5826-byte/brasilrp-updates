@@ -1,16 +1,16 @@
 {
-  "otaVersion": 7,
+  "otaVersion": 8,
   "minApkCodeForOta": 53,
-  "changelog": "Física de Colisão & Deformação GTA V: lataria amassa em 3D no ponto exato da batida (paredes, carros e tráfego), chuva de faíscas metálicas, estilhaços 3D quicando, torque de quina/PIT maneuver, salto em impactos fortes e hitbox real para moto!",
-  "totalBytes": 3857043,
+  "changelog": "3 Interiores 3D entráveis reais do GTA V: Banco Pacific Standard (assalto ao cofre), Ammu-Nation Loja de Armas (+30 munição) e Boate Club VIP (Drink +100% HP) — acesse pelo GPS do Celular!",
+  "totalBytes": 8249202,
   "files": {
     "index.html": {
-      "sha256": "214959d4d3368ef6e9e5fa9bc2fee506f744977e7b2b68976280935d9113bbc3",
-      "size": 142809
+      "sha256": "393c4ad5a61637ac7602bab99cb5a663276aade037257161b4a7614f6abd2b75",
+      "size": 144390
     },
     "js/game.js": {
-      "sha256": "7fe8a275b83234f36674636da9a48a27be69e380db7e64e03b5349c9195f59a4",
-      "size": 763527
+      "sha256": "a2310e5e0616590a0fe83224c54e225c86cb350b5ad41bb2ad759e07c2a3e8b5",
+      "size": 771857
     },
     "js/multiplayer.js": {
       "sha256": "23973d50c23149fc60eb1af5da3472c1ab4a16438fc8f3803c135c4a4f615ce3",
@@ -19,6 +19,18 @@
     "js/shop.js": {
       "sha256": "76f9a216b8ed6b31d325e5d4c6917fc7c47f592aaea8dc686350b9b8022b21c1",
       "size": 40101
+    },
+    "models/interiors/ls_int_ammu.glb": {
+      "sha256": "403b701b932b19810e005b5e17c0df50d2e2bdc17a19262c0a31625b9aa67414",
+      "size": 1864388
+    },
+    "models/interiors/ls_int_bank.glb": {
+      "sha256": "a9df9400c56b59f2d407adc39cf1614b9d837404ff59d452a6b737b13025064f",
+      "size": 1971300
+    },
+    "models/interiors/ls_int_club.glb": {
+      "sha256": "44c573024b9b91bdbe6ad5d052694bc2b2f62a51256596ebc189aa064aa852fe",
+      "size": 546560
     },
     "models/vehicles/gta5_adder.glb": {
       "sha256": "b07806b3f8ff0d18e797674dd67ca21c4cde2f593da6d51c50d4a37e88525ade",

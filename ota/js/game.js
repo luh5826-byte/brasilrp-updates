@@ -3210,6 +3210,7 @@
   }
 
   function getGroundHeight(x, z, refY = null) {
+    if (activeGta5Interior) return INT_ORIGIN.y;
     const bridgeY = getBridgeGroundY(x, z);
     if (bridgeY !== null && (refY === null || refY >= bridgeY - 6.0)) return bridgeY;
     if (activeMapMode === 'ls' && window.BrasilLosSantos) {
@@ -3343,6 +3344,7 @@
   // Boate Vanilla Unicorn removida
 
   function resolveMapWallCollision(pos, radius, vel = null, maxStep = 1.15) {
+    if (activeGta5Interior) return resolveInteriorBoundsCollision(pos, radius);
     if (pos && pos.y >= 9.5) {
       const u = toUnifiedCoords(pos.x, pos.z);
       if (u.x >= BRIDGE_START_X - 8 && u.x <= BRIDGE_END_X + 8 && Math.abs(u.z - BRIDGE_Z) <= BRIDGE_HALF_W + 2.5) {
@@ -3532,6 +3534,7 @@
   }
 
   function getWalkableGround(x, z, curY, maxStep = 1.25) {
+    if (activeGta5Interior) return INT_ORIGIN.y;
     const bridgeY = getBridgeGroundY(x, z);
     if (bridgeY !== null && (!Number.isFinite(curY) || curY >= bridgeY - 6.0)) return bridgeY;
     if (activeMapMode === 'ls' && window.BrasilLosSantos) {
@@ -4175,6 +4178,225 @@
     if (v.type === 'gta5_bati') return 0.72;
     if (v.type === 'helicopter') return 2.8;
     return 1.52;
+  }
+
+  // =========================================================================
+  // SISTEMA DE INTERIORES 3D ENTRÁVEIS DO GTA V (CARREGAMENTO SOB DEMANDA)
+  // =========================================================================
+  const INT_ORIGIN = { x: 4500, y: 80, z: 4500 };
+  const GTAV_INTERIORS = {
+    bank: {
+      id: 'bank',
+      file: 'ls_int_bank.glb',
+      title: '🏦 BANCO PACIFIC STANDARD',
+      actionLabel: '💰 ASSALTAR COFRE (+R$ 8.500)',
+      halfX: 15.5,
+      halfZ: 10.2,
+      spawnOff: { x: 0, z: 6.5, yaw: Math.PI },
+      lightColor: 0xfff1d6,
+      accentColor: 0xffd54f
+    },
+    ammu: {
+      id: 'ammu',
+      file: 'ls_int_ammu.glb',
+      title: '🔫 AMMU-NATION LOJA DE ARMAS',
+      actionLabel: '🔫 +30 MUNIÇÃO GRÁTIS',
+      halfX: 9.2,
+      halfZ: 20.5,
+      spawnOff: { x: 0, z: 8.0, yaw: Math.PI },
+      lightColor: 0xffe8c2,
+      accentColor: 0xff7043
+    },
+    club: {
+      id: 'club',
+      file: 'ls_int_club.glb',
+      title: '🪩 BOATE CLUB VIP',
+      actionLabel: '🍸 DRINK VIP (+100% HP)',
+      halfX: 18.5,
+      halfZ: 12.2,
+      spawnOff: { x: 0, z: 6.0, yaw: Math.PI },
+      lightColor: 0xff80ff,
+      accentColor: 0x00e5ff
+    }
+  };
+  let activeGta5Interior = null;
+  let interiorReturnState = null;
+  const interiorMeshCache = {};
+  let interiorRootGroup = null;
+  let interiorActionCooldown = 0;
+
+  function resolveInteriorBoundsCollision(pos, radius) {
+    if (!activeGta5Interior || !pos) return false;
+    const limX = Math.max(2.0, activeGta5Interior.halfX - (radius || 0.5));
+    const limZ = Math.max(2.0, activeGta5Interior.halfZ - (radius || 0.5));
+    const minX = INT_ORIGIN.x - limX, maxX = INT_ORIGIN.x + limX;
+    const minZ = INT_ORIGIN.z - limZ, maxZ = INT_ORIGIN.z + limZ;
+    let hit = false;
+    if (pos.x < minX) { pos.x = minX; hit = true; }
+    if (pos.x > maxX) { pos.x = maxX; hit = true; }
+    if (pos.z < minZ) { pos.z = minZ; hit = true; }
+    if (pos.z > maxZ) { pos.z = maxZ; hit = true; }
+    return hit;
+  }
+
+  function ensureInteriorChamber() {
+    if (interiorRootGroup) return interiorRootGroup;
+    interiorRootGroup = new THREE.Group();
+    interiorRootGroup.name = 'GTA5InteriorChamber';
+    interiorRootGroup.position.set(INT_ORIGIN.x, INT_ORIGIN.y, INT_ORIGIN.z);
+    // Piso invisível de segurança + iluminação interna dedicada
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0x1b1f27, roughness: 0.85, metalness: 0.1 });
+    const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), floorMat);
+    floorMesh.rotation.x = -Math.PI / 2;
+    floorMesh.position.y = -0.06;
+    interiorRootGroup.add(floorMesh);
+
+    const amb = new THREE.HemisphereLight(0xffffff, 0x333844, 1.35);
+    amb.position.set(0, 12, 0);
+    interiorRootGroup.add(amb);
+
+    const pt1 = new THREE.PointLight(0xfff1d6, 2.2, 42, 1.4);
+    pt1.position.set(0, 5.5, 0);
+    pt1.name = 'intLightMain';
+    interiorRootGroup.add(pt1);
+
+    const pt2 = new THREE.PointLight(0xffd54f, 1.6, 36, 1.5);
+    pt2.position.set(0, 4.2, -9);
+    pt2.name = 'intLightAccent';
+    interiorRootGroup.add(pt2);
+
+    interiorRootGroup.visible = false;
+    scene.add(interiorRootGroup);
+    return interiorRootGroup;
+  }
+
+  async function enterGta5Interior(id) {
+    const spec = GTAV_INTERIORS[id];
+    if (!spec) return;
+    if (el('phoneModal')) el('phoneModal').classList.add('hidden');
+
+    // Se estiver dirigindo, sai do veículo antes de entrar
+    if (player && player.inCar && typeof exitCar === 'function') {
+      try { exitCar(); } catch (e) {}
+    }
+
+    if (!activeGta5Interior) {
+      interiorReturnState = {
+        x: player.pos.x,
+        y: player.pos.y,
+        z: player.pos.z,
+        yaw: player.yaw
+      };
+    }
+
+    showToast(`⏳ Carregando ${spec.title}...`, 2200);
+    const chamber = ensureInteriorChamber();
+
+    // Oculta interior anterior se houver
+    for (const k of Object.keys(interiorMeshCache)) {
+      if (interiorMeshCache[k]) interiorMeshCache[k].visible = false;
+    }
+
+    try {
+      let mesh = interiorMeshCache[id];
+      if (!mesh) {
+        mesh = await loadGLB('models/interiors/' + spec.file);
+        mesh.traverse((o) => {
+          if (o.isMesh) {
+            o.castShadow = false;
+            o.receiveShadow = true;
+            if (o.material) o.material.side = THREE.DoubleSide;
+          }
+        });
+        interiorMeshCache[id] = mesh;
+        chamber.add(mesh);
+      }
+      mesh.visible = true;
+      chamber.visible = true;
+
+      const l1 = chamber.getObjectByName('intLightMain');
+      const l2 = chamber.getObjectByName('intLightAccent');
+      if (l1) l1.color.setHex(spec.lightColor);
+      if (l2) l2.color.setHex(spec.accentColor);
+
+      activeGta5Interior = spec;
+      player.pos.set(INT_ORIGIN.x + spec.spawnOff.x, INT_ORIGIN.y + 0.05, INT_ORIGIN.z + spec.spawnOff.z);
+      player.velY = 0;
+      player.yaw = spec.spawnOff.yaw;
+      if (player.mesh) {
+        player.mesh.position.copy(player.pos);
+        player.mesh.rotation.y = player.yaw;
+      }
+
+      const bar = el('interiorHudBar');
+      if (bar) {
+        bar.classList.remove('hidden');
+        bar.style.display = 'flex';
+      }
+      if (el('interiorHudTitle')) el('interiorHudTitle').textContent = spec.title;
+      if (el('btnInteriorAction')) el('btnInteriorAction').textContent = spec.actionLabel;
+      AudioFX.coin();
+      showToast(`🚪 Você entrou em ${spec.title}!`, 2400);
+    } catch (err) {
+      console.error('Erro ao carregar interior GTA V:', err);
+      showToast('❌ Falha ao carregar interior 3D.', 2600);
+    }
+  }
+
+  function exitGta5Interior() {
+    if (!activeGta5Interior) return;
+    if (interiorRootGroup) interiorRootGroup.visible = false;
+    for (const k of Object.keys(interiorMeshCache)) {
+      if (interiorMeshCache[k]) interiorMeshCache[k].visible = false;
+    }
+    const ret = interiorReturnState || { x: -10.5, y: 31.0, z: 1422.0, yaw: 0 };
+    activeGta5Interior = null;
+    interiorReturnState = null;
+    player.pos.set(ret.x, ret.y + 0.1, ret.z);
+    player.velY = 0;
+    player.yaw = ret.yaw || 0;
+    if (player.mesh) {
+      player.mesh.position.copy(player.pos);
+      player.mesh.rotation.y = player.yaw;
+    }
+    const bar = el('interiorHudBar');
+    if (bar) {
+      bar.classList.add('hidden');
+      bar.style.display = 'none';
+    }
+    AudioFX.coin();
+    showToast('🌆 Você voltou para a rua!', 1800);
+  }
+
+  function triggerInteriorRpAction() {
+    if (!activeGta5Interior) return;
+    const now = performance.now();
+    if (now < interiorActionCooldown) {
+      const rem = Math.ceil((interiorActionCooldown - now) / 1000);
+      showToast(`⏳ Aguarde ${rem}s para usar novamente.`, 1600);
+      return;
+    }
+    if (activeGta5Interior.id === 'bank') {
+      interiorActionCooldown = now + 45000;
+      save.cash = (save.cash || 0) + 8500;
+      persistSave(); refreshMoneyUI();
+      if (typeof addWantedStars === 'function') addWantedStars(2);
+      AudioFX.coin();
+      showToast('💰 Cofre arrombado! +R$ 8.500 (Cuidado com a Polícia!)', 3200);
+    } else if (activeGta5Interior.id === 'ammu') {
+      interiorActionCooldown = now + 20000;
+      if (window.BrasilWeapons && typeof window.BrasilWeapons.addAmmo === 'function') {
+        window.BrasilWeapons.addAmmo(30);
+      }
+      AudioFX.coin();
+      showToast('🔫 +30 munições coletadas na Ammu-Nation!', 2600);
+    } else if (activeGta5Interior.id === 'club') {
+      interiorActionCooldown = now + 15000;
+      player.hp = 100;
+      if (ui && ui.hpFill) ui.hpFill.style.width = '100%';
+      AudioFX.coin();
+      showToast('🍸 Drink VIP servido! Energia restaurada (100% HP)!', 2600);
+    }
   }
 
   // --- Entidades do Jogo ---
@@ -10225,6 +10447,12 @@
   if (el('phCallLexus')) el('phCallLexus').onclick = () => deliverPhoneCar('lexus_lc_500_wald', '🏁 Lexus LC 500 Wald');
   if (el('phCallSaveiroBrasil')) el('phCallSaveiroBrasil').onclick = () => deliverPhoneCar('saveiro_brasil', '🇧🇷 Saveiro Cross Brasil');
   if (el('phCallGol')) el('phCallGol').onclick = () => deliverPhoneCar('car_gol', '🚗 VW Gol Bola GTi G2');
+
+  if (el('phEnterIntBank')) el('phEnterIntBank').onclick = () => enterGta5Interior('bank');
+  if (el('phEnterIntAmmu')) el('phEnterIntAmmu').onclick = () => enterGta5Interior('ammu');
+  if (el('phEnterIntClub')) el('phEnterIntClub').onclick = () => enterGta5Interior('club');
+  if (el('btnInteriorExit')) el('btnInteriorExit').onclick = () => exitGta5Interior();
+  if (el('btnInteriorAction')) el('btnInteriorAction').onclick = () => triggerInteriorRpAction();
 
   if (el('phGoHomeQuick')) {
     el('phGoHomeQuick').onclick = () => {
