@@ -1,8 +1,8 @@
 {
-  "otaVersion": 2,
+  "otaVersion": 3,
   "minApkCodeForOta": 50,
-  "changelog": "Todas as 42 animações da Universal Animation Library 2 com retargeting universal (Emotes RP, Combate, Parkour e Zumbi) + sync no multiplayer!",
-  "totalBytes": 2078604,
+  "changelog": "Correção de renderização dos picos mais altos das montanhas (alcance de visão, HD/SLOD sem buracos) e colisão sólida do helicóptero contra encostas e topos!",
+  "totalBytes": 2229709,
   "files": {
     "data/ual2_anims.json": {
       "sha256": "417a34e86a6499b377523917796dd4fa475205521daa725e452c96273d4d94d4",
@@ -13,8 +13,12 @@
       "size": 131718
     },
     "js/game.js": {
-      "sha256": "81eb2497e383937afdcb35caabd20696d9d706c98be9e79b466a4915f464bd6e",
-      "size": 747721
+      "sha256": "e58273dc16a1fe2e096441f054645d1cdb3e200ad36c480cff4e369c4e82cd29",
+      "size": 748821
+    },
+    "js/map_los_santos.js": {
+      "sha256": "68c1db86681118bd2189ae076ca3ebc67deea70f787eab00f1256b4c204d7544",
+      "size": 150005
     },
     "js/multiplayer.js": {
       "sha256": "6f7038e2b3563d75e092101e1d133421b554f098d32d2871f7c7fadc061bd12c",

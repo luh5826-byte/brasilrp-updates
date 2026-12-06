@@ -1527,24 +1527,24 @@
     const isHighCam = Boolean(isAirplane || (player.inCar && player.inCar.isHelicopter && py > 22) || py > 26);
     const heliGroundNow = isHeliAir ? (getGroundHeight(px, pz) ?? 0) : 0;
     const heliAgl = isHeliAir ? Math.max(0, py - heliGroundNow) : 0;
-    // Até 500m de altitude o mapa permanece renderizado em HD nítido (sem blur de modo aéreo)
+    // Até 650m acima do solo o mapa permanece renderizado em HD nítido (inclui picos das montanhas mais altas!)
     if (!isHeliAir && !isAirplane) {
       _lsFastFlyingLatch = false;
     } else if (_lsFastFlyingLatch) {
-      if (!isAirplane && heliAgl < 470) _lsFastFlyingLatch = false;
+      if (!isAirplane && heliAgl < 620) _lsFastFlyingLatch = false;
     } else {
-      if (isAirplane || heliAgl > 520) _lsFastFlyingLatch = true;
+      if (isAirplane || heliAgl > 680) _lsFastFlyingLatch = true;
     }
     const isFastFlying = _lsFastFlyingLatch;
 
-    // Far plane coerente com o preset e com a altitude, preservando precisão do depth buffer
-    const presetGroundFar = currentGfxQuality === 'low' ? 520 : currentGfxQuality === 'medium' ? 760 : currentGfxQuality === 'high' ? 1050 : 1250;
+    // Far plane coerente com o preset e com a altitude, garantindo renderização dos picos mais altos
+    const presetGroundFar = currentGfxQuality === 'low' ? 900 : currentGfxQuality === 'medium' ? 1250 : currentGfxQuality === 'high' ? 1650 : 2100;
     let wantFar = presetGroundFar;
     let wantNear = 0.30;
     if (isHighCam) {
-      const altT = Math.max(0, Math.min(1, (py - 22) / 160));
-      wantFar = Math.round(presetGroundFar + (2200 - presetGroundFar) * altT);
-      wantNear = py > 50 ? Math.min(1.20, 0.30 + ((py - 50) / 150) * 0.90) : 0.30;
+      const altT = Math.max(0, Math.min(1, (py - 22) / 220));
+      wantFar = Math.round(presetGroundFar + (3800 - presetGroundFar) * altT);
+      wantNear = py > 50 ? Math.min(1.50, 0.30 + ((py - 50) / 180) * 1.20) : 0.30;
     }
     if (Math.abs(camera.far - wantFar) > 4 || Math.abs(camera.near - wantNear) > 0.04) {
       camera.far = wantFar;
@@ -12384,23 +12384,43 @@
       heli.vel.z *= k;
     }
 
-    // Movimento horizontal com colisão contra prédios mais altos que a altitude atual
+    // Helper de altitude real do topo do terreno sob/ao redor do helicóptero (sem limite maxUp=2.5m que ignorava montanhas!)
+    const sampleHeliTerrainTop = (cx, cz) => {
+      let top = getGroundHeight(cx, cz, null);
+      const rOffs = [[3.2, 0], [-3.2, 0], [0, 3.2], [0, -3.2]];
+      for (let i = 0; i < rOffs.length; i++) {
+        const gh = getGroundHeight(cx + rOffs[i][0], cz + rOffs[i][1], null);
+        if (gh !== null && (top === null || gh > top)) top = gh;
+      }
+      return top;
+    };
+
+    // Movimento horizontal com colisão contra prédios E encostas de montanhas mais altas que a altitude atual
     const nextX = heli.pos.x + heli.vel.x * dt;
     const nextZ = heli.pos.z + heli.vel.z * dt;
-    if (!isSolidMapCell(nextX, heli.pos.z, heli.pos.y + 1.2, 0.4)) {
+    const stepClearance = 1.9;
+    const terrNextX = sampleHeliTerrainTop(nextX, heli.pos.z);
+    const blockedX = isSolidMapCell(nextX, heli.pos.z, heli.pos.y + 1.2, 0.4) ||
+      (terrNextX !== null && terrNextX > heli.pos.y + stepClearance);
+    if (!blockedX) {
       heli.pos.x = nextX;
     } else {
+      if (Math.abs(heli.vel.x) > 14 && AudioFX && AudioFX.crash) AudioFX.crash();
       heli.vel.x *= -0.25;
     }
-    if (!isSolidMapCell(heli.pos.x, nextZ, heli.pos.y + 1.2, 0.4)) {
+    const terrNextZ = sampleHeliTerrainTop(heli.pos.x, nextZ);
+    const blockedZ = isSolidMapCell(heli.pos.x, nextZ, heli.pos.y + 1.2, 0.4) ||
+      (terrNextZ !== null && terrNextZ > heli.pos.y + stepClearance);
+    if (!blockedZ) {
       heli.pos.z = nextZ;
     } else {
+      if (Math.abs(heli.vel.z) > 14 && AudioFX && AudioFX.crash) AudioFX.crash();
       heli.vel.z *= -0.25;
     }
 
-    // Movimento vertical & pouso em chão, telhados, heliporto, ponte ou superfície da água
+    // Movimento vertical & pouso em chão, picos de montanhas, telhados, heliporto, ponte ou superfície da água
     heli.pos.y += heli.velY * dt;
-    let rawGroundY = getGroundHeight(heli.pos.x, heli.pos.z, heli.pos.y);
+    let rawGroundY = sampleHeliTerrainTop(heli.pos.x, heli.pos.z);
     if (rawGroundY === null) {
       const skidOffsets = [[2.2, 0], [-2.2, 0], [0, 2.2], [0, -2.2]];
       for (const [ox, oz] of skidOffsets) {
