@@ -1,49 +1,16 @@
 {
-  "otaVersion": 60,
-  "minApkCodeForOta": 48,
-  "changelog": "Substitui o Gol Quadrado pelo VW Gol Bola GTi 2000 16V G2 1999 (otimizado de 9,8 MB para 1,5 MB, 4 rodas separadas com física padrão Lexus, interior completo e pintura personalizável na oficina).",
-  "totalBytes": 6891524,
+  "otaVersion": 1,
+  "minApkCodeForOta": 49,
+  "changelog": "Multiplayer espelho real (carrega o carro exato e a cor do outro jogador sob demanda, carro permanece estacionado quando o jogador desce) + correção definitiva do microfone/voz por proximidade.",
+  "totalBytes": 199603,
   "files": {
-    "index.html": {
-      "sha256": "cb01ec443dc7c4c68a4b10f9e9db80e4edaea6d048e21735c7b4e59640e25663",
-      "size": 131635
-    },
-    "js/airplanes.js": {
-      "sha256": "bd066f60fac0fa7730afd262b8ac583507528b857a1529cfc2c61313665f1814",
-      "size": 57156
-    },
-    "js/audio_world.js": {
-      "sha256": "31f8c53347549d9f63e64047df48c69d7321520f6ba55fdbd247178cb93cd5c2",
-      "size": 34069
-    },
     "js/game.js": {
-      "sha256": "d112200a35c11c44dea1fc55adeb7f8da5ea24a3e90956ec89d288af3dc138d7",
-      "size": 740743
+      "sha256": "995afec2a5ae35356c767d419465ff62cf1230081ed128836c96f4cf2a09909e",
+      "size": 188828
     },
-    "js/map_los_santos.js": {
-      "sha256": "dbf6bce25b5db6a874ec3a406de5b42147fb1d44016e027dea5ded726c8fe678",
-      "size": 148756
-    },
-    "models/chars/mixamo_hero.glb": {
-      "sha256": "93731e1e2be218215ca3cf91beb6812f6253aa18f3af61a443f2db4abc3ab51b",
-      "size": 4011236
-    },
-    "style.css": {
-      "sha256": "7c477c8bc6e6d75562516f4e07a18652a338e7f63fce739e6bd0c43257940feb",
-      "size": 55003
-    },
-    "models/chars/snake_hiphop_retarget.json": {
-      "sha256": "08f16c65341285c51869a73a2d4dc7a80910209e94b7b7365fa8b2db371bb51b",
-      "size": 80823
-    },
-    "js/missions.js": {
-      "sha256": "91c87152ad47ddfb981e07b4fd22350cff1b0cd57b090e3e709354653c035f9f",
-      "size": 44035
-    },
-    "models/vehicles/gol_gti_g2.glb": {
-      "sha256": "ab2e0b75f2b8cdd117064ee49e06cd9cf84af1aaa03cbba3715bd727b5c5b402",
-      "size": 1588068
+    "js/multiplayer.js": {
+      "sha256": "dbe080522c0d09937c3b73eaa47aa5d12f4b0212cc4a1b668b5f1b6f491171c7",
+      "size": 10775
     }
-  },
-  "deleted": []
+  }
 }
