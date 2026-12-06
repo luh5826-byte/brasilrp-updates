@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Notificações nativas do Android na barra de notificações (mesmo com o jogo fechado) + melhorias de sistema.",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.50/BrasilRP_GTA6.apk",
-  "otaVersion": 1,
+  "otaVersion": 2,
   "minApkCodeForOta": 50,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/02b828c7b8688198fcd2365de3542d96b0fd0c0d/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/02b828c7b8688198fcd2365de3542d96b0fd0c0d/ota_manifest.json",
-  "otaChangelog": "Arsenal 3D com 11 armas do Ultimate Gun Pack (Pistolas, Revólver, SMGs, Shotguns, Fuzis e Sniper), loja de armas, tiro com traçantes/som e sync no multiplayer!"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/114d0cf9ee9a0f5f19614b94a2bd1fdf0b862802/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/114d0cf9ee9a0f5f19614b94a2bd1fdf0b862802/ota_manifest.json",
+  "otaChangelog": "Todas as 42 animações da Universal Animation Library 2 com retargeting universal (Emotes RP, Combate, Parkour e Zumbi) + sync no multiplayer!"
 }
