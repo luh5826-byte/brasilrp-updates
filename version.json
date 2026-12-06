@@ -1,12 +1,11 @@
 {
-  "versionCode": 50,
-  "versionName": "1.0.50",
+  "versionCode": 51,
+  "versionName": "1.0.51",
   "mandatory": false,
-  "changelog": "Notificações nativas do Android na barra de notificações (mesmo com o jogo fechado) + melhorias de sistema.",
-  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.50/BrasilRP_GTA6.apk",
-  "otaVersion": 4,
-  "minApkCodeForOta": 50,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/602c2da81b2352cd821885977d8d74def0c1a15d/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/602c2da81b2352cd821885977d8d74def0c1a15d/ota_manifest.json",
-  "otaChangelog": "Otimização de FPS (60 FPS restaurados no chão e voo: raios SLOD/far calibrados, localGrid sem custo duplicado e loop de armas sob demanda) mantendo picos e colisão de montanhas!"
+  "changelog": "Criptografia total do APK (100% dos assets e nomes/pastas ofuscados em cofre opaco AES-128-CTR p/<hash>.dat) + Arsenal 3D, 42 animações UAL2 e otimização 60 FPS!",
+  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.51/BrasilRP_GTA6.apk",
+  "otaVersion": 0,
+  "minApkCodeForOta": 51,
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/main/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/main/ota_manifest.json"
 }

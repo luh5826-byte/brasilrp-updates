@@ -31,6 +31,10 @@
     "sha256": "04f0a8c16c0962d39bdfed346edd679f161d2149ce35d8dc4c65935bfd0ba9ff",
     "size": 24776
   },
+  "data/ual2_anims.json": {
+    "sha256": "417a34e86a6499b377523917796dd4fa475205521daa725e452c96273d4d94d4",
+    "size": 244136
+  },
   "images/bridge_road_2x2.jpg": {
     "sha256": "9f008f929333ccaa902141e862a5c0a88e08a0c9a51cf585796e565d3616a3f1",
     "size": 174067
@@ -44,8 +48,8 @@
     "size": 930201
   },
   "index.html": {
-    "sha256": "cb01ec443dc7c4c68a4b10f9e9db80e4edaea6d048e21735c7b4e59640e25663",
-    "size": 131635
+    "sha256": "d124bf4e4d1e2e181df8c5f38acce102415f8c7ae2d209ac0b7877d0af015980",
+    "size": 131718
   },
   "js/BasisTextureLoader.js": {
     "sha256": "912c6d7b4c1bc110f6e7c4f75f47902ce5e2b662ace029566d9538bd970bb34c",
@@ -96,20 +100,20 @@
     "size": 53604
   },
   "js/game.js": {
-    "sha256": "d026eb2f8f7bb7c6ba63e3f477f5f63c12f146dc397e5777cdc8d6209ffa5bfd",
-    "size": 747067
+    "sha256": "e8e3a3f4b2017b4d535524869cf4ea37494b85abfb00ad518bb5d19cb61524b9",
+    "size": 749097
   },
   "js/map_los_santos.js": {
-    "sha256": "dbf6bce25b5db6a874ec3a406de5b42147fb1d44016e027dea5ded726c8fe678",
-    "size": 148756
+    "sha256": "d5318f60a36307c28e8928b5af9884e9e8eb1f006311e4dd572634fefcec91e1",
+    "size": 150065
   },
   "js/missions.js": {
     "sha256": "91c87152ad47ddfb981e07b4fd22350cff1b0cd57b090e3e709354653c035f9f",
     "size": 44035
   },
   "js/multiplayer.js": {
-    "sha256": "b884cf71a8187c4b86e3296243dc930fd83acd78f1ced4faaf28a1f7a9168244",
-    "size": 57262
+    "sha256": "6f7038e2b3563d75e092101e1d133421b554f098d32d2871f7c7fadc061bd12c",
+    "size": 59321
   },
   "js/police_rp.js": {
     "sha256": "283dffa673eeb232fb1efc065172884f92ccdc6d9eb7f6a6badefd2b732ac81e",
@@ -123,9 +127,17 @@
     "sha256": "9274bbcec8d96168626c732b5d31c775aa8cfb7eaa0599bec0c175908a2c1ce2",
     "size": 603445
   },
+  "js/ual2_anims.js": {
+    "sha256": "7cdf3e7df36c2e3b0df4b2a92d2b706fdeea8498428b1743eaf96248db6fbd39",
+    "size": 14458
+  },
+  "js/weapons.js": {
+    "sha256": "354ce4237388b3e2807f6ac58388a8fc192ca1cc15ea68212c06fa11dc6f79ea",
+    "size": 25524
+  },
   "js/world_content.js": {
-    "sha256": "bead3c16c599dc0d9209907831a3d822b310760439acab7293c95b6b94dd1dfd",
-    "size": 37340
+    "sha256": "1e16fba8bfc81e53ba0c958e3fc4497594941439872c052ed56ec952574b69cc",
+    "size": 40378
   },
   "ls_base/manifest.json": {
     "sha256": "9fac742ae604baf70724cf22ebf589091df576efd1fab63deafc1aa00904e730",
@@ -1090,6 +1102,50 @@
   "models/vehicles/traffic_rider_npc_vehicles.glb": {
     "sha256": "3e1e0e1c9b2d0bffdfe37e85b0ea6a0545102523b0aa7bff8318497193b1211f",
     "size": 16463608
+  },
+  "models/weapons/pistol_9mm.glb": {
+    "sha256": "1b3e1d287dfd67bd76bbc9a38e8003453c02fd5f36ef922ef00f8682b12233b5",
+    "size": 57332
+  },
+  "models/weapons/pistol_deagle.glb": {
+    "sha256": "bd9d303af07505e004a27c97950882d05a66d76894ea2bf378bfa726a8207871",
+    "size": 90776
+  },
+  "models/weapons/revolver_38.glb": {
+    "sha256": "5435e70ac9f190a17341d6b2672b87d3c3f651a0c191593c2b0cbe8b1d1ed0cd",
+    "size": 60264
+  },
+  "models/weapons/rifle_ak.glb": {
+    "sha256": "5e8993cde96e90b706669d22cd654a007d6f830c5b42cd24a7bf7e9f4b4c5d54",
+    "size": 66848
+  },
+  "models/weapons/rifle_bullpup.glb": {
+    "sha256": "df8c0db399b58e1c25ed90b8effb286b23aa84e3732521727c68f3579524b6c9",
+    "size": 135916
+  },
+  "models/weapons/rifle_m4.glb": {
+    "sha256": "cba6154c80d7788d4e25f92e838376b0b885b6af596f863ed8e7e1b1fa23dfa0",
+    "size": 121860
+  },
+  "models/weapons/shotgun_12.glb": {
+    "sha256": "43c824b12f93e9ef211fdb67586418eb2baa2a71171790dcb11f3f5fbb92b0b7",
+    "size": 40744
+  },
+  "models/weapons/shotgun_sawed.glb": {
+    "sha256": "4c0d6568844cb52744ad2b46d1138762b111cc941ae984171c6e10db9af8b3ef",
+    "size": 50324
+  },
+  "models/weapons/smg_mp5.glb": {
+    "sha256": "15ba7c890c2c1f3f7b8b580b1b78ffe69942887341dc8efd837b35f2ff9722a1",
+    "size": 55952
+  },
+  "models/weapons/smg_uzi.glb": {
+    "sha256": "cfb77a5ec499eebc31eacb607320958ec59434335a0a1f7b8a0454619ef5dc26",
+    "size": 49644
+  },
+  "models/weapons/sniper_awp.glb": {
+    "sha256": "5002c69990b12bc43ff79ba52d84e25328e9a983cf3887b055e27ce4a500b24d",
+    "size": 86196
   },
   "style.css": {
     "sha256": "7c477c8bc6e6d75562516f4e07a18652a338e7f63fce739e6bd0c43257940feb",
