@@ -8633,24 +8633,42 @@
     };
   });
 
+  let _carPillToken = 0;
   document.querySelectorAll('#car-pills .pill-btn').forEach((btn) => {
     btn.onclick = async () => {
+      const myToken = ++_carPillToken;
       setActivePill('#car-pills', btn);
       const key = btn.dataset.car;
       save.starterCar = key;
       persistSave();
-      if (vehicles.length > 0 && !player.inCar) {
+      if (!player.inCar) {
         if (!vehicleTemplates[key]) {
           showToast('🚗 Carregando modelo do veículo...', 1800);
           await ensureVehicleTemplate(key);
         }
-        const first = vehicles[0];
-        const p = first.pos.clone();
-        const y = first.yaw;
-        scene.remove(first.mesh);
-        vehicles.shift();
+        if (myToken !== _carPillToken) return;
+        if (!vehicleTemplates[key]) {
+          showToast('❌ Falha ao carregar veículo: ' + key, 2800);
+          return;
+        }
+        let p, y;
+        if (vehicles.length > 0 && vehicles[0]) {
+          const first = vehicles[0];
+          p = first.pos.clone();
+          y = first.yaw;
+          scene.remove(first.mesh);
+          vehicles.shift();
+        } else {
+          const refP = player.pos;
+          const roadPt = findClearRoadPointNear(refP.x + 5.0, refP.z + 5.0, refP.y);
+          p = new THREE.Vector3(roadPt.x, roadPt.y + 0.04, roadPt.z);
+          y = 0;
+        }
         const nv = spawnVehicle(key, p.x, p.y, p.z, y);
-        if (nv) { vehicles.pop(); vehicles.unshift(nv); }
+        if (nv) {
+          const idx = vehicles.indexOf(nv);
+          if (idx > 0) { vehicles.splice(idx, 1); vehicles.unshift(nv); }
+        }
       }
       AudioFX.beep(660, 0.08, 'triangle', 0.1);
     };
@@ -10358,6 +10376,26 @@
         showToast(`🚫 Você já está dirigindo ${label}! Desça e estacione primeiro.`);
         return;
       }
+      const refP0 = player.inCar ? player.inCar.pos : player.pos;
+      const distToMe = existing.pos.distanceTo(refP0);
+      if (distToMe > 20.0) {
+        // Carro estava longe no mapa: teleporta direto para a via na frente do jogador!
+        const rawX = refP0.x - Math.sin(input.camYaw) * 5.2;
+        const rawZ = refP0.z - Math.cos(input.camYaw) * 5.2;
+        const roadPt = findClearRoadPointNear(rawX, rawZ, refP0.y);
+        existing.pos.set(roadPt.x, roadPt.y + 0.05, roadPt.z);
+        existing.yaw = input.camYaw + Math.PI;
+        if (existing.vel) existing.vel.set(0, 0, 0);
+        existing.speed = 0;
+        if (existing.mesh) {
+          existing.mesh.position.copy(existing.pos);
+          existing.mesh.rotation.y = existing.yaw;
+        }
+        el('phoneModal').classList.add('hidden');
+        AudioFX.beep(540, 0.12);
+        showToast(`🚗 ${label} trazido para a via à sua frente!`);
+        return;
+      }
       parkVehicle(existing);
       el('phoneModal').classList.add('hidden');
       return;
@@ -10385,12 +10423,20 @@
       showToast(`🏎️ Preparando ${label}...`, 2200);
       await ensureVehicleTemplate(typeKey);
     }
+    if (!vehicleTemplates[typeKey]) {
+      showToast(`❌ Erro ao carregar modelo de ${label}. Verifique o OTA!`, 3400);
+      return;
+    }
     const refP = player.inCar ? player.inCar.pos : player.pos;
     // Busca ponto asfaltado mais próximo para o carro nunca nascer em parede/escadaria/flutuando
     const rawX = refP.x - Math.sin(input.camYaw) * 5.2;
     const rawZ = refP.z - Math.cos(input.camYaw) * 5.2;
     const roadPt = findClearRoadPointNear(rawX, rawZ, refP.y);
-    spawnVehicle(typeKey, roadPt.x, roadPt.y + 0.04, roadPt.z, input.camYaw + Math.PI);
+    const spawned = spawnVehicle(typeKey, roadPt.x, roadPt.y + 0.05, roadPt.z, input.camYaw + Math.PI);
+    if (!spawned) {
+      showToast(`❌ Não foi possível spawnar ${label}.`, 3000);
+      return;
+    }
     AudioFX.beep(540, 0.12);
     showToast(`${label} entregue na via!`);
   }
