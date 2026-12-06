@@ -1,23 +1,23 @@
 {
-  "otaVersion": 3,
+  "otaVersion": 4,
   "minApkCodeForOta": 49,
-  "changelog": "Telemetria completa em tempo real (vitalidade, grana, carros, missões, cidade, FPS) + correção definitiva das notificações Push (polling 12s + ao voltar pro jogo + som/banner garantidos) + melhorias dos aviões e multiplayer.",
-  "totalBytes": 222075,
+  "changelog": "Interação completa entre jogadores online: menu contextual de proximidade para doar dinheiro (PIX RP), brigas/soco PvP (também direto pelo botão de soco), Taser, curar com Kit Médico, cumprimentar e entrar de CARONA real no carro do outro jogador + botão Sair da Carona.",
+  "totalBytes": 226634,
   "files": {
     "js/game.js": {
-      "sha256": "eb62856299bd94bb9054b262c89e7b455d747585f5cb36fcb3d9c2472529a663",
-      "size": 189383
+      "sha256": "32279c4123db1c1f3b1d853c42870133fc9033c83958ed769a4fc066d354c450",
+      "size": 190007
     },
     "js/multiplayer.js": {
-      "sha256": "d3e3e4f783a51c73c0286a0c511bbc68e67d0402643c34d3c9b87b84a0d746db",
-      "size": 11041
+      "sha256": "f8f80c55dcf2a3c7968cc39666adfc7f89877edf5e6c3d0cd978f129a3e0d8e4",
+      "size": 14976
     },
     "js/airplanes.js": {
-      "sha256": "6a8d4fc0837d2fda38fef698ae1d346cee06c63073e73ed197a754877d0e0a03",
+      "sha256": "9116302cee0bfeabb6d49a22ee5385c2ac76b86a804c834e609f5f94ba214f42",
       "size": 13187
     },
     "js/audio_world.js": {
-      "sha256": "f97b7e8668abe81702f1ad79b2a0af6b0d1659689ead3f8986fe35db799cdb4e",
+      "sha256": "5a19dc6ead5435f2c12c8250236129de4f633161a9f933fb6428ec9d68f5d062",
       "size": 8464
     }
   }
