@@ -1,0 +1,73 @@
+{
+  "otaVersion": 1,
+  "minApkCodeForOta": 50,
+  "changelog": "Arsenal 3D com 11 armas do Ultimate Gun Pack (Pistolas, Revólver, SMGs, Shotguns, Fuzis e Sniper), loja de armas, tiro com traçantes/som e sync no multiplayer!",
+  "totalBytes": 1818560,
+  "files": {
+    "index.html": {
+      "sha256": "10982765eb9db2ec1c0b1209df6df67782b6f372f3642bb1f52ffeecc3dc243d",
+      "size": 131675
+    },
+    "js/game.js": {
+      "sha256": "da01181b79f3bd7583bb241f1ad8e9a0c88e4294ae3d0cad956f79b32ef6dcb9",
+      "size": 747152
+    },
+    "js/multiplayer.js": {
+      "sha256": "976a73b5741e5943483f15b3b83fe5933c564f3b37b01f77af52eba6b30c21c5",
+      "size": 58939
+    },
+    "js/weapons.js": {
+      "sha256": "585ac8c63db17a480718d00c9144e3c8d0d4f7436b489857cd951699ecbb0cc8",
+      "size": 25016
+    },
+    "js/world_content.js": {
+      "sha256": "dce0588532f692a16db05f865d5380cd1180391a96505ea5f1bcb7cb90c956e2",
+      "size": 39922
+    },
+    "models/weapons/pistol_9mm.glb": {
+      "sha256": "1b3e1d287dfd67bd76bbc9a38e8003453c02fd5f36ef922ef00f8682b12233b5",
+      "size": 57332
+    },
+    "models/weapons/pistol_deagle.glb": {
+      "sha256": "bd9d303af07505e004a27c97950882d05a66d76894ea2bf378bfa726a8207871",
+      "size": 90776
+    },
+    "models/weapons/revolver_38.glb": {
+      "sha256": "5435e70ac9f190a17341d6b2672b87d3c3f651a0c191593c2b0cbe8b1d1ed0cd",
+      "size": 60264
+    },
+    "models/weapons/rifle_ak.glb": {
+      "sha256": "5e8993cde96e90b706669d22cd654a007d6f830c5b42cd24a7bf7e9f4b4c5d54",
+      "size": 66848
+    },
+    "models/weapons/rifle_bullpup.glb": {
+      "sha256": "df8c0db399b58e1c25ed90b8effb286b23aa84e3732521727c68f3579524b6c9",
+      "size": 135916
+    },
+    "models/weapons/rifle_m4.glb": {
+      "sha256": "cba6154c80d7788d4e25f92e838376b0b885b6af596f863ed8e7e1b1fa23dfa0",
+      "size": 121860
+    },
+    "models/weapons/shotgun_12.glb": {
+      "sha256": "43c824b12f93e9ef211fdb67586418eb2baa2a71171790dcb11f3f5fbb92b0b7",
+      "size": 40744
+    },
+    "models/weapons/shotgun_sawed.glb": {
+      "sha256": "4c0d6568844cb52744ad2b46d1138762b111cc941ae984171c6e10db9af8b3ef",
+      "size": 50324
+    },
+    "models/weapons/smg_mp5.glb": {
+      "sha256": "15ba7c890c2c1f3f7b8b580b1b78ffe69942887341dc8efd837b35f2ff9722a1",
+      "size": 55952
+    },
+    "models/weapons/smg_uzi.glb": {
+      "sha256": "cfb77a5ec499eebc31eacb607320958ec59434335a0a1f7b8a0454619ef5dc26",
+      "size": 49644
+    },
+    "models/weapons/sniper_awp.glb": {
+      "sha256": "5002c69990b12bc43ff79ba52d84e25328e9a983cf3887b055e27ce4a500b24d",
+      "size": 86196
+    }
+  },
+  "deleted": []
+}
