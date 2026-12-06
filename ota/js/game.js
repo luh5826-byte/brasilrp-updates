@@ -3443,17 +3443,32 @@
     const moveDist = Math.hypot(car.vel.x * dt, car.vel.z * dt);
     const steps = Math.min(6, Math.max(1, Math.ceil(moveDist / 0.65)));
     const subDt = dt / steps;
-    const probeOffset = 1.35;
+    const isMoto = car.type === 'gta5_bati';
+    const probeOffset = isMoto ? 0.68 : 1.35;
+    const bodyRadius = isMoto ? 0.48 : 1.12;
+    const probeRadius = isMoto ? 0.44 : 1.00;
     const probePos = new THREE.Vector3();
     let anyHit = false;
+    let hitX = car.pos.x, hitY = car.pos.y + 0.65, hitZ = car.pos.z;
+    let hitNx = -forwardDir.x, hitNz = -forwardDir.z;
+    let hitSign = 0;
 
     const pitchSin = Math.sin(car.slopePitch || 0) * (car.forwardSign || 1);
     const stepLim = Math.abs(car.slopePitch || 0) > 0.12 ? 1.32 : 1.05;
 
     for (let s = 0; s < steps; s++) {
       car.pos.addScaledVector(car.vel, subDt);
+      const bx0 = car.pos.x, bz0 = car.pos.z;
       // Testa 3 círculos ao longo do chassi acompanhando a inclinação real em escadas/rampas
-      if (resolveMapWallCollision(car.pos, 1.15, car.vel, stepLim)) anyHit = true;
+      if (resolveMapWallCollision(car.pos, bodyRadius, car.vel, stepLim)) {
+        anyHit = true;
+        const rx = car.pos.x - bx0, rz = car.pos.z - bz0;
+        const rl = Math.hypot(rx, rz);
+        if (rl > 1e-4) { hitNx = rx / rl; hitNz = rz / rl; }
+        hitX = car.pos.x - hitNx * bodyRadius;
+        hitY = car.pos.y + 0.65;
+        hitZ = car.pos.z - hitNz * bodyRadius;
+      }
 
       for (const sign of [1, -1]) {
         probePos.set(
@@ -3463,10 +3478,17 @@
         );
         const beforeX = probePos.x;
         const beforeZ = probePos.z;
-        if (resolveMapWallCollision(probePos, 1.02, car.vel, stepLim)) {
-          car.pos.x += (probePos.x - beforeX);
-          car.pos.z += (probePos.z - beforeZ);
+        if (resolveMapWallCollision(probePos, probeRadius, car.vel, stepLim)) {
+          const rx = probePos.x - beforeX, rz = probePos.z - beforeZ;
+          car.pos.x += rx;
+          car.pos.z += rz;
           anyHit = true;
+          hitSign = sign;
+          const rl = Math.hypot(rx, rz);
+          if (rl > 1e-4) { hitNx = rx / rl; hitNz = rz / rl; }
+          hitX = probePos.x - hitNx * probeRadius;
+          hitY = car.pos.y + 0.62;
+          hitZ = probePos.z - hitNz * probeRadius;
         }
       }
     }
@@ -3484,6 +3506,13 @@
     } else if (!anyHit) {
       car.lastSafePos.x = car.pos.x;
       car.lastSafePos.z = car.pos.z;
+    }
+    if (anyHit) {
+      if (!car._lastWallHitPos) car._lastWallHitPos = new THREE.Vector3();
+      if (!car._lastWallHitNormal) car._lastWallHitNormal = new THREE.Vector3();
+      car._lastWallHitPos.set(hitX, hitY, hitZ);
+      car._lastWallHitNormal.set(hitNx, 0.25, hitNz).normalize();
+      car._lastWallHitSign = hitSign;
     }
     return anyHit;
   }
@@ -3902,6 +3931,250 @@
       }
     }
     if (dirty) smokeGeo.attributes.position.needsUpdate = true;
+    updateCrashParticles(dt);
+  }
+
+  // =========================================================================
+  // FÍSICA DE COLISÃO & DEFORMAÇÃO REAL DE LATARIA ESTILO GTA V
+  // (Vertex Denting 3D + Faíscas Metálicas + Estilhaços 3D + Hitbox Real)
+  // =========================================================================
+  const SPARK_COUNT = 84;
+  const sparkPositions = new Float32Array(SPARK_COUNT * 3);
+  for (let i = 0; i < SPARK_COUNT; i++) sparkPositions[i * 3 + 1] = -999;
+  const sparkVel = Array.from({ length: SPARK_COUNT }, () => new THREE.Vector3());
+  const sparkLife = new Float32Array(SPARK_COUNT);
+  let sparkCursor = 0;
+  const sparkGeo = new THREE.BufferGeometry();
+  sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPositions, 3));
+  const sparkMat = new THREE.PointsMaterial({
+    color: 0xffc857,
+    size: 0.24,
+    transparent: true,
+    opacity: 0.95,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+  const sparkPoints = new THREE.Points(sparkGeo, sparkMat);
+  sparkPoints.frustumCulled = false;
+  scene.add(sparkPoints);
+
+  const DEBRIS_COUNT = 16;
+  const debrisGeo = new THREE.BoxGeometry(0.14, 0.05, 0.22);
+  const debrisMat = new THREE.MeshStandardMaterial({ color: 0x262a33, roughness: 0.45, metalness: 0.65 });
+  const debrisPool = Array.from({ length: DEBRIS_COUNT }, () => {
+    const m = new THREE.Mesh(debrisGeo, debrisMat);
+    m.visible = false;
+    m.frustumCulled = false;
+    scene.add(m);
+    return { mesh: m, vel: new THREE.Vector3(), rot: new THREE.Vector3(), life: 0 };
+  });
+  let debrisCursor = 0;
+
+  function spawnCrashSparksAndDebris(worldPos, normalDir, impactKmh) {
+    if (!worldPos) return;
+    const strength = Math.min(1.0, Math.max(0.25, impactKmh / 120));
+    const nSparks = Math.floor(10 + strength * 22);
+    const nx = normalDir ? normalDir.x : 0;
+    const ny = normalDir ? Math.max(0.25, normalDir.y) : 0.45;
+    const nz = normalDir ? normalDir.z : 0;
+    for (let k = 0; k < nSparks; k++) {
+      const i = sparkCursor;
+      sparkCursor = (sparkCursor + 1) % SPARK_COUNT;
+      sparkPositions[i * 3] = worldPos.x + (Math.random() - 0.5) * 0.32;
+      sparkPositions[i * 3 + 1] = worldPos.y + (Math.random() - 0.5) * 0.25;
+      sparkPositions[i * 3 + 2] = worldPos.z + (Math.random() - 0.5) * 0.32;
+      const spd = 3.5 + Math.random() * (9.5 * strength);
+      sparkVel[i].set(
+        nx * spd * 0.7 + (Math.random() - 0.5) * spd * 1.1,
+        ny * spd * 0.8 + 1.8 + Math.random() * 3.8 * strength,
+        nz * spd * 0.7 + (Math.random() - 0.5) * spd * 1.1
+      );
+      sparkLife[i] = 0.24 + Math.random() * 0.36;
+    }
+    sparkGeo.attributes.position.needsUpdate = true;
+
+    if (impactKmh >= 52) {
+      const nDebris = Math.min(6, Math.floor(2 + strength * 5));
+      for (let d = 0; d < nDebris; d++) {
+        const item = debrisPool[debrisCursor];
+        debrisCursor = (debrisCursor + 1) % DEBRIS_COUNT;
+        item.mesh.position.set(
+          worldPos.x + (Math.random() - 0.5) * 0.4,
+          worldPos.y + 0.1 + Math.random() * 0.3,
+          worldPos.z + (Math.random() - 0.5) * 0.4
+        );
+        const sc = 0.65 + Math.random() * 1.15;
+        item.mesh.scale.set(sc, sc, sc);
+        item.mesh.visible = true;
+        item.vel.set(
+          nx * 4.0 + (Math.random() - 0.5) * 8.5 * strength,
+          2.6 + Math.random() * 5.2 * strength,
+          nz * 4.0 + (Math.random() - 0.5) * 8.5 * strength
+        );
+        item.rot.set((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14);
+        item.life = 1.6 + Math.random() * 1.2;
+      }
+    }
+  }
+
+  function updateCrashParticles(dt) {
+    let sDirty = false;
+    for (let i = 0; i < SPARK_COUNT; i++) {
+      if (sparkLife[i] > 0) {
+        sparkLife[i] -= dt;
+        sparkVel[i].y -= 18.0 * dt;
+        sparkPositions[i * 3] += sparkVel[i].x * dt;
+        sparkPositions[i * 3 + 1] += sparkVel[i].y * dt;
+        sparkPositions[i * 3 + 2] += sparkVel[i].z * dt;
+        if (sparkLife[i] <= 0) sparkPositions[i * 3 + 1] = -999;
+        sDirty = true;
+      }
+    }
+    if (sDirty) sparkGeo.attributes.position.needsUpdate = true;
+
+    for (let i = 0; i < DEBRIS_COUNT; i++) {
+      const item = debrisPool[i];
+      if (item.life > 0) {
+        item.life -= dt;
+        item.vel.y -= 19.5 * dt;
+        item.mesh.position.addScaledVector(item.vel, dt);
+        item.mesh.rotation.x += item.rot.x * dt;
+        item.mesh.rotation.y += item.rot.y * dt;
+        item.mesh.rotation.z += item.rot.z * dt;
+        const gy = (getGroundHeight ? getGroundHeight(item.mesh.position.x, item.mesh.position.z) : 0) ?? 0;
+        if (item.mesh.position.y < gy + 0.05) {
+          item.mesh.position.y = gy + 0.05;
+          item.vel.y = Math.abs(item.vel.y) * 0.36;
+          item.vel.x *= 0.68;
+          item.vel.z *= 0.68;
+          item.rot.multiplyScalar(0.65);
+        }
+        if (item.life <= 0) item.mesh.visible = false;
+      }
+    }
+  }
+
+  const _deformTmpHit = new THREE.Vector3();
+  const _deformTmpDir = new THREE.Vector3();
+  const _deformTmpOrig = new THREE.Vector3();
+  const _deformSkipRe = /wheel|tire|tyre|rim|steering|lightblue|lightred/i;
+
+  function ensureVehicleDeformable(car) {
+    if (!car || !car.mesh || car._deformMeshes) return;
+    const list = [];
+    car.mesh.traverse((o) => {
+      if (!o.isMesh || !o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return;
+      let cur = o;
+      while (cur && cur !== car.mesh) {
+        if (cur.name && _deformSkipRe.test(cur.name)) return;
+        cur = cur.parent;
+      }
+      const posAttr = o.geometry.attributes.position;
+      if (posAttr.count < 16 || posAttr.count > 45000) return;
+      // Clona geometria sob demanda apenas na primeira colisão para não afetar outros carros
+      o.geometry = o.geometry.clone();
+      const clonedPos = o.geometry.attributes.position;
+      list.push({
+        mesh: o,
+        orig: new Float32Array(clonedPos.array),
+        maxDent: 0.36
+      });
+    });
+    car._deformMeshes = list;
+  }
+
+  function deformVehicleMesh(car, worldHitPos, worldPushDir, impactKmh) {
+    if (!car || !car.mesh || !worldHitPos || impactKmh < 24) return;
+    const now = performance.now();
+    if (car._lastDeformMs && now - car._lastDeformMs < 140) return;
+    car._lastDeformMs = now;
+
+    ensureVehicleDeformable(car);
+    if (!car._deformMeshes || !car._deformMeshes.length) return;
+
+    car.mesh.updateMatrixWorld(true);
+    const power = Math.min(1.0, (impactKmh - 20) / 135);
+    const radius = 0.78 + power * 0.72;
+    const radiusSq = radius * radius;
+    const dentDepth = 0.08 + power * 0.28;
+
+    for (let mIdx = 0; mIdx < car._deformMeshes.length; mIdx++) {
+      const entry = car._deformMeshes[mIdx];
+      const m = entry.mesh;
+      const posAttr = m.geometry.attributes.position;
+      const arr = posAttr.array;
+      const orig = entry.orig;
+
+      _deformTmpHit.copy(worldHitPos);
+      m.worldToLocal(_deformTmpHit);
+      _deformTmpOrig.copy(worldHitPos).add(worldPushDir);
+      m.worldToLocal(_deformTmpOrig);
+      _deformTmpDir.copy(_deformTmpOrig).sub(_deformTmpHit);
+      const dLen = _deformTmpDir.length();
+      if (dLen > 1e-5) _deformTmpDir.divideScalar(dLen);
+
+      // Ajusta raio para a escala local da malha
+      const ws = m.getWorldScale(_deformTmpOrig);
+      const avgScale = Math.max(0.05, (Math.abs(ws.x) + Math.abs(ws.y) + Math.abs(ws.z)) / 3);
+      const locRad = radius / avgScale;
+      const locRadSq = locRad * locRad;
+      const locDepth = dentDepth / avgScale;
+      const locMax = entry.maxDent / avgScale;
+
+      let touched = false;
+      const hx = _deformTmpHit.x, hy = _deformTmpHit.y, hz = _deformTmpHit.z;
+      const dxDir = _deformTmpDir.x, dyDir = _deformTmpDir.y, dzDir = _deformTmpDir.z;
+
+      for (let i = 0; i < arr.length; i += 3) {
+        const vx = arr[i] - hx;
+        const vy = arr[i + 1] - hy;
+        const vz = arr[i + 2] - hz;
+        const distSq = vx * vx + vy * vy + vz * vz;
+        if (distSq < locRadSq) {
+          const falloff = 1.0 - Math.sqrt(distSq) / locRad;
+          const smooth = falloff * falloff;
+          // Rugosidade metálica determinística pelo índice do vértice
+          const crinkle = 0.85 + 0.30 * Math.sin(i * 12.9898);
+          const amt = locDepth * smooth * crinkle;
+          let nx = arr[i] + dxDir * amt;
+          let ny = arr[i + 1] + (dyDir * 0.55 + 0.12) * amt;
+          let nz = arr[i + 2] + dzDir * amt;
+
+          // Limita deformação máxima em relação à lataria original
+          const odx = nx - orig[i], ody = ny - orig[i + 1], odz = nz - orig[i + 2];
+          const od = Math.hypot(odx, ody, odz);
+          if (od > locMax) {
+            const k = locMax / od;
+            nx = orig[i] + odx * k;
+            ny = orig[i + 1] + ody * k;
+            nz = orig[i + 2] + odz * k;
+          }
+          arr[i] = nx; arr[i + 1] = ny; arr[i + 2] = nz;
+          touched = true;
+        }
+      }
+      if (touched) {
+        posAttr.needsUpdate = true;
+        m.geometry.computeVertexNormals();
+      }
+    }
+  }
+
+  function repairVehicleDeformation(car) {
+    if (!car || !car._deformMeshes) return;
+    for (const entry of car._deformMeshes) {
+      const posAttr = entry.mesh.geometry.attributes.position;
+      posAttr.array.set(entry.orig);
+      posAttr.needsUpdate = true;
+      entry.mesh.geometry.computeVertexNormals();
+    }
+  }
+
+  function getVehicleCollisionRadius(v) {
+    if (!v) return 1.5;
+    if (v.type === 'gta5_bati') return 0.72;
+    if (v.type === 'helicopter') return 2.8;
+    return 1.52;
   }
 
   // --- Entidades do Jogo ---
@@ -11749,6 +12022,7 @@
       vehicles[0].velY = 0;
       vehicles[0].speed = 0;
       vehicles[0].hp = 100;
+      repairVehicleDeformation(vehicles[0]);
       vehicles[0].broken = false;
       vehicles[0].burning = false;
       vehicles[0].exploded = false;
@@ -12745,14 +13019,29 @@
     }
 
     if (hitMapWall) {
-      if (speedKmh > 26) {
-        AudioFX.crash(); vibrate(55);
-        applyCarDamage(speedKmh);
-        car.pitchVel = (car.pitchVel || 0) + Math.min(1.8, speedKmh * 0.015);
-        camShakeTimer = Math.max(camShakeTimer, 0.28);
-        camShakePower = Math.max(camShakePower, Math.min(0.45, speedKmh * 0.004));
+      const hitPos = car._lastWallHitPos || car.pos;
+      const hitNorm = car._lastWallHitNormal || new THREE.Vector3(-forwardDir.x, 0.25, -forwardDir.z).normalize();
+      if (speedKmh > 18) {
+        spawnCrashSparksAndDebris(hitPos, hitNorm, speedKmh);
       }
-      car.vel.multiplyScalar(0.76);
+      if (speedKmh > 24) {
+        AudioFX.crash(); vibrate(Math.min(110, Math.round(35 + speedKmh * 0.45)));
+        applyCarDamage(speedKmh);
+        deformVehicleMesh(car, hitPos, hitNorm, speedKmh);
+        // Torque de quina + balanço de suspensão + salto de impacto forte estilo GTA V
+        const sideCross = hitNorm.x * forwardDir.z - hitNorm.z * forwardDir.x;
+        const cornerSign = car._lastWallHitSign || 1;
+        car.angVel = (car.angVel || 0) + sideCross * cornerSign * Math.min(3.8, speedKmh * 0.028);
+        car.rollVel = (car.rollVel || 0) - sideCross * Math.min(2.6, speedKmh * 0.022);
+        car.pitchVel = (car.pitchVel || 0) + Math.min(2.2, speedKmh * 0.018);
+        if (speedKmh > 80 && car.grounded) {
+          car.velY = Math.max(car.velY || 0, Math.min(3.4, (speedKmh - 70) * 0.032));
+          car.grounded = false;
+        }
+        camShakeTimer = Math.max(camShakeTimer, Math.min(0.45, 0.20 + speedKmh * 0.002));
+        camShakePower = Math.max(camShakePower, Math.min(0.55, speedKmh * 0.0045));
+      }
+      car.vel.multiplyScalar(0.74);
     }
     clampOceanBounds(car.pos, car.vel);
 
@@ -12774,16 +13063,18 @@
       }
     }
 
-    // Física real de colisão entre veículos dirigíveis (conservação de momento + empurrão + torque)
+    // Física real de colisão entre veículos dirigíveis (conservação de momento + empurrão + torque + deformação GTA V)
     const carMass = car.mass || 1.35;
     const invM1 = 1.0 / carMass;
+    const carRad = getVehicleCollisionRadius(car);
     for (const other of vehicles) {
       if (other === car) continue;
       if (Math.abs(car.pos.y - other.pos.y) > 2.6) continue;
       const dx = other.pos.x - car.pos.x;
       const dz = other.pos.z - car.pos.z;
       const d = Math.hypot(dx, dz);
-      const minD = 3.05;
+      const otherRad = getVehicleCollisionRadius(other);
+      const minD = carRad + otherRad;
       if (d > 0.01 && d < minD) {
         const nx = dx / d, nz = dz / d, pen = minD - d;
         const invM2 = 1.0 / (other.mass || 1.35);
@@ -12801,16 +13092,25 @@
           car.vel.z -= nz * j * invM1 * 0.80;
           other.vel.x += nx * j * invM2 * 1.15;
           other.vel.z += nz * j * invM2 * 1.15;
-          // Torque rotacional ao acertar fora do centro do outro carro
+          // Torque rotacional ao acertar fora do centro do outro carro (PIT Maneuver)
           const ofX = Math.sin(other.yaw), ofZ = Math.cos(other.yaw);
           const sideHit = nx * ofZ - nz * ofX;
-          other.angVel = (other.angVel || 0) + sideHit * Math.min(3.5, relVn * 0.14);
-          other.rollVel = (other.rollVel || 0) - sideHit * Math.min(2.2, relVn * 0.12);
-          car.pitchVel = (car.pitchVel || 0) + Math.min(1.5, relVn * 0.09);
-          if (relVn > 6.5) {
-            AudioFX.crash(); vibrate(50);
-            applyCarDamage(relVn * 3.2);
-            other.hp = Math.max(0, other.hp - Math.min(12, (relVn - 5.5) * 0.6));
+          other.angVel = (other.angVel || 0) + sideHit * Math.min(4.2, relVn * 0.18);
+          other.rollVel = (other.rollVel || 0) - sideHit * Math.min(2.6, relVn * 0.14);
+          car.pitchVel = (car.pitchVel || 0) + Math.min(1.8, relVn * 0.10);
+          if (relVn > 5.5) {
+            const impactKmh = relVn * 3.6;
+            const cPos = new THREE.Vector3(car.pos.x + nx * carRad, car.pos.y + 0.65, car.pos.z + nz * carRad);
+            const pushCar = new THREE.Vector3(-nx, 0.2, -nz).normalize();
+            const pushOther = new THREE.Vector3(nx, 0.2, nz).normalize();
+            AudioFX.crash(); vibrate(Math.min(100, Math.round(40 + impactKmh * 0.4)));
+            applyCarDamage(impactKmh);
+            other.hp = Math.max(0, other.hp - Math.min(14, (relVn - 5.0) * 0.75));
+            spawnCrashSparksAndDebris(cPos, pushCar, impactKmh);
+            deformVehicleMesh(car, cPos, pushCar, impactKmh);
+            deformVehicleMesh(other, cPos, pushOther, impactKmh);
+            camShakeTimer = Math.max(camShakeTimer, 0.30);
+            camShakePower = Math.max(camShakePower, Math.min(0.50, impactKmh * 0.004));
           }
         }
         // Empurrão contínuo quando o jogador acelera encostado no outro carro
@@ -12827,7 +13127,7 @@
       const dx = tc.pos.x - car.pos.x;
       const dz = tc.pos.z - car.pos.z;
       const d = Math.hypot(dx, dz);
-      const minD = tc.radius + 1.50;
+      const minD = tc.radius + carRad;
       if (d > 0.01 && d < minD) {
         const nx = dx / d, nz = dz / d, pen = minD - d;
         const tcMass = tc.mass || 1.15;
@@ -12853,6 +13153,13 @@
           // Carro do jogador retém boa parte do embalo ao empurrar tráfego leve; carros pesados (caminhões) oferecem mais resistência
           car.vel.x -= nx * j * invM1 * 0.68;
           car.vel.z -= nz * j * invM1 * 0.68;
+          if (relVn > 5.5) {
+            const impactKmh = relVn * 3.6;
+            const cPos = new THREE.Vector3(car.pos.x + nx * carRad, car.pos.y + 0.62, car.pos.z + nz * carRad);
+            const pushCar = new THREE.Vector3(-nx, 0.25, -nz).normalize();
+            spawnCrashSparksAndDebris(cPos, pushCar, impactKmh);
+            deformVehicleMesh(car, cPos, pushCar, impactKmh);
+          }
           tc.physVel.x += nx * j * invM2 * 1.32;
           tc.physVel.z += nz * j * invM2 * 1.32;
           // Leve impulso vertical em pancadas fortes
