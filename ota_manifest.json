@@ -1,28 +1,36 @@
 {
-  "otaVersion": 1,
+  "otaVersion": 2,
   "minApkCodeForOta": 50,
-  "changelog": "Arsenal 3D com 11 armas do Ultimate Gun Pack (Pistolas, Revólver, SMGs, Shotguns, Fuzis e Sniper), loja de armas, tiro com traçantes/som e sync no multiplayer!",
-  "totalBytes": 1818560,
+  "changelog": "Todas as 42 animações da Universal Animation Library 2 com retargeting universal (Emotes RP, Combate, Parkour e Zumbi) + sync no multiplayer!",
+  "totalBytes": 2078604,
   "files": {
+    "data/ual2_anims.json": {
+      "sha256": "417a34e86a6499b377523917796dd4fa475205521daa725e452c96273d4d94d4",
+      "size": 244136
+    },
     "index.html": {
-      "sha256": "10982765eb9db2ec1c0b1209df6df67782b6f372f3642bb1f52ffeecc3dc243d",
-      "size": 131675
+      "sha256": "d124bf4e4d1e2e181df8c5f38acce102415f8c7ae2d209ac0b7877d0af015980",
+      "size": 131718
     },
     "js/game.js": {
-      "sha256": "da01181b79f3bd7583bb241f1ad8e9a0c88e4294ae3d0cad956f79b32ef6dcb9",
-      "size": 747152
+      "sha256": "81eb2497e383937afdcb35caabd20696d9d706c98be9e79b466a4915f464bd6e",
+      "size": 747721
     },
     "js/multiplayer.js": {
-      "sha256": "976a73b5741e5943483f15b3b83fe5933c564f3b37b01f77af52eba6b30c21c5",
-      "size": 58939
+      "sha256": "6f7038e2b3563d75e092101e1d133421b554f098d32d2871f7c7fadc061bd12c",
+      "size": 59321
+    },
+    "js/ual2_anims.js": {
+      "sha256": "7cdf3e7df36c2e3b0df4b2a92d2b706fdeea8498428b1743eaf96248db6fbd39",
+      "size": 14458
     },
     "js/weapons.js": {
       "sha256": "585ac8c63db17a480718d00c9144e3c8d0d4f7436b489857cd951699ecbb0cc8",
       "size": 25016
     },
     "js/world_content.js": {
-      "sha256": "dce0588532f692a16db05f865d5380cd1180391a96505ea5f1bcb7cb90c956e2",
-      "size": 39922
+      "sha256": "1e16fba8bfc81e53ba0c958e3fc4497594941439872c052ed56ec952574b69cc",
+      "size": 40378
     },
     "models/weapons/pistol_9mm.glb": {
       "sha256": "1b3e1d287dfd67bd76bbc9a38e8003453c02fd5f36ef922ef00f8682b12233b5",

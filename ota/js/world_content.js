@@ -251,7 +251,8 @@
         <div class="eq-btns">
           ${it.taser ? '<button class="pill-btn active" id="eqFireTaser">Disparar</button>' : '<button class="pill-btn" id="eqBuyTaser">R$ 1.200</button>'}
         </div>
-      </div>`;
+      </div>
+      <div id="ual2EmotesBox"></div>`;
 
     const bind = (id, fn) => { const e = $(id); if (e) e.onclick = fn; };
 
@@ -291,6 +292,7 @@
       if (b.player.hp >= 99) { b.showToast('Sua vida já está cheia!'); return; }
       it.medkit--; b.player.hp = Math.min(100, b.player.hp + 60);
       b.persistSave(); updatePlayerBars(); b.AudioFX.beep(720, 0.1);
+      if (window.BrasilUAL2) window.BrasilUAL2.playPlayerAnim('Consume', { silent: true });
       b.showToast('🩹 +60 HP recuperado!'); renderEquipModal();
     });
 
@@ -303,6 +305,7 @@
       if ((it.energy || 0) <= 0) { b.showToast('Sem Energético! Compre por R$ 80.'); return; }
       it.energy--; b.player.stamina = 100;
       b.persistSave(); updatePlayerBars(); b.AudioFX.beep(860, 0.1);
+      if (window.BrasilUAL2) window.BrasilUAL2.playPlayerAnim('Consume', { silent: true });
       b.showToast('⚡ Stamina 100% restaurada!'); renderEquipModal();
     });
 
@@ -346,6 +349,12 @@
         b.showToast('⚡ Taser disparado (nenhum NPC a menos de 9m)');
       }
     });
+    if (window.BrasilUAL2 && window.BrasilUAL2.renderEmotesSection) {
+      window.BrasilUAL2.renderEmotesSection($('ual2EmotesBox'), () => {
+        const m = $('equipModal');
+        if (m) m.classList.add('hidden');
+      });
+    }
   }
 
   function openEquipModal() {

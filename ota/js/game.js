@@ -7573,6 +7573,8 @@
       armR: findBoneByPatterns(bones, ['cc_base_r_upperarm', 'rightarm_0', 'rightarm', 'supperarmr', 'arm_right_shoulder_2', 'r_upperarm', 'upperarm_r', 'bip001 r upperarm']),
       foreL: findBoneByPatterns(bones, ['cc_base_l_forearm_', 'cc_base_l_forearm', 'leftforearm_0', 'leftforearm', 'slowerarml', 'arm_left_elbow', 'l_forearm', 'forearm_l', 'bip001 l forearm']),
       foreR: findBoneByPatterns(bones, ['cc_base_r_forearm_', 'cc_base_r_forearm', 'rightforearm_0', 'rightforearm', 'slowerarmr', 'arm_right_elbow', 'r_forearm', 'forearm_r', 'bip001 r forearm']),
+      handL: findBoneByPatterns(bones, ['cc_base_l_hand', 'lefthand_0', 'lefthand', 'slhand_0', 'slhand', 'arm_left_wrist', 'l_hand', 'hand_l', 'bip001 l hand']),
+      handR: findBoneByPatterns(bones, ['cc_base_r_hand', 'righthand_0', 'righthand', 'srhand_0', 'srhand', 'arm_right_wrist', 'r_hand', 'hand_r', 'bip001 r hand']),
       extraHair,
       armDownZ: (info && info.armDownZ !== undefined) ? info.armDownZ : 0.62
     };
@@ -10680,6 +10682,7 @@
             return true; // nocauteado
           }
           showToast(`👊 ${attackerName || 'Jogador'} te acertou (-${d} HP)`);
+          if (window.BrasilUAL2 && !player.inCar) window.BrasilUAL2.playPlayerAnim('Hit_Knockback', { silent: true });
           return false;
         },
         applyPvpHeal: (amount, healerName) => {
@@ -13918,6 +13921,9 @@
   }
 
   function animateJobNpcBones(n, dt, isWalking) {
+    if (n && n.ual2Clip && window.BrasilUAL2 && window.BrasilUAL2.applyToEntity(n, dt, isWalking)) {
+      return;
+    }
     if (n.isDoa && n.bones && n.bones['pelvis_07']) {
       animateDoaNpcBones(n, dt, isWalking);
       return;

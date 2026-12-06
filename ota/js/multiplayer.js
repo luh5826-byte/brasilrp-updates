@@ -489,6 +489,14 @@
     if (window.BrasilWeapons && window.BrasilWeapons.syncRemoteWeapon) {
       window.BrasilWeapons.syncRemoteWeapon(rp, rp.inCar ? '' : (p.weapon || ''));
     }
+    if (rp.charState) {
+      const wantEmote = rp.inCar ? '' : (p.emote || '');
+      if (rp.charState.ual2Clip !== wantEmote) {
+        rp.charState.ual2Clip = wantEmote;
+        rp.charState.ual2Time = 0;
+        rp.charState._ual2CancelOnMove = false;
+      }
+    }
 
     const hideAvatar = rp.inCar && rp.seatId === 'driver';
     if (rp.charState && rp.charState.mesh) rp.charState.mesh.visible = !hideAvatar;
@@ -987,6 +995,7 @@
         type: 'state',
         charId: p.charId || 'cool_man',
         weapon: (window.BrasilWeapons && window.BrasilWeapons.getEquippedId) ? window.BrasilWeapons.getEquippedId() : '',
+        emote: (window.BrasilUAL2 && window.BrasilUAL2.getActiveClip) ? window.BrasilUAL2.getActiveClip() : '',
         carType,
         carColor,
         hasCar,
