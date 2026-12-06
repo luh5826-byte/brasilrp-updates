@@ -1,11 +1,11 @@
 {
-  "versionCode": 52,
-  "versionName": "1.0.52",
+  "versionCode": 53,
+  "versionName": "1.0.53",
   "mandatory": false,
-  "changelog": "Cofre criptografado organizado em 16 subpastas opacas (assets/p/0..f/) com 100% dos arquivos em AES-128-CTR!",
-  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.52/BrasilRP_GTA6.apk",
+  "changelog": "Revisão completa das Notificações Nativas Android: ícone monocromático oficial, banner heads-up, disparo imediato ao aceitar permissão/abrir app e redundância AlarmManager + JobScheduler!",
+  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.53/BrasilRP_GTA6.apk",
   "otaVersion": 0,
-  "minApkCodeForOta": 52,
+  "minApkCodeForOta": 53,
   "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/main/ota/",
   "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/main/ota_manifest.json"
 }
