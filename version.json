@@ -1,12 +1,11 @@
 {
-  "versionCode": 49,
-  "versionName": "1.0.49",
+  "versionCode": 50,
+  "versionName": "1.0.50",
   "mandatory": false,
-  "changelog": "v1.0.49: Proteção Nativa Nível 2 (libbrasilrp_sec.so ARM64 com AES-128-CTR + compressão zlib BRP2 em todos os 263 arquivos .glb/.js/.html/.json, chave derivada da assinatura SHA-256 do APK, WebView debug desativado) + todos os recursos do OTA #60 embutidos (Gol Bola GTi G2, Los Santos offline, Golden Gate, 5 NPCs físicos de missão e 14 carros reais).",
-  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.49/BrasilRP_GTA6.apk",
-  "otaVersion": 4,
-  "minApkCodeForOta": 49,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/cda1b9176abed9000cb127c181c619a798d31b4e/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/cda1b9176abed9000cb127c181c619a798d31b4e/ota_manifest.json",
-  "otaChangelog": "Interação completa entre jogadores online: menu contextual de proximidade para doar dinheiro (PIX RP), brigas/soco PvP (também direto pelo botão de soco), Taser, curar com Kit Médico, cumprimentar e entrar de CARONA real no carro do outro jogador + botão Sair da Carona."
+  "changelog": "Notificações nativas do Android na barra de notificações (mesmo com o jogo fechado) + melhorias de sistema.",
+  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.50/BrasilRP_GTA6.apk",
+  "otaVersion": 0,
+  "minApkCodeForOta": 50,
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/main/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/main/ota_manifest.json"
 }
