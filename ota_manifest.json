@@ -1,12 +1,16 @@
 {
-  "otaVersion": 3,
+  "otaVersion": 4,
   "minApkCodeForOta": 53,
-  "changelog": "Novo visual Showroom 3D da Loja Oficial no Lobby! Pré-visualização 3D giratória (arraste 360°) de carros, armas e itens + barras de atributos + scroll suave por toque!",
-  "totalBytes": 243025,
+  "changelog": "Correção crítica: erro ao selecionar Los Santos no Lobby (ReferenceError na variável de spawn) resolvido!",
+  "totalBytes": 992143,
   "files": {
     "index.html": {
       "sha256": "9160a1372aa0aae893e972752d1556024df8b26695ef90f6a6da2e2eaf45ddca",
       "size": 142012
+    },
+    "js/game.js": {
+      "sha256": "26747a7d4985c2205033bf3868c3eec144e99069bbb09c8a86bad1f536803aa4",
+      "size": 749118
     },
     "js/multiplayer.js": {
       "sha256": "23973d50c23149fc60eb1af5da3472c1ab4a16438fc8f3803c135c4a4f615ce3",
