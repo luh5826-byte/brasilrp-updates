@@ -1,8 +1,8 @@
 {
-  "otaVersion": 3,
+  "otaVersion": 4,
   "minApkCodeForOta": 50,
-  "changelog": "Correção de renderização dos picos mais altos das montanhas (alcance de visão, HD/SLOD sem buracos) e colisão sólida do helicóptero contra encostas e topos!",
-  "totalBytes": 2229709,
+  "changelog": "Otimização de FPS (60 FPS restaurados no chão e voo: raios SLOD/far calibrados, localGrid sem custo duplicado e loop de armas sob demanda) mantendo picos e colisão de montanhas!",
+  "totalBytes": 2230553,
   "files": {
     "data/ual2_anims.json": {
       "sha256": "417a34e86a6499b377523917796dd4fa475205521daa725e452c96273d4d94d4",
@@ -13,12 +13,12 @@
       "size": 131718
     },
     "js/game.js": {
-      "sha256": "e58273dc16a1fe2e096441f054645d1cdb3e200ad36c480cff4e369c4e82cd29",
-      "size": 748821
+      "sha256": "e8e3a3f4b2017b4d535524869cf4ea37494b85abfb00ad518bb5d19cb61524b9",
+      "size": 749097
     },
     "js/map_los_santos.js": {
-      "sha256": "68c1db86681118bd2189ae076ca3ebc67deea70f787eab00f1256b4c204d7544",
-      "size": 150005
+      "sha256": "d5318f60a36307c28e8928b5af9884e9e8eb1f006311e4dd572634fefcec91e1",
+      "size": 150065
     },
     "js/multiplayer.js": {
       "sha256": "6f7038e2b3563d75e092101e1d133421b554f098d32d2871f7c7fadc061bd12c",
@@ -29,8 +29,8 @@
       "size": 14458
     },
     "js/weapons.js": {
-      "sha256": "585ac8c63db17a480718d00c9144e3c8d0d4f7436b489857cd951699ecbb0cc8",
-      "size": 25016
+      "sha256": "354ce4237388b3e2807f6ac58388a8fc192ca1cc15ea68212c06fa11dc6f79ea",
+      "size": 25524
     },
     "js/world_content.js": {
       "sha256": "1e16fba8bfc81e53ba0c958e3fc4497594941439872c052ed56ec952574b69cc",

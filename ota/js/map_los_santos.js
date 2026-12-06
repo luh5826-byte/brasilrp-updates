@@ -973,17 +973,10 @@ self.onmessage = async function(ev) {
       }
     }
 
-    // Garante colisão contínua em picos e bordas de tiles: combina HD com fallback SLOD1/SLOD2 quando necessário
-    let combinedTasks;
-    if (hdTasks.length > 0 && slod1Tasks.length > 0) {
-      combinedTasks = hdTasks.concat(slod1Tasks);
-    } else if (hdTasks.length > 0) {
-      combinedTasks = hdTasks;
-    } else if (slod1Tasks.length > 0) {
-      combinedTasks = slod1Tasks;
-    } else {
-      combinedTasks = slod2Tasks;
-    }
+    // Mantém custo leve de CPU: usa HD quando presente; cai para SLOD1 e depois SLOD2 apenas quando não há HD
+    const combinedTasks = hdTasks.length > 0
+      ? hdTasks
+      : (slod1Tasks.length > 0 ? slod1Tasks : slod2Tasks);
 
     return {
       wx, wz, minX, minZ, maxX, maxZ,
@@ -1116,15 +1109,17 @@ self.onmessage = async function(ev) {
     const dz = pz - localGrid.cz;
     const distSq = dx * dx + dz * dz;
     const tileChanged = localGrid.tileVersion !== state.tileVersion;
-    const moveThresholdSq = isAerial ? 2500.0 : 1225.0;
+    const moveThresholdSq = isAerial ? 6400.0 : 1225.0;
+    const minRebuildInterval = isAerial ? 900 : 500;
     if (_gridJob) {
       // Já existe rebuild incremental rodando; só reinicia se o jogador se afastou muito do alvo do job
       const jdx = px - _gridJob.wx, jdz = pz - _gridJob.wz;
-      if (jdx * jdx + jdz * jdz > (isAerial ? 3600.0 : 1600.0)) startIncrementalGridJob(px, pz);
+      if (jdx * jdx + jdz * jdz > (isAerial ? 8100.0 : 1600.0)) startIncrementalGridJob(px, pz);
       return;
     }
     if (!localGrid.dirty && distSq < moveThresholdSq && !tileChanged) return;
-    if (!localGrid.dirty && tileChanged && distSq < moveThresholdSq && (performance.now() - localGrid.lastRebuildMs) < 500) return;
+    if (!localGrid.dirty && tileChanged && distSq < moveThresholdSq && (performance.now() - localGrid.lastRebuildMs) < minRebuildInterval) return;
+    if (isAerial && (performance.now() - localGrid.lastRebuildMs) < minRebuildInterval) return;
     startIncrementalGridJob(px, pz);
   }
 
@@ -2380,9 +2375,10 @@ self.onmessage = async function(ev) {
     const dynPrefetchR = STREAM_CFG.PREFETCH_RADIUS + (STREAM_CFG.HIGH_SPEED_PREFETCH_RADIUS - STREAM_CFG.PREFETCH_RADIUS) * speedT;
 
     // Raios calibrados para 60 FPS estáveis mantendo gráficos Ultra bonitos (Worker Pool + mapa em disco + 12GB RAM)
+    // Raios leves no chão (60 FPS cravados); alcance expandido apenas em modo aéreo para picos altos
     const baseHdR = state.isLowRam ? 115 : (q === 'low' ? 115 : (q === 'medium' ? 155 : (q === 'high' ? 185 : 220)));
-    const baseSlod1R = state.isLowRam ? 220 : (q === 'low' ? 260 : (q === 'medium' ? 360 : (q === 'high' ? 460 : 560)));
-    const baseSlod2R = state.isLowRam ? 950 : (q === 'low' ? 1100 : (q === 'medium' ? 1550 : (q === 'high' ? 2100 : 2600)));
+    const baseSlod1R = state.isLowRam ? 200 : (q === 'low' ? 220 : (q === 'medium' ? 310 : (q === 'high' ? 400 : 480)));
+    const baseSlod2R = state.isLowRam ? 700 : (q === 'low' ? 720 : (q === 'medium' ? 980 : (q === 'high' ? 1200 : 1450)));
 
     const hdActiveR = aerial ? 0 : Math.min(STREAM_CFG.ACTIVE_RADIUS, baseHdR);
     state.lastHdActiveR = hdActiveR;
@@ -2391,13 +2387,13 @@ self.onmessage = async function(ev) {
     const hdUnloadR = Math.round(Math.max(hdPrefetchR, baseHdR + 140) + STREAM_CFG.HYSTERESIS_GAP);
 
     const slod1ActiveR = aerial
-      ? (state.isLowRam ? 320 : (q === 'ultra' ? 820 : (q === 'high' ? 680 : 520)))
+      ? (state.isLowRam ? 220 : (q === 'ultra' ? 620 : (q === 'high' ? 480 : 340)))
       : baseSlod1R;
-    const slod1PrefetchR = Math.max(slod1ActiveR + 150, Math.round(dynPrefetchR * 0.95));
+    const slod1PrefetchR = Math.max(slod1ActiveR + 120, Math.round(dynPrefetchR * 0.95));
     const slod1UnloadR = Math.round(slod1PrefetchR + STREAM_CFG.HYSTERESIS_GAP);
 
-    const slod2ActiveR = aerial ? (state.isLowRam ? 2000 : 3400) : baseSlod2R;
-    const slod2UnloadR = aerial ? 4000 : Math.max(2200, baseSlod2R + 650);
+    const slod2ActiveR = aerial ? (state.isLowRam ? 1600 : 2600) : baseSlod2R;
+    const slod2UnloadR = aerial ? 3100 : Math.max(1500, baseSlod2R + 450);
 
     const hdActiveSq = hdActiveR * hdActiveR;
     const hdPrefetchSq = hdPrefetchR * hdPrefetchR;

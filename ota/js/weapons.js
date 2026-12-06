@@ -324,9 +324,11 @@
       muzzleFlashMesh.position.set(0, 0.04, (def && def.muzzleZ) || -0.35);
       muzzleFlashMesh.visible = false;
       h.add(muzzleFlashMesh);
+      ensureTickRunning();
     });
 
     updateHudBadges();
+    ensureTickRunning();
   }
 
   function updateHudBadges() {
@@ -629,23 +631,35 @@
   }
 
   // =========================================================================
-  // LOOP DE ATUALIZAÇÃO (POSIÇÃO NA MÃO, RECUO, TRAÇANTES)
+  // LOOP DE ATUALIZAÇÃO SOB DEMANDA (0 CPU QUANDO DESARMADO E SEM TRAÇANTES)
   // =========================================================================
   let lastFrameMs = performance.now();
+  let tickRunning = false;
+
+  function ensureTickRunning() {
+    if (tickRunning) return;
+    if (!getEquippedId() && activeTracers.length === 0 && muzzleFlashTimer <= 0) return;
+    tickRunning = true;
+    lastFrameMs = performance.now();
+    requestAnimationFrame(tick);
+  }
 
   function tick() {
-    requestAnimationFrame(tick);
     const now = performance.now();
     const dt = Math.min(0.05, (now - lastFrameMs) / 1000);
     lastFrameMs = now;
 
     const b = B();
-    if (!b || !b.player) return;
+    const eqId = getEquippedId();
+    if (!b || !b.player || (!eqId && activeTracers.length === 0 && muzzleFlashTimer <= 0)) {
+      if (playerWeaponHolder) playerWeaponHolder.visible = false;
+      tickRunning = false;
+      return;
+    }
 
     // Atualiza holder da arma do jogador
     if (b.player.mesh) {
       const holder = ensurePlayerWeaponHolder();
-      const eqId = getEquippedId();
       if (eqId && currentMountedId !== eqId) {
         syncPlayerWeaponVisual();
       }
@@ -681,6 +695,8 @@
         activeTracers.splice(i, 1);
       }
     }
+
+    requestAnimationFrame(tick);
   }
 
   // Inicialização diferida após o BrasilRPBridge estar pronto
@@ -690,7 +706,7 @@
       clearInterval(initTimer);
       ensureSaveWeapons();
       syncPlayerWeaponVisual();
-      requestAnimationFrame(tick);
+      ensureTickRunning();
     }
   }, 400);
 
