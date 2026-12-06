@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "v1.0.49: Proteção Nativa Nível 2 (libbrasilrp_sec.so ARM64 com AES-128-CTR + compressão zlib BRP2 em todos os 263 arquivos .glb/.js/.html/.json, chave derivada da assinatura SHA-256 do APK, WebView debug desativado) + todos os recursos do OTA #60 embutidos (Gol Bola GTi G2, Los Santos offline, Golden Gate, 5 NPCs físicos de missão e 14 carros reais).",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.49/BrasilRP_GTA6.apk",
-  "otaVersion": 60,
-  "minApkCodeForOta": 48,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/4e5ff969d9fc26d384f28f1bf4bc42c7887ec371/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/4e5ff969d9fc26d384f28f1bf4bc42c7887ec371/ota_manifest.json",
-  "otaChangelog": "Substitui o Gol Quadrado pelo VW Gol Bola GTi 2000 16V G2 1999 (otimizado de 9,8 MB para 1,5 MB, 4 rodas separadas com física padrão Lexus, interior completo e pintura personalizável na oficina)."
+  "otaVersion": 0,
+  "minApkCodeForOta": 49,
+  "otaBaseUrl": "",
+  "otaManifestUrl": "",
+  "otaChangelog": ""
 }
