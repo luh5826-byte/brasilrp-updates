@@ -1,0 +1,13 @@
+{
+  "otaVersion": 1,
+  "minApkCodeForOta": 53,
+  "changelog": "Confirmação automática de recebimento e leitura de notificações (Push no Jogo e Push Nativo Android) para o painel admin!",
+  "totalBytes": 61726,
+  "files": {
+    "js/multiplayer.js": {
+      "sha256": "23973d50c23149fc60eb1af5da3472c1ab4a16438fc8f3803c135c4a4f615ce3",
+      "size": 61726
+    }
+  },
+  "deleted": []
+}
