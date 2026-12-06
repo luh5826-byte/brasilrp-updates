@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "v1.0.49: Proteção Nativa Nível 2 (libbrasilrp_sec.so ARM64 com AES-128-CTR + compressão zlib BRP2 em todos os 263 arquivos .glb/.js/.html/.json, chave derivada da assinatura SHA-256 do APK, WebView debug desativado) + todos os recursos do OTA #60 embutidos (Gol Bola GTi G2, Los Santos offline, Golden Gate, 5 NPCs físicos de missão e 14 carros reais).",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.49/BrasilRP_GTA6.apk",
-  "otaVersion": 2,
+  "otaVersion": 3,
   "minApkCodeForOta": 49,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/0eff7b379ad796401f35edf2331871285dfb14e7/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/0eff7b379ad796401f35edf2331871285dfb14e7/ota_manifest.json",
-  "otaChangelog": "Aviões TAM/GOL elevados para 185–285m (sempre acima de todos os prédios em LC e LS, sem passar baixo perto do McDonald's) com som 3D de turbina/Doppler reforçado até 950m + espelho real de carros e fix do microfone no Multiplayer."
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/d64b723bf261c2b9884cdc9939271426ee134823/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/d64b723bf261c2b9884cdc9939271426ee134823/ota_manifest.json",
+  "otaChangelog": "Telemetria completa em tempo real (vitalidade, grana, carros, missões, cidade, FPS) + correção definitiva das notificações Push (polling 12s + ao voltar pro jogo + som/banner garantidos) + melhorias dos aviões e multiplayer."
 }
