@@ -1,9 +1,9 @@
 {
-  "versionCode": 48,
-  "versionName": "1.0.48",
+  "versionCode": 49,
+  "versionName": "1.0.49",
   "mandatory": false,
-  "changelog": "v1.0.48: Embute Ponte Golden Gate e os 9 carros do Apex Circuit no APK (OTAs voltam a ~800 KB), cache nativo em disco para tiles/atlas de Los Santos, cache de textura GPU ASTC/ETC2 pré-transcodificada (zero WASM repetido) e perfis separados Loading/Gameplay (3 ms/frame).",
-  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.48/BrasilRP_GTA6.apk",
+  "changelog": "v1.0.49: Proteção Nativa Nível 2 (libbrasilrp_sec.so ARM64 com AES-128-CTR + compressão zlib BRP2 em todos os 263 arquivos .glb/.js/.html/.json, chave derivada da assinatura SHA-256 do APK, WebView debug desativado) + todos os recursos do OTA #60 embutidos (Gol Bola GTi G2, Los Santos offline, Golden Gate, 5 NPCs físicos de missão e 14 carros reais).",
+  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.49/BrasilRP_GTA6.apk",
   "otaVersion": 60,
   "minApkCodeForOta": 48,
   "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/4e5ff969d9fc26d384f28f1bf4bc42c7887ec371/ota/",
