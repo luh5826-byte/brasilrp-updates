@@ -280,6 +280,21 @@
     return playerWeaponHolder;
   }
 
+  // Offsets exatos do punho (grip) no espaço de cada GLB (cano em -Z -> girado para +Z no holder!)
+  const WEAPON_GRIP_OFFSETS = {
+    pistol_9mm:    { x: 0.0, y: 0.035, z: 0.045 },
+    pistol_deagle: { x: 0.0, y: 0.055, z: 0.030 },
+    revolver_38:   { x: 0.0, y: 0.025, z: 0.010 },
+    smg_uzi:       { x: 0.0, y: 0.035, z: 0.035 },
+    smg_mp5:       { x: 0.0, y: 0.060, z: 0.020 },
+    shotgun_sawed: { x: 0.0, y: 0.035, z: 0.015 },
+    shotgun_12:    { x: 0.0, y: 0.045, z: 0.055 },
+    rifle_ak:      { x: 0.0, y: 0.035, z: 0.055 },
+    rifle_m4:      { x: 0.0, y: 0.055, z: 0.065 },
+    rifle_bullpup: { x: 0.0, y: 0.030, z: 0.040 },
+    sniper_awp:    { x: 0.0, y: 0.045, z: 0.045 }
+  };
+
   function syncPlayerWeaponVisual() {
     const holder = ensurePlayerWeaponHolder();
     if (!holder) return;
@@ -312,16 +327,20 @@
       if (!h) return;
       if (currentMountedMesh) h.remove(currentMountedMesh);
       const clone = tpl.clone(true);
+      // Gira o GLB (cano em -Z) para +Z do holder e posiciona o punho (grip) exatamente na origem (0,0,0) = palma da mão direita!
+      clone.rotation.set(0, Math.PI, 0);
+      const grip = WEAPON_GRIP_OFFSETS[eqId] || { x: 0, y: 0.04, z: 0.04 };
+      clone.position.set(grip.x, grip.y, grip.z);
       h.add(clone);
       currentMountedMesh = clone;
 
-      // Muzzle flash na ponta do cano
+      // Muzzle flash na ponta do cano (+Z após rotação Math.PI)
       const def = WEAPON_BY_ID[eqId];
       if (!muzzleFlashMesh) {
         muzzleFlashMesh = new THREE.Mesh(muzzleGeo, muzzleMat);
       }
       if (muzzleFlashMesh.parent) muzzleFlashMesh.parent.remove(muzzleFlashMesh);
-      muzzleFlashMesh.position.set(0, 0.04, (def && def.muzzleZ) || -0.35);
+      muzzleFlashMesh.position.set(0, grip.y + 0.03, Math.abs((def && def.muzzleZ) || 0.38) + grip.z);
       muzzleFlashMesh.visible = false;
       h.add(muzzleFlashMesh);
       ensureTickRunning();
@@ -750,22 +769,78 @@
           const aimBlend = Math.min(1, (b.player.weaponAimTimer || 0) * 3.5);
           const isTwoHand = eqDef && eqDef.cat !== 'Pistola' && eqDef.cat !== 'Revólver';
           const r = b.player.customRig;
-          const handBone = (r && r.handR && b.player.bones && b.player.bones[r.handR]) ? b.player.bones[r.handR] : null;
-          if (handBone) {
-            if (!window._wHandPos) window._wHandPos = new THREE.Vector3();
-            handBone.getWorldPosition(window._wHandPos);
-            b.player.mesh.worldToLocal(window._wHandPos);
-            holder.position.copy(window._wHandPos);
-            holder.position.y += 0.02 + kick * 0.02;
-            holder.position.z += 0.04 - kick * 0.06;
+          const handBoneR = (r && r.handR && b.player.bones && b.player.bones[r.handR]) ? b.player.bones[r.handR] : null;
+          const handBoneL = (r && r.handL && b.player.bones && b.player.bones[r.handL]) ? b.player.bones[r.handL] : null;
+          const foreBoneR = (r && r.foreR && b.player.bones && b.player.bones[r.foreR]) ? b.player.bones[r.foreR] : null;
+          if (handBoneR) {
+            if (!window._wHandPosR) {
+              window._wHandPosR = new THREE.Vector3();
+              window._wHandPosL = new THREE.Vector3();
+              window._wForePosR = new THREE.Vector3();
+              window._wDir = new THREE.Vector3();
+              window._wRight = new THREE.Vector3();
+              window._wUp = new THREE.Vector3();
+              window._wMat4 = new THREE.Matrix4();
+              window._wWorldUp = new THREE.Vector3(0, 1, 0);
+            }
+            b.player.mesh.updateMatrixWorld(true);
+            handBoneR.getWorldPosition(window._wHandPosR);
+            b.player.mesh.worldToLocal(window._wHandPosR);
+
+            // Direção exata do cano (+Z do holder):
+            // - Armas de 2 mãos (Rifles/Shotguns/SMGs/Snipers): aponta EXATAMENTE da mão direita para a mão esquerda!
+            // - Armas de 1 mão (Pistolas/Revólveres): segue o antebraço direito (ou aponta para frente ao mirar)!
+            let gotDir = false;
+            if (isTwoHand && handBoneL) {
+              handBoneL.getWorldPosition(window._wHandPosL);
+              b.player.mesh.worldToLocal(window._wHandPosL);
+              window._wDir.copy(window._wHandPosL).sub(window._wHandPosR);
+              const span = window._wDir.length();
+              if (span > 0.12 && span < 0.85) {
+                window._wDir.divideScalar(span);
+                gotDir = true;
+              }
+            } else if (!isTwoHand && foreBoneR) {
+              foreBoneR.getWorldPosition(window._wForePosR);
+              b.player.mesh.worldToLocal(window._wForePosR);
+              window._wDir.copy(window._wHandPosR).sub(window._wForePosR);
+              if (window._wDir.lengthSq() > 1e-4) {
+                window._wDir.normalize();
+                if (aimBlend > 0.15 || b.player.aiming) {
+                  // Ao mirar com pistola, alinha suavemente para a frente (+Z) mantendo o punho na mão direita
+                  window._wDir.lerp(new THREE.Vector3(0, 0.04, 1), Math.max(aimBlend, b.player.aiming ? 0.85 : 0)).normalize();
+                }
+                gotDir = true;
+              }
+            }
+
+            if (!gotDir) {
+              window._wDir.set(0, -0.10 * (1 - aimBlend), 1).normalize();
+            }
+
+            // Recuo visual ao longo do eixo da arma
+            if (kick > 0) {
+              window._wDir.y += kick * 0.18;
+              window._wDir.normalize();
+            }
+
+            // Constrói base ortonormal (+Z = cano, +Y = cima, +X = lateral) garantindo arma sempre em pé
+            window._wRight.crossVectors(window._wWorldUp, window._wDir);
+            if (window._wRight.lengthSq() < 1e-5) window._wRight.set(1, 0, 0);
+            else window._wRight.normalize();
+            window._wUp.crossVectors(window._wDir, window._wRight).normalize();
+            window._wMat4.makeBasis(window._wRight, window._wUp, window._wDir);
+            holder.quaternion.setFromRotationMatrix(window._wMat4);
+
+            // Posiciona a origem (punho) exatamente na palma da mão direita (+ recuo ao longo do eixo)
+            holder.position.copy(window._wHandPosR);
+            holder.position.addScaledVector(window._wDir, 0.02 - kick * 0.05);
+            holder.position.y += 0.01;
           } else {
             const bob = Math.sin(now * 0.005) * 0.010;
             holder.position.set(-0.18, 1.06 + aimBlend * 0.14 + bob + kick * 0.03, 0.28 + aimBlend * 0.16 - kick * 0.08);
+            holder.rotation.set(0, 0, 0);
           }
-          // rotation.y = Math.PI gira o cano (-Z do GLB) para +Z (FRENTE do protagonista!)
-          const pitchDown = isTwoHand ? (0.18 * (1 - aimBlend)) : (0.32 * (1 - aimBlend));
-          const yawAcross = isTwoHand ? (0.42 * (1 - aimBlend)) : 0;
-          holder.rotation.set(pitchDown - kick * 0.26, Math.PI + yawAcross, 0);
         }
       }
     }

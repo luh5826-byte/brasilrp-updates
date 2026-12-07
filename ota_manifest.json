@@ -1,8 +1,8 @@
 {
-  "otaVersion": 46,
+  "otaVersion": 47,
   "minApkCodeForOta": 54,
-  "changelog": "Multitouch instantâneo nos novos botões GTA V + Dano oficial GTA V a tiros em carros (fura pneus, estilhaça vidros, quebra faróis, funde motor/tanque, amassa lataria e explode)",
-  "totalBytes": 53648624,
+  "changelog": "Encaixe exato das 11 armas nas mãos do personagem: alinhamento dinâmico 2-mãos (mão direita -> mão esquerda) para rifles/shotguns/SMGs/snipers e 1-mão (antebraço/palma direita) para pistolas",
+  "totalBytes": 53652977,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -137,8 +137,8 @@
       "size": 25118
     },
     "index.html": {
-      "sha256": "d7d503a6a85e2f0e72c19125b09a7ddf2ed920e6fa3d5a8b350b196491298f06",
-      "size": 156211
+      "sha256": "fb3130edaba29aafb0d12263a217a5b05fe8bae207d283556a023f7dc5fa7daf",
+      "size": 156665
     },
     "js/game.js": {
       "sha256": "4e361d487648914dba8eab050d4d4e1f8dd39289e3c8b60ef1ed61a570ad65e9",
@@ -165,8 +165,8 @@
       "size": 41470
     },
     "js/weapons.js": {
-      "sha256": "598267be0973b9ad64b28702b9b79a1dc3b45df3e10c91d8142bfcfc7bef95af",
-      "size": 30433
+      "sha256": "324353a363cac7532e727218e3be8baa749cd833370f59d7ba7547cac8f96aa8",
+      "size": 34332
     },
     "js/world_content.js": {
       "sha256": "06f2c99aaa0660f3b48399b981e8feed3f3c48607bb838480891a997285fd49c",
