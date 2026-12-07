@@ -1925,6 +1925,101 @@ self.onmessage = async function(ev) {
     state.initialized = true;
   }
 
+  function createGTA5WaterMaterial() {
+    return new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uSunDir: { value: new THREE.Vector3(0.45, 0.72, 0.52).normalize() },
+        uDeepColor: { value: new THREE.Color(0x032842) },
+        uShallowColor: { value: new THREE.Color(0x0d7a9e) },
+        uSkyColor: { value: new THREE.Color(0x88c9f0) },
+        uFoamColor: { value: new THREE.Color(0xeef9ff) },
+        uFogColor: { value: new THREE.Color(0x8ec5e8) },
+        uFogNear: { value: 260.0 },
+        uFogFar: { value: 1450.0 }
+      },
+      vertexShader: `
+        uniform float uTime;
+        varying vec3 vWorldPos;
+        varying vec3 vNormal;
+        varying float vWaveH;
+
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          float x = wp.x;
+          float z = wp.z;
+          float t = uTime;
+
+          // 3 ondas Gerstner sincronizadas 1:1 com getWaveHeightAt() da física
+          float p1 = x * 0.032 + z * 0.014 + t * 1.35;
+          float p2 = x * 0.018 - z * 0.029 + t * 1.05;
+          float p3 = x * 0.065 + z * 0.052 - t * 1.85;
+
+          float h = sin(p1) * 0.22 + sin(p2) * 0.16 + cos(p3) * 0.07;
+          float dHdx = cos(p1) * (0.22 * 0.032) + cos(p2) * (0.16 * 0.018) - sin(p3) * (0.07 * 0.065);
+          float dHdz = cos(p1) * (0.22 * 0.014) - cos(p2) * (0.16 * 0.029) - sin(p3) * (0.07 * 0.052);
+
+          wp.y += h;
+          vWaveH = h;
+          vWorldPos = wp.xyz;
+          vNormal = normalize(vec3(-dHdx * 5.2, 1.0, -dHdz * 5.2));
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform vec3 uSunDir;
+        uniform vec3 uDeepColor;
+        uniform vec3 uShallowColor;
+        uniform vec3 uSkyColor;
+        uniform vec3 uFoamColor;
+        uniform vec3 uFogColor;
+        uniform float uFogNear;
+        uniform float uFogFar;
+        varying vec3 vWorldPos;
+        varying vec3 vNormal;
+        varying float vWaveH;
+
+        void main() {
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          float dist = length(cameraPosition - vWorldPos);
+
+          // Duas camadas de ondulações finas (ripples estilo GTA V)
+          float r1 = sin(vWorldPos.x * 0.42 + uTime * 2.1) * cos(vWorldPos.z * 0.38 - uTime * 1.7);
+          float r2 = sin((vWorldPos.x - vWorldPos.z) * 0.26 - uTime * 1.55) * 0.5;
+          vec3 N = normalize(vNormal + vec3(r1 * 0.085 + r2 * 0.05, 0.0, (r1 - r2) * 0.085));
+
+          float ndotv = clamp(dot(N, V), 0.0, 1.0);
+          float fresnel = pow(1.0 - ndotv, 3.0);
+
+          // Cor base oceano GTA V + reflexo do céu
+          vec3 waterCol = mix(uDeepColor, uShallowColor, clamp(0.35 + vWaveH * 1.3 + (1.0 - fresnel) * 0.25, 0.0, 1.0));
+          waterCol = mix(waterCol, uSkyColor, fresnel * 0.58);
+
+          // Brilho especular solar nítido
+          vec3 H = normalize(uSunDir + V);
+          float spec = pow(max(dot(N, H), 0.0), 96.0);
+          float broadSpec = pow(max(dot(N, H), 0.0), 18.0) * 0.22;
+          waterCol += vec3(1.0, 0.96, 0.86) * (spec * 1.35 + broadSpec);
+
+          // Espuma branca nas cristas das ondas
+          float foamMask = smoothstep(0.20, 0.40, vWaveH + r1 * 0.06);
+          waterCol = mix(waterCol, uFoamColor, foamMask * 0.55);
+
+          // Fog atmosférico de distância
+          float fogFactor = clamp((dist - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);
+          waterCol = mix(waterCol, uFogColor, fogFactor * 0.85);
+
+          float alpha = mix(0.80, 0.96, fresnel);
+          gl_FragColor = vec4(waterCol, alpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: true,
+      side: THREE.DoubleSide
+    });
+  }
+
   async function loadWaterQuads() {
     if (state.waterQuads) return;
     try {
@@ -1955,35 +2050,49 @@ self.onmessage = async function(ev) {
         if (maxX <= minX || maxZ <= minZ) continue;
         parsed.push({ minX, maxX, minZ, maxZ, y: wy });
 
-        // Só renderiza lagos/represas elevados (wy > 1.5); o oceano ao redor usa o mesmo mar escuro de LC
-        if (wy <= 1.5) continue;
+        // Renderiza TODOS os 938 quads reais do water.xml do GTA V (oceano, praias, canais, Alamo Sea e represas)
+        // com subdivisão adaptativa para ondas 3D suaves em 60 FPS!
+        const w = maxX - minX;
+        const h = maxZ - minZ;
+        const targetCell = (wy <= 1.5) ? 56.0 : 22.0;
+        const segX = Math.max(1, Math.min(22, Math.ceil(w / targetCell)));
+        const segZ = Math.max(1, Math.min(22, Math.ceil(h / targetCell)));
         const yDraw = wy;
-        pos.push(
-          minX, yDraw, minZ,
-          maxX, yDraw, minZ,
-          maxX, yDraw, maxZ,
-          minX, yDraw, maxZ
-        );
-        nrm.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0);
         const uvScale = 0.04;
-        uv.push(
-          minX * uvScale, minZ * uvScale,
-          maxX * uvScale, minZ * uvScale,
-          maxX * uvScale, maxZ * uvScale,
-          minX * uvScale, maxZ * uvScale
-        );
-        idx.push(vBase, vBase + 2, vBase + 1, vBase, vBase + 3, vBase + 2);
-        vBase += 4;
+
+        for (let iz = 0; iz <= segZ; iz++) {
+          const tz = iz / segZ;
+          const pz = minZ + h * tz;
+          for (let ix = 0; ix <= segX; ix++) {
+            const tx = ix / segX;
+            const px = minX + w * tx;
+            pos.push(px, yDraw, pz);
+            nrm.push(0, 1, 0);
+            uv.push(px * uvScale, pz * uvScale);
+          }
+        }
+        const stride = segX + 1;
+        for (let iz = 0; iz < segZ; iz++) {
+          for (let ix = 0; ix < segX; ix++) {
+            const a = vBase + iz * stride + ix;
+            const b = a + 1;
+            const c = a + stride;
+            const d = c + 1;
+            idx.push(a, d, b, a, c, d);
+          }
+        }
+        vBase += (segX + 1) * (segZ + 1);
       }
 
       state.waterQuads = parsed;
-      if (idx.length === 0 || !state.waterMat) return;
+      if (idx.length === 0) return;
+      state.gta5WaterShaderMat = createGTA5WaterMaterial();
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
       geo.setIndex(idx);
-      const mesh = new THREE.Mesh(geo, state.waterMat);
+      const mesh = new THREE.Mesh(geo, state.gta5WaterShaderMat);
       mesh.renderOrder = 2;
       mesh.frustumCulled = false;
       mesh.visible = state.active;
@@ -2008,14 +2117,19 @@ self.onmessage = async function(ev) {
     tickGpuUploads();
     stepLocalGridJob(2.0);
     stepFullMapCanvasBake(1.4);
-    if (!state.active || !state.waterMat) return;
-    if (state.waterMat.map) {
-      state.waterMat.map.offset.x = (timeSec * 0.012) % 1;
-      state.waterMat.map.offset.y = (timeSec * 0.008) % 1;
+    if (!state.active) return;
+    if (state.gta5WaterShaderMat && state.gta5WaterShaderMat.uniforms) {
+      state.gta5WaterShaderMat.uniforms.uTime.value = timeSec;
     }
-    if (state.waterMat.normalMap) {
-      state.waterMat.normalMap.offset.x = (-timeSec * 0.018) % 1;
-      state.waterMat.normalMap.offset.y = (timeSec * 0.014) % 1;
+    if (state.waterMat) {
+      if (state.waterMat.map) {
+        state.waterMat.map.offset.x = (timeSec * 0.012) % 1;
+        state.waterMat.map.offset.y = (timeSec * 0.008) % 1;
+      }
+      if (state.waterMat.normalMap) {
+        state.waterMat.normalMap.offset.x = (-timeSec * 0.018) % 1;
+        state.waterMat.normalMap.offset.y = (timeSec * 0.014) % 1;
+      }
     }
   }
 

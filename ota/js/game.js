@@ -1016,7 +1016,12 @@
       ? window.BrasilLosSantos.getWaterLevelAt(x, z)
       : null;
     const wy = (baseW !== null) ? baseW : WATER_Y;
-    return wy + Math.sin(x * 0.025 + timeSec * 1.4) * 0.10;
+    // Sincronizado 1:1 com o vertex shader Gerstner de map_los_santos.js
+    const t = timeSec || 0;
+    const h = Math.sin(x * 0.032 + z * 0.014 + t * 1.35) * 0.22
+      + Math.sin(x * 0.018 - z * 0.029 + t * 1.05) * 0.16
+      + Math.cos(x * 0.065 + z * 0.052 - t * 1.85) * 0.07;
+    return wy + h;
   }
 
   function isWaterAt(x, z) {
@@ -15782,23 +15787,35 @@
       player.fallStartY = player.pos.y;
       player.airTime = 0;
       player.fallIntensity = 0;
+      // Arrasto hidrodinâmico real na água
+      const waterDrag = Math.pow(0.28, dt);
+      player.velX *= waterDrag;
+      player.velZ *= waterDrag;
       const diveHold = Boolean(keys['KeyC'] || keys['ShiftLeft'] || keys['ControlLeft']);
-      const targetSwimY = diveHold ? (waveSurfY - 2.15) : (waveSurfY - 0.52);
-      player.velY += (targetSwimY - player.pos.y) * 10 * dt;
-      player.velY *= 0.84;
+      const targetSwimY = diveHold ? (waveSurfY - 2.15) : (waveSurfY - 0.56);
+      // Empuxo de Arquimedes acompanhando as ondas em tempo real
+      player.velY += (targetSwimY - player.pos.y) * 12.0 * dt;
+      player.velY *= Math.pow(0.18, dt);
       player.pos.y += player.velY * dt;
-      if (player.pos.y < WATER_Y - 2.6) player.pos.y = WATER_Y - 2.6;
+      if (player.pos.y < waveSurfY - 2.8) player.pos.y = waveSurfY - 2.8;
       player.grounded = true;
-      player.mesh.rotation.x = mag > 0.08 ? (diveHold ? 0.65 : 0.36) : 0.0;
-      if (mag > 0.08) {
-        const swimSwing = Math.sin(player.walkPhase * 1.3) * 0.95;
-        if (player.parts.ArmL) player.parts.ArmL.rotation.x = -1.35 + swimSwing;
-        if (player.parts.ArmR) player.parts.ArmR.rotation.x = -1.35 - swimSwing;
+      const targetSwimPitch = mag > 0.08 ? (diveHold ? 0.78 : 0.48) : 0.06;
+      player.mesh.rotation.x += (targetSwimPitch - player.mesh.rotation.x) * Math.min(1, dt * 8.0);
+      const swimT = performance.now() * 0.001;
+      const swimPhase = mag > 0.08 ? (swimT * (isSprinting ? 8.2 : 5.6)) : (swimT * 2.6);
+      const swimSwing = Math.sin(swimPhase) * (mag > 0.08 ? 1.05 : 0.25);
+      if (player.parts) {
+        if (player.parts.ArmL) player.parts.ArmL.rotation.x = mag > 0.08 ? (-1.45 + swimSwing) : (-0.38 + swimSwing);
+        if (player.parts.ArmR) player.parts.ArmR.rotation.x = mag > 0.08 ? (-1.45 - swimSwing) : (-0.38 - swimSwing);
         if (player.parts.LegL) player.parts.LegL.rotation.x = -swimSwing * 0.65;
         if (player.parts.LegR) player.parts.LegR.rotation.x = swimSwing * 0.65;
-      } else {
-        if (player.parts.ArmL) player.parts.ArmL.rotation.x = -0.35 + Math.sin(performance.now() * 0.003) * 0.15;
-        if (player.parts.ArmR) player.parts.ArmR.rotation.x = -0.35 - Math.sin(performance.now() * 0.003) * 0.15;
+      }
+      if (player.customRig) {
+        const cr = player.customRig;
+        if (cr.armL) cr.armL.rotation.x = mag > 0.08 ? (-1.35 + swimSwing * 0.9) : (-0.32 + swimSwing);
+        if (cr.armR) cr.armR.rotation.x = mag > 0.08 ? (-1.35 - swimSwing * 0.9) : (-0.32 - swimSwing);
+        if (cr.legL) cr.legL.rotation.x = -swimSwing * 0.55;
+        if (cr.legR) cr.legR.rotation.x = swimSwing * 0.55;
       }
       clampOceanBounds(player.pos);
     } else {
@@ -17222,19 +17239,28 @@
       const outside = isWaterAt(v.pos.x, v.pos.z);
       const carWaveY = getWaveHeightAt(v.pos.x, v.pos.z, performance.now() * 0.001);
 
-      if (outside && v.pos.y < carWaveY + 0.25) {
-        // Empuxo & arrasto hidrodinâmico na água
-        const floatY = carWaveY - 0.65;
-        v.velY += (floatY - v.pos.y) * 8.0 * dt;
-        v.velY *= 0.88;
+      if (outside && v.pos.y < carWaveY + 0.35) {
+        // Empuxo real, balanço das ondas e arrasto hidrodinâmico na água do GTA V
+        const sinkProgress = Math.min(1.0, (v.waterTimer || 0) / 4.5);
+        const floatY = carWaveY - 0.48 - sinkProgress * 0.95;
+        v.velY += (floatY - v.pos.y) * 9.0 * dt;
+        v.velY *= Math.pow(0.22, dt);
         v.pos.y += v.velY * dt;
-        v.vel.multiplyScalar(0.90);
-        v.speed *= 0.90;
+        const dragW = Math.pow(0.25, dt);
+        v.vel.multiplyScalar(dragW);
+        v.speed *= dragW;
+        // Balanço pitch/roll seguindo a inclinação real da onda
+        const tNowW = performance.now() * 0.001;
+        const wFront = getWaveHeightAt(v.pos.x + Math.sin(v.yaw) * 1.8, v.pos.z + Math.cos(v.yaw) * 1.8, tNowW);
+        const wSide = getWaveHeightAt(v.pos.x + Math.cos(v.yaw) * 1.2, v.pos.z - Math.sin(v.yaw) * 1.2, tNowW);
+        v.pitch = ((wFront - carWaveY) * 0.22);
+        v.roll = ((wSide - carWaveY) * 0.22);
         if (v === player.inCar) {
+          if ((v.waterTimer || 0) === 0) showToast('🌊 Veículo na água! Saia para nadar até a margem!', 2600);
           v.waterTimer = (v.waterTimer || 0) + dt;
-          if (v.waterTimer > 2.2) {
-            respawnAtHospital('Carro caiu no mar!');
-            return;
+          if (v.waterTimer > 4.8) {
+            exitVehicle();
+            showToast('🏊 Você saiu do veículo submerso — nade até a margem!', 2600);
           }
         }
       } else if (gy !== null && (v.pos.y <= gy + (v.grounded ? 0.26 : 0.12))) {

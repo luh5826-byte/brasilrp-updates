@@ -1,8 +1,8 @@
 {
-  "otaVersion": 70,
+  "otaVersion": 71,
   "minApkCodeForOta": 54,
-  "changelog": "Dano veicular calibrado estilo GTA V (batidas comuns não imobilizam nem desmontam o carro fácil; cooldown anti-multi-hit; pneu furado continua rodando; motor/rodas só quebram em pancadas violentas >= 85 km/h)",
-  "totalBytes": 54943067,
+  "changelog": "Água real do GTA V (todos os 938 quads de water.json: oceano, praias, canais, Alamo Sea e represas) com Shader 3D de ondas Gerstner, espuma, reflexo solar, física de flutuação/arrasto, balanço de veículos e animação de natação",
+  "totalBytes": 54949321,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -141,8 +141,8 @@
       "size": 158844
     },
     "js/game.js": {
-      "sha256": "fffda0c2985b9f20a2faf476c425a30834337951a94b89d571fdcde22954b763",
-      "size": 966892
+      "sha256": "0400a178dd481a14c9a32eaa2da64447dc15a8349bfc537e7a63bc0c5af6173b",
+      "size": 968639
     },
     "js/gta5_hud_audio.js": {
       "sha256": "d59cf6a3c199e19404ac4709370155a79d861b85d6a792f31b74026dee8025fc",
@@ -153,8 +153,8 @@
       "size": 68643
     },
     "js/map_los_santos.js": {
-      "sha256": "42def827b21559adb049d4b4c935a66ceafc1eed9a933d28b226865061892a8c",
-      "size": 162245
+      "sha256": "5b07883df81740112586448eaa177130518643ef00e1a96d1688aec70cb5fd42",
+      "size": 166752
     },
     "js/mixamo_locomotion.js": {
       "sha256": "de4c40c2bd07d5d43288f3d8538197400ad6a39f7d931c6d2cd133b2b1600591",
