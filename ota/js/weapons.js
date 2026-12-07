@@ -252,6 +252,25 @@
   let lastPlayerMeshRef = null;
   let recoilTimer = 0;
   let lastShotMs = 0;
+  let reloadingWeaponId = null;
+  let reloadTimer = 0;
+
+  function startAutoReload(def) {
+    const b = B();
+    if (!b || !def || reloadingWeaponId === def.id) return false;
+    const dur = (def.cat === 'Pistola' || def.cat === 'SMG') ? 1.35 : 1.75;
+    reloadingWeaponId = def.id;
+    reloadTimer = dur;
+    if (b.player && window.BrasilMixamo && window.BrasilMixamo.triggerReload) {
+      window.BrasilMixamo.triggerReload(b.player, dur);
+    }
+    if (window.BrasilGTA5Audio && window.BrasilGTA5Audio.playSfx) {
+      window.BrasilGTA5Audio.playSfx('ui_nav', 0.55, 0.85);
+    }
+    b.showToast(`🔄 Recarregando ${def.name}...`, Math.round(dur * 1000));
+    updateHudBadges();
+    return true;
+  }
 
   const activeTracers = [];
   const tracerMat = new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.92 });
@@ -671,6 +690,9 @@
     if (!def) return false; // Sem arma equipada -> deixar o soco normal rodar!
 
     const now = performance.now();
+    if (reloadingWeaponId === def.id && reloadTimer > 0) {
+      return true; // Aguardando recarga automática terminar
+    }
     if (now - lastShotMs < def.cooldownMs) return true;
     lastShotMs = now;
 
@@ -678,13 +700,17 @@
     const curAmmo = getAmmo(def.id);
     if (curAmmo <= 0) {
       playGunSound('empty');
-      b.showToast(`🔫 ${def.name} sem munição! Toque no ícone de arma para recarregar.`, 2000);
+      startAutoReload(def);
       return true;
     }
 
     wSave.ammo[def.id] = curAmmo - 1;
     b.persistSave();
     updateHudBadges();
+    if (wSave.ammo[def.id] <= 0) {
+      // Última bala disparada -> inicia recarga automática imediatamente!
+      startAutoReload(def);
+    }
 
     playGunSound(def.sound);
     if (window.BrasilGTA5Audio && window.BrasilGTA5Audio.playSfx) {
@@ -1193,6 +1219,30 @@
       muzzleFlashTimer -= dt;
       if (muzzleFlashTimer <= 0 && muzzleFlashMesh) {
         muzzleFlashMesh.visible = false;
+      }
+    }
+
+    // Recarga automática de munições
+    if (reloadingWeaponId && reloadTimer > 0) {
+      const curDef = getEquippedDef();
+      if (!curDef || curDef.id !== reloadingWeaponId) {
+        reloadingWeaponId = null;
+        reloadTimer = 0;
+      } else {
+        reloadTimer -= dt;
+        if (reloadTimer <= 0) {
+          const wSave = ensureSaveWeapons();
+          const refill = Math.max(curDef.mag || 12, curDef.ammoPack || 24);
+          wSave.ammo[curDef.id] = refill;
+          reloadingWeaponId = null;
+          reloadTimer = 0;
+          b.persistSave();
+          updateHudBadges();
+          if (window.BrasilGTA5Audio && window.BrasilGTA5Audio.playSfx) {
+            window.BrasilGTA5Audio.playSfx('ui_accept', 0.45, 1.18);
+          }
+          b.showToast(`✅ ${curDef.name} recarregada! (${refill} munições)`, 1400);
+        }
       }
     }
 

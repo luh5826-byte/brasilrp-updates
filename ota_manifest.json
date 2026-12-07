@@ -1,8 +1,8 @@
 {
-  "otaVersion": 58,
+  "otaVersion": 59,
   "minApkCodeForOta": 54,
-  "changelog": "Correção de disparo na mira 4x/8x (luneta abaixo do HUD de controles + tiro saindo direto do centro exato da luneta)",
-  "totalBytes": 54856490,
+  "changelog": "Recarga automática de munições com animação oficial Mixamo (rifle_reload) e som de recarga",
+  "totalBytes": 54858259,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -165,8 +165,8 @@
       "size": 41470
     },
     "js/weapons.js": {
-      "sha256": "922f87ec6d47e22a7f6643001f6cfb9951f05cd987f8e9609371ff7c03157046",
-      "size": 50083
+      "sha256": "80f3214f3bd161f793af05e2bcfc7e39eed082f5ddc8cdc91680684074efa836",
+      "size": 51852
     },
     "js/world_content.js": {
       "sha256": "032065f1c23c9aa8b18761058d378b01a519c43cd95c1a79c59253f17b8d57fc",
