@@ -1,8 +1,8 @@
 {
-  "otaVersion": 33,
+  "otaVersion": 34,
   "minApkCodeForOta": 54,
-  "changelog": "Escala 1:1 real de Los Santos para todos os carros (4.2m–10.6m), NPCs e protagonista (1.76m/1.68m) + câmera e Mixamo recalibrados",
-  "totalBytes": 53393308,
+  "changelog": "Colisão física OBB e deformação universal em todos os carros + verniz PBR showroom nos veículos GTA V + correção dos quadrados nas portas do Gol",
+  "totalBytes": 53401894,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -141,8 +141,8 @@
       "size": 149904
     },
     "js/game.js": {
-      "sha256": "86402b29a1698285826574c979b61b249c31b53d0789d6039cc801944baf0457",
-      "size": 888514
+      "sha256": "68bb4f5b1d2a936a3cfb82375c676fa205af18420d8a49c2a78b9514faad8370",
+      "size": 897100
     },
     "js/gta5_hud_audio.js": {
       "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",

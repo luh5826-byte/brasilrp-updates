@@ -4400,7 +4400,7 @@
       list.push({
         mesh: o,
         orig: new Float32Array(clonedPos.array),
-        maxDent: 0.44
+        maxDent: 0.52
       });
     });
     if (list.length > 0) car._deformMeshes = list;
@@ -4418,9 +4418,20 @@
   function ensureVehicleDetachableParts(car) {
     if (!car || !car.mesh || car._detachParts) return;
     const parts = [];
+    const seen = new Set();
+    const aliasMap = { DoorL: 'door_dside_f', DoorR: 'door_pside_f', DoorLR: 'door_dside_r', DoorRR: 'door_pside_r', CarHood: 'bonnet' };
     car.mesh.traverse((o) => {
+      let pType = null;
       if (o.name && o.name.startsWith('PART_')) {
-        const pType = o.name.slice(5).toLowerCase();
+        pType = o.name.slice(5).toLowerCase();
+      } else if (o.name && aliasMap[o.name]) {
+        // Evita duplicar se já houver um PART_* filho dentro do pivô DoorL/DoorR/CarHood
+        let hasChildPart = false;
+        o.traverse((ch) => { if (ch !== o && ch.name && ch.name.startsWith('PART_')) hasChildPart = true; });
+        if (!hasChildPart) pType = aliasMap[o.name];
+      }
+      if (pType && !seen.has(o)) {
+        seen.add(o);
         parts.push({
           node: o,
           type: pType,
@@ -4573,7 +4584,7 @@
   }
 
   function damageVehicleDetachableParts(car, worldHitPos, worldPushDir, impactKmh) {
-    if (!car || !car.mesh || !worldHitPos || impactKmh < 28) return;
+    if (!car || !car.mesh || !worldHitPos || impactKmh < 18) return;
     damageVehicleLightsAtImpact(car, worldHitPos, impactKmh);
     ensureVehicleDetachableParts(car);
     if (!car._detachParts || !car._detachParts.length) return;
@@ -4589,11 +4600,11 @@
       if (dp.state === 'detached') continue;
       dp.node.getWorldPosition(_dpTmpPos);
       const dist = _dpTmpPos.distanceTo(worldHitPos);
-      const forcedFront = hitIsFront && impactKmh >= 48 && (dp.type === 'bonnet' || dp.type === 'bumper_f');
-      const forcedRear = hitIsRear && impactKmh >= 48 && (dp.type === 'boot' || dp.type === 'bumper_r');
-      if (dist > 3.25 && !forcedFront && !forcedRear) continue;
+      const forcedFront = hitIsFront && impactKmh >= 42 && (dp.type === 'bonnet' || dp.type === 'bumper_f');
+      const forcedRear = hitIsRear && impactKmh >= 42 && (dp.type === 'boot' || dp.type === 'bumper_r');
+      if (dist > 4.2 && !forcedFront && !forcedRear) continue;
       if (dp.type === 'glass') {
-        if (impactKmh >= 48) {
+        if (impactKmh >= 42) {
           dp.state = 'detached';
           dp.node.visible = false;
           playGlassShatterSFX();
@@ -4601,8 +4612,8 @@
         }
         continue;
       }
-      const prox = Math.max(0.25, 1.0 - Math.min(dist, 3.25) / 3.25);
-      const partDmg = (impactKmh - 22) * (0.85 + prox * 1.25);
+      const prox = Math.max(0.25, 1.0 - Math.min(dist, 4.2) / 4.2);
+      const partDmg = (impactKmh - 14) * (0.90 + prox * 1.30);
       dp.hp -= partDmg;
       if (dp.hp <= 0 || impactKmh >= 88) {
         detachCarPartToWorld(car, dp, worldPushDir, impactKmh);
@@ -4627,39 +4638,43 @@
   }
 
   function updateDetachablePartsPhysics(dt) {
-    // 1. Peças soltas (loose) balançando com o vento e curvas (capô batendo, portas abrindo!)
-    for (let vi = 0; vi < vehicles.length; vi++) {
-      const v = vehicles[vi];
-      if (!v || !v._detachParts) continue;
-      const spd = Math.abs(v.speed || 0);
-      for (let i = 0; i < v._detachParts.length; i++) {
-        const dp = v._detachParts[i];
-        if (dp.state !== 'loose') continue;
-        if (dp.type === 'bonnet') {
-          // Vento levanta o capô conforme acelera — acima de 130 km/h ele arranca e voa!
-          const target = -Math.min(1.15, 0.22 + spd * 0.024);
-          dp.angVel += ((target - dp.angle) * 24 - dp.angVel * 4.5) * dt;
-          dp.angle = Math.max(-1.25, Math.min(-0.08, dp.angle + dp.angVel * dt));
-          dp.node.rotation.x = dp.origRot.x + dp.angle;
-          if (spd > 36 && Math.random() < dt * 1.4) {
-            detachCarPartToWorld(v, dp, new THREE.Vector3(0, 1, 0), spd * 3.6);
+    // 1. Peças soltas (loose) balançando com o vento e curvas (carros jogáveis + TODOS os carros de tráfego!)
+    const allCarLists = [vehicles, trafficCars];
+    for (let li = 0; li < allCarLists.length; li++) {
+      const arr = allCarLists[li];
+      if (!arr) continue;
+      for (let vi = 0; vi < arr.length; vi++) {
+        const v = arr[vi];
+        if (!v || !v._detachParts) continue;
+        const spd = v.physVel ? Math.max(Math.abs(v.speed || 0), v.physVel.length()) : Math.abs(v.speed || 0);
+        for (let i = 0; i < v._detachParts.length; i++) {
+          const dp = v._detachParts[i];
+          if (dp.state !== 'loose') continue;
+          if (dp.type === 'bonnet') {
+            const target = -Math.min(1.15, 0.22 + spd * 0.024);
+            dp.angVel += ((target - dp.angle) * 24 - dp.angVel * 4.5) * dt;
+            dp.angle = Math.max(-1.25, Math.min(-0.08, dp.angle + dp.angVel * dt));
+            dp.node.rotation.x = dp.origRot.x + dp.angle;
+            if (spd > 36 && Math.random() < dt * 1.4) {
+              detachCarPartToWorld(v, dp, new THREE.Vector3(0, 1, 0), spd * 3.6);
+            }
+          } else if (dp.type === 'boot') {
+            const target = Math.min(0.95, 0.24 + spd * 0.015);
+            dp.angVel += ((target - dp.angle) * 20 - dp.angVel * 4.5) * dt;
+            dp.angle = Math.max(0.06, Math.min(1.05, dp.angle + dp.angVel * dt));
+            dp.node.rotation.x = dp.origRot.x + dp.angle;
+          } else if (dp.type === 'bumper_f' || dp.type === 'bumper_r') {
+            dp.node.rotation.z = dp.origRot.z + dp.angle + Math.sin(performance.now() * 0.018) * Math.min(0.06, spd * 0.002);
+          } else if (dp.type.startsWith('door_')) {
+            const isLeft = dp.type.includes('dside');
+            const steerKick = (v.steerAngle || 0) * spd * 0.14;
+            const target = (isLeft ? 0.55 : -0.55) + steerKick;
+            dp.angVel += ((target - dp.angle) * 16 - dp.angVel * 3.8) * dt;
+            dp.angle = isLeft
+              ? Math.max(0.08, Math.min(1.22, dp.angle + dp.angVel * dt))
+              : Math.min(-0.08, Math.max(-1.22, dp.angle + dp.angVel * dt));
+            dp.node.rotation.y = dp.origRot.y + dp.angle;
           }
-        } else if (dp.type === 'boot') {
-          const target = Math.min(0.95, 0.24 + spd * 0.015);
-          dp.angVel += ((target - dp.angle) * 20 - dp.angVel * 4.5) * dt;
-          dp.angle = Math.max(0.06, Math.min(1.05, dp.angle + dp.angVel * dt));
-          dp.node.rotation.x = dp.origRot.x + dp.angle;
-        } else if (dp.type === 'bumper_f' || dp.type === 'bumper_r') {
-          dp.node.rotation.z = dp.origRot.z + dp.angle + Math.sin(performance.now() * 0.018) * Math.min(0.06, spd * 0.002);
-        } else if (dp.type.startsWith('door_')) {
-          const isLeft = dp.type.includes('dside');
-          const steerKick = (v.steerAngle || 0) * spd * 0.14;
-          const target = (isLeft ? 0.55 : -0.55) + steerKick;
-          dp.angVel += ((target - dp.angle) * 16 - dp.angVel * 3.8) * dt;
-          dp.angle = isLeft
-            ? Math.max(0.08, Math.min(1.22, dp.angle + dp.angVel * dt))
-            : Math.min(-0.08, Math.max(-1.22, dp.angle + dp.angVel * dt));
-          dp.node.rotation.y = dp.origRot.y + dp.angle;
         }
       }
     }
@@ -4700,20 +4715,20 @@
   }
 
   function deformVehicleMesh(car, worldHitPos, worldPushDir, impactKmh) {
-    if (!car || !car.mesh || !worldHitPos || impactKmh < 24) return;
+    if (!car || !car.mesh || !worldHitPos || impactKmh < 12) return;
     damageVehicleDetachableParts(car, worldHitPos, worldPushDir, impactKmh);
     const now = performance.now();
-    if (car._lastDeformMs && now - car._lastDeformMs < 140) return;
+    if (car._lastDeformMs && now - car._lastDeformMs < 110) return;
     car._lastDeformMs = now;
 
     ensureVehicleDeformable(car);
     if (!car._deformMeshes || !car._deformMeshes.length) return;
 
     car.mesh.updateMatrixWorld(true);
-    const power = Math.min(1.0, (impactKmh - 18) / 115);
-    const radius = 0.85 + power * 0.80;
+    const power = Math.min(1.0, Math.max(0.08, (impactKmh - 10) / 105));
+    const radius = 1.05 + power * 0.90;
     const radiusSq = radius * radius;
-    const dentDepth = 0.11 + power * 0.34;
+    const dentDepth = 0.12 + power * 0.38;
 
     for (let mIdx = 0; mIdx < car._deformMeshes.length; mIdx++) {
       const entry = car._deformMeshes[mIdx];
@@ -4772,7 +4787,7 @@
       }
       if (touched) {
         posAttr.needsUpdate = true;
-        if (posAttr.count <= 12000) m.geometry.computeVertexNormals();
+        if (posAttr.count <= 32000) m.geometry.computeVertexNormals();
       }
     }
   }
@@ -5834,7 +5849,16 @@
     for (const item of found) {
       wrapWithPivot(item.node, item.spec.name, item.spec.hood);
     }
-    if (found.length === 0 && !hasExistingDoors && wheelCount >= 3) {
+    let isGolBody = false;
+    carObj.traverse((c) => {
+      if (c.isMesh && c.material) {
+        const mats = Array.isArray(c.material) ? c.material : [c.material];
+        for (const m of mats) {
+          if (m && m.name && /gol_body_paint|gol_headlight/i.test(m.name)) isGolBody = true;
+        }
+      }
+    });
+    if (found.length === 0 && !hasExistingDoors && wheelCount >= 3 && !isGolBody) {
       ensureArticulatedCarDoors(carObj);
     }
   }
@@ -6490,7 +6514,153 @@
       const partObj = chassis.getObjectByName(targetName);
       if (partObj) mergeStaticMeshesByMaterial(partObj, null);
     });
+    enhanceVehiclePbrMaterials(wrapper);
     return wrapper;
+  }
+
+  // =========================================================================
+  // UPGRADE PBR AUTOMOTIVO SHOWROOM PARA TODOS OS VEÍCULOS (GTA V + GLBs)
+  // Substitui materiais foscos por pintura com verniz (clearcoat), vidros
+  // reflexivos, cromados metálicos, pneus foscos e decalques sem quadrados!
+  // =========================================================================
+  function enhanceVehiclePbrMaterials(root) {
+    if (!root) return;
+    const upgradedMap = new Map();
+    root.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      const isArr = Array.isArray(o.material);
+      const mats = isArr ? o.material : [o.material];
+      const out = mats.map((m) => {
+        if (!m || m.userData._brpVehPbrDone) return m;
+        if (upgradedMap.has(m.uuid)) return upgradedMap.get(m.uuid);
+        const mn = (m.name || '').toLowerCase();
+
+        // Corrige qualidade das texturas (sRGB + anisotropia para nitidez)
+        if (m.map) {
+          m.map.encoding = THREE.sRGBEncoding;
+          m.map.anisotropy = Math.max(m.map.anisotropy || 1, 4);
+          m.map.needsUpdate = true;
+        }
+
+        // 1) Badges / Lettering / Decalques (corrige quadrados nas portas do Gol e badges GTA V!)
+        if (/lettering|badges|badge|decal|emblem/i.test(mn)) {
+          m.transparent = true;
+          m.alphaTest = 0.42;
+          m.depthWrite = false;
+          m.polygonOffset = true;
+          m.polygonOffsetFactor = -2;
+          m.polygonOffsetUnits = -2;
+          m.roughness = 0.25;
+          m.metalness = 0.45;
+          m.envMapIntensity = 1.6;
+          m.userData._brpVehPbrDone = true;
+          m.needsUpdate = true;
+          upgradedMap.set(m.uuid, m);
+          return m;
+        }
+
+        // 2) Vidros reflexivos escuros (MeshPhysicalMaterial com clearcoat)
+        if (/glass|window|windshield/i.test(mn)) {
+          const gm = new THREE.MeshPhysicalMaterial({
+            name: m.name,
+            color: new THREE.Color(0x09111a),
+            map: m.map || null,
+            transparent: true,
+            opacity: 0.54,
+            depthWrite: false,
+            roughness: 0.04,
+            metalness: 0.16,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.03,
+            envMapIntensity: 2.8,
+            side: m.side
+          });
+          gm.userData = Object.assign({}, m.userData, { _brpVehPbrDone: true });
+          upgradedMap.set(m.uuid, gm);
+          return gm;
+        }
+
+        // 3) Pneus, borracha, interior e plásticos pretos (foscos para contrastar com a lataria brilhante!)
+        if (/tyre|tire|rubber|doorshut|int_objects|interior|plastic|black|seat|carpet/i.test(mn)) {
+          m.metalness = 0.04;
+          m.roughness = 0.84;
+          m.envMapIntensity = 0.45;
+          m.userData._brpVehPbrDone = true;
+          m.needsUpdate = true;
+          upgradedMap.set(m.uuid, m);
+          return m;
+        }
+
+        // 4) Faróis / Lanternas brilhantes
+        if (/headlight|taillight|cornerlight|lightglass/i.test(mn)) {
+          m.roughness = 0.08;
+          m.metalness = 0.18;
+          m.envMapIntensity = 2.4;
+          m.userData._brpVehPbrDone = true;
+          m.needsUpdate = true;
+          upgradedMap.set(m.uuid, m);
+          return m;
+        }
+
+        // 5) Pintura automotiva (GTA V shader_*_paint, liveries sign_1/taxi/police/bus/ambulance, Gol_Body_Paint)
+        const isPaintLike = /paint|body|sign_|livery|taxi_detail|policenew|ambulance|firetruk|bus_|chassis/i.test(mn);
+        const isGta5Shader = mn.startsWith('shader_');
+        if (isPaintLike || (isGta5Shader && !/carbon|plate|mesh/i.test(mn))) {
+          const baseCol = m.color ? m.color.clone() : new THREE.Color(0xffffff);
+          // Realça saturação de pinturas sólidas sem textura (evita cores lavadas/cinzentas)
+          if (!m.map && isPaintLike) {
+            const hsl = {};
+            baseCol.getHSL(hsl);
+            if (hsl.s > 0.08) {
+              baseCol.setHSL(hsl.h, Math.min(1.0, hsl.s * 1.15), Math.min(0.62, Math.max(0.08, hsl.l * 1.05)));
+            }
+          }
+          const pm = new THREE.MeshPhysicalMaterial({
+            name: m.name,
+            color: baseCol,
+            map: m.map || null,
+            normalMap: m.normalMap || null,
+            roughnessMap: m.roughnessMap || null,
+            metalnessMap: m.metalnessMap || null,
+            emissive: m.emissive ? m.emissive.clone() : new THREE.Color(0x000000),
+            emissiveMap: m.emissiveMap || null,
+            emissiveIntensity: m.emissiveIntensity || 1.0,
+            transparent: !!m.transparent,
+            opacity: m.opacity !== undefined ? m.opacity : 1.0,
+            alphaTest: m.alphaTest || 0,
+            side: m.side,
+            metalness: m.map ? 0.30 : 0.44,
+            roughness: m.map ? 0.16 : 0.12,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.05,
+            envMapIntensity: 2.35
+          });
+          pm.userData = Object.assign({}, m.userData, { _brpVehPbrDone: true });
+          upgradedMap.set(m.uuid, pm);
+          return pm;
+        }
+
+        // 6) Cromados, rodas, carbono e detalhes metálicos
+        if (/chrome|rim|metal|alloy|mesh|carbon/i.test(mn)) {
+          m.metalness = /carbon/i.test(mn) ? 0.35 : 0.78;
+          m.roughness = /carbon/i.test(mn) ? 0.28 : 0.18;
+          m.envMapIntensity = 2.15;
+          m.userData._brpVehPbrDone = true;
+          m.needsUpdate = true;
+          upgradedMap.set(m.uuid, m);
+          return m;
+        }
+
+        // Demais materiais de veículo: brilho limpo equilibrado
+        if (m.roughness !== undefined) m.roughness = Math.min(m.roughness, 0.38);
+        m.envMapIntensity = Math.max(m.envMapIntensity || 1.0, 1.45);
+        m.userData._brpVehPbrDone = true;
+        m.needsUpdate = true;
+        upgradedMap.set(m.uuid, m);
+        return m;
+      });
+      o.material = isArr ? out : out[0];
+    });
   }
 
   function normalizeHelicopterScene(root, targetLen = 11.5) {
@@ -15463,7 +15633,7 @@
       if (Math.abs(car.pos.y - other.pos.y) > 2.6) continue;
       const dx0 = other.pos.x - car.pos.x;
       const dz0 = other.pos.z - car.pos.z;
-      if (dx0 * dx0 + dz0 * dz0 > 30.0) continue;
+      if (dx0 * dx0 + dz0 * dz0 > 180.0) continue;
       const oExt = getVehicleOBBExtents(other);
       const obb = resolveVehicleOBB(car.pos.x, car.pos.z, car.yaw || 0, carExt.hw, carExt.hl, other.pos.x, other.pos.z, other.yaw || 0, oExt.hw, oExt.hl);
       if (obb) {
@@ -15494,7 +15664,7 @@
           const sideHit = nx * ofZ - nz * ofX;
           other.rollVel = (other.rollVel || 0) - sideHit * Math.min(2.8, relVn * 0.15);
           car.pitchVel = (car.pitchVel || 0) + Math.min(2.0, relVn * 0.11);
-          if (relVn > 5.0) {
+          if (relVn > 3.2) {
             const impactKmh = relVn * 3.6;
             const cPos = new THREE.Vector3(obb.cx, car.pos.y + 0.65, obb.cz);
             const pushCar = new THREE.Vector3(-nx, 0.2, -nz).normalize();
@@ -15525,7 +15695,7 @@
       if (Math.abs(car.pos.y - tc.pos.y) > 2.8) continue;
       const dx0 = tc.pos.x - car.pos.x;
       const dz0 = tc.pos.z - car.pos.z;
-      if (dx0 * dx0 + dz0 * dz0 > 32.0) continue;
+      if (dx0 * dx0 + dz0 * dz0 > 200.0) continue;
       const tcExt = getVehicleOBBExtents(tc);
       const obb = resolveVehicleOBB(car.pos.x, car.pos.z, car.yaw || 0, carExt.hw, carExt.hl, tc.pos.x, tc.pos.z, tc.yaw || 0, tcExt.hw, tcExt.hl);
       if (obb) {
@@ -15553,7 +15723,7 @@
           // Carro do jogador retém boa parte do embalo ao empurrar tráfego leve; carros pesados (caminhões) oferecem mais resistência
           car.vel.x -= nx * j * invM1 * 0.68;
           car.vel.z -= nz * j * invM1 * 0.68;
-          if (relVn > 5.0) {
+          if (relVn > 3.2) {
             const impactKmh = relVn * 3.6;
             const cPos = new THREE.Vector3(obb.cx, car.pos.y + 0.62, obb.cz);
             const pushCar = new THREE.Vector3(-nx, 0.25, -nz).normalize();
@@ -18284,22 +18454,32 @@
         tc.yaw += (tc.angVel || 0) * dt;
         tc.angVel = (tc.angVel || 0) * Math.max(0, 1 - dt * 3.8);
 
-        // Colisão do carro aleatório empurrado com prédios/muros
+        // Colisão do carro aleatório empurrado com prédios/muros (com deformação e faíscas!)
+        const preWallSpd = tc.physVel.length();
         if (resolveMapWallCollision(tc.pos, tc.radius * 0.85, tc.physVel, 1.05)) {
+          const wallKmh = preWallSpd * 3.6;
+          if (wallKmh >= 14 && tc.mesh) {
+            const wDir = tc.physVel.clone().normalize();
+            const wHit = new THREE.Vector3(tc.pos.x - wDir.x * (tc.radius * 0.75), tc.pos.y + 0.65, tc.pos.z - wDir.z * (tc.radius * 0.75));
+            spawnCrashSparksAndDebris(wHit, wDir, wallKmh);
+            deformVehicleMesh(tc, wHit, wDir, wallKmh);
+            applyUniversalVehicleDamage(tc, wallKmh, 1.0, false);
+          }
           tc.physVel.multiplyScalar(0.55);
           tc.angVel *= 0.6;
         }
 
-        // Efeito dominó: carro aleatório empurrado colide e empurra OUTROS carros aleatórios!
+        // Efeito dominó: carro aleatório empurrado colide, empurra e DEFORMA outros carros aleatórios!
         for (const other of trafficCars) {
           if (other === tc || Math.abs(other.pos.y - tc.pos.y) > 2.6) continue;
           const odx = other.pos.x - tc.pos.x;
           const odz = other.pos.z - tc.pos.z;
-          const od = Math.hypot(odx, odz);
-          const minSep = tc.radius + other.radius + 0.15;
-          if (od > 0.01 && od < minSep) {
-            const onx = odx / od, onz = odz / od;
-            const pen = minSep - od;
+          if (odx * odx + odz * odz > 180.0) continue;
+          const tcExt = getVehicleOBBExtents(tc);
+          const oExt = getVehicleOBBExtents(other);
+          const obb = resolveVehicleOBB(tc.pos.x, tc.pos.z, tc.yaw || 0, tcExt.hw, tcExt.hl, other.pos.x, other.pos.z, other.yaw || 0, oExt.hw, oExt.hl);
+          if (obb) {
+            const onx = obb.nx, onz = obb.nz, pen = obb.pen;
             tc.pos.x -= onx * pen * 0.45; tc.pos.z -= onz * pen * 0.45;
             other.pos.x += onx * pen * 0.55; other.pos.z += onz * pen * 0.55;
             const oVx = other.knockTimer > 0 ? other.physVel.x : Math.sin(other.yaw) * other.speed;
@@ -18316,6 +18496,17 @@
               other.angVel = (other.angVel || 0) + (onx * Math.cos(other.yaw) - onz * Math.sin(other.yaw)) * rVn * 0.18;
               other.knockTimer = Math.max(other.knockTimer || 0, 1.5);
               other.waitTimer = 0;
+              if (rVn > 3.2) {
+                const domKmh = rVn * 3.6;
+                const cPos = new THREE.Vector3(obb.cx, tc.pos.y + 0.65, obb.cz);
+                const pushA = new THREE.Vector3(-onx, 0.2, -onz).normalize();
+                const pushB = new THREE.Vector3(onx, 0.2, onz).normalize();
+                spawnCrashSparksAndDebris(cPos, pushA, domKmh);
+                if (tc.mesh) deformVehicleMesh(tc, cPos, pushA, domKmh);
+                if (other.mesh) deformVehicleMesh(other, cPos, pushB, domKmh);
+                applyUniversalVehicleDamage(tc, domKmh, (other.mass || 1.15) / (tc.mass || 1.15), false);
+                applyUniversalVehicleDamage(other, domKmh, (tc.mass || 1.15) / (other.mass || 1.15), false);
+              }
             }
           }
         }
