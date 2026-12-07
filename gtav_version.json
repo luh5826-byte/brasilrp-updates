@@ -1,7 +1,7 @@
 {
   "app": "BrasilRP_GTAV",
-  "patch_version": 2,
+  "patch_version": 3,
   "patch_url": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/main/gtav_ota/brasilrp_patch.dex",
-  "patch_sha256": "c29ad8322ff598be9dae701468393ae1c6897a05c2bb4fae24ff151b04431a0e",
-  "notes": "OTA v2: Teleportes Favela RJ, Cristo Redentor e Copacabana"
+  "patch_sha256": "d0033215b44b50c13f4c05478b38fbc25639753e5139c209e8723d862bf45622",
+  "notes": "OTA v3: Botao Forcar Atualizacao OTA com status visivel"
 }
