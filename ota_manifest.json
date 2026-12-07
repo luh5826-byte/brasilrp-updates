@@ -1,8 +1,8 @@
 {
-  "otaVersion": 44,
+  "otaVersion": 45,
   "minApkCodeForOta": 54,
-  "changelog": "Saveiro Brasil Turbo: velocidade máxima aumentada para 285 km/h e aceleração para 29.5 (Gol GTi 225 km/h)",
-  "totalBytes": 53487896,
+  "changelog": "4 novos FBX Mixamo armados (Idle, Rifle Idle, Firing Rifle e Death From The Front) calibrados e integrados na mobilidade por camadas do personagem",
+  "totalBytes": 53641403,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -57,8 +57,8 @@
       "size": 33612
     },
     "data/mixamo_locomotion.json": {
-      "sha256": "98d32b1e3d337288742e1f3c8f798982b726deada6475d00ad27f31b42007334",
-      "size": 37706
+      "sha256": "abb0a579d1c04bb13753c79d63fd9ea59a02a67e5fdb5a3ee3448608ce6d72fa",
+      "size": 185942
     },
     "fonts/chalet.otf": {
       "sha256": "9aa5674e2e3f234f8dda1a71be9549d3f3f333d4f108e8c6541ffc4cda71810c",
@@ -137,12 +137,12 @@
       "size": 25118
     },
     "index.html": {
-      "sha256": "c6b2c612ba7bb99f27e8024e97f1a43f7f0c4e3a2559cfaea627940c733aab88",
-      "size": 155377
+      "sha256": "2cdbceea75d5fff8362429131320bdc41fd16c247ac710dc83e80a60066ce21b",
+      "size": 155777
     },
     "js/game.js": {
-      "sha256": "9103782eab7f729e512e0721d99d51dde245f938b8e8c72003125dbe81c50b7b",
-      "size": 915811
+      "sha256": "eb848d84c535488893e97a4ef92f5318d7c0230426a4405bb4aaf0779a4cecfe",
+      "size": 917456
     },
     "js/gta5_hud_audio.js": {
       "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",
@@ -157,16 +157,16 @@
       "size": 162198
     },
     "js/mixamo_locomotion.js": {
-      "sha256": "1054fe6d6c280479f4ef3748b2dbc9ef38c5514eb3fef48bd81dcf3e6173527d",
-      "size": 10536
+      "sha256": "1d73dafbc0fac91abf066417d81c4bc19b15cc30ee4bb1fe3ea13226dfdb3089",
+      "size": 13621
     },
     "js/shop.js": {
       "sha256": "2fd085677ea945de49f62edb94c8640ec434a46ca86fb223f5d3bf6bcd1cad08",
       "size": 41470
     },
     "js/weapons.js": {
-      "sha256": "2449ccc0eb64a803bd1995bec1a9e2dc6b96346ed80500a1d309cb1cda518e58",
-      "size": 29904
+      "sha256": "99294abd2bd09cfe308e49884010cf45f45e2a79237e3254bf8bdff4af5c670c",
+      "size": 30045
     },
     "js/world_content.js": {
       "sha256": "06f2c99aaa0660f3b48399b981e8feed3f3c48607bb838480891a997285fd49c",

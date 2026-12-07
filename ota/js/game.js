@@ -14651,6 +14651,26 @@
 
   function respawnAtHospital(reason = 'Atendido no Hospital!') {
     if (player.inCar) exitVehicle();
+    // Reproduz animação Mixamo Death From The Front antes do respawn no hospital!
+    if (!player._deathSequenceActive && window.BrasilMixamo && window.BrasilMixamo.triggerDeathFront) {
+      player._deathSequenceActive = true;
+      player.dead = true;
+      player.hp = 0;
+      player.velX = 0; player.velZ = 0; player.velY = 0;
+      if (ui && ui.hpFill) ui.hpFill.style.width = '0%';
+      window.BrasilMixamo.triggerDeathFront(player);
+      showToast(`💀 ${reason}`, 2200);
+      setTimeout(() => {
+        player._deathSequenceActive = false;
+        player.dead = false;
+        if (window.BrasilMixamo && window.BrasilMixamo.resetState) window.BrasilMixamo.resetState(player);
+        respawnAtHospital(reason);
+      }, 2200);
+      return;
+    }
+    player.dead = false;
+    player._deathSequenceActive = false;
+    if (window.BrasilMixamo && window.BrasilMixamo.resetState) window.BrasilMixamo.resetState(player);
     player.hp = 100;
     player.stamina = 100;
     player.wanted = 0;
@@ -15178,15 +15198,28 @@
       !(player.grounded === false || Math.abs(player.velY || 0) > 1.2) &&
       !((player.fallIntensity || 0) > 0.25)
     ) {
+      if ((player.weaponRecoilTimer || 0) > 0) player.weaponRecoilTimer = Math.max(0, player.weaponRecoilTimer - dt);
+      if ((player.weaponAimTimer || 0) > 0 && !player.aiming) player.weaponAimTimer = Math.max(0, player.weaponAimTimer - dt);
       const seqWalk = Boolean(interiorDoorState && interiorDoorState.seqMode);
       const effSpeed = seqWalk ? Math.max(curHorizSpeed, 2.2) : curHorizSpeed;
-      const needUpperOverride = Boolean(player.weaponEquippedId && !player.inCar) || ((player.doorPushTimer || 0) > 0.02);
-      if (needUpperOverride) {
+      const isArmedFoot = Boolean(player.weaponEquippedId && !player.inCar);
+      const isFiringNow = isArmedFoot && Boolean((player.weaponRecoilTimer || 0) > 0.02 || player.aiming || (player.weaponAimTimer || 0) > 0.25);
+      const needDoorOverride = (player.doorPushTimer || 0) > 0.02;
+      if (needDoorOverride) {
         animateJobNpcBones(player, dt * animTimeScale, curHorizSpeed > 0.35 || seqWalk);
         window.BrasilMixamo.updatePlayer(player, dt, { speed: effSpeed, isSprinting, phaseRate, lowerBodyOnly: true });
       } else {
-        window.BrasilMixamo.updatePlayer(player, dt, { speed: effSpeed, isSprinting, phaseRate });
+        window.BrasilMixamo.updatePlayer(player, dt, {
+          speed: effSpeed,
+          isSprinting,
+          phaseRate,
+          armed: isArmedFoot,
+          weaponCat: player.weaponCat || '',
+          isFiring: isFiringNow
+        });
       }
+    } else if (player.dead && window.BrasilMixamo && window.BrasilMixamo.isReady()) {
+      window.BrasilMixamo.updatePlayer(player, dt, { isDead: true });
     } else {
       animateJobNpcBones(player, dt * animTimeScale, curHorizSpeed > 0.35 || (interiorDoorState && !!interiorDoorState.seqMode));
     }

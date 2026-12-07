@@ -83,6 +83,7 @@
   const _tmpQ = new THREE.Quaternion();
   const _poseCur = {};
   const _posePrev = {};
+  const _poseUpper = {};
   const _poseFinal = {};
   const INV_I16 = 1.0 / 32767.0;
 
@@ -151,9 +152,29 @@
     return true;
   }
 
+  function triggerFirePose(n, durSec = 0.42) {
+    if (!n || !rawData || !getClip('firing_rifle')) return false;
+    n._mixFireTimer = Math.max(n._mixFireTimer || 0, durSec);
+    return true;
+  }
+
+  function triggerDeathFront(n) {
+    if (!n || !rawData || !getClip('death_front')) return false;
+    if (n._mixState !== 'death_front') {
+      n._mixPrevState = n._mixState || 'idle';
+      n._mixPrevTime = n._mixTime || 0;
+      n._mixState = 'death_front';
+      n._mixTime = 0;
+      n._mixFade = 0;
+      n._mixFadeDur = 0.12;
+    }
+    n._mixDeathActive = true;
+    return true;
+  }
+
   /**
    * Aplica a mobilidade Mixamo sobre um personagem customRig (ex: protagonista GTA V).
-   * opts: { speed, isSprinting, phaseRate, lowerBodyOnly, forceIdle }
+   * opts: { speed, isSprinting, phaseRate, lowerBodyOnly, forceIdle, armed, weaponCat, isFiring, isDead }
    * Retorna true se aplicou a pose completa; 'lower' se aplicou apenas metade inferior.
    */
   function updatePlayer(n, dt, opts) {
@@ -164,12 +185,22 @@
     const phaseRate = o.phaseRate || 0;
     const lowerBodyOnly = !!o.lowerBodyOnly;
     const forceIdle = !!o.forceIdle;
+    const armed = !!o.armed;
+    const isLongWeapon = armed && o.weaponCat !== 'Pistola' && o.weaponCat !== 'Revólver';
+    const isDead = !!o.isDead || !!n._mixDeathActive;
 
-    // Decide estado alvo
+    if ((n._mixFireTimer || 0) > 0) n._mixFireTimer = Math.max(0, n._mixFireTimer - dt);
+    const isFiring = armed && (!!o.isFiring || (n._mixFireTimer || 0) > 0);
+
+    // Decide estado alvo (corpo inteiro ou camada inferior) + camada superior armada (Mixamo!)
     let wantState = 'idle';
+    let wantUpper = null;
     let tScale = 1.0;
 
-    if (!forceIdle && !lowerBodyOnly && (n._mixPunchTimer || 0) > 0) {
+    if (isDead && getClip('death_front')) {
+      wantState = 'death_front';
+      tScale = 1.0;
+    } else if (!forceIdle && !lowerBodyOnly && !armed && (n._mixPunchTimer || 0) > 0) {
       wantState = 'punch';
       tScale = 1.65;
       n._mixPunchTimer = Math.max(0, n._mixPunchTimer - dt);
@@ -179,12 +210,29 @@
         wantState = 'run';
         const runClip = getClip('run');
         tScale = Math.max(0.72, Math.min(1.22, cyclesPerSec * runClip.dur));
+        if (armed) {
+          wantUpper = isFiring && getClip('firing_rifle')
+            ? 'firing_rifle'
+            : (isLongWeapon && getClip('rifle_idle') ? 'rifle_idle' : (getClip('armed_idle') ? 'armed_idle' : 'rifle_idle'));
+        }
       } else if (speed >= 0.30 && getClip('walk')) {
         wantState = 'walk';
         const walkClip = getClip('walk');
         tScale = Math.max(0.58, Math.min(1.25, cyclesPerSec * walkClip.dur));
+        if (armed) {
+          wantUpper = isFiring && getClip('firing_rifle')
+            ? 'firing_rifle'
+            : (isLongWeapon && getClip('rifle_idle') ? 'rifle_idle' : (getClip('armed_idle') ? 'armed_idle' : 'rifle_idle'));
+        }
       } else {
-        wantState = 'idle';
+        if (armed) {
+          if (isFiring && getClip('firing_rifle')) wantState = 'firing_rifle';
+          else if (isLongWeapon && getClip('rifle_idle')) wantState = 'rifle_idle';
+          else if (getClip('armed_idle')) wantState = 'armed_idle';
+          else wantState = 'idle';
+        } else {
+          wantState = 'idle';
+        }
         tScale = 1.0;
       }
     }
@@ -255,9 +303,32 @@
       }
     }
 
-    // Aplica deslocamento vertical do quadril (mantém pés plantados no chão)
+    // Camada superior Mixamo armada enquanto anda/corre (pernas walk/run + tronco/braços rifle_idle/armed_idle/firing_rifle)
+    if (wantUpper && !lowerBodyOnly) {
+      const uClip = getClip(wantUpper);
+      if (uClip) {
+        if (n._mixUpperState !== wantUpper) {
+          n._mixUpperState = wantUpper;
+          n._mixUpperTime = 0;
+        }
+        n._mixUpperTime = ((n._mixUpperTime || 0) + dt) % uClip.dur;
+        sampleClipInto(uClip, n._mixUpperTime, _poseUpper);
+        for (let bi = 0; bi < boneOrder.length; bi++) {
+          const key = boneOrder[bi];
+          if (UPPER_BODY_KEYS.has(key) && _poseUpper[key]) {
+            if (!_poseFinal[key]) _poseFinal[key] = new THREE.Quaternion();
+            _poseFinal[key].copy(_poseUpper[key]);
+          }
+        }
+      }
+    } else {
+      n._mixUpperState = null;
+    }
+
+    // Aplica deslocamento vertical do quadril (em death_front permite cair até o solo -0.92m!)
     if (n.customRoot && typeof n.customBaseY === 'number') {
-      const clampedDy = Math.max(-0.28, Math.min(0.20, dy));
+      const minDy = (wantState === 'death_front') ? -0.95 : -0.28;
+      const clampedDy = Math.max(minDy, Math.min(0.20, dy));
       n.customRoot.position.y = n.customBaseY + clampedDy;
     }
 
@@ -298,16 +369,22 @@
     if (!n) return;
     n._mixState = null;
     n._mixPrevState = null;
+    n._mixUpperState = null;
     n._mixTime = 0;
     n._mixPrevTime = 0;
+    n._mixUpperTime = 0;
     n._mixFade = 1;
     n._mixPunchTimer = 0;
+    n._mixFireTimer = 0;
+    n._mixDeathActive = false;
   }
 
   window.BrasilMixamo = {
     isReady: () => !!rawData,
     updatePlayer,
     triggerPunch,
+    triggerFirePose,
+    triggerDeathFront,
     resetState
   };
 })();

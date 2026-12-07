@@ -457,6 +457,9 @@
       b.player.weaponRecoilTimer = 0.16;
       b.player.weaponEquippedId = def.id;
       b.player.weaponCat = def.cat;
+      if (window.BrasilMixamo && window.BrasilMixamo.triggerFirePose) {
+        window.BrasilMixamo.triggerFirePose(b.player, 0.48);
+      }
     }
     if (muzzleFlashMesh) {
       muzzleFlashMesh.visible = true;
