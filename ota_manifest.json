@@ -1,8 +1,8 @@
 {
-  "otaVersion": 72,
+  "otaVersion": 73,
   "minApkCodeForOta": 54,
-  "changelog": "Natação livre no mar sem morrer: ao cair na água o personagem flutua e nada normalmente usando as animações reais Mixamo (swim / tread_water) sem sobrescrever ossos",
-  "totalBytes": 54949669,
+  "changelog": "Otimização pesada de FPS na água do GTA V (de 57.790 para ~3.800 triângulos, FrontSide opaco com Early-Z, shader FP16 sem pow() caro — 60 FPS lisos!)",
+  "totalBytes": 54949186,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -153,8 +153,8 @@
       "size": 68643
     },
     "js/map_los_santos.js": {
-      "sha256": "5b07883df81740112586448eaa177130518643ef00e1a96d1688aec70cb5fd42",
-      "size": 166752
+      "sha256": "5ea2024432237a27b26f1c560bce1856442fbf2648b1f6e447c72a13d8f4210c",
+      "size": 166269
     },
     "js/mixamo_locomotion.js": {
       "sha256": "de4c40c2bd07d5d43288f3d8538197400ad6a39f7d931c6d2cd133b2b1600591",

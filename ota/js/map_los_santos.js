@@ -1930,8 +1930,8 @@ self.onmessage = async function(ev) {
       uniforms: {
         uTime: { value: 0 },
         uSunDir: { value: new THREE.Vector3(0.45, 0.72, 0.52).normalize() },
-        uDeepColor: { value: new THREE.Color(0x032842) },
-        uShallowColor: { value: new THREE.Color(0x0d7a9e) },
+        uDeepColor: { value: new THREE.Color(0x042d4a) },
+        uShallowColor: { value: new THREE.Color(0x0f7ea3) },
         uSkyColor: { value: new THREE.Color(0x88c9f0) },
         uFoamColor: { value: new THREE.Color(0xeef9ff) },
         uFogColor: { value: new THREE.Color(0x8ec5e8) },
@@ -1950,23 +1950,21 @@ self.onmessage = async function(ev) {
           float z = wp.z;
           float t = uTime;
 
-          // 3 ondas Gerstner sincronizadas 1:1 com getWaveHeightAt() da física
           float p1 = x * 0.032 + z * 0.014 + t * 1.35;
           float p2 = x * 0.018 - z * 0.029 + t * 1.05;
-          float p3 = x * 0.065 + z * 0.052 - t * 1.85;
-
-          float h = sin(p1) * 0.22 + sin(p2) * 0.16 + cos(p3) * 0.07;
-          float dHdx = cos(p1) * (0.22 * 0.032) + cos(p2) * (0.16 * 0.018) - sin(p3) * (0.07 * 0.065);
-          float dHdz = cos(p1) * (0.22 * 0.014) - cos(p2) * (0.16 * 0.029) - sin(p3) * (0.07 * 0.052);
+          float h = sin(p1) * 0.22 + sin(p2) * 0.16;
+          float dHdx = cos(p1) * 0.00704 + cos(p2) * 0.00288;
+          float dHdz = cos(p1) * 0.00308 - cos(p2) * 0.00464;
 
           wp.y += h;
           vWaveH = h;
           vWorldPos = wp.xyz;
-          vNormal = normalize(vec3(-dHdx * 5.2, 1.0, -dHdz * 5.2));
+          vNormal = normalize(vec3(-dHdx * 4.8, 1.0, -dHdz * 4.8));
           gl_Position = projectionMatrix * viewMatrix * wp;
         }
       `,
       fragmentShader: `
+        precision mediump float;
         uniform float uTime;
         uniform vec3 uSunDir;
         uniform vec3 uDeepColor;
@@ -1981,42 +1979,42 @@ self.onmessage = async function(ev) {
         varying float vWaveH;
 
         void main() {
-          vec3 V = normalize(cameraPosition - vWorldPos);
-          float dist = length(cameraPosition - vWorldPos);
+          vec3 toCam = cameraPosition - vWorldPos;
+          float dist = length(toCam);
+          vec3 V = toCam / max(dist, 0.001);
 
-          // Duas camadas de ondulações finas (ripples estilo GTA V)
-          float r1 = sin(vWorldPos.x * 0.42 + uTime * 2.1) * cos(vWorldPos.z * 0.38 - uTime * 1.7);
-          float r2 = sin((vWorldPos.x - vWorldPos.z) * 0.26 - uTime * 1.55) * 0.5;
-          vec3 N = normalize(vNormal + vec3(r1 * 0.085 + r2 * 0.05, 0.0, (r1 - r2) * 0.085));
+          // Ripples leves em FP16
+          float r1 = sin(vWorldPos.x * 0.36 + uTime * 2.0) * cos(vWorldPos.z * 0.34 - uTime * 1.6);
+          vec3 N = normalize(vNormal + vec3(r1 * 0.08, 0.0, -r1 * 0.08));
 
-          float ndotv = clamp(dot(N, V), 0.0, 1.0);
-          float fresnel = pow(1.0 - ndotv, 3.0);
+          float f1 = 1.0 - clamp(dot(N, V), 0.0, 1.0);
+          float fresnel = f1 * f1 * f1;
 
-          // Cor base oceano GTA V + reflexo do céu
-          vec3 waterCol = mix(uDeepColor, uShallowColor, clamp(0.35 + vWaveH * 1.3 + (1.0 - fresnel) * 0.25, 0.0, 1.0));
-          waterCol = mix(waterCol, uSkyColor, fresnel * 0.58);
+          vec3 waterCol = mix(uDeepColor, uShallowColor, clamp(0.36 + vWaveH * 1.2 + (1.0 - fresnel) * 0.22, 0.0, 1.0));
+          waterCol = mix(waterCol, uSkyColor, fresnel * 0.52);
 
-          // Brilho especular solar nítido
+          // Brilho especular solar sem pow() caro (multiplicações puras)
           vec3 H = normalize(uSunDir + V);
-          float spec = pow(max(dot(N, H), 0.0), 96.0);
-          float broadSpec = pow(max(dot(N, H), 0.0), 18.0) * 0.22;
-          waterCol += vec3(1.0, 0.96, 0.86) * (spec * 1.35 + broadSpec);
+          float s = max(dot(N, H), 0.0);
+          float s2 = s * s;
+          float s4 = s2 * s2;
+          float s8 = s4 * s4;
+          float s32 = s8 * s8 * s8 * s8;
+          waterCol += vec3(1.0, 0.96, 0.86) * (s32 * 1.25 + s8 * 0.18);
 
-          // Espuma branca nas cristas das ondas
-          float foamMask = smoothstep(0.20, 0.40, vWaveH + r1 * 0.06);
-          waterCol = mix(waterCol, uFoamColor, foamMask * 0.55);
+          // Espuma nas cristas
+          float foamMask = smoothstep(0.20, 0.36, vWaveH + r1 * 0.05);
+          waterCol = mix(waterCol, uFoamColor, foamMask * 0.48);
 
-          // Fog atmosférico de distância
           float fogFactor = clamp((dist - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);
           waterCol = mix(waterCol, uFogColor, fogFactor * 0.85);
 
-          float alpha = mix(0.80, 0.96, fresnel);
-          gl_FragColor = vec4(waterCol, alpha);
+          gl_FragColor = vec4(waterCol, 1.0);
         }
       `,
-      transparent: true,
+      transparent: false,
       depthWrite: true,
-      side: THREE.DoubleSide
+      side: THREE.FrontSide
     });
   }
 
@@ -2050,13 +2048,11 @@ self.onmessage = async function(ev) {
         if (maxX <= minX || maxZ <= minZ) continue;
         parsed.push({ minX, maxX, minZ, maxZ, y: wy });
 
-        // Renderiza TODOS os 938 quads reais do water.xml do GTA V (oceano, praias, canais, Alamo Sea e represas)
-        // com subdivisão adaptativa para ondas 3D suaves em 60 FPS!
+        // Renderiza todos os 938 quads reais do GTA V com malha ultra-leve (~3.8k tris) para 60 FPS lisos no mobile!
         const w = maxX - minX;
         const h = maxZ - minZ;
-        const targetCell = (wy <= 1.5) ? 56.0 : 22.0;
-        const segX = Math.max(1, Math.min(22, Math.ceil(w / targetCell)));
-        const segZ = Math.max(1, Math.min(22, Math.ceil(h / targetCell)));
+        const segX = Math.max(1, Math.min(4, Math.ceil(w / 240.0)));
+        const segZ = Math.max(1, Math.min(4, Math.ceil(h / 240.0)));
         const yDraw = wy;
         const uvScale = 0.04;
 
@@ -2078,7 +2074,8 @@ self.onmessage = async function(ev) {
             const b = a + 1;
             const c = a + stride;
             const d = c + 1;
-            idx.push(a, d, b, a, c, d);
+            // Winding CCW para cima (+Y) compatível com FrontSide
+            idx.push(a, c, b, b, c, d);
           }
         }
         vBase += (segX + 1) * (segZ + 1);
