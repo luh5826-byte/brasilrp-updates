@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 67,
+  "otaVersion": 68,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/1adaeed9c474f848efabedf4eddc45b8fb9453a5/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/1adaeed9c474f848efabedf4eddc45b8fb9453a5/ota_manifest.json",
-  "otaChangelog": "Mira 60 FPS lisos (throttle BVH 8Hz + prioridade ao movimento manual) + Viaturas LSPD vindo de longe (95-130m) e desembarcando policiais armados + Cabeça do policial corrigida dentro da viatura + Dano local real (Cabeça HS, Peito, Braço sem precisão, Perna mancando Mixamo)"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/7ce30629a0219e364c1872f11227587165b62fe2/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/7ce30629a0219e364c1872f11227587165b62fe2/ota_manifest.json",
+  "otaChangelog": "Zoom óptico exato nas miras (1x=48°, 2x=25.1°, 4x=12.7°, 8x=6.37° — exatamente o dobro a cada nível, 8x ultra forte) + Conflito de FOV eliminado + Sensibilidade proporcional ao zoom"
 }
