@@ -16,18 +16,18 @@
   const styleEl = document.createElement('style');
   styleEl.textContent = `
     .gta5-mech-font { font-family: 'Chalet', 'Pricedown', system-ui, sans-serif; }
-    /* Botões táticos discretos no HUD (só aparecem a pé) */
+    /* Dock superior esquerdo (logo abaixo do minimapa): Trocar Protagonista + Roda de Armas */
     #gta5ActionDock {
-      position: fixed; right: 14px; bottom: 196px; z-index: 44;
-      display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+      position: fixed; left: 14px; top: 142px; z-index: 44;
+      display: flex; flex-direction: row; gap: 8px; pointer-events: none;
     }
     #gta5ActionDock.hidden { display: none !important; }
     .gta5-mini-btn {
       pointer-events: auto;
-      width: 46px; height: 46px; border-radius: 50%;
+      width: 44px; height: 44px; border-radius: 10px;
       border: 1.5px solid rgba(255,255,255,0.28);
-      background: rgba(10,14,22,0.72);
-      color: #fff; font-size: 18px;
+      background: rgba(10,14,22,0.74);
+      color: #fff; font-size: 16px;
       display: flex; align-items: center; justify-content: center;
       flex-direction: column;
       backdrop-filter: blur(6px);
@@ -37,26 +37,38 @@
     }
     .gta5-mini-btn:active { transform: scale(0.92); }
     .gta5-mini-btn.active {
-      border-color: #38bdf8; background: rgba(14,116,144,0.82);
+      border-color: #38bdf8; background: rgba(14,116,144,0.84);
       box-shadow: 0 0 14px rgba(56,189,248,0.65);
     }
     .gta5-mini-btn small {
-      font-size: 8px; letter-spacing: 0.4px; opacity: 0.85; margin-top: -2px;
+      font-size: 7.5px; letter-spacing: 0.3px; opacity: 0.88; margin-top: -1px;
       font-weight: 700; text-transform: uppercase;
     }
 
-    /* Botão oficial de Mira (usa img/touch/aim.png) */
+    /* Botões táticos de combate integrados à coluna esquerda do pad a pé (ZERO sobreposição!) */
+    #gta5CombatPad {
+      position: fixed; right: 168px; bottom: 84px; z-index: 44;
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+      pointer-events: none;
+    }
+    #gta5CombatPad.hidden { display: none !important; }
     #btnGta5Aim {
-      border-color: rgba(255,255,255,0.42);
-      background: rgba(12,18,28,0.82);
+      width: 56px; height: 56px; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.38);
+      background: rgba(28,34,44,0.62);
     }
     #btnGta5Aim img {
-      width: 24px; height: 24px; object-fit: contain; pointer-events: none;
-      filter: drop-shadow(0 1px 3px rgba(0,0,0,0.8));
+      width: 28px; height: 28px; object-fit: contain; pointer-events: none;
+      filter: drop-shadow(0 1px 3px rgba(0,0,0,0.85));
     }
     #btnGta5Aim.active {
       border-color: #ef4444; background: rgba(185,28,28,0.88);
       box-shadow: 0 0 16px rgba(239,68,68,0.75);
+    }
+    #btnGta5Cover {
+      width: 48px; height: 48px; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.32);
+      background: rgba(28,34,44,0.58);
     }
 
     /* Retícula Oficial GTA V no centro da tela */
@@ -148,11 +160,11 @@
        RODA DE TROCA DE PERSONAGEM (CANTO INFERIOR DIREITO — ESTILO GTA V)
        ===================================================================== */
     #gta5CharWheel {
-      position: fixed; right: 18px; bottom: 86px; z-index: 75;
-      width: 176px; height: 176px; border-radius: 50%;
-      background: radial-gradient(circle, rgba(12,16,24,0.86) 30%, rgba(8,11,18,0.94) 100%);
-      border: 2px solid rgba(255,255,255,0.25);
-      box-shadow: 0 10px 34px rgba(0,0,0,0.72);
+      position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 75;
+      width: 190px; height: 190px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(12,16,24,0.88) 30%, rgba(8,11,18,0.95) 100%);
+      border: 2px solid rgba(255,255,255,0.28);
+      box-shadow: 0 10px 38px rgba(0,0,0,0.78);
       backdrop-filter: blur(8px);
       display: flex; align-items: center; justify-content: center;
     }
@@ -278,23 +290,27 @@
   dock.id = 'gta5ActionDock';
   dock.className = 'gta5-mech-font hidden';
   dock.innerHTML = `
-    <button class="gta5-mini-btn" id="btnGta5Aim" title="Mirar com Auto-Aim (Botão Direito)">
-      <img src="img/touch/aim.png" alt="Mira" />
-    </button>
     <button class="gta5-mini-btn" id="btnGta5Switch" title="Trocar Protagonista (Michael / Franklin / Trevor)">
       <span>🔄</span><small>Trocar</small>
     </button>
     <button class="gta5-mini-btn" id="btnGta5Wheel" title="Roda de Armas (Slow-Mo)">
       <span>🎡</span><small>Armas</small>
     </button>
+  `;
+  document.body.appendChild(dock);
+
+  const combatPad = document.createElement('div');
+  combatPad.id = 'gta5CombatPad';
+  combatPad.className = 'gta5-mech-font hidden';
+  combatPad.innerHTML = `
     <button class="gta5-mini-btn" id="btnGta5Cover" title="Cobertura atrás de carros/muros (Q)">
       <span>🛡️</span><small>Cover</small>
     </button>
-    <button class="gta5-mini-btn" id="btnGta5Roll" title="Rolamento Tático (R)">
-      <span>🌀</span><small>Rolar</small>
+    <button class="gta5-mini-btn" id="btnGta5Aim" title="Mirar com Auto-Aim (Botão Direito)">
+      <img src="img/touch/aim.png" alt="Mira" />
     </button>
   `;
-  document.body.appendChild(dock);
+  document.body.appendChild(combatPad);
 
   const reticleEl = document.createElement('div');
   reticleEl.id = 'gta5Reticle';
@@ -1178,10 +1194,13 @@
     e.stopPropagation();
     toggleCover();
   });
-  document.getElementById('btnGta5Roll').addEventListener('click', (e) => {
-    e.stopPropagation();
-    triggerTacticalRoll();
-  });
+  // Conecta o botão nativo btnRoll do HUD a pé (evita botão duplicado!)
+  const nativeRollBtn = document.getElementById('btnRoll');
+  if (nativeRollBtn) {
+    nativeRollBtn.addEventListener('click', () => {
+      if (coverSt.active || aimSt.active) triggerTacticalRoll();
+    });
+  }
 
   document.getElementById('gta5ChuteBtn').addEventListener('click', (e) => {
     e.stopPropagation();
@@ -1463,16 +1482,11 @@
     const playing = !b.getGameMode || b.getGameMode() === 'playing';
     const inCar = Boolean(b.player.inCar);
 
-    // Mostra dock tático apenas jogando; em veículos deixa só o botão de trocar protagonista
+    // Mostra dock superior-esquerdo (Trocar + Armas) e pad tático de combate (Cover + Mira) sem sobrepor o HUD original
     dock.classList.toggle('hidden', !playing || switchSt.active || crashCam.active);
-    const btnAim = document.getElementById('btnGta5Aim');
+    combatPad.classList.toggle('hidden', !playing || inCar || switchSt.active || crashCam.active || chuteSt.skydive || chuteSt.open);
     const btnWheel = document.getElementById('btnGta5Wheel');
-    const btnCover = document.getElementById('btnGta5Cover');
-    const btnRoll = document.getElementById('btnGta5Roll');
-    if (btnAim) btnAim.style.display = (inCar || chuteSt.skydive || chuteSt.open) ? 'none' : 'flex';
     if (btnWheel) btnWheel.style.display = inCar ? 'none' : 'flex';
-    if (btnCover) btnCover.style.display = (inCar || chuteSt.skydive || chuteSt.open) ? 'none' : 'flex';
-    if (btnRoll) btnRoll.style.display = (inCar || chuteSt.skydive || chuteSt.open) ? 'none' : 'flex';
 
     tickCharacterSwitch(rawDt || dt);
     tickCrashCam(rawDt || dt);

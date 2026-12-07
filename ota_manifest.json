@@ -1,8 +1,8 @@
 {
-  "otaVersion": 41,
+  "otaVersion": 42,
   "minApkCodeForOta": 54,
-  "changelog": "Sistema oficial de Mira GTA V: botão touch (aim.png), câmera sobre o ombro direito, auto-aim/lock-on em NPCs, retícula vermelha + hitmarker X, luneta Sniper e disparos 100% alinhados à retícula",
-  "totalBytes": 53483589,
+  "changelog": "Reorganização do HUD mobile: remove botão de rolamento duplicado, alinha Mira e Cover à coluna esquerda do pad de combate e move Trocar/Roda de Armas abaixo do minimapa (zero sobreposição)",
+  "totalBytes": 53484504,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -137,8 +137,8 @@
       "size": 25118
     },
     "index.html": {
-      "sha256": "aa404a67498334877763eb2b958d830dfb4d348fe1cc93bdc3e25564e8160d39",
-      "size": 154092
+      "sha256": "7d5710a2ce18052cc250abbad54381389d163b421b93dbabb9a173e963864faf",
+      "size": 154540
     },
     "js/game.js": {
       "sha256": "587946ee9b144a101a0759277f6c0b78e62109303f3972dffe1018c00ef4d07a",
@@ -149,8 +149,8 @@
       "size": 10528
     },
     "js/gta5_mechanics.js": {
-      "sha256": "6613678cb031e43b77101b45b9bd48ad6fa3ff65ee14a60922902a0da27ba890",
-      "size": 58994
+      "sha256": "64cbc771ad6e185e2f75b6e24ae5fe12cc7b4f0d34e76de029a676a8f7f5e5f6",
+      "size": 59461
     },
     "js/map_los_santos.js": {
       "sha256": "87acace1608595be08a50910c0319d1abd8d34362cf3756a9a09b327e1d21189",
