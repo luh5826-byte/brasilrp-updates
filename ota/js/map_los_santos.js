@@ -2910,10 +2910,24 @@ self.onmessage = async function(ev) {
     const hz1 = sampleCellLayer(ix0, iz0 + 1, h, 1.2);
     const hz2 = sampleCellLayer(ix0, iz0 - 1, h, 1.2);
     if (hx1 === null || hx2 === null || hz1 === null || hz2 === null) return null;
-    // Ruas/avenidas têm superfície contínua (sem degrau súbito de meio-fio > 0.22m ou barranco)
-    if (Math.abs(hx1 - hx2) > 0.45 || Math.abs(hz1 - hz2) > 0.45) return null;
-    if (Math.abs(hx1 - h) > 0.28 || Math.abs(hx2 - h) > 0.28 || Math.abs(hz1 - h) > 0.28 || Math.abs(hz2 - h) > 0.28) return null;
+    // Ruas/avenidas têm superfície contínua e bem plana (rejeita gramados ondulados, canteiros, meios-fios e jardins)
+    if (Math.abs(hx1 - hx2) > 0.24 || Math.abs(hz1 - hz2) > 0.24) return null;
+    if (Math.abs(hx1 - h) > 0.16 || Math.abs(hx2 - h) > 0.16 || Math.abs(hz1 - h) > 0.16 || Math.abs(hz2 - h) > 0.16) return null;
     return h;
+  }
+
+  // Identifica se (wx, wz) está em CALÇADA real (piso caminhável fora do miolo largo de asfalto dos carros)
+  function isSidewalkPos(wx, wz, refY) {
+    ensureLocalGrid(wx, wz);
+    const h = sampleGrid(wx, wz, refY, 2.2);
+    if (h === null || h < 0.2 || h > 220) return false;
+    const ix0 = Math.floor((wx - localGrid.minX) / GRID_STEP);
+    const iz0 = Math.floor((wz - localGrid.minZ) / GRID_STEP);
+    if (ix0 < 2 || iz0 < 2 || ix0 >= GRID_N - 2 || iz0 >= GRID_N - 2) return false;
+    if (hasWallAtCell(iz0 * GRID_N + ix0, h + 0.45, h + 1.9)) return false;
+    // Se está bem no miolo plano da pista asfaltada (2.4m livres em volta), é RUA e não calçada!
+    if (isRoadPoseClear(wx, wz, h, 2.45) !== null) return false;
+    return true;
   }
 
   // Equivalente ao isCarPoseClear de Liberty City: garante que centro + 4 bordas do veículo estão no asfalto sem meio-fio/parede
@@ -2952,10 +2966,13 @@ self.onmessage = async function(ev) {
     };
 
     const fwd = measureDir(fx, fz, 26, 2.5);
-    const right = measureDir(rx, rz, 12, 1.5);
-    const left = measureDir(-rx, -rz, 12, 1.5);
+    const right = measureDir(rx, rz, 18, 1.5);
+    const left = measureDir(-rx, -rz, 18, 1.5);
     const width = left + right;
-    const isIntersection = left >= 7.5 && right >= 7.5;
+    // Rejeita campos/gramados/praias abertos gigantes (> 28m livres pros dois lados) e becos/jardins estreitos (< 5.2m)
+    if (width < 5.2) return null;
+    if (left >= 15.0 && right >= 15.0) return null;
+    const isIntersection = left >= 7.5 && right >= 7.5 && width <= 28.0;
     // Verifica se 8m à frente já entra em um cruzamento real (para parar na faixa antes do semáforo!)
     let aheadIntersection = false;
     if (fwd >= 10) {
@@ -3903,6 +3920,7 @@ self.onmessage = async function(ev) {
     isDriveableRelaxed,
     isRoadSurface,
     isRoadPoseClear,
+    isSidewalkPos,
     probeRoadCorridor,
     isWalkablePedSpot,
     findDriveablePointNear,

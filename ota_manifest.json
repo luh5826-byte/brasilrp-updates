@@ -1,8 +1,8 @@
 {
-  "otaVersion": 42,
+  "otaVersion": 43,
   "minApkCodeForOta": 54,
-  "changelog": "Reorganização do HUD mobile: remove botão de rolamento duplicado, alinha Mira e Cover à coluna esquerda do pad de combate e move Trocar/Roda de Armas abaixo do minimapa (zero sobreposição)",
-  "totalBytes": 53484504,
+  "changelog": "Correção dos 4 bugs: reset imediato da pose ao guardar arma + remoção de motos fantasmas sem piloto do tráfego + filtro rigoroso de asfalto contra gramas/jardins + pedestres restritos às calçadas em LC e Los Santos",
+  "totalBytes": 53487534,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -137,12 +137,12 @@
       "size": 25118
     },
     "index.html": {
-      "sha256": "7d5710a2ce18052cc250abbad54381389d163b421b93dbabb9a173e963864faf",
-      "size": 154540
+      "sha256": "036d290885d99110f941a4a3e520b98bc9e4bb9c53c0ce4e8792fd773659672e",
+      "size": 155015
     },
     "js/game.js": {
-      "sha256": "587946ee9b144a101a0759277f6c0b78e62109303f3972dffe1018c00ef4d07a",
-      "size": 914652
+      "sha256": "e58daeb3069316ddf1875211073c04052e2f586a0392355b35c9b4cd614e3cb4",
+      "size": 915811
     },
     "js/gta5_hud_audio.js": {
       "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",
@@ -153,8 +153,8 @@
       "size": 59461
     },
     "js/map_los_santos.js": {
-      "sha256": "87acace1608595be08a50910c0319d1abd8d34362cf3756a9a09b327e1d21189",
-      "size": 161176
+      "sha256": "71c1369b91aa4544af079e6f3ee28d456ef1c10719bd77c54f6a2530b42c015c",
+      "size": 162198
     },
     "js/mixamo_locomotion.js": {
       "sha256": "1054fe6d6c280479f4ef3748b2dbc9ef38c5514eb3fef48bd81dcf3e6173527d",
@@ -165,8 +165,8 @@
       "size": 41470
     },
     "js/weapons.js": {
-      "sha256": "2b38b51a27c20af3709cb884e04763625beb79be08b5ab425dae8b244f29de83",
-      "size": 29530
+      "sha256": "2449ccc0eb64a803bd1995bec1a9e2dc6b96346ed80500a1d309cb1cda518e58",
+      "size": 29904
     },
     "js/world_content.js": {
       "sha256": "06f2c99aaa0660f3b48399b981e8feed3f3c48607bb838480891a997285fd49c",

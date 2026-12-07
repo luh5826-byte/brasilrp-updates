@@ -668,6 +668,12 @@
     if (!b || !wSave) return false;
     if (!weaponId || weaponId === 'fists') {
       wSave.equipped = '';
+      if (b.player) {
+        b.player.weaponEquippedId = '';
+        b.player.weaponCat = '';
+        b.player.weaponAimTimer = 0;
+        b.player.weaponRecoilTimer = 0;
+      }
       b.persistSave();
       syncPlayerWeaponVisual();
       b.showToast('👊 Desarmado (Punhos)');
@@ -703,6 +709,12 @@
     const b = B();
     const eqId = getEquippedId();
     if (!b || !b.player || (!eqId && activeTracers.length === 0 && muzzleFlashTimer <= 0)) {
+      if (b && b.player && !eqId) {
+        b.player.weaponEquippedId = '';
+        b.player.weaponCat = '';
+        b.player.weaponAimTimer = 0;
+        b.player.weaponRecoilTimer = 0;
+      }
       if (playerWeaponHolder) playerWeaponHolder.visible = false;
       tickRunning = false;
       return;

@@ -12987,16 +12987,13 @@
         { name: 'GTA5_Granger',   file: 'models/vehicles/gta5_granger.glb',   len: 5.55, isHeavy: true },
         { name: 'GTA5_Sandking',  file: 'models/vehicles/gta5_sandking.glb',  len: 5.85, isHeavy: true },
         { name: 'GTA5_Coquette',  file: 'models/vehicles/gta5_coquette.glb',  len: 4.65, isHeavy: false },
-        { name: 'GTA5_Akuma',     file: 'models/vehicles/gta5_akuma.glb',     len: 2.20, isHeavy: false },
         { name: 'GTA5_Buffalo2',  file: 'models/vehicles/gta5_buffalo2.glb',  len: 5.02, isHeavy: false },
         { name: 'GTA5_Banshee',   file: 'models/vehicles/gta5_banshee.glb',   len: 4.65, isHeavy: false },
         { name: 'GTA5_Adder',     file: 'models/vehicles/gta5_adder.glb',     len: 4.62, isHeavy: false },
         { name: 'GTA5_Cheetah',   file: 'models/vehicles/gta5_cheetah.glb',   len: 4.68, isHeavy: false },
         { name: 'GTA5_Infernus',  file: 'models/vehicles/gta5_infernus.glb',  len: 4.72, isHeavy: false },
         { name: 'GTA5_Vacca',     file: 'models/vehicles/gta5_vacca.glb',     len: 4.62, isHeavy: false },
-        { name: 'GTA5_Entityxf',  file: 'models/vehicles/gta5_entityxf.glb',  len: 4.65, isHeavy: false },
-        { name: 'GTA5_Bati',      file: 'models/vehicles/gta5_bati.glb',      len: 2.18, isHeavy: false },
-        { name: 'GTA5_Sanchez',   file: 'models/vehicles/gta5_sanchez.glb',   len: 2.22, isHeavy: false }
+        { name: 'GTA5_Entityxf',  file: 'models/vehicles/gta5_entityxf.glb',  len: 4.65, isHeavy: false }
       ];
       trafficTemplates = [];
       const registerGta5TrafficScene = (sc, sp) => {
@@ -18133,18 +18130,50 @@
         n.sprintBlend = Math.max(0, (n.sprintBlend || 0) - dt * 5);
         n.turnTimer -= dt;
         if (n.turnTimer <= 0) { n.yaw += (Math.random() - 0.5) * 1.4; n.turnTimer = 2.2 + Math.random() * 4.5; }
-        // Prefere andar nas calçadas (roadCell === 2) em LC; em LS navega livremente evitando paredes
+        // Mantém pedestres caminhando estritamente pelas CALÇADAS (tanto em LC quanto em Los Santos!)
+        const nextX = n.pos.x - Math.sin(n.yaw) * 2.2;
+        const nextZ = n.pos.z - Math.cos(n.yaw) * 2.2;
         if (activeMapMode !== 'ls') {
           const curCell = getRoadCellAt(n.pos.x, n.pos.z);
-          const nextX = n.pos.x - Math.sin(n.yaw) * 2.2;
-          const nextZ = n.pos.z - Math.cos(n.yaw) * 2.2;
           const nextCell = getRoadCellAt(nextX, nextZ);
           if (curCell === 2 && nextCell === 1) {
             let nearCrosswalk = false;
             for (const cw of crosswalks) {
               if (Math.hypot(n.pos.x - cw.x, n.pos.z - cw.z) < 7.5) { nearCrosswalk = true; break; }
             }
-            if (!nearCrosswalk) n.yaw += 0.85;
+            if (!nearCrosswalk) {
+              n.yaw += Math.PI * 0.72;
+              isMoving = false;
+            }
+          } else if (curCell === 1) {
+            // Se o pedestre acabou na pista dos carros, procura imediatamente a calçada mais próxima!
+            let foundSw = false;
+            for (let a = 0; a < 8; a++) {
+              const ang = a * (Math.PI * 0.25);
+              if (getRoadCellAt(n.pos.x - Math.sin(ang) * 3.5, n.pos.z - Math.cos(ang) * 3.5) === 2) {
+                n.yaw = ang;
+                foundSw = true;
+                break;
+              }
+            }
+            if (!foundSw) n.yaw += 0.65;
+          }
+        } else if (window.BrasilLosSantos && typeof window.BrasilLosSantos.isSidewalkPos === 'function') {
+          const curSw = window.BrasilLosSantos.isSidewalkPos(n.pos.x, n.pos.z, n.pos.y);
+          const nextSw = window.BrasilLosSantos.isSidewalkPos(nextX, nextZ, n.pos.y);
+          if (curSw && !nextSw) {
+            // Não entra no meio da rua dos carros: vira de volta para a calçada!
+            n.yaw += Math.PI * 0.72;
+            isMoving = false;
+          } else if (!curSw) {
+            // Se está na rua, guia de volta para a calçada mais próxima
+            for (let a = 0; a < 8; a++) {
+              const ang = a * (Math.PI * 0.25);
+              if (window.BrasilLosSantos.isSidewalkPos(n.pos.x - Math.sin(ang) * 3.5, n.pos.z - Math.cos(ang) * 3.5, n.pos.y)) {
+                n.yaw = ang;
+                break;
+              }
+            }
           }
         }
       }
