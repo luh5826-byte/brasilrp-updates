@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 25,
+  "otaVersion": 26,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/58524fccc9c4ce61afd9d06b4e7292090e0c5205/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/58524fccc9c4ce61afd9d06b4e7292090e0c5205/ota_manifest.json",
-  "otaChangelog": "Tráfego real nas ruas de Los Santos: detecção de asfalto e meio-fio, mão direita fixa, conversões de 90° em cruzamentos e parada em semáforo vermelho!"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/6f88e9ea93fa95df215dfd26101befd806425fff/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/6f88e9ea93fa95df215dfd26101befd806425fff/ota_manifest.json",
+  "otaChangelog": "Correção do travamento/lag na explosão de veículos: PointLight permanente compartilhada (zero recompilação de shaders WebGL), pool pré-alocado de explosão e cache de áudio!"
 }
