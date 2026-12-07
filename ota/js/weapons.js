@@ -727,10 +727,20 @@
       b.player.pos.z + rightZ * 0.18 + fwdZ * 0.55
     );
 
+    // Em luneta 4x/8x (1ª pessoa), o tiro sai direto do centro exato da luneta/câmera sem paralaxe!
+    const isScopeShot = Boolean(b.player.aiming && b.camera && ((window._gta5AimZoom || 1) >= 4 || def.id === 'sniper_awp'));
+    if (isScopeShot) {
+      const scopeDir = new THREE.Vector3();
+      b.camera.getWorldDirection(scopeDir);
+      origin.copy(b.camera.position).addScaledVector(scopeDir, 0.45);
+    }
+
     // Calcula o ponto 3D EXATO sob o centro da mira/câmera (elimina erro de paralaxe em 3ª pessoa!)
     const baseDir = new THREE.Vector3(fwdX, 0, fwdZ).normalize();
     const lockedNpc = window._gta5AimTarget;
-    if (b.player.aiming && lockedNpc && !lockedNpc.dead && lockedNpc.pos) {
+    if (isScopeShot && b.camera) {
+      b.camera.getWorldDirection(baseDir).normalize();
+    } else if (b.player.aiming && lockedNpc && !lockedNpc.dead && lockedNpc.pos) {
       baseDir.set(
         lockedNpc.pos.x - origin.x,
         (lockedNpc.pos.y + 1.12) - origin.y,

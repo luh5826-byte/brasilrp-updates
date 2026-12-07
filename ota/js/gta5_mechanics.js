@@ -113,9 +113,9 @@
     #gta5Reticle .ret-hit::after { transform: translate(-50%,-50%) rotate(-45deg); }
     #gta5Reticle.hit .ret-hit { opacity: 1; }
 
-    /* Luneta Sniper estilo GTA V */
+    /* Luneta Sniper estilo GTA V (z-index:15 abaixo do #hud:20 para o botão de atirar ficar 100% visível e clicável na mira 4x/8x!) */
     #gta5SniperScope {
-      position: fixed; inset: 0; z-index: 62; pointer-events: none;
+      position: fixed; inset: 0; z-index: 15; pointer-events: none;
       background: radial-gradient(circle at center, transparent 34%, rgba(0,0,0,0.96) 36%);
     }
     #gta5SniperScope.hidden { display: none !important; }

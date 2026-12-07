@@ -1,8 +1,8 @@
 {
-  "otaVersion": 57,
+  "otaVersion": 58,
   "minApkCodeForOta": 54,
-  "changelog": "Mira 100% alinhada com o tiro (raycast de retícula sem erro de paralaxe) + NPCs refeitos com YUKA steering suave e animações sincronizadas com velocidade real",
-  "totalBytes": 54855874,
+  "changelog": "Correção de disparo na mira 4x/8x (luneta abaixo do HUD de controles + tiro saindo direto do centro exato da luneta)",
+  "totalBytes": 54856490,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -149,8 +149,8 @@
       "size": 10528
     },
     "js/gta5_mechanics.js": {
-      "sha256": "10a713479569306214cd9114f47cfd42361ad2a972c930d3993cff7db80f44ee",
-      "size": 67473
+      "sha256": "dd9a1ae89f14453b225725c16690eaf066c3775995f89efdb1e83eb38b2c2b9c",
+      "size": 67575
     },
     "js/map_los_santos.js": {
       "sha256": "71c1369b91aa4544af079e6f3ee28d456ef1c10719bd77c54f6a2530b42c015c",
@@ -165,8 +165,8 @@
       "size": 41470
     },
     "js/weapons.js": {
-      "sha256": "c04764f199567800b39c080093acc17e5fa58ee620af7756571abef2e68a56a7",
-      "size": 49569
+      "sha256": "922f87ec6d47e22a7f6643001f6cfb9951f05cd987f8e9609371ff7c03157046",
+      "size": 50083
     },
     "js/world_content.js": {
       "sha256": "032065f1c23c9aa8b18761058d378b01a519c43cd95c1a79c59253f17b8d57fc",
