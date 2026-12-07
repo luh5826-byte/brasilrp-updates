@@ -8264,6 +8264,12 @@
       player.yaw += dxNorm * 1.9;
       return;
     }
+    if (!player.inCar && player.aiming) {
+      // Reduz sensibilidade proporcionalmente ao zoom óptico real (1x: 1.0, 2x: 0.50, 4x: 0.25, 8x: 0.14)
+      const aimSensScale = Math.max(0.14, Math.min(1.0, Math.tan((camera.fov * Math.PI) / 360) / Math.tan((48 * Math.PI) / 360)));
+      dxNorm *= aimSensScale;
+      dyNorm *= aimSensScale;
+    }
     if (setManualTimer) camManualTimer = 4.5;
     input.camYaw -= dxNorm;
     // Visão livre total do céu e do horizonte em qualquer direção (-81° olhando para o céu até +81° de cima)
@@ -20828,17 +20834,34 @@
       return;
     }
     if (camBaseFov === null) camBaseFov = camera.fov;
-    let fovDelta = 0;
-    if (player.inCar && !player.firstPersonCar) {
-      const carKmh = Math.abs(player.inCar.speed || 0) * 3.6;
-      fovDelta = Math.min(16.0, Math.max(0, (carKmh - 55) * 0.085));
-    } else if (!player.inCar && !player.firstPersonFoot) {
-      fovDelta = GTA.sprintFovBoost * (player.sprintBlend || 0);
-      if ((player.weaponAimTimer || 0) > 0.1) fovDelta -= 6.5;
+    // Controle unificado de FOV (elimina conflito entre wantFov e zoom de mira!)
+    // Fórmula óptica exata: tan(fov/2) = tan(48°/2) / zoom => cada degrau (1x -> 2x -> 4x -> 8x) dobra EXATAMENTE 2.00x!
+    // 1x: 48.00° | 2x: 25.10° (2.00x) | 4x: 12.70° (4.00x) | 8x: 6.37° (8.00x real / 11.66x vs visão livre 66°)
+    const isFootAiming = Boolean(!player.inCar && player.aiming);
+    const isSniperAim = isFootAiming && window.BrasilWeapons && window.BrasilWeapons.getEquippedId && window.BrasilWeapons.getEquippedId() === 'sniper_awp';
+    const zoomLvl = isFootAiming ? (window._gta5AimZoom || (isSniperAim ? 4 : 1)) : 1;
+    const useScopeView = isFootAiming && (isSniperAim || zoomLvl >= 4);
+    let wantFov;
+    if (isFootAiming) {
+      const baseHalfTan = Math.tan((48 * Math.PI) / 360);
+      wantFov = (2 * Math.atan(baseHalfTan / Math.max(1, zoomLvl))) * (180 / Math.PI);
+    } else {
+      let fovDelta = 0;
+      if (player.inCar && !player.firstPersonCar) {
+        const carKmh = Math.abs(player.inCar.speed || 0) * 3.6;
+        fovDelta = Math.min(16.0, Math.max(0, (carKmh - 55) * 0.085));
+      } else if (!player.inCar && !player.firstPersonFoot) {
+        fovDelta = GTA.sprintFovBoost * (player.sprintBlend || 0);
+        if ((player.weaponAimTimer || 0) > 0.1) fovDelta -= 6.5;
+      }
+      wantFov = camBaseFov + fovDelta;
     }
-    const wantFov = camBaseFov + fovDelta;
-    if (Math.abs(camera.fov - wantFov) > 0.05) {
-      camera.fov += (wantFov - camera.fov) * Math.min(1, dt * 6);
+    const fovDiff = wantFov - camera.fov;
+    if (Math.abs(fovDiff) > 0.02) {
+      camera.fov += fovDiff * Math.min(1, dt * (isFootAiming ? 16 : 8));
+      camera.updateProjectionMatrix();
+    } else if (camera.fov !== wantFov) {
+      camera.fov = wantFov;
       camera.updateProjectionMatrix();
     }
     if (player.inCar || player.firstPersonFoot) camFollowInit = false;
@@ -20931,18 +20954,7 @@
       input.camYaw += diff * (1.0 - Math.exp(-followRate * dt));
     }
 
-    // Câmera oficial Over-the-Shoulder (sobre o ombro direito) + Zoom 2x / 4x / 8x ao mirar a pé — estilo GTA V!
-    const isFootAiming = Boolean(!player.inCar && player.aiming);
-    const isSniperAim = isFootAiming && window.BrasilWeapons && window.BrasilWeapons.getEquippedId && window.BrasilWeapons.getEquippedId() === 'sniper_awp';
-    const zoomLvl = isFootAiming ? (window._gta5AimZoom || (isSniperAim ? 4 : 1)) : 1;
-    const fovMap = { 1: 48, 2: 30, 4: 18, 8: 10 };
-    const targetFov = isFootAiming ? (fovMap[zoomLvl] || 48) : 62;
-    const useScopeView = isFootAiming && (isSniperAim || zoomLvl >= 4);
-    if (Math.abs(camera.fov - targetFov) > 0.15) {
-      camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 11);
-      camera.updateProjectionMatrix();
-    }
-
+    // Câmera oficial Over-the-Shoulder (sobre o ombro direito) + Zoom óptico exato 1x / 2x / 4x / 8x ao mirar a pé — estilo GTA V!
     if (isFootAiming) {
       const aimDist = useScopeView ? 0.35 : (zoomLvl === 2 ? 1.25 : 1.72);
       const shoulderRight = useScopeView ? 0.0 : 0.56;

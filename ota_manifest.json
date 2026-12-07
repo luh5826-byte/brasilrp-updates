@@ -1,8 +1,8 @@
 {
-  "otaVersion": 67,
+  "otaVersion": 68,
   "minApkCodeForOta": 54,
-  "changelog": "Mira 60 FPS lisos (throttle BVH 8Hz + prioridade ao movimento manual) + Viaturas LSPD vindo de longe (95-130m) e desembarcando policiais armados + Cabeça do policial corrigida dentro da viatura + Dano local real (Cabeça HS, Peito, Braço sem precisão, Perna mancando Mixamo)",
-  "totalBytes": 54939249,
+  "changelog": "Zoom óptico exato nas miras (1x=48°, 2x=25.1°, 4x=12.7°, 8x=6.37° — exatamente o dobro a cada nível, 8x ultra forte) + Conflito de FOV eliminado + Sensibilidade proporcional ao zoom",
+  "totalBytes": 54940018,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -141,8 +141,8 @@
       "size": 158844
     },
     "js/game.js": {
-      "sha256": "e933cdce48df2ba22c6b81a081b2733809c1dd43f6adff4534842a9f284d76a5",
-      "size": 963074
+      "sha256": "ac696cea69eb012cf13912364e0e7bf8afa4a390e15e844bc5ee38e87bd600f1",
+      "size": 963843
     },
     "js/gta5_hud_audio.js": {
       "sha256": "d59cf6a3c199e19404ac4709370155a79d861b85d6a792f31b74026dee8025fc",
