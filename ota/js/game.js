@@ -4597,6 +4597,11 @@
     car.headLightLBroken = false;
     car.headLightRBroken = false;
     car.tailLightBroken = false;
+    car.engineHp = 100;
+    car.engineDead = false;
+    car.wheelsDisabled = false;
+    car.broken = false;
+    if (car.hp !== undefined) car.hp = 100;
     if (car._detachParts) {
       for (const dp of car._detachParts) {
         if (dp.node && dp.origParent) {
@@ -4677,6 +4682,22 @@
     const isPureSideHit = !isPredominantlyLongitudinal && Math.abs(localFwd) <= halfL * 0.58 && Math.abs(localSide) > halfW * 0.42;
 
     let brokePart = false;
+    // Dano realista ao MOTOR em batidas frontais fortes (>= 48 km/h)
+    if (isFrontHit && impactKmh >= 48 && !car.engineDead) {
+      if (car.engineHp === undefined) car.engineHp = 100;
+      const engDmg = (impactKmh - 30) * 1.15;
+      car.engineHp = Math.max(0, car.engineHp - engDmg);
+      if (car.engineHp <= 0) {
+        car.engineDead = true;
+        car.broken = true;
+        brokePart = true;
+        if (car === player.inCar) showToast('💥 Motor fundido na batida! O carro não roda mais.');
+      } else if (car.engineHp <= 45 && car === player.inCar && !car._warnedEngLow) {
+        car._warnedEngLow = true;
+        showToast('⚠️ Motor avariado! Saindo fumaça do capô.');
+      }
+    }
+
     for (let i = 0; i < car._detachParts.length; i++) {
       const dp = car._detachParts[i];
       if (dp.state === 'detached') continue;
@@ -4736,7 +4757,9 @@
         brokePart = true;
         if (t.startsWith('wheel_')) {
           playTirePopSFX();
-          if (car === player.inCar) showToast('🛞 Roda arrancada na batida!');
+          car.wheelsDisabled = true;
+          car.broken = true;
+          if (car === player.inCar) showToast('🛞 Roda arrancada! Impossível continuar rodando.');
         }
         detachCarPartToWorld(car, dp, worldPushDir, impactKmh);
       } else if (t.startsWith('wheel_') && dp.hp <= looseThreshold && dp.state === 'intact') {
@@ -4747,7 +4770,17 @@
         playTirePopSFX();
         dp.node.getWorldPosition(_dpTmpPos);
         spawnCrashSparksAndDebris(_dpTmpPos, worldPushDir, Math.min(75, impactKmh));
-        if (car === player.inCar) showToast('💥 Pneu estourado!');
+        let blownCount = 0;
+        for (let k = 0; k < car._detachParts.length; k++) {
+          if (car._detachParts[k].type.startsWith('wheel_') && (car._detachParts[k].state === 'blown' || car._detachParts[k].state === 'detached')) blownCount++;
+        }
+        if (blownCount >= 2) {
+          car.wheelsDisabled = true;
+          car.broken = true;
+          if (car === player.inCar) showToast('💥 Rodas destruídas! O carro não consegue mais rodar.');
+        } else if (car === player.inCar) {
+          showToast('💥 Pneu estourado! Direção comprometida.');
+        }
       } else if (dp.hp <= looseThreshold && dp.state === 'intact') {
         dp.state = 'loose';
         brokePart = true;
@@ -4830,8 +4863,28 @@
             dp.node.rotation.y = dp.origRot.y + dp.angle;
           }
         }
-        if (wheelDrag > 0 && spd > 2.5) {
-          // Arrasto e puxada lateral realistas ao dirigir com pneu estourado ou roda faltando
+        if (v.engineDead || (v.engineHp !== undefined && v.engineHp <= 45)) {
+          // Fumaça contínua saindo do capô quando motor está danificado ou fundido
+          if (Math.random() < dt * (v.engineDead ? 9.0 : 3.5)) {
+            const fSignS = v.forwardSign || -1;
+            const hx = v.pos.x + Math.sin(v.yaw) * fSignS * 1.65;
+            const hz = v.pos.z + Math.cos(v.yaw) * fSignS * 1.65;
+            spawnSmoke(new THREE.Vector3(hx, v.pos.y + 0.95, hz), v.vel, { spread: 0.45, upVel: 1.5, life: 1.1 });
+          }
+        }
+        if (v.broken || v.engineDead || v.wheelsDisabled) {
+          // Carro com motor fundido ou sem rodas desacelera rapidamente por atrito até parar totalmente
+          const stopDrag = v.wheelsDisabled ? 4.2 : 2.6;
+          v.speed *= Math.max(0, 1.0 - stopDrag * dt);
+          if (v.vel) v.vel.multiplyScalar(Math.max(0, 1.0 - stopDrag * dt));
+          if (v.physVel) v.physVel.multiplyScalar(Math.max(0, 1.0 - stopDrag * dt));
+          if (Math.abs(v.speed) < 0.35) {
+            v.speed = 0;
+            if (v.vel) v.vel.set(0, 0, 0);
+            if (v.physVel) v.physVel.set(0, 0, 0);
+          }
+        } else if (wheelDrag > 0 && spd > 2.5) {
+          // Arrasto e puxada lateral realistas ao dirigir com 1 pneu estourado
           v.speed *= Math.max(0.85, 1.0 - wheelDrag * dt * 1.6);
           if (v.physVel) v.physVel.multiplyScalar(Math.max(0.85, 1.0 - wheelDrag * dt * 1.4));
           v.yaw += wheelPull * Math.min(1.0, spd / 22) * dt;
@@ -15533,8 +15586,23 @@
     const lateralSpeed = car.vel.dot(rightDir);
     const speedKmh = Math.abs(forwardSpeed) * 3.6;
 
+    // Se motor fundiu ou rodas foram arrancadas/destruídas, é impossível acelerar/rodar!
+    if (car.engineDead || car.wheelsDisabled) {
+      car.broken = true;
+      car.nitroActive = false;
+      ui.screenFx.classList.remove('nitro-active');
+      if (gas || reverse) {
+        const nowWarn = performance.now();
+        if (!car._lastDeadToastMs || nowWarn - car._lastDeadToastMs > 3200) {
+          car._lastDeadToastMs = nowWarn;
+          showToast(car.wheelsDisabled ? '🛞 Sem roda — carro imobilizado! Chame outro ou repare.' : '💥 Motor fundido — carro não liga mais!');
+          AudioFX.updateEngine(false, 0);
+        }
+      }
+    }
+
     // Nitro igual ao Apex Overdrive 3D
-    car.nitroActive = Boolean(nitroBtn && car.nitro > 1.0 && gas && forwardSpeed > 3.0);
+    car.nitroActive = Boolean(!car.broken && nitroBtn && car.nitro > 1.0 && gas && forwardSpeed > 3.0);
     if (car.nitroActive) {
       car.nitro = Math.max(0, car.nitro - 24.0 * dt);
       if (Math.random() < 0.35) vibrateRumble(0.28, 0.52, 34);
