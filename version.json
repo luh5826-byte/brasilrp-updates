@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 21,
+  "otaVersion": 22,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/3050a3dc2b4f6bf5a1ab695598303f1b7def5ca6/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/3050a3dc2b4f6bf5a1ab695598303f1b7def5ca6/ota_manifest.json",
-  "otaChangelog": "Los Santos viva com 27 veículos oficiais e 22 NPCs oficiais do GTA V (correção total do spawn, navegação e reciclagem de tráfego e pedestres em LS)!"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/39ce51587c2ec4245c19229f4efcc928f59ad7b9/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/39ce51587c2ec4245c19229f4efcc928f59ad7b9/ota_manifest.json",
+  "otaChangelog": "Correção do limbo ao entrar em carros roubados (NaN/hierarquia completa) + restauração das portas articuladas (DoorL/DoorR/DoorLR/DoorRR) e capô (CarHood) em todos os veículos oficiais GTA V!"
 }
