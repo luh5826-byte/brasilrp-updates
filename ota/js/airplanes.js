@@ -1512,6 +1512,15 @@
     };
   }
 
+  function getAirplaneMeshes() {
+    const out = [];
+    for (let i = 0; i < planes.length; i++) {
+      if (planes[i] && planes[i].group && planes[i].group.visible) out.push(planes[i].group);
+    }
+    if (shuttle && shuttle.group && shuttle.group.visible) out.push(shuttle.group);
+    return out;
+  }
+
   window.BrasilAirplanes = {
     init,
     update,
@@ -1520,6 +1529,7 @@
     cancelShuttlePrompt,
     getShuttleState,
     getNearestAudioState,
-    getMinimapMarkers
+    getMinimapMarkers,
+    getAirplaneMeshes
   };
 })();

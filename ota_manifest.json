@@ -1,8 +1,8 @@
 {
-  "otaVersion": 55,
+  "otaVersion": 56,
   "minApkCodeForOta": 54,
-  "changelog": "Biblioteca Mixamo v3 expandida para 47 animações oficiais: sprints c/ e s/ arma, mortes variadas (tiro, rifle, explosão), queda/levantar em explosões, combo soco/chute, ferido e animações completas de NPCs",
-  "totalBytes": 54839188,
+  "changelog": "Marcas de bala reais (decals 3D) + faíscas metálicas, poeira e lascas de concreto ao atirar em paredes, cenário, carros e aviões",
+  "totalBytes": 54852053,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -165,8 +165,8 @@
       "size": 41470
     },
     "js/weapons.js": {
-      "sha256": "1c21f246bae46c997d3c00a885e5c225d569f47ab49b8255d964877094b44c6a",
-      "size": 34540
+      "sha256": "a67dfa0106dacf13271d99d7ca576233aaf00e6c6062a31f46d8fffb7658c95c",
+      "size": 47078
     },
     "js/world_content.js": {
       "sha256": "032065f1c23c9aa8b18761058d378b01a519c43cd95c1a79c59253f17b8d57fc",
@@ -481,8 +481,8 @@
       "size": 29360
     },
     "js/airplanes.js": {
-      "sha256": "fedacbd8e60a0bb5bc1c873f5b0cf4951f04af0d2d9153c5ba52c6e14d30b474",
-      "size": 57412
+      "sha256": "88b8aac10a5683fe38b0f2cfd1605135aecb904feeba7d4a18b143e7d49aefd3",
+      "size": 57739
     }
   },
   "deleted": [

@@ -262,6 +262,236 @@
   let muzzleFlashMesh = null;
   let muzzleFlashTimer = 0;
 
+  // =========================================================================
+  // MARCAS DE BALA REAIS (DECALS 3D) + PARTÍCULAS DE IMPACTO (CONCRETO/METAL)
+  // =========================================================================
+  const MAX_BULLET_DECALS = 140;
+  const bulletDecals = [];
+  const impactParticles = [];
+  const _shotRaycaster = new THREE.Raycaster();
+  _shotRaycaster.firstHitOnly = true;
+  const _hitNormalMat = new THREE.Matrix3();
+  const _tmpNorm = new THREE.Vector3();
+  const _tmpQuat = new THREE.Quaternion();
+  const _zAxis = new THREE.Vector3(0, 0, 1);
+
+  function createBulletHoleTexture(isMetal) {
+    const cv = document.createElement('canvas');
+    cv.width = 64; cv.height = 64;
+    const ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, 64, 64);
+
+    // Aura externa (pó de concreto / chamuscado metálico)
+    const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+    if (isMetal) {
+      g.addColorStop(0.0, 'rgba(8,8,10,1.0)');
+      g.addColorStop(0.28, 'rgba(20,22,26,0.95)');
+      g.addColorStop(0.45, 'rgba(180,190,205,0.85)'); // borda metálica amassada brilhante
+      g.addColorStop(0.68, 'rgba(30,30,34,0.45)');
+      g.addColorStop(1.0, 'rgba(0,0,0,0)');
+    } else {
+      g.addColorStop(0.0, 'rgba(10,10,10,1.0)');
+      g.addColorStop(0.32, 'rgba(32,30,28,0.94)');
+      g.addColorStop(0.55, 'rgba(155,150,142,0.72)'); // concreto esfarelado
+      g.addColorStop(0.82, 'rgba(90,86,80,0.28)');
+      g.addColorStop(1.0, 'rgba(0,0,0,0)');
+    }
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(32, 32, 30, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rachaduras radiais realistas
+    ctx.strokeStyle = isMetal ? 'rgba(210,220,235,0.65)' : 'rgba(25,24,22,0.75)';
+    ctx.lineWidth = isMetal ? 1.2 : 1.5;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + (i % 2) * 0.22;
+      const r1 = 8 + (i % 3) * 2;
+      const r2 = 18 + (i % 4) * 3;
+      ctx.beginPath();
+      ctx.moveTo(32 + Math.cos(a) * r1, 32 + Math.sin(a) * r1);
+      ctx.lineTo(32 + Math.cos(a + 0.12) * r2, 32 + Math.sin(a + 0.12) * r2);
+      ctx.stroke();
+    }
+
+    // Núcleo profundo do furo
+    ctx.fillStyle = '#050506';
+    ctx.beginPath();
+    ctx.arc(32, 32, isMetal ? 7.5 : 8.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    const tex = new THREE.CanvasTexture(cv);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  const decalGeo = new THREE.PlaneGeometry(1, 1);
+  const decalMatConcrete = new THREE.MeshBasicMaterial({
+    map: createBulletHoleTexture(false),
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4
+  });
+  const decalMatMetal = new THREE.MeshBasicMaterial({
+    map: createBulletHoleTexture(true),
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4
+  });
+  const sparkGeo = new THREE.BoxGeometry(0.035, 0.035, 0.11);
+  const dustGeo = new THREE.SphereGeometry(0.11, 5, 5);
+  const chipGeo = new THREE.BoxGeometry(0.05, 0.05, 0.05);
+  const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffc83d, transparent: true, opacity: 0.95 });
+  const dustMat = new THREE.MeshBasicMaterial({ color: 0xc8c2b8, transparent: true, opacity: 0.65, depthWrite: false });
+  const chipMat = new THREE.MeshBasicMaterial({ color: 0x6b665f });
+
+  function spawnBulletImpactEffect(point, normal, surfaceType, attachParent = null, scaleMult = 1.0) {
+    const b = B();
+    if (!b || !b.scene || !point) return;
+    const isMetal = (surfaceType === 'metal' || surfaceType === 'car' || surfaceType === 'airplane');
+    const nrm = normal && normal.lengthSq() > 0.01 ? normal.clone().normalize() : new THREE.Vector3(0, 1, 0);
+
+    // 1) Marca de bala (Decal 3D orientado pela normal da superfície)
+    const size = (isMetal ? 0.16 : 0.22) * scaleMult * (0.85 + Math.random() * 0.35);
+    const decal = new THREE.Mesh(decalGeo, isMetal ? decalMatMetal : decalMatConcrete);
+    decal.scale.set(size, size, 1);
+    decal.frustumCulled = true;
+    decal.renderOrder = 2;
+
+    if (attachParent && attachParent.isObject3D) {
+      // Converte ponto e normal para espaço local do carro/avião para o furo viajar junto!
+      attachParent.updateMatrixWorld();
+      const invMat = new THREE.Matrix4().copy(attachParent.matrixWorld).invert();
+      const localPt = point.clone().addScaledVector(nrm, 0.018).applyMatrix4(invMat);
+      const localPt2 = point.clone().addScaledVector(nrm, 1.0).applyMatrix4(invMat);
+      const localNrm = localPt2.sub(localPt).normalize();
+      decal.position.copy(localPt);
+      decal.quaternion.setFromUnitVectors(_zAxis, localNrm);
+      decal.rotateZ(Math.random() * Math.PI * 2);
+      // Compensa escala do parent se houver (ex: avião 2.25x)
+      const ps = new THREE.Vector3();
+      attachParent.getWorldScale(ps);
+      if (ps.x > 0.05) decal.scale.set(size / ps.x, size / ps.y, 1);
+      attachParent.add(decal);
+    } else {
+      decal.position.copy(point).addScaledVector(nrm, 0.018);
+      decal.quaternion.setFromUnitVectors(_zAxis, nrm);
+      decal.rotateZ(Math.random() * Math.PI * 2);
+      b.scene.add(decal);
+    }
+
+    bulletDecals.push(decal);
+    if (bulletDecals.length > MAX_BULLET_DECALS) {
+      const old = bulletDecals.shift();
+      if (old && old.parent) old.parent.remove(old);
+    }
+
+    // 2) Partículas de impacto reais (faíscas em metal/avião/carro; poeira + lascas em concreto/parede)
+    const count = isMetal ? 7 : 6;
+    for (let i = 0; i < count; i++) {
+      const isDust = !isMetal && i < 2;
+      const mesh = new THREE.Mesh(
+        isMetal ? sparkGeo : (isDust ? dustGeo : chipGeo),
+        isMetal ? sparkMat : (isDust ? dustMat : chipMat)
+      );
+      mesh.position.copy(point).addScaledVector(nrm, 0.04);
+      const spd = isMetal ? (3.5 + Math.random() * 5.5) : (isDust ? (0.8 + Math.random() * 1.4) : (2.0 + Math.random() * 3.8));
+      const vx = nrm.x * spd + (Math.random() - 0.5) * spd * 0.9;
+      const vy = nrm.y * spd + (Math.random() - 0.2) * spd * 0.9 + (isDust ? 0.6 : 1.0);
+      const vz = nrm.z * spd + (Math.random() - 0.5) * spd * 0.9;
+      if (isMetal) mesh.lookAt(point.x + vx, point.y + vy, point.z + vz);
+      b.scene.add(mesh);
+      impactParticles.push({
+        mesh,
+        vx, vy, vz,
+        gravity: isDust ? -0.4 : 13.5,
+        grow: isDust ? 3.2 : 0,
+        life: isDust ? 0.45 : (isMetal ? 0.24 : 0.36),
+        maxLife: isDust ? 0.45 : (isMetal ? 0.24 : 0.36)
+      });
+    }
+  }
+
+  function raycastWorldAndAirplanes(origin, dir, maxDist) {
+    const b = B();
+    if (!b || !b.scene) return null;
+    let bestHit = null;
+
+    // A) Raycast acelerado por BVH (chunks de Los Santos / prédios / terreno registrados)
+    if (window.BrasilBVH && window.BrasilBVH.isEnabled && window.BrasilBVH.isEnabled()) {
+      const bvhHit = window.BrasilBVH.raycastShot(origin, dir, maxDist);
+      if (bvhHit && bvhHit.distance < maxDist) {
+        bestHit = { hit: bvhHit, surface: 'concrete', parent: null };
+      }
+    }
+
+    // B) Raycast direto nos aviões (TAM, GOL, SHUTTLE)
+    if (window.BrasilAirplanes && typeof window.BrasilAirplanes.getAirplaneMeshes === 'function') {
+      const planeRoots = window.BrasilAirplanes.getAirplaneMeshes();
+      if (planeRoots && planeRoots.length > 0) {
+        _shotRaycaster.near = 0.2;
+        _shotRaycaster.far = bestHit ? bestHit.hit.distance : maxDist;
+        _shotRaycaster.set(origin, dir);
+        const pHits = _shotRaycaster.intersectObjects(planeRoots, true);
+        if (pHits && pHits.length > 0 && (!bestHit || pHits[0].distance < bestHit.hit.distance)) {
+          bestHit = { hit: pHits[0], surface: 'airplane', parent: pHits[0].object };
+        }
+      }
+    }
+
+    // C) Fallback para cenário / prédios / paredes que não estão no BVH (ex: Liberty City chunks)
+    if (!bestHit) {
+      const cand = [];
+      const kids = b.scene.children;
+      for (let i = 0; i < kids.length; i++) {
+        const ch = kids[i];
+        if (!ch || !ch.visible) continue;
+        if (ch === b.player.mesh || ch.isLight || ch.isSprite) continue;
+        if (ch.userData && (ch.userData.isWater || ch.userData.isSky || ch.userData.noBvh)) continue;
+        // Inclui grupos de mapa/chunks/prédios/ponte
+        if (ch.isMesh || ch.isGroup) {
+          if (ch.name && (ch.name.includes('Sky') || ch.name.includes('Cloud') || ch.name.includes('Sun'))) continue;
+          cand.push(ch);
+        }
+      }
+      if (cand.length > 0) {
+        _shotRaycaster.near = 0.25;
+        _shotRaycaster.far = maxDist;
+        _shotRaycaster.set(origin, dir);
+        const wHits = _shotRaycaster.intersectObjects(cand, true);
+        for (let hi = 0; hi < wHits.length; hi++) {
+          const wh = wHits[hi];
+          if (!wh.object || !wh.object.visible || wh.object.isSkinnedMesh) continue;
+          if (wh.object.material && wh.object.material.depthWrite === false) continue;
+          bestHit = { hit: wh, surface: 'concrete', parent: null };
+          break;
+        }
+      }
+    }
+
+    if (!bestHit) return null;
+    const h = bestHit.hit;
+    if (h.face && h.object) {
+      _hitNormalMat.getNormalMatrix(h.object.matrixWorld);
+      _tmpNorm.copy(h.face.normal).applyMatrix3(_hitNormalMat).normalize();
+    } else {
+      _tmpNorm.copy(dir).negate();
+    }
+    // Garante que a normal aponte contra o raio do tiro (lado visível)
+    if (_tmpNorm.dot(dir) > 0) _tmpNorm.negate();
+    return {
+      point: h.point.clone(),
+      normal: _tmpNorm.clone(),
+      distance: h.distance,
+      surface: bestHit.surface,
+      parent: bestHit.parent
+    };
+  }
+
   function ensurePlayerWeaponHolder() {
     const b = B();
     if (!b || !b.player || !b.player.mesh) return null;
@@ -529,9 +759,18 @@
       let bestDist = def.range;
       let hitNpc = null;
       let hitCar = null;
+      let hitWorld = null;
       let hitPoint = origin.clone().addScaledVector(dir, def.range);
 
-      // 1. Checar NPCs no cone de tiro
+      // 0. Checar paredes, prédios, cenário e aviões primeiro (tiros não atravessam paredes!)
+      const worldHit = raycastWorldAndAirplanes(origin, dir, bestDist);
+      if (worldHit && worldHit.distance < bestDist) {
+        bestDist = worldHit.distance;
+        hitWorld = worldHit;
+        hitPoint.copy(worldHit.point);
+      }
+
+      // 1. Checar NPCs no cone de tiro (somente se estiverem NA FRENTE da parede!)
       for (const n of (b.npcs || [])) {
         if (!n || n.dead || !n.pos) continue;
         const dx = n.pos.x - origin.x;
@@ -548,6 +787,7 @@
           bestDist = proj;
           hitNpc = n;
           hitCar = null;
+          hitWorld = null;
           hitPoint.set(n.pos.x, n.pos.y + 1.05, n.pos.z);
           if (window.BrasilGTA5Mechanics && window.BrasilGTA5Mechanics.flashHitmarker) {
             window.BrasilGTA5Mechanics.flashHitmarker();
@@ -574,11 +814,21 @@
           bestDist = proj;
           hitCar = v;
           hitNpc = null;
+          hitWorld = null;
           hitPoint.set(origin.x + dir.x * proj, origin.y + dir.y * proj, origin.z + dir.z * proj);
         }
       }
 
-      spawnTracer(origin, hitPoint, !!(hitNpc || hitCar));
+      spawnTracer(origin, hitPoint, !!(hitNpc || hitCar || hitWorld));
+
+      if (hitWorld) {
+        spawnBulletImpactEffect(hitWorld.point, hitWorld.normal, hitWorld.surface, hitWorld.parent, def.cat === 'Shotgun' ? 0.85 : 1.0);
+        if (hitWorld.surface === 'airplane') {
+          if (window.BrasilGTA5Mechanics && window.BrasilGTA5Mechanics.flashHitmarker) {
+            window.BrasilGTA5Mechanics.flashHitmarker();
+          }
+        }
+      }
 
       if (hitNpc) {
         totalNpcHits++;
@@ -589,6 +839,9 @@
           hitNpc.hp = Math.max(0, (hitNpc.hp || 100) - def.dmg);
           if (hitNpc.hp <= 0) {
             hitNpc.dead = true;
+            if (window.BrasilMixamo && window.BrasilMixamo.triggerDeath) {
+              window.BrasilMixamo.triggerDeath(hitNpc, def.cat === 'Sniper' ? 'headshot' : 'shot', Boolean(hitNpc.isPolice || hitNpc.weaponEquipped), hitNpc.weaponCat || '');
+            }
             if (hitNpc.vel) hitNpc.vel.set(dir.x * 5.5, 0, dir.z * 5.5);
             hitNpc.velY = 1.8;
             hitNpc.knockTimer = 9.5;
@@ -600,6 +853,9 @@
             b.player.wantedTimer = 30;
           } else {
             hitNpc.hitStagger = 0.45;
+            if (window.BrasilMixamo && window.BrasilMixamo.triggerHitReact) {
+              window.BrasilMixamo.triggerHitReact(hitNpc, 0.45, def.dmg >= 35);
+            }
             if (hitNpc.isGangNpc) {
               hitNpc.hostileToPlayer = true;
             } else {
@@ -611,6 +867,26 @@
         }
       } else if (hitCar) {
         totalCarHits++;
+        // Marca de bala metálica grudada na lataria do carro + faíscas reais!
+        if (hitCar.mesh) {
+          _shotRaycaster.near = 0.2;
+          _shotRaycaster.far = bestDist + 3.0;
+          _shotRaycaster.set(origin, dir);
+          const carMeshHits = _shotRaycaster.intersectObject(hitCar.mesh, true);
+          if (carMeshHits && carMeshHits.length > 0) {
+            const ch = carMeshHits[0];
+            if (ch.face && ch.object) {
+              _hitNormalMat.getNormalMatrix(ch.object.matrixWorld);
+              _tmpNorm.copy(ch.face.normal).applyMatrix3(_hitNormalMat).normalize();
+            } else {
+              _tmpNorm.copy(dir).negate();
+            }
+            if (_tmpNorm.dot(dir) > 0) _tmpNorm.negate();
+            spawnBulletImpactEffect(ch.point, _tmpNorm, 'car', ch.object, 0.9);
+          } else {
+            spawnBulletImpactEffect(hitPoint, dir.clone().negate(), 'car', hitCar.mesh, 0.9);
+          }
+        }
         if (b.applyBulletDamageToVehicle) {
           const res = b.applyBulletDamageToVehicle(hitCar, hitPoint, dir, def.dmg, def);
           if (res && res.blownTire) b.showToast('💥 Pneu furado a tiro!', 1400);
@@ -866,6 +1142,25 @@
         }
         tr.geo.dispose();
         activeTracers.splice(i, 1);
+      }
+    }
+
+    // Atualiza partículas reais de impacto (faíscas metálicas, poeira e lascas de concreto)
+    for (let i = impactParticles.length - 1; i >= 0; i--) {
+      const pt = impactParticles[i];
+      pt.life -= dt;
+      if (pt.life <= 0) {
+        if (pt.mesh && pt.mesh.parent) pt.mesh.parent.remove(pt.mesh);
+        impactParticles.splice(i, 1);
+        continue;
+      }
+      pt.vy -= pt.gravity * dt;
+      pt.mesh.position.x += pt.vx * dt;
+      pt.mesh.position.y += pt.vy * dt;
+      pt.mesh.position.z += pt.vz * dt;
+      if (pt.grow > 0) {
+        const s = 1.0 + (1.0 - pt.life / pt.maxLife) * pt.grow;
+        pt.mesh.scale.setScalar(s);
       }
     }
 
