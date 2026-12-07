@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 4,
+  "otaVersion": 5,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/4074a3ae008ddcb222eb4207668e3a08190011e5/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/4074a3ae008ddcb222eb4207668e3a08190011e5/ota_manifest.json",
-  "otaChangelog": "Correção definitiva do skinning de Franklin, Michael, Trevor e NPCs GTA V: sub-esqueleto local (.ydd) mapeado 100% por nome para os 25 ossos SKEL_* (fim total do esticamento da cabeça/cabelo/braços)!"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/5d3d7c0f893c920427795faae1a762e31ac8c9d6/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/5d3d7c0f893c920427795faae1a762e31ac8c9d6/ota_manifest.json",
+  "otaChangelog": "Correção dos pulsos/braços de Franklin, Michael e Trevor: RB_L/R_ForeArmRoll mapeados corretamente para SKEL_L/R_Forearm (0 vértices presos no SKEL_ROOT)!"
 }
