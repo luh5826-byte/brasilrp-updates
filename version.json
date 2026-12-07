@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 12,
+  "otaVersion": 13,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/fed49592b5fca52c2b01ce877e3cc533be68c924/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/fed49592b5fca52c2b01ce877e3cc533be68c924/ota_manifest.json",
-  "otaChangelog": "Frota & Cidade 100% GTA V: 7 novos supercarros/motos oficiais (Entity XF, Cheetah, Infernus, Vacca, Banshee, Buffalo S, Sanchez), 5 carros oficiais de tráfego NPC (Táxi, Premier, Baller, Futo, Burrito) e 10 NPCs oficiais do GTA V com mobilidade real!"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/60f8ae4be9aa2ce57c27eaa4d80aa9f510ec7de6/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/60f8ae4be9aa2ce57c27eaa4d80aa9f510ec7de6/ota_manifest.json",
+  "otaChangelog": "Peças Destacáveis Reais GTA V nos 15 veículos oficiais: capô levanta/voa, para-choques penduram/caem e portas abrem/arrancam em batidas severas!"
 }
