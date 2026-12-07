@@ -12933,9 +12933,11 @@
     }
 
     player.mesh.position.copy(player.pos);
-    if (!inWater) {
-      player.mesh.position.y -= (player.crouchBlend || 0) * 0.24;
-      if (isRolling) player.mesh.position.y += Math.sin((1.0 - player.rollTimer / (player.rollDuration || 0.50)) * Math.PI) * 0.35;
+    if (!inWater && isRolling) {
+      // Compensa pivô nos pés: centro do corpo a 0.64m mantém a cambalhota 100% ACIMA do asfalto!
+      const rProg = 1.0 - (player.rollTimer / (player.rollDuration || 0.50));
+      const rollAng = rProg * Math.PI * 2.0;
+      player.mesh.position.y += 0.64 * (1.0 - Math.cos(rollAng));
     }
     // npc_outer_plane.glb tem o rosto voltado para +Z em Three.js, então somamos Math.PI para andar sempre de frente!
     player.mesh.rotation.y = player.yaw + Math.PI;
@@ -14891,8 +14893,9 @@
         const c = Math.cos(n.phase);
         const r = n.customRig;
 
-        // Mesma física real de mola-amortecedor da NPC 1 (seios, cabelo/orelhas, agachamento, pulo e pouso!)
-        const isCrouching = (n.crouchTimer || 0) > 0;
+        // Mesma física real de mola-amortecedor da NPC 1 (seios, cabelo/orelhas, agachamento, rolamento, pulo e pouso!)
+        const isRollingNow = (n.rollTimer || 0) > 0;
+        const isCrouching = !isRollingNow && (Boolean(n.crouching) || (n.crouchTimer || 0) > 0);
         const isAirborne = Math.abs(n.velY || 0) > 0.15;
         let targetBounce = mb > 0.1 ? Math.abs(c) * 0.16 * mb : Math.sin(t * 2.2) * 0.025;
         if (isCrouching) targetBounce = -0.14;
@@ -14911,16 +14914,18 @@
         n.hairVel = hSp.vel;
 
         if (n.customRoot) {
-          const stepBob = Math.abs(c) * 0.028 * mb;
-          n.customRoot.position.y = n.customBaseY - (isCrouching ? 0.12 : 0) + stepBob;
+          const stepBob = Math.abs(c) * (isCrouching ? 0.016 : 0.028) * mb;
+          // Compensa exatamente o encurtamento das pernas dobradas no agachamento para os pés ficarem PLANTADOS no asfalto!
+          const crouchDrop = isCrouching ? 0.22 : (isRollingNow ? 0.14 : 0);
+          n.customRoot.position.y = n.customBaseY - crouchDrop + stepBob;
         }
 
         const sb = (n.sprintBlend || 0) * mb;
         const flailA = Math.sin(t * 15.5) * fallAmt;
         const flailB = Math.cos(t * 13.8) * fallAmt;
-        if (r.hips) setBoneWorldDelta(n, r.hips, (isCrouching ? 0.08 : 0) + ab * 0.12 + fallAmt * 0.18, s * (0.10 * mb + 0.05 * sb) + flailB * 0.14, c * 0.045 * mb + Math.sin(t * 1.4) * 0.015 * ib + flailA * 0.10);
-        if (r.spine) setBoneWorldDelta(n, r.spine, (isCrouching ? 0.12 : 0) + (0.04 * mb + 0.14 * sb) + Math.sin(t * 2.2) * 0.025 * ib + ab * 0.10 + fallAmt * 0.22, -s * (0.06 * mb + 0.04 * sb) - flailA * 0.12, flailB * 0.08);
-        if (r.chest) setBoneWorldDelta(n, r.chest, Math.sin(t * 2.4) * 0.028 * (1 - mb * 0.5) + 0.04 * mb + 0.06 * sb + fallAmt * 0.12, -s * 0.04 * mb + flailA * 0.09, 0);
+        if (r.hips) setBoneWorldDelta(n, r.hips, (isCrouching ? 0.14 : (isRollingNow ? 0.42 : 0)) + ab * 0.12 + fallAmt * 0.18, s * (0.11 * mb + 0.06 * sb) + flailB * 0.14, c * 0.045 * mb + Math.sin(t * 1.4) * 0.015 * ib + flailA * 0.10);
+        if (r.spine) setBoneWorldDelta(n, r.spine, (isCrouching ? 0.26 : (isRollingNow ? 0.55 : 0)) + (0.06 * mb + 0.18 * sb) + Math.sin(t * 2.2) * 0.025 * ib + ab * 0.10 + fallAmt * 0.22, -s * (0.08 * mb + 0.06 * sb) - flailA * 0.12, flailB * 0.08);
+        if (r.chest) setBoneWorldDelta(n, r.chest, (isCrouching ? 0.14 : (isRollingNow ? 0.45 : 0)) + Math.sin(t * 2.4) * 0.028 * (1 - mb * 0.5) + 0.05 * mb + 0.09 * sb + fallAmt * 0.12, -s * (0.06 * mb + 0.05 * sb) + flailA * 0.09, 0);
 
         // Física real de busto (CC_Base_L_Breast / CC_Base_R_Breast)
         const bustL = n.springPos + (isWalking ? s * 0.04 : 0);
@@ -14955,17 +14960,33 @@
           updateActiveRagdoll(n, dt, !!n.dead, Math.hypot((n.vel && n.vel.x) || 0, (n.vel && n.vel.z) || 0));
           return;
         }
-        if (isCrouching) {
-          if (r.thighL) setBoneWorldDelta(n, r.thighL, -0.52, 0, 0);
-          if (r.thighR) setBoneWorldDelta(n, r.thighR, -0.52, 0, 0);
-          if (r.calfL) setBoneWorldDelta(n, r.calfL, 0.98, 0, 0);
-          if (r.calfR) setBoneWorldDelta(n, r.calfR, 0.98, 0, 0);
-          if (r.footL) setBoneWorldDelta(n, r.footL, -0.32, 0, 0);
-          if (r.footR) setBoneWorldDelta(n, r.footR, -0.32, 0, 0);
-          if (r.armL) setBoneWorldDelta(n, r.armL, -0.22, 0, 0.05);
-          if (r.armR) setBoneWorldDelta(n, r.armR, -0.22, 0, -0.05);
-          if (r.foreL) setBoneWorldDelta(n, r.foreL, -0.65, 0, 0);
-          if (r.foreR) setBoneWorldDelta(n, r.foreR, -0.65, 0, 0);
+        if (isRollingNow) {
+          // Postura recolhida de cambalhota tática (Combat Roll GTA V)
+          if (r.thighL) setBoneWorldDelta(n, r.thighL, -1.12, 0, 0.08);
+          if (r.thighR) setBoneWorldDelta(n, r.thighR, -1.12, 0, -0.08);
+          if (r.calfL) setBoneWorldDelta(n, r.calfL, 1.82, 0, 0);
+          if (r.calfR) setBoneWorldDelta(n, r.calfR, 1.82, 0, 0);
+          if (r.footL) setBoneWorldDelta(n, r.footL, -0.45, 0, 0);
+          if (r.footR) setBoneWorldDelta(n, r.footR, -0.45, 0, 0);
+          if (r.armL) setBoneWorldDelta(n, r.armL, -1.05, 0.35, 0.15);
+          if (r.armR) setBoneWorldDelta(n, r.armR, -1.05, -0.35, -0.15);
+          if (r.foreL) setBoneWorldDelta(n, r.foreL, -1.45, 0, 0);
+          if (r.foreR) setBoneWorldDelta(n, r.foreR, -1.45, 0, 0);
+          if (r.head) setBoneWorldDelta(n, r.head, 0.45, 0, 0);
+        } else if (isCrouching) {
+          // Agachado furtivo estilo GTA V: joelhos dobrados de verdade + passos furtivos quando anda!
+          const cStep = mb * 0.36;
+          if (r.thighL) setBoneWorldDelta(n, r.thighL, -0.74 - s * cStep, 0, 0.06);
+          if (r.thighR) setBoneWorldDelta(n, r.thighR, -0.74 + s * cStep, 0, -0.06);
+          if (r.calfL) setBoneWorldDelta(n, r.calfL, 1.32 + Math.max(0, -c) * 0.35 * mb, 0, 0);
+          if (r.calfR) setBoneWorldDelta(n, r.calfR, 1.32 + Math.max(0, c) * 0.35 * mb, 0, 0);
+          if (r.footL) setBoneWorldDelta(n, r.footL, -0.48, 0, 0);
+          if (r.footR) setBoneWorldDelta(n, r.footR, -0.48, 0, 0);
+          if (r.armL) setBoneWorldDelta(n, r.armL, -0.36 + s * 0.24 * mb, 0.12, 0.08);
+          if (r.armR) setBoneWorldDelta(n, r.armR, -0.36 - s * 0.24 * mb, -0.12, -0.08);
+          if (r.foreL) setBoneWorldDelta(n, r.foreL, -0.95, 0, 0);
+          if (r.foreR) setBoneWorldDelta(n, r.foreR, -0.95, 0, 0);
+          if (r.head) setBoneWorldDelta(n, r.head, -0.22, headLookY * 0.5, 0);
         } else {
           const strideAmp = 0.48 * mb + 0.24 * sb;
           const kneeAmp = 0.80 * mb + 0.35 * sb;
@@ -15009,16 +15030,16 @@
           applyClampedBoneDelta(n, r.calfR, 'calf', 0.05 * ib + kneeRWalk + 0.55 * ab + ikKneeR + 0.65 * fallAmt + Math.max(0, fallLegCycle) * 0.85, 0, 0);
           applyClampedBoneDelta(n, r.footL, 'foot', footLWalk * mb + 0.25 * ab - ikKneeL * 0.35 + 0.35 * fallAmt, 0, 0);
           applyClampedBoneDelta(n, r.footR, 'foot', footRWalk * mb + 0.20 * ab - ikKneeR * 0.35 + 0.35 * fallAmt, 0, 0);
-          const armSwing = 0.38 * mb + 0.28 * sb;
-          const armClear = 0.11 * (1 - sb * 0.2) + 0.16 * sb;
+          const armSwing = 0.44 * mb + 0.42 * sb;
+          const armClear = 0.08 * (1 - sb * 0.2) + 0.12 * sb;
           const fallArmL = (-1.65 + flailA * 0.52) * fallAmt;
           const fallArmR = (-1.65 - flailA * 0.52) * fallAmt;
-          if (r.armL) setBoneWorldDelta(n, r.armL, (-0.06 + g1 * 0.06) * ib + (s * armSwing) + (-0.72) * ab * (1 - fallAmt) + fallArmL, 0, (armClear + g2 * 0.03) * ib + armClear * mb + 0.34 * ab + (0.58 + flailB * 0.28) * fallAmt);
-          if (r.armR) setBoneWorldDelta(n, r.armR, (-0.06 - g2 * 0.06) * ib + (-s * armSwing) + (-0.62) * ab * (1 - fallAmt) + fallArmR, 0, (-armClear - g1 * 0.03) * ib - armClear * mb - 0.34 * ab + (-0.58 + flailB * 0.28) * fallAmt);
-          const idleBendL = 0.18 + Math.max(0, g1) * 0.10;
-          const idleBendR = 0.18 + Math.max(0, -g2) * 0.10;
-          const walkBendL = (0.24 * mb + 0.42 * sb) + Math.max(0, -s) * (0.48 * mb + 0.25 * sb);
-          const walkBendR = (0.24 * mb + 0.42 * sb) + Math.max(0, s) * (0.48 * mb + 0.25 * sb);
+          if (r.armL) setBoneWorldDelta(n, r.armL, (-0.06 + g1 * 0.06) * ib + (s * armSwing - 0.14 * sb) + (-0.72) * ab * (1 - fallAmt) + fallArmL, 0, (armClear + g2 * 0.03) * ib + armClear * mb + 0.34 * ab + (0.58 + flailB * 0.28) * fallAmt);
+          if (r.armR) setBoneWorldDelta(n, r.armR, (-0.06 - g2 * 0.06) * ib + (-s * armSwing - 0.14 * sb) + (-0.62) * ab * (1 - fallAmt) + fallArmR, 0, (-armClear - g1 * 0.03) * ib - armClear * mb - 0.34 * ab + (-0.58 + flailB * 0.28) * fallAmt);
+          const idleBendL = 0.20 + Math.max(0, g1) * 0.08;
+          const idleBendR = 0.20 + Math.max(0, -g2) * 0.08;
+          const walkBendL = (0.34 * mb + 0.72 * sb) + Math.max(0, -s) * (0.48 * mb + 0.36 * sb);
+          const walkBendR = (0.34 * mb + 0.72 * sb) + Math.max(0, s) * (0.48 * mb + 0.36 * sb);
           if (r.foreL) setBoneWorldDelta(n, r.foreL, -(idleBendL * ib + walkBendL + 0.65 * ab), 0, 0);
           if (r.foreR) setBoneWorldDelta(n, r.foreR, -(idleBendR * ib + walkBendR + 0.65 * ab), 0, 0);
           if (r.neck) setBoneWorldDelta(n, r.neck, headNodX * 0.45 * ib + Math.abs(c) * 0.03 * mb, headLookY * (0.45 * ib + 0.35 * mb), headTiltZ * 0.4 * ib);

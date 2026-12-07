@@ -1,16 +1,16 @@
 {
-  "otaVersion": 5,
+  "otaVersion": 6,
   "minApkCodeForOta": 54,
-  "changelog": "Correção dos pulsos/braços de Franklin, Michael e Trevor: RB_L/R_ForeArmRoll mapeados corretamente para SKEL_L/R_Forearm (0 vértices presos no SKEL_ROOT)!",
-  "totalBytes": 8167563,
+  "changelog": "Correção da movimentação GTA V: Agachar com joelhos dobrados e pés plantados no chão (sem afundar), Rolamento tático com pivô acima do asfalto e postura de corrida/sprint refinada!",
+  "totalBytes": 8169333,
   "files": {
     "index.html": {
       "sha256": "d6ed83dcda17871013de9baae0f7044b59c478591400a64184d8992d58a0b956",
       "size": 145941
     },
     "js/game.js": {
-      "sha256": "75daa04d6c20c63d5f3047af994c88dafd61abbe4cc087727db5ebd023e2fdb9",
-      "size": 791892
+      "sha256": "425addfc86143ca7c16c84f289bb56b0a605323fd3f35bdb0521c9143dcc207b",
+      "size": 793662
     },
     "js/weapons.js": {
       "sha256": "cc2604537dff807d49e9ad8202225e78a479cee27e6dd4579ea18526576fda1c",
