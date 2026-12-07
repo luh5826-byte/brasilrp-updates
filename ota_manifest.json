@@ -1,8 +1,8 @@
 {
-  "otaVersion": 71,
+  "otaVersion": 72,
   "minApkCodeForOta": 54,
-  "changelog": "Água real do GTA V (todos os 938 quads de water.json: oceano, praias, canais, Alamo Sea e represas) com Shader 3D de ondas Gerstner, espuma, reflexo solar, física de flutuação/arrasto, balanço de veículos e animação de natação",
-  "totalBytes": 54949321,
+  "changelog": "Natação livre no mar sem morrer: ao cair na água o personagem flutua e nada normalmente usando as animações reais Mixamo (swim / tread_water) sem sobrescrever ossos",
+  "totalBytes": 54949669,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -141,8 +141,8 @@
       "size": 158844
     },
     "js/game.js": {
-      "sha256": "0400a178dd481a14c9a32eaa2da64447dc15a8349bfc537e7a63bc0c5af6173b",
-      "size": 968639
+      "sha256": "603bcbd9b7ef80ecd57894830ddecac63cfab97f9672b5de83732283a90a4ef9",
+      "size": 968987
     },
     "js/gta5_hud_audio.js": {
       "sha256": "d59cf6a3c199e19404ac4709370155a79d861b85d6a792f31b74026dee8025fc",

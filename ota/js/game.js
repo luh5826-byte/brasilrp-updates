@@ -15775,7 +15775,7 @@
 
     const gy = getWalkableGround(player.pos.x, player.pos.z, player.pos.y);
     const waveSurfY = getWaveHeightAt(player.pos.x, player.pos.z, performance.now() * 0.001);
-    const inWater = isWaterAt(player.pos.x, player.pos.z) && player.pos.y <= waveSurfY + 0.55;
+    const inWater = (isWaterAt(player.pos.x, player.pos.z) || (gy === null && player.pos.y <= waveSurfY + 0.55)) && player.pos.y <= waveSurfY + 0.55;
     if (inWater && !player.inWater && window.BrasilAudio && window.BrasilAudio.playWaterSplash) {
       const impactSpd = Math.min(1.5, Math.max(0.55, Math.abs(player.velY || 0) / 10.0));
       window.BrasilAudio.playWaterSplash(impactSpd);
@@ -15787,35 +15787,35 @@
       player.fallStartY = player.pos.y;
       player.airTime = 0;
       player.fallIntensity = 0;
-      // Arrasto hidrodinâmico real na água
-      const waterDrag = Math.pow(0.28, dt);
+      player.waterTimer = 0;
+      // Arrasto suave na água (mantém velocidade suficiente para acionar o clipe Mixamo 'swim'!)
+      const waterDrag = Math.pow(0.72, dt);
       player.velX *= waterDrag;
       player.velZ *= waterDrag;
       const diveHold = Boolean(keys['KeyC'] || keys['ShiftLeft'] || keys['ControlLeft']);
-      const targetSwimY = diveHold ? (waveSurfY - 2.15) : (waveSurfY - 0.56);
+      const targetSwimY = diveHold ? (waveSurfY - 2.15) : (waveSurfY - 0.62);
       // Empuxo de Arquimedes acompanhando as ondas em tempo real
       player.velY += (targetSwimY - player.pos.y) * 12.0 * dt;
       player.velY *= Math.pow(0.18, dt);
       player.pos.y += player.velY * dt;
       if (player.pos.y < waveSurfY - 2.8) player.pos.y = waveSurfY - 2.8;
       player.grounded = true;
-      const targetSwimPitch = mag > 0.08 ? (diveHold ? 0.78 : 0.48) : 0.06;
-      player.mesh.rotation.x += (targetSwimPitch - player.mesh.rotation.x) * Math.min(1, dt * 8.0);
-      const swimT = performance.now() * 0.001;
-      const swimPhase = mag > 0.08 ? (swimT * (isSprinting ? 8.2 : 5.6)) : (swimT * 2.6);
-      const swimSwing = Math.sin(swimPhase) * (mag > 0.08 ? 1.05 : 0.25);
-      if (player.parts) {
-        if (player.parts.ArmL) player.parts.ArmL.rotation.x = mag > 0.08 ? (-1.45 + swimSwing) : (-0.38 + swimSwing);
-        if (player.parts.ArmR) player.parts.ArmR.rotation.x = mag > 0.08 ? (-1.45 - swimSwing) : (-0.38 - swimSwing);
-        if (player.parts.LegL) player.parts.LegL.rotation.x = -swimSwing * 0.65;
-        if (player.parts.LegR) player.parts.LegR.rotation.x = swimSwing * 0.65;
-      }
-      if (player.customRig) {
-        const cr = player.customRig;
-        if (cr.armL) cr.armL.rotation.x = mag > 0.08 ? (-1.35 + swimSwing * 0.9) : (-0.32 + swimSwing);
-        if (cr.armR) cr.armR.rotation.x = mag > 0.08 ? (-1.35 - swimSwing * 0.9) : (-0.32 - swimSwing);
-        if (cr.legL) cr.legL.rotation.x = -swimSwing * 0.55;
-        if (cr.legR) cr.legR.rotation.x = swimSwing * 0.55;
+      // Quando Mixamo está ativo, deixa o clipe real 'swim' / 'tread_water' controlar o corpo e braços sem sobrescrever!
+      const hasMixamoSwim = Boolean(window.BrasilMixamo && window.BrasilMixamo.update);
+      if (hasMixamoSwim) {
+        player.mesh.rotation.x += (0 - player.mesh.rotation.x) * Math.min(1, dt * 10.0);
+      } else {
+        const targetSwimPitch = mag > 0.08 ? (diveHold ? 0.78 : 0.48) : 0.06;
+        player.mesh.rotation.x += (targetSwimPitch - player.mesh.rotation.x) * Math.min(1, dt * 8.0);
+        const swimT = performance.now() * 0.001;
+        const swimPhase = mag > 0.08 ? (swimT * (isSprinting ? 8.2 : 5.6)) : (swimT * 2.6);
+        const swimSwing = Math.sin(swimPhase) * (mag > 0.08 ? 1.05 : 0.25);
+        if (player.parts) {
+          if (player.parts.ArmL) player.parts.ArmL.rotation.x = mag > 0.08 ? (-1.45 + swimSwing) : (-0.38 + swimSwing);
+          if (player.parts.ArmR) player.parts.ArmR.rotation.x = mag > 0.08 ? (-1.45 - swimSwing) : (-0.38 - swimSwing);
+          if (player.parts.LegL) player.parts.LegL.rotation.x = -swimSwing * 0.65;
+          if (player.parts.LegR) player.parts.LegR.rotation.x = swimSwing * 0.65;
+        }
       }
       clampOceanBounds(player.pos);
     } else {
@@ -15912,9 +15912,14 @@
             ? Math.max(0, Math.min(1, Math.max((-player.velY - 5.5) / 13.0, (player.airTime - 0.35) * 1.4)))
             : 0;
           player.fallIntensity = (player.fallIntensity || 0) + (targetFall - (player.fallIntensity || 0)) * Math.min(1, dt * 8.0);
-          if (gy === null && player.pos.y < -15.5) {
-            respawnAtHospital('Caiu no mar!');
-            return;
+          if (gy === null && player.pos.y < waveSurfY - 2.2) {
+            // Caiu no mar: flutua e nada normalmente com Mixamo em vez de morrer!
+            player.pos.y = waveSurfY - 0.62;
+            player.velY = 0;
+            player.inWater = true;
+            player.grounded = true;
+            player.airTime = 0;
+            player.fallIntensity = 0;
           } else if (player.pos.y < -36) {
             respawnAtHospital('Caiu fora do mapa!');
             return;
