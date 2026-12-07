@@ -1,8 +1,8 @@
 {
-  "otaVersion": 35,
+  "otaVersion": 36,
   "minApkCodeForOta": 54,
-  "changelog": "Física de destruição realista por zona de impacto (frente/traseira/laterais independentes) + encaixe dinâmico universal do personagem na cabine + Saveiro Brasil com bandeira no capô restaurada",
-  "totalBytes": 53405673,
+  "changelog": "GPS em aeronaves: desativa traçado rodoviário no minimapa/mapa e chevrons no asfalto, exibindo apenas marcador e distância direta",
+  "totalBytes": 53407596,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -141,8 +141,8 @@
       "size": 150091
     },
     "js/game.js": {
-      "sha256": "b22442808f5b5e4da4cecf525fb60b8019907c0e5117a2e80e2aa809e59751dd",
-      "size": 900692
+      "sha256": "203e0e45c8f445a74c56075d4f1b7f7b1d93d82bf845d7b9d4a53eb828293911",
+      "size": 902615
     },
     "js/gta5_hud_audio.js": {
       "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",

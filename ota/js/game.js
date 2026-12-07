@@ -3018,15 +3018,46 @@
     scene.add(gpsChevronInst);
   }
 
+  function isPlayerInAircraft() {
+    return Boolean(
+      (player && player.inCar && (player.inCar.isHelicopter || player.inCar.isPlane || player.inCar.isAircraft)) ||
+      (typeof shuttleSt !== 'undefined' && shuttleSt && shuttleSt.aboard)
+    );
+  }
+
   function updateGpsRoadIndicators() {
     const banner = el('gpsHudBanner');
-    if (!gpsRoute.active || !gpsRoute.waypoints || gpsRoute.waypoints.length < 2) {
+    if (!gpsRoute.active) {
+      if (gpsChevronInst) gpsChevronInst.visible = false;
+      if (banner) banner.classList.add('hidden');
+      return;
+    }
+    const refPos = (typeof shuttleSt !== 'undefined' && shuttleSt && shuttleSt.aboard && shuttleSt.pos)
+      ? shuttleSt.pos
+      : (player.inCar ? player.inCar.pos : player.pos);
+    // Em aeronaves (helicóptero/avião), voa em linha reta: não traça rota rodoviária nem chevrons no asfalto!
+    if (isPlayerInAircraft()) {
+      if (gpsChevronInst) gpsChevronInst.visible = false;
+      if (banner) {
+        if (banner.classList.contains('hidden')) banner.classList.remove('hidden');
+        const lblEl = el('gpsHudLabel');
+        const dstEl = el('gpsHudDist');
+        const arrEl = el('gpsTurnArrow');
+        const directDist = Math.hypot(gpsRoute.target.x - refPos.x, gpsRoute.target.z - refPos.z);
+        const nextLbl = gpsRoute.label || 'Destino GPS';
+        const nextDst = directDist >= 1000 ? (directDist / 1000).toFixed(2) + ' km' : Math.round(directDist) + ' m';
+        if (lblEl && lblEl.textContent !== nextLbl) lblEl.textContent = nextLbl;
+        if (dstEl && dstEl.textContent !== nextDst) dstEl.textContent = nextDst;
+        if (arrEl && arrEl.textContent !== '✈') arrEl.textContent = '✈';
+      }
+      return;
+    }
+    if (!gpsRoute.waypoints || gpsRoute.waypoints.length < 2) {
       if (gpsChevronInst) gpsChevronInst.visible = false;
       if (banner) banner.classList.add('hidden');
       return;
     }
     ensureGpsChevronMesh();
-    const refPos = player.inCar ? player.inCar.pos : player.pos;
     const wps = gpsRoute.waypoints;
 
     // Acha o segmento mais próximo do jogador na rota
@@ -3152,7 +3183,7 @@
     gpsRoute.label = label;
     gpsRoute.target.set(wx, gy, wz);
     const refP = player.inCar ? player.inCar.pos : player.pos;
-    gpsRoute.waypoints = computeGpsRoute(refP.x, refP.z, wx, wz, refP.y, gy);
+    gpsRoute.waypoints = isPlayerInAircraft() ? [] : computeGpsRoute(refP.x, refP.z, wx, wz, refP.y, gy);
     if (!gpsRoute.beacon) {
       gpsRoute.beacon = new THREE.Mesh(
         new THREE.CylinderGeometry(1.8, 1.8, 30, 14, 1, true),
@@ -19229,11 +19260,18 @@
   function updateDelivery(dt) {
     if (gpsRoute.active) {
       if (gpsRoute.beacon) gpsRoute.beacon.rotation.y += dt * 2.0;
-      const gp = player.inCar ? player.inCar.pos : player.pos;
-      gpsRecalcTimer += dt;
-      if (gpsRecalcTimer > 0.75) {
-        gpsRecalcTimer = 0;
-        gpsRoute.waypoints = computeGpsRoute(gp.x, gp.z, gpsRoute.target.x, gpsRoute.target.z, gp.y, gpsRoute.target.y);
+      const gp = (typeof shuttleSt !== 'undefined' && shuttleSt && shuttleSt.aboard && shuttleSt.pos)
+        ? shuttleSt.pos
+        : (player.inCar ? player.inCar.pos : player.pos);
+      if (isPlayerInAircraft()) {
+        if (gpsRoute.waypoints.length) gpsRoute.waypoints = [];
+        gpsRecalcTimer = 0.75; // recalcula imediatamente ao sair da aeronave
+      } else {
+        gpsRecalcTimer += dt;
+        if (gpsRecalcTimer > 0.75 || gpsRoute.waypoints.length < 2) {
+          gpsRecalcTimer = 0;
+          gpsRoute.waypoints = computeGpsRoute(gp.x, gp.z, gpsRoute.target.x, gpsRoute.target.z, gp.y, gpsRoute.target.y);
+        }
       }
       if (Math.hypot(gp.x - gpsRoute.target.x, gp.z - gpsRoute.target.z) < 5.5) {
         clearGpsDestination();
@@ -19913,7 +19951,7 @@
       ctx.restore();
     }
 
-    if (gpsRoute.active && gpsRoute.waypoints.length > 1) {
+    if (gpsRoute.active && !isPlayerInAircraft() && gpsRoute.waypoints.length > 1) {
       ctx.strokeStyle = '#d500f9';
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -20429,7 +20467,7 @@
       ctx.restore();
     }
 
-    if (gpsRoute.active && gpsRoute.waypoints.length > 1) {
+    if (gpsRoute.active && !isPlayerInAircraft() && gpsRoute.waypoints.length > 1) {
       ctx.strokeStyle = '#d500f9';
       ctx.lineWidth = 4 / fullMapZoom;
       ctx.beginPath();
