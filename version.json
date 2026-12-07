@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 52,
+  "otaVersion": 53,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/29ec8e23cdc9edb88ebb01a128b71a6dbd33b31b/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/29ec8e23cdc9edb88ebb01a128b71a6dbd33b31b/ota_manifest.json",
-  "otaChangelog": "Mega Pacote GitHub (BVH, Yuka IA, Postprocessing, Snapshot Interpolation, PeerJS, Meshopt, InstancedMesh2, Ragdoll/Suspensão, IK) + Mira assistida com Line-of-Sight + Saída fácil da mira 2x/4x/8x + Slow-mo 4s -> SE FODEU sem faixa preta -> Hospital LS + Crash Cam limpa sem obstáculos"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/0d64578bb84b58668f98cbd1e498682d1d90b36a/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/0d64578bb84b58668f98cbd1e498682d1d90b36a/ota_manifest.json",
+  "otaChangelog": "Correção dos aviões TAM/GOL sobrevoando o dia todo e remoção do avião caído em (0,0,0) no meio de Liberty City"
 }
