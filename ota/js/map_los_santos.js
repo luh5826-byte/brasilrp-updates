@@ -2957,10 +2957,13 @@ self.onmessage = async function(ev) {
     ensureLocalGrid(wx, wz);
     const h = sampleGrid(wx, wz, refY, 2.8);
     if (h === null || h < 0.25 || h > 220) return null;
-    if (Number.isFinite(refY) && Math.abs(h - refY) > 12.0) return null;
+    if (Number.isFinite(refY) && Math.abs(h - refY) > 14.0) return null;
     const ix0 = Math.floor((wx - localGrid.minX) / GRID_STEP);
     const iz0 = Math.floor((wz - localGrid.minZ) / GRID_STEP);
     if (ix0 < 1 || iz0 < 1 || ix0 >= GRID_N - 1 || iz0 >= GRID_N - 1) return null;
+    // Evita spawnar pedestres no topo de prédios quando existe rua/calçada abaixo
+    const lowSelf = getLowestCellLayer(ix0, iz0);
+    if (lowSelf !== null && (h - lowSelf) > 3.2) return null;
     if (hasWallAtCell(iz0 * GRID_N + ix0, h + 0.45, h + 1.85)) return null;
     const hx1 = sampleCellLayer(ix0 + 1, iz0, h, 1.4);
     const hx2 = sampleCellLayer(ix0 - 1, iz0, h, 1.4);
@@ -2975,7 +2978,19 @@ self.onmessage = async function(ev) {
       rebuildLocalGrid(px, pz);
     }
     const halfSpan = Math.min(GRID_HALF - 4, maxDist);
-    const baseY = Number.isFinite(refY) ? refY : (sampleGrid(px, pz, null, 3.0) ?? DEFAULT_SPAWN.y);
+    // Se o jogador estiver no topo de um prédio, usa o nível mais baixo da rua ao redor para spawnar pedestres na rua lá embaixo!
+    const pxIdx = Math.floor((px - localGrid.minX) / GRID_STEP);
+    const pzIdx = Math.floor((pz - localGrid.minZ) / GRID_STEP);
+    let streetBaseY = getLowestCellLayer(pxIdx, pzIdx);
+    const r1 = Math.max(4, Math.round(16 / GRID_STEP));
+    const r2 = Math.max(8, Math.round(30 / GRID_STEP));
+    for (const [ox, oz] of [[r1, 0], [-r1, 0], [0, r1], [0, -r1], [r2, 0], [-r2, 0], [0, r2], [0, -r2]]) {
+      const ly = getLowestCellLayer(pxIdx + ox, pzIdx + oz);
+      if (ly !== null && (streetBaseY === null || ly < streetBaseY)) streetBaseY = ly;
+    }
+    const baseY = (streetBaseY !== null && (!Number.isFinite(refY) || (refY - streetBaseY) > 4.0))
+      ? streetBaseY
+      : (Number.isFinite(refY) ? refY : (sampleGrid(px, pz, null, 3.0) ?? DEFAULT_SPAWN.y));
     for (let t = 0; t < 64; t++) {
       const ang = Math.random() * Math.PI * 2;
       const dist = Math.min(halfSpan, minDist + Math.random() * Math.max(6, halfSpan - minDist));

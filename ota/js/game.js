@@ -18826,20 +18826,21 @@
         continue;
       }
 
-      // Recicla NPCs muito longe para ruas válidas no chão (no zoom 4x/8x amplia visibilidade e alcance para ver pedestres na rua!)
+      // Recicla NPCs muito longe para ruas válidas no chão (no topo de prédios ou zoom 4x/8x amplia visibilidade para ver pedestres na rua lá embaixo!)
       const distP = Math.hypot(n.pos.x - player.pos.x, n.pos.z - player.pos.z);
       const _aimZoom = (player.aiming && typeof window._gta5AimZoom === 'number') ? window._gta5AimZoom : 1;
-      const npcVisDist = _aimZoom >= 8 ? 240 : (_aimZoom >= 4 ? 150 : 65);
-      // Culling de distância + frustum traseiro: oculta NPCs > npcVisDist ou atrás da câmera (> 14m)
+      const _isOnRoof = !player.inCar && ((player.pos.y - (n.pos.y || 0)) > 6.5 || player.pos.y > 16.0);
+      const npcVisDist = _aimZoom >= 8 ? 240 : (_aimZoom >= 4 ? 170 : (_isOnRoof ? 165 : 65));
+      // Culling de distância + frustum traseiro: oculta NPCs > npcVisDist ou atrás da câmera (liberado quando olhando de cima de prédio!)
       let inCamFront = true;
-      if (distP > 14 && distP < npcVisDist) {
+      if (!_isOnRoof && distP > 14 && distP < npcVisDist) {
         const toNpcX = n.pos.x - camera.position.x;
         const toNpcZ = n.pos.z - camera.position.z;
         const invD = 1.0 / (Math.hypot(toNpcX, toNpcZ) || 1);
         inCamFront = ((toNpcX * invD) * _npcCamFwd.x + (toNpcZ * invD) * _npcCamFwd.z) > -0.25;
       }
       n.mesh.visible = (distP < npcVisDist) && inCamFront;
-      const recycleDist = _aimZoom >= 8 ? 260 : (_aimZoom >= 4 ? 165 : (activeMapMode === 'ls' ? 74 : 100));
+      const recycleDist = _aimZoom >= 8 ? 260 : (_aimZoom >= 4 ? 185 : (_isOnRoof ? 180 : (activeMapMode === 'ls' ? 74 : 100)));
       if (distP > recycleDist || (n.dead && n.knockTimer <= 0.1)) {
         if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.pickPedSpawn) {
           // Quando no zoom 4x/8x, tenta spawnar pedestres na rua à frente da luneta!
@@ -19717,10 +19718,14 @@
       (window.BrasilAirplanes && window.BrasilAirplanes.getShuttleState && window.BrasilAirplanes.getShuttleState()?.aboard)
     );
 
+    const _tAimZoom = (player.aiming && typeof window._gta5AimZoom === 'number') ? window._gta5AimZoom : 1;
+    const _tOnRoof = !player.inCar && pFocus.y > 14.0;
+    const carVisDist = _tAimZoom >= 8 ? 280 : ((_tAimZoom >= 4 || _tOnRoof) ? 225 : 145);
+
     for (const tc of trafficCars) {
       const distP = Math.hypot(tc.pos.x - pFocus.x, tc.pos.z - pFocus.z);
-      tc.mesh.visible = tc.isJobNpcCar ? (distP < 65) : (distP < 140);
-      if (tc.driverMesh) tc.driverMesh.visible = distP < 50;
+      tc.mesh.visible = tc.isJobNpcCar ? (distP < (_tOnRoof ? 165 : 75)) : (distP < carVisDist);
+      if (tc.driverMesh) tc.driverMesh.visible = distP < (_tOnRoof ? 95 : 50);
 
       if (highFlying) continue;
 
