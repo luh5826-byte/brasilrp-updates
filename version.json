@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 46,
+  "otaVersion": 47,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/26adef86a0fc44c74774b866a3a330be50e4c035/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/26adef86a0fc44c74774b866a3a330be50e4c035/ota_manifest.json",
-  "otaChangelog": "Multitouch instantâneo nos novos botões GTA V + Dano oficial GTA V a tiros em carros (fura pneus, estilhaça vidros, quebra faróis, funde motor/tanque, amassa lataria e explode)"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/ae3cc888d58d656a0b9364f3de3f03f465cc9757/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/ae3cc888d58d656a0b9364f3de3f03f465cc9757/ota_manifest.json",
+  "otaChangelog": "Encaixe exato das 11 armas nas mãos do personagem: alinhamento dinâmico 2-mãos (mão direita -> mão esquerda) para rifles/shotguns/SMGs/snipers e 1-mão (antebraço/palma direita) para pistolas"
 }
