@@ -1,8 +1,8 @@
 {
-  "otaVersion": 21,
+  "otaVersion": 22,
   "minApkCodeForOta": 54,
-  "changelog": "Los Santos viva com 27 veículos oficiais e 22 NPCs oficiais do GTA V (correção total do spawn, navegação e reciclagem de tráfego e pedestres em LS)!",
-  "totalBytes": 47252776,
+  "changelog": "Correção do limbo ao entrar em carros roubados (NaN/hierarquia completa) + restauração das portas articuladas (DoorL/DoorR/DoorLR/DoorRR) e capô (CarHood) em todos os veículos oficiais GTA V!",
+  "totalBytes": 47258012,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -133,8 +133,8 @@
       "size": 149854
     },
     "js/game.js": {
-      "sha256": "c55c1dbff5b46e58114e50079a136772f0a5a67cdbe491ec45dfc24fbc8e769c",
-      "size": 857113
+      "sha256": "04713d1a5c808ec4cf3cd8351626e4ec46527987672e35c55a07807a90e5f3a9",
+      "size": 862349
     },
     "js/gta5_hud_audio.js": {
       "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",

@@ -5605,12 +5605,80 @@
     }
   }
 
+  // Converte portas e capô oficiais GTA V (PART_door_dside_f/pside_f/dside_r/pside_r, PART_bonnet) em pivôs articulados reais!
+  function attachGta5ArticulatedParts(carObj) {
+    if (!carObj || carObj.userData._gta5PartsArticulated) return;
+    carObj.userData._gta5PartsArticulated = true;
+    carObj.updateMatrixWorld(true);
+    const invRoot = new THREE.Matrix4().copy(carObj.matrixWorld).invert();
+    const toLocal = new THREE.Matrix4();
+    const box = new THREE.Box3();
+    const tmpBox = new THREE.Box3();
+
+    const wrapWithPivot = (node, pivotName, isHood) => {
+      if (!node || !node.parent) return;
+      box.makeEmpty();
+      node.traverse((m) => {
+        if (m.isMesh && m.geometry) {
+          if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+          if (m.geometry.boundingBox) {
+            toLocal.multiplyMatrices(invRoot, m.matrixWorld);
+            tmpBox.copy(m.geometry.boundingBox).applyMatrix4(toLocal);
+            box.union(tmpBox);
+          }
+        }
+      });
+      if (box.isEmpty()) return;
+      const center = new THREE.Vector3();
+      box.getCenter(center);
+      const pivotLocal = isHood
+        ? new THREE.Vector3(center.x, box.max.y, box.min.z + 0.04)
+        : new THREE.Vector3(center.x >= 0 ? box.max.x - 0.04 : box.min.x + 0.04, center.y, box.max.z - 0.05);
+
+      const parent = node.parent;
+      const pivot = new THREE.Group();
+      pivot.name = pivotName;
+      // Converte pivotLocal (espaço carObj) para espaço do parent
+      const worldPivot = pivotLocal.clone().applyMatrix4(carObj.matrixWorld);
+      parent.worldToLocal(worldPivot);
+      pivot.position.copy(worldPivot);
+      parent.add(pivot);
+      pivot.updateMatrixWorld(true);
+      pivot.attach(node);
+    };
+
+    const partMap = [
+      { re: /^PART_door_dside_f$/i, name: 'DoorL', hood: false },
+      { re: /^PART_door_pside_f$/i, name: 'DoorR', hood: false },
+      { re: /^PART_door_dside_r$/i, name: 'DoorLR', hood: false },
+      { re: /^PART_door_pside_r$/i, name: 'DoorRR', hood: false },
+      { re: /^PART_bonnet$/i,       name: 'CarHood', hood: true }
+    ];
+    const found = [];
+    let hasExistingDoors = false;
+    let wheelCount = 0;
+    carObj.traverse((c) => {
+      if (c.name === 'DoorL' || c.name === 'DoorR') hasExistingDoors = true;
+      if (/^(Wheel(FL|FR|RL|RR)|WHEEL_(LF|RF|LR|RR))$/i.test(c.name || '')) wheelCount++;
+      for (const spec of partMap) {
+        if (spec.re.test(c.name || '')) found.push({ node: c, spec });
+      }
+    });
+    for (const item of found) {
+      wrapWithPivot(item.node, item.spec.name, item.spec.hood);
+    }
+    if (found.length === 0 && !hasExistingDoors && wheelCount >= 3) {
+      ensureArticulatedCarDoors(carObj);
+    }
+  }
+
   let _headBeamGeo = null;
   let _flareQuadGeo = null;
   function setupCarHierarchy(carObj, forwardPlusZ) {
+    attachGta5ArticulatedParts(carObj);
     const parts = {
-      chassis: null, doorL: null, doorR: null, hood: null, steeringWheel: null,
-      doorLSign: -1, doorRSign: 1,
+      chassis: null, doorL: null, doorR: null, doorLR: null, doorRR: null, hood: null, steeringWheel: null,
+      doorLSign: -1, doorRSign: 1, doorLRSign: -1, doorRRSign: 1,
       wheels: [], lightB: null, lightR: null,
       headMats: [], tailMats: [], intLightMats: [], paintMats: [],
       headLightGroup: new THREE.Group(),
@@ -5648,6 +5716,8 @@
       if (c.name === 'Chassis') parts.chassis = c;
       if (c.name === 'DoorL') parts.doorL = c;
       if (c.name === 'DoorR') parts.doorR = c;
+      if (c.name === 'DoorLR') parts.doorLR = c;
+      if (c.name === 'DoorRR') parts.doorRR = c;
       if (c.name === 'CarHood') parts.hood = c;
       if (c.name === 'SteeringWheel' || /^STEER_HR/i.test(c.name)) {
         if (!parts.steeringWheel) {
@@ -5657,7 +5727,7 @@
       }
       if (c.name === 'LightBlue') parts.lightB = c;
       if (c.name === 'LightRed') parts.lightR = c;
-      if (['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR'].includes(c.name)) wheelNodes.push(c);
+      if (['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR', 'WHEEL_LF', 'WHEEL_RF', 'WHEEL_LR', 'WHEEL_RR'].includes(c.name)) wheelNodes.push(c);
 
       if (c.name === 'HeadL' || c.name === 'HeadR') {
         c.getWorldPosition(_wp); _wp.applyMatrix4(invRoot);
@@ -5718,6 +5788,8 @@
     };
     if (parts.doorL) parts.doorLSign = computeOutwardSign(parts.doorL);
     if (parts.doorR) parts.doorRSign = computeOutwardSign(parts.doorR);
+    if (parts.doorLR) parts.doorLRSign = computeOutwardSign(parts.doorLR);
+    if (parts.doorRR) parts.doorRRSign = computeOutwardSign(parts.doorRR);
 
     // Determina posição e escala exatas do assento DENTRO da cabine (nunca atravessa teto, portas ou assoalho!)
     const actualRoofY = Math.max(0.92, localBox.max.y);
@@ -5853,7 +5925,7 @@
         steerPivot,
         spinObj: spinGroup,
         name: wn.name,
-        front: wn.name === 'WheelFL' || wn.name === 'WheelFR',
+        front: wn.name === 'WheelFL' || wn.name === 'WheelFR' || wn.name === 'WHEEL_LF' || wn.name === 'WHEEL_RF',
         localX: lx,
         localZ: lz,
         baseY: ly,
@@ -7495,7 +7567,14 @@
     if (player.mesh) player.mesh.visible = true;
 
     car.doorsOpen = false;
+    if (!Number.isFinite(car.doorAngle)) car.doorAngle = 0;
     car.doorAutoTimer = 0;
+    if (!Number.isFinite(seat.x)) seat.x = (car.parts && car.parts.driverSeatOffset) ? car.parts.driverSeatOffset.x : 0.36;
+    if (!Number.isFinite(seat.y)) seat.y = (car.parts && car.parts.driverSeatOffset) ? car.parts.driverSeatOffset.y : 0.14;
+    if (!Number.isFinite(seat.z)) seat.z = (car.parts && car.parts.driverSeatOffset) ? car.parts.driverSeatOffset.z : -0.05;
+    if (!Number.isFinite(seat.doorSide)) seat.doorSide = seat.x >= 0 ? 1 : -1;
+    if (!Number.isFinite(seat.standX)) seat.standX = seat.doorSide * 1.32;
+    if (!Number.isFinite(seat.standZ)) seat.standZ = seat.z;
     const isDrvSide = seat.doorSide === (car.parts && car.parts.driverSeatOffset ? (car.parts.driverSeatOffset.x >= 0 ? 1 : -1) : 1);
     const useLeft = (car.parts && car.parts.driverIsLeftNode !== false) ? isDrvSide : !isDrvSide;
     if (useLeft) car.leftDoorAnimAngle = 0;
@@ -7613,21 +7692,9 @@
       Sanchez: 'Maibatsu Sanchez (GTA V)'
     };
     const label = niceNames[rawName] || `${rawName} (GTA V)`;
-    const parts = {
-      wheels: [],
-      frontWheels: [],
-      wheelBase: tc.isHeavy ? 3.1 : 2.68,
-      trackWidth: tc.isHeavy ? 1.75 : 1.56
-    };
-    tc.mesh.traverse((o) => {
-      if (o.name === 'WheelFL' || o.name === 'WheelFR' || o.name === 'WheelRL' || o.name === 'WheelRR' || /^WHEEL_/i.test(o.name)) {
-        parts.wheels.push(o);
-        if (/FL|FR|LF|RF/i.test(o.name)) parts.frontWheels.push(o);
-      }
-    });
-    if (parts.wheels.length === 0 && Array.isArray(tc.wheels)) {
-      parts.wheels = tc.wheels.slice();
-    }
+    const parts = setupCarHierarchy(tc.mesh, true);
+    const topKmhVal = tc.isHeavy ? 185 : (rawName === 'Futo' || rawName === 'Sultan' || rawName === 'Dominator' ? 255 : (['Adder', 'Entityxf', 'Cheetah', 'Infernus', 'Vacca', 'Comet2', 'Coquette', 'Banshee'].includes(rawName) ? 325 : 220));
+    const accelVal = tc.isHeavy ? 19.5 : (topKmhVal >= 300 ? 31.0 : 24.5);
 
     const stolenCar = {
       type: 'gta5_stolen_' + rawName.toLowerCase(),
@@ -7638,17 +7705,42 @@
       forwardSign: 1,
       mesh: tc.mesh,
       parts,
-      pos: tc.pos.clone(),
+      pos: tc.mesh.position,
       vel: new THREE.Vector3(0, 0, 0),
       velY: 0,
       yaw: tc.yaw || 0,
       speed: 0,
       steerAngle: 0,
+      roll: 0,
+      pitch: 0,
+      rollVel: 0,
+      pitchVel: 0,
+      angVel: 0,
       grounded: true,
       hp: typeof tc.hp === 'number' ? tc.hp : 100,
+      broken: false,
+      nitro: 100,
+      nitroActive: false,
+      doorsOpen: false,
+      doorAngle: 0,
+      doorAutoTimer: 0,
+      leftDoorAnimAngle: 0,
+      rightDoorAnimAngle: 0,
+      hoodOpen: false,
+      hoodAngle: 0,
+      lightsOn: true,
+      sirenOn: false,
+      reverseHoldTimer: 0,
+      inReverseGear: false,
       mass: tc.mass || (tc.isHeavy ? 2.1 : 1.4),
-      topKmh: tc.isHeavy ? 185 : (rawName === 'Futo' ? 245 : 215),
-      accelPower: tc.isHeavy ? 19.5 : (rawName === 'Futo' ? 27.0 : 23.5),
+      topKmh: topKmhVal,
+      maxTopSpeedMs: topKmhVal / 3.6,
+      baseTopSpeedMs: topKmhVal / 3.6,
+      accelPower: accelVal,
+      baseAccelPower: accelVal,
+      turnRate: 1.94,
+      wheelSteerMax: 0.34,
+      soundProfile: 'v8_muscle',
       radius: tc.radius || 1.6,
       burning: Boolean(tc.burning),
       exploded: Boolean(tc.exploded),
@@ -7667,7 +7759,13 @@
       player.wantedTimer = 28;
     }
     showToast(`🚗 Carro roubado: ${label}!`, 2400);
-    const seat = chooseSeatForPlayer(stolenCar) || { id: 'driver', label: 'Motorista', standX: 1.3, standZ: 0.1 };
+    const drvOff = parts.driverSeatOffset || { x: 0.36, y: 0.14, z: -0.05 };
+    const drvSide = drvOff.x >= 0 ? 1 : -1;
+    const seat = chooseSeatForPlayer(stolenCar) || {
+      id: 'driver', label: 'Motorista',
+      x: drvOff.x, y: drvOff.y, z: drvOff.z,
+      doorSide: drvSide, standX: drvSide * 1.32, standZ: drvOff.z
+    };
     beginCarEnterAnimation(stolenCar, seat);
   }
 
@@ -7788,7 +7886,14 @@
     AudioFX.updateEngine(false, 0);
 
     car.doorsOpen = false;
+    if (!Number.isFinite(car.doorAngle)) car.doorAngle = 0;
     car.doorAutoTimer = 0;
+    if (!Number.isFinite(seat.x)) seat.x = (car.parts && car.parts.driverSeatOffset) ? car.parts.driverSeatOffset.x : 0.36;
+    if (!Number.isFinite(seat.y)) seat.y = (car.parts && car.parts.driverSeatOffset) ? car.parts.driverSeatOffset.y : 0.14;
+    if (!Number.isFinite(seat.z)) seat.z = (car.parts && car.parts.driverSeatOffset) ? car.parts.driverSeatOffset.z : -0.05;
+    if (!Number.isFinite(seat.doorSide)) seat.doorSide = seat.x >= 0 ? 1 : -1;
+    if (!Number.isFinite(seat.standX)) seat.standX = seat.doorSide * 1.32;
+    if (!Number.isFinite(seat.standZ)) seat.standZ = seat.z;
     car.burnoutActive = false;
     car.speed = 0;
     car.vel.set(0, 0, 0);
@@ -15570,6 +15675,8 @@
       const angR = Math.max(v.doorAngle, v.rightDoorAnimAngle || 0);
       if (v.parts.doorL) v.parts.doorL.rotation.y = (v.parts.doorLSign || -1) * angL;
       if (v.parts.doorR) v.parts.doorR.rotation.y = (v.parts.doorRSign || 1) * angR;
+      if (v.parts.doorLR) v.parts.doorLR.rotation.y = (v.parts.doorLRSign || -1) * v.doorAngle;
+      if (v.parts.doorRR) v.parts.doorRR.rotation.y = (v.parts.doorRRSign || 1) * v.doorAngle;
       if (v.parts.hood) {
         const targetHood = v.hoodOpen ? -0.78 : 0.0;
         v.hoodAngle = (v.hoodAngle || 0) + (targetHood - (v.hoodAngle || 0)) * Math.min(1, dt * 7.5);
