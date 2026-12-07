@@ -1,8 +1,8 @@
 {
-  "otaVersion": 43,
+  "otaVersion": 44,
   "minApkCodeForOta": 54,
-  "changelog": "Correção dos 4 bugs: reset imediato da pose ao guardar arma + remoção de motos fantasmas sem piloto do tráfego + filtro rigoroso de asfalto contra gramas/jardins + pedestres restritos às calçadas em LC e Los Santos",
-  "totalBytes": 53487534,
+  "changelog": "Saveiro Brasil Turbo: velocidade máxima aumentada para 285 km/h e aceleração para 29.5 (Gol GTi 225 km/h)",
+  "totalBytes": 53487896,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -137,11 +137,11 @@
       "size": 25118
     },
     "index.html": {
-      "sha256": "036d290885d99110f941a4a3e520b98bc9e4bb9c53c0ce4e8792fd773659672e",
-      "size": 155015
+      "sha256": "c6b2c612ba7bb99f27e8024e97f1a43f7f0c4e3a2559cfaea627940c733aab88",
+      "size": 155377
     },
     "js/game.js": {
-      "sha256": "e58daeb3069316ddf1875211073c04052e2f586a0392355b35c9b4cd614e3cb4",
+      "sha256": "9103782eab7f729e512e0721d99d51dde245f938b8e8c72003125dbe81c50b7b",
       "size": 915811
     },
     "js/gta5_hud_audio.js": {

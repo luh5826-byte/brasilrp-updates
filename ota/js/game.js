@@ -7048,10 +7048,10 @@
     const isLexusSpec = isLexus || isSaveiroBrasil || isGt300 || Boolean(apexSpec);
     const topKmhVal = apexSpec
       ? apexSpec.topKmh
-      : (isMustang ? 325 : isGt300 ? 278 : isLexus ? 270 : isSaveiroBrasil ? 180 : 168);
+      : (isMustang ? 325 : isGt300 ? 278 : isLexus ? 270 : isSaveiroBrasil ? 285 : 225);
     const accelVal = apexSpec
       ? apexSpec.accel
-      : (isMustang ? 31.0 : isGt300 ? 30.0 : isLexus ? 24.5 : isSaveiroBrasil ? 16.5 : 15.2);
+      : (isMustang ? 31.0 : isGt300 ? 30.0 : isLexus ? 24.5 : isSaveiroBrasil ? 29.5 : 23.5);
     const massVal = apexSpec
       ? apexSpec.mass
       : (isMustang ? 1.38 : isGt300 ? 1.24 : isLexus ? 1.45 : isSaveiroBrasil ? 1.15 : 1.02);
