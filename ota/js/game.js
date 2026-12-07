@@ -4390,6 +4390,35 @@
     spawnCrashSparksAndDebris(_dpTmpPos, pushDir, impactKmh);
   }
 
+  function playGlassShatterSFX() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!window._doorAudioCtx) window._doorAudioCtx = new AC();
+      const ctx = window._doorAudioCtx;
+      if (ctx.state === 'suspended') ctx.resume();
+      const t0 = ctx.currentTime;
+      const len = Math.floor(ctx.sampleRate * 0.28);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        const env = Math.pow(1 - i / len, 2.2);
+        ch[i] = (Math.random() * 2 - 1) * env * (0.65 + 0.35 * Math.sin(i * 0.55));
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const filt = ctx.createBiquadFilter();
+      filt.type = 'highpass';
+      filt.frequency.value = 2600;
+      const g = ctx.createGain();
+      g.gain.value = 0.28;
+      src.connect(filt);
+      filt.connect(g);
+      g.connect(ctx.destination);
+      src.start(t0);
+    } catch (_) {}
+  }
+
   function damageVehicleDetachableParts(car, worldHitPos, worldPushDir, impactKmh) {
     if (!car || !car.mesh || !worldHitPos || impactKmh < 34) return;
     ensureVehicleDetachableParts(car);
@@ -4400,8 +4429,17 @@
       if (dp.state === 'detached') continue;
       dp.node.getWorldPosition(_dpTmpPos);
       const dist = _dpTmpPos.distanceTo(worldHitPos);
-      if (dist > 2.35) continue;
-      const prox = 1.0 - dist / 2.35;
+      if (dist > 2.55) continue;
+      if (dp.type === 'glass') {
+        if (impactKmh >= 48) {
+          dp.state = 'detached';
+          dp.node.visible = false;
+          playGlassShatterSFX();
+          spawnCrashSparksAndDebris(_dpTmpPos, worldPushDir, Math.min(90, impactKmh));
+        }
+        continue;
+      }
+      const prox = 1.0 - dist / 2.55;
       const partDmg = (impactKmh - 26) * (0.75 + prox * 1.15);
       dp.hp -= partDmg;
       if (dp.hp <= 0 || impactKmh >= 92) {
