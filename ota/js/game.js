@@ -18793,21 +18793,33 @@
         continue;
       }
 
-      // Recicla NPCs muito longe (>100m) para ruas válidas no chão (gy <= 2.0m)
+      // Recicla NPCs muito longe para ruas válidas no chão (no zoom 4x/8x amplia visibilidade e alcance para ver pedestres na rua!)
       const distP = Math.hypot(n.pos.x - player.pos.x, n.pos.z - player.pos.z);
-      // Culling de distância + frustum traseiro: oculta NPCs > 65m ou atrás da câmera (> 14m)
+      const _aimZoom = (player.aiming && typeof window._gta5AimZoom === 'number') ? window._gta5AimZoom : 1;
+      const npcVisDist = _aimZoom >= 8 ? 240 : (_aimZoom >= 4 ? 150 : 65);
+      // Culling de distância + frustum traseiro: oculta NPCs > npcVisDist ou atrás da câmera (> 14m)
       let inCamFront = true;
-      if (distP > 14 && distP < 65) {
+      if (distP > 14 && distP < npcVisDist) {
         const toNpcX = n.pos.x - camera.position.x;
         const toNpcZ = n.pos.z - camera.position.z;
         const invD = 1.0 / (Math.hypot(toNpcX, toNpcZ) || 1);
         inCamFront = ((toNpcX * invD) * _npcCamFwd.x + (toNpcZ * invD) * _npcCamFwd.z) > -0.25;
       }
-      n.mesh.visible = (distP < 65) && inCamFront;
-      const recycleDist = activeMapMode === 'ls' ? 74 : 100;
+      n.mesh.visible = (distP < npcVisDist) && inCamFront;
+      const recycleDist = _aimZoom >= 8 ? 260 : (_aimZoom >= 4 ? 165 : (activeMapMode === 'ls' ? 74 : 100));
       if (distP > recycleDist || (n.dead && n.knockTimer <= 0.1)) {
         if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.pickPedSpawn) {
-          const sp = window.BrasilLosSantos.pickPedSpawn(player.pos.x, player.pos.z, 14, 64, player.pos.y);
+          // Quando no zoom 4x/8x, tenta spawnar pedestres na rua à frente da luneta!
+          let spawnRefX = player.pos.x, spawnRefZ = player.pos.z;
+          let minR = 14, maxR = 64;
+          if (_aimZoom >= 4) {
+            const lookDist = _aimZoom >= 8 ? 85 : 55;
+            spawnRefX = player.pos.x + _npcCamFwd.x * lookDist;
+            spawnRefZ = player.pos.z + _npcCamFwd.z * lookDist;
+            minR = 8;
+            maxR = 62;
+          }
+          const sp = window.BrasilLosSantos.pickPedSpawn(spawnRefX, spawnRefZ, minR, maxR, player.pos.y);
           if (sp && !isNpcBlockedAt(sp.x, sp.z, sp.y, n)) {
             n.pos.set(sp.x, sp.y, sp.z);
             n.yaw = sp.yaw;

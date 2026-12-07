@@ -1,5 +1,5 @@
 {
-  "otaVersion": 74,
+  "otaVersion": 75,
   "minApkCodeForOta": 54,
   "changelog": "Eliminado travamento ao atirar em veículos (removida deformação pesada de 32k vértices + computeVertexNormals a cada bala; throttle de faíscas 120ms; cooldown de deformação 350ms)",
   "totalBytes": 54949208,
@@ -141,20 +141,20 @@
       "size": 158844
     },
     "js/game.js": {
-      "sha256": "7e1c3700a6755bbeb279f019486f383a39bd4ff43b13e794208648eb8abc3ff5",
-      "size": 969009
+      "sha256": "7ad176579289a4310abd1fca254967ec8b2288ce42ecd127d340c2283761821f",
+      "size": 969773
     },
     "js/gta5_hud_audio.js": {
       "sha256": "d59cf6a3c199e19404ac4709370155a79d861b85d6a792f31b74026dee8025fc",
       "size": 10939
     },
     "js/gta5_mechanics.js": {
-      "sha256": "e0c916141b08884d57929b084cac2e645eb4a3cdca2921153440463476e25988",
-      "size": 68643
+      "sha256": "877f485affbace9b7f81de0161ee2ac9128a14e3e1f074852d0131b9aa39996e",
+      "size": 69043
     },
     "js/map_los_santos.js": {
-      "sha256": "5ea2024432237a27b26f1c560bce1856442fbf2648b1f6e447c72a13d8f4210c",
-      "size": 166269
+      "sha256": "52090a5c22ea2d55f3d2163ae8959a765f5d9dd78e92d3eebce4e9562f56d496",
+      "size": 168332
     },
     "js/mixamo_locomotion.js": {
       "sha256": "de4c40c2bd07d5d43288f3d8538197400ad6a39f7d931c6d2cd133b2b1600591",
@@ -165,8 +165,8 @@
       "size": 41470
     },
     "js/weapons.js": {
-      "sha256": "b995622c2c9f537ef7191afb2c76622588c48e8383b858d641beae756ec43be6",
-      "size": 54632
+      "sha256": "26b65dbbacfab6bfef61c9e6ab8657d415837c35383e235538900aed1149b3e2",
+      "size": 55471
     },
     "js/world_content.js": {
       "sha256": "032065f1c23c9aa8b18761058d378b01a519c43cd95c1a79c59253f17b8d57fc",

@@ -3003,7 +3003,21 @@ self.onmessage = async function(ev) {
     return null;
   }
 
-  // Verifica se (wx, wz) está em pista plana contínua de rua (sem parede e sem degrau de meio-fio/calçada)
+  function getLowestCellLayer(ix, iz) {
+    if (ix < 0 || iz < 0 || ix >= GRID_N || iz >= GRID_N) return null;
+    const cellIdx = iz * GRID_N + ix;
+    const cnt = localGrid.layerCounts[cellIdx];
+    if (cnt === 0) return null;
+    const base = cellIdx * MAX_LAYERS;
+    let low = 1e9;
+    for (let i = 0; i < cnt; i++) {
+      const v = localGrid.layers[base + i];
+      if (v > 0.2 && v < low) low = v;
+    }
+    return low < 1e8 ? low : null;
+  }
+
+  // Verifica se (wx, wz) está em pista plana contínua de rua (sem parede, sem degrau e NUNCA em telhado de prédio)
   function isRoadSurface(wx, wz, refY) {
     ensureLocalGrid(wx, wz);
     const h = sampleGrid(wx, wz, refY, 2.2);
@@ -3011,6 +3025,23 @@ self.onmessage = async function(ev) {
     const ix0 = Math.floor((wx - localGrid.minX) / GRID_STEP);
     const iz0 = Math.floor((wz - localGrid.minZ) / GRID_STEP);
     if (ix0 < 2 || iz0 < 2 || ix0 >= GRID_N - 2 || iz0 >= GRID_N - 2) return null;
+    // Anti-telhado 1: se existir piso/rua abaixo na mesma célula (> 2.5m abaixo), esta camada é laje/telhado!
+    const lowSelf = getLowestCellLayer(ix0, iz0);
+    if (lowSelf !== null && (h - lowSelf) > 2.5) return null;
+    // Anti-telhado 2: verifica anel de 10m e 18m ao redor — se o solo ao redor cair > 4.2m, é topo de prédio!
+    const r1 = Math.max(3, Math.round(10 / GRID_STEP));
+    const r2 = Math.max(5, Math.round(18 / GRID_STEP));
+    let minAround = h;
+    const offsets = [
+      [r1, 0], [-r1, 0], [0, r1], [0, -r1],
+      [r2, 0], [-r2, 0], [0, r2], [0, -r2],
+      [r1, r1], [-r1, r1], [r1, -r1], [-r1, -r1]
+    ];
+    for (let oi = 0; oi < offsets.length; oi++) {
+      const ly = getLowestCellLayer(ix0 + offsets[oi][0], iz0 + offsets[oi][1]);
+      if (ly !== null && ly < minAround) minAround = ly;
+    }
+    if ((h - minAround) > 4.2) return null;
     for (let dz = -1; dz <= 1; dz++) {
       for (let dx = -1; dx <= 1; dx++) {
         if (hasWallAtCell((iz0 + dz) * GRID_N + (ix0 + dx), h + 0.45, h + 2.1)) return null;
@@ -3108,7 +3139,18 @@ self.onmessage = async function(ev) {
       rebuildLocalGrid(px, pz);
     }
     const halfSpan = Math.min(GRID_HALF - 6, maxDist);
-    const baseY = Number.isFinite(refY) ? refY : (sampleGrid(px, pz, null, 3.0) ?? null);
+    // Se o jogador estiver no topo de um prédio, usa o nível mais baixo do solo ao redor para spawnar carros na rua, nunca no telhado!
+    const pxIdx = Math.floor((px - localGrid.minX) / GRID_STEP);
+    const pzIdx = Math.floor((pz - localGrid.minZ) / GRID_STEP);
+    let streetBaseY = getLowestCellLayer(pxIdx, pzIdx);
+    const ring = Math.max(4, Math.round(16 / GRID_STEP));
+    for (const [ox, oz] of [[ring, 0], [-ring, 0], [0, ring], [0, -ring]]) {
+      const ly = getLowestCellLayer(pxIdx + ox, pzIdx + oz);
+      if (ly !== null && (streetBaseY === null || ly < streetBaseY)) streetBaseY = ly;
+    }
+    const baseY = (streetBaseY !== null && (!Number.isFinite(refY) || (refY - streetBaseY) > 4.0))
+      ? streetBaseY
+      : (Number.isFinite(refY) ? refY : (sampleGrid(px, pz, null, 3.0) ?? null));
     // Só spawna em corredores reais de rua (pelo menos 15m contínuos à frente e alinhado com o eixo da via, já na mão direita!)
     const cardinalYaws = [0, Math.PI * 0.5, Math.PI, -Math.PI * 0.5, Math.PI * 0.25, -Math.PI * 0.25, Math.PI * 0.75, -Math.PI * 0.75];
     for (let t = 0; t < 84; t++) {

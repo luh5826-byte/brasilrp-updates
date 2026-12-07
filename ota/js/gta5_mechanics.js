@@ -691,7 +691,7 @@
     }
     renderWeaponWheelState();
     wwOverlay.classList.remove('hidden');
-    window._gta5TimeScale = 0.22; // Slow-motion clássico do GTA V!
+    window._gta5TimeScale = 0.18; // Slow-motion clássico do GTA V!
     if (A() && A().playSfx) A().playSfx('ui_nav', 0.55, 0.9);
   }
 
@@ -1719,6 +1719,14 @@
 
     tickCharacterSwitch(rawDt || dt);
     tickCrashCam(rawDt || dt);
+    // Garante câmera lenta contínua estilo GTA V enquanto a Roda de Armas ou Seletor de Personagem estiver aberto
+    if (!crashCam.active && !switchSt.active && !(b.player && b.player.dead)) {
+      if (!wwOverlay.classList.contains('hidden')) {
+        window._gta5TimeScale = 0.18;
+      } else if (!charWheel.classList.contains('hidden')) {
+        window._gta5TimeScale = 0.22;
+      }
+    }
     if (!switchSt.active) {
       tickAimSystem(dt);
       tickCoverAndRoll(dt);

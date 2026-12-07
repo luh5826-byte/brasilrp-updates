@@ -10,67 +10,67 @@
     {
       id: 'pistol_9mm', name: 'Pistola 9mm', cat: 'Pistola', icon: '🔫',
       glb: 'models/weapons/pistol_9mm.glb',
-      price: 0, dmg: 28, cooldownMs: 300, range: 44, pellets: 1, spread: 0.018,
+      price: 0, dmg: 28, cooldownMs: 300, range: 95, pellets: 1, spread: 0.018,
       mag: 15, ammoPack: 30, ammoPrice: 120, sound: 'pistol', muzzleZ: -0.15
     },
     {
       id: 'revolver_38', name: 'Revólver .38', cat: 'Revólver', icon: '🔫',
       glb: 'models/weapons/revolver_38.glb',
-      price: 2400, dmg: 48, cooldownMs: 520, range: 50, pellets: 1, spread: 0.014,
+      price: 2400, dmg: 48, cooldownMs: 520, range: 110, pellets: 1, spread: 0.014,
       mag: 6, ammoPack: 18, ammoPrice: 150, sound: 'heavy_pistol', muzzleZ: -0.28
     },
     {
       id: 'pistol_deagle', name: 'Desert Eagle .50', cat: 'Pistola', icon: '🔫',
       glb: 'models/weapons/pistol_deagle.glb',
-      price: 3200, dmg: 58, cooldownMs: 440, range: 54, pellets: 1, spread: 0.015,
+      price: 3200, dmg: 58, cooldownMs: 440, range: 120, pellets: 1, spread: 0.015,
       mag: 8, ammoPack: 24, ammoPrice: 200, sound: 'heavy_pistol', muzzleZ: -0.21
     },
     {
       id: 'smg_uzi', name: 'Micro Uzi', cat: 'SMG', icon: '🔫',
       glb: 'models/weapons/smg_uzi.glb',
-      price: 4200, dmg: 19, cooldownMs: 115, range: 38, pellets: 1, spread: 0.042,
+      price: 4200, dmg: 19, cooldownMs: 115, range: 85, pellets: 1, spread: 0.042,
       mag: 32, ammoPack: 64, ammoPrice: 240, sound: 'smg', muzzleZ: -0.18
     },
     {
       id: 'smg_mp5', name: 'SMG MP5', cat: 'SMG', icon: '🔫',
       glb: 'models/weapons/smg_mp5.glb',
-      price: 4800, dmg: 24, cooldownMs: 130, range: 48, pellets: 1, spread: 0.028,
+      price: 4800, dmg: 24, cooldownMs: 130, range: 110, pellets: 1, spread: 0.028,
       mag: 30, ammoPack: 60, ammoPrice: 260, sound: 'smg', muzzleZ: -0.44
     },
     {
       id: 'shotgun_sawed', name: 'Cano Serrado', cat: 'Shotgun', icon: '💥',
       glb: 'models/weapons/shotgun_sawed.glb',
-      price: 5500, dmg: 18, cooldownMs: 780, range: 22, pellets: 5, spread: 0.095,
+      price: 5500, dmg: 18, cooldownMs: 780, range: 36, pellets: 5, spread: 0.095,
       mag: 4, ammoPack: 12, ammoPrice: 220, sound: 'shotgun', muzzleZ: -0.46
     },
     {
       id: 'shotgun_12', name: 'Escopeta 12', cat: 'Shotgun', icon: '💥',
       glb: 'models/weapons/shotgun_12.glb',
-      price: 6800, dmg: 17, cooldownMs: 720, range: 28, pellets: 6, spread: 0.075,
+      price: 6800, dmg: 17, cooldownMs: 720, range: 45, pellets: 6, spread: 0.075,
       mag: 8, ammoPack: 16, ammoPrice: 280, sound: 'shotgun', muzzleZ: -0.57
     },
     {
       id: 'rifle_ak', name: 'Fuzil AK-47', cat: 'Rifle', icon: '🎯',
       glb: 'models/weapons/rifle_ak.glb',
-      price: 9500, dmg: 38, cooldownMs: 150, range: 74, pellets: 1, spread: 0.024,
+      price: 9500, dmg: 38, cooldownMs: 150, range: 260, pellets: 1, spread: 0.024,
       mag: 30, ammoPack: 60, ammoPrice: 350, sound: 'rifle', muzzleZ: -0.57
     },
     {
       id: 'rifle_m4', name: 'Fuzil M4A1', cat: 'Rifle', icon: '🎯',
       glb: 'models/weapons/rifle_m4.glb',
-      price: 11000, dmg: 36, cooldownMs: 130, range: 78, pellets: 1, spread: 0.018,
+      price: 11000, dmg: 36, cooldownMs: 130, range: 280, pellets: 1, spread: 0.018,
       mag: 30, ammoPack: 60, ammoPrice: 380, sound: 'rifle', muzzleZ: -0.48
     },
     {
       id: 'rifle_bullpup', name: 'Bullpup AUG', cat: 'Rifle', icon: '🎯',
       glb: 'models/weapons/rifle_bullpup.glb',
-      price: 12500, dmg: 40, cooldownMs: 140, range: 84, pellets: 1, spread: 0.015,
+      price: 12500, dmg: 40, cooldownMs: 140, range: 300, pellets: 1, spread: 0.015,
       mag: 30, ammoPack: 60, ammoPrice: 400, sound: 'rifle', muzzleZ: -0.58
     },
     {
       id: 'sniper_awp', name: 'Sniper AWP .50', cat: 'Sniper', icon: '🔭',
       glb: 'models/weapons/sniper_awp.glb',
-      price: 16000, dmg: 115, cooldownMs: 1100, range: 135, pellets: 1, spread: 0.004,
+      price: 16000, dmg: 115, cooldownMs: 1100, range: 450, pellets: 1, spread: 0.004,
       mag: 5, ammoPack: 10, ammoPrice: 450, sound: 'sniper', muzzleZ: -0.83
     }
   ];
@@ -462,8 +462,10 @@
       }
     }
 
-    // C) Fallback para cenário / prédios / paredes que não estão no BVH (ex: Liberty City chunks)
-    if (!bestHit) {
+    // C) Fallback para cenário / prédios / paredes SOMENTE quando o BVH não está populado
+    // (Se o BVH já está ativo, NÃO faz raycast brute-force na cena inteira — evita travamento/lag ao atirar!)
+    const bvhHasColliders = Boolean(window.BrasilBVH && window.BrasilBVH.isEnabled && window.BrasilBVH.isEnabled() && window.BrasilBVH.getColliderCount && window.BrasilBVH.getColliderCount() > 0);
+    if (!bestHit && !bvhHasColliders) {
       const cand = [];
       const kids = b.scene.children;
       for (let i = 0; i < kids.length; i++) {
@@ -797,15 +799,21 @@
         aimPt.copy(camWorldHit.point);
       }
 
-      // B) Carros sob a retícula
+      // B) Carros sob a retícula (com pré-filtro de cone/raio para evitar raycast em carros fora da mira!)
       const camVehs = (b.vehicles || []).concat(b.trafficCars || []);
       if (window._activePoliceChaser && window._activePoliceChaser.pos && !window._activePoliceChaser.exploded) {
         camVehs.push(window._activePoliceChaser);
       }
       for (let vi = 0; vi < camVehs.length; vi++) {
         const v = camVehs[vi];
-        if (!v || !v.mesh || !v.pos) continue;
-        if (v.pos.distanceTo(camOrigin) > aimDist + 4) continue;
+        if (!v || !v.mesh || !v.pos || !v.mesh.visible) continue;
+        const vdx = v.pos.x - camOrigin.x;
+        const vdy = (v.pos.y + 0.8) - camOrigin.y;
+        const vdz = v.pos.z - camOrigin.z;
+        const vProj = vdx * camDir.x + vdy * camDir.y + vdz * camDir.z;
+        if (vProj < 1.0 || vProj > aimDist + 3.0) continue;
+        const vPerpSq = (vdx - camDir.x * vProj) ** 2 + (vdy - camDir.y * vProj) ** 2 + (vdz - camDir.z * vProj) ** 2;
+        if (vPerpSq > 9.0) continue; // > 3m fora da linha de mira: pula raycast de malha!
         _shotRaycaster.near = 1.0;
         _shotRaycaster.far = aimDist;
         _shotRaycaster.set(camOrigin, camDir);
