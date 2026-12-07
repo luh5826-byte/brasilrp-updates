@@ -3713,7 +3713,7 @@
     if (veh._lastDmgMs && now - veh._lastDmgMs < 520) return 0;
     veh._lastDmgMs = now;
     if (typeof veh.hp !== 'number') veh.hp = 100;
-    const dmg = computeGta5CrashDamage(impactKmh, massRatio);
+    const dmg = computeGta5CrashDamage(impactKmh, massRatio) * (veh.armorDmgMult || 1.0);
     if (dmg <= 0) return 0;
     veh.hp = Math.max(0, veh.hp - dmg);
 
@@ -6027,10 +6027,22 @@
     return parts;
   }
 
-  function paintVehicle(car, hexColor) {
+  function paintVehicle(car, hexColor, finishCat) {
     if (!car || !car.parts || !car.parts.paintMats) return;
+    const cat = finishCat || 'metallic';
+    let metalness = null, roughness = null;
+    if (cat === 'metallic') { metalness = 0.72; roughness = 0.24; }
+    else if (cat === 'matte') { metalness = 0.06; roughness = 0.88; }
+    else if (cat === 'metal') { metalness = 0.96; roughness = 0.08; }
+    else if (cat === 'classic') { metalness = 0.35; roughness = 0.34; }
+    else if (cat === 'util') { metalness = 0.14; roughness = 0.68; }
     car.parts.paintMats.forEach((m) => {
-      if (m.color) { m.color.set(hexColor); m.needsUpdate = true; }
+      if (m && m.color) {
+        m.color.set(hexColor);
+        if (metalness !== null && typeof m.metalness === 'number') m.metalness = metalness;
+        if (roughness !== null && typeof m.roughness === 'number') m.roughness = roughness;
+        m.needsUpdate = true;
+      }
     });
   }
 
@@ -6564,15 +6576,163 @@
     return v;
   }
 
+  // Catálogo oficial Los Santos Customs (extraído de GTA V androida.rpf/carcols.ymt + handling.meta)
+  window.BrasilLSCustomsData = null;
+  let _neonGlowTex = null;
+  function getNeonGlowTexture() {
+    if (_neonGlowTex) return _neonGlowTex;
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(64, 64, 6, 64, 64, 62);
+    grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+    grad.addColorStop(0.45, 'rgba(255,255,255,0.45)');
+    grad.addColorStop(1, 'rgba(255,255,255,0.0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+    _neonGlowTex = new THREE.CanvasTexture(c);
+    return _neonGlowTex;
+  }
+
+  fetch('data/gta5_lscustoms.json')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data) => {
+      if (!data) return;
+      window.BrasilLSCustomsData = data;
+      if (Array.isArray(vehicles)) {
+        for (const v of vehicles) applyVehicleTuning(v);
+      }
+    })
+    .catch(() => {});
+
   function applyVehicleTuning(v) {
-    if (!v || !save.tuning) return;
-    const t = save.tuning[v.type];
+    if (!v) return;
+    const data = window.BrasilLSCustomsData;
+    const up = data && data.upgrades ? data.upgrades : null;
+    const hInfo = data && data.handling ? data.handling[v.type] : null;
+    if (hInfo) v.gta5Handling = hInfo;
+
+    const t = (save && save.tuning) ? save.tuning[v.type] : null;
+    const engLv = Math.max(0, Math.min(4, (t && t.engineLv) || 0));
+    const transLv = Math.max(0, Math.min(3, (t && t.transLv) || 0));
+    const turboLv = Math.max(0, Math.min(1, (t && t.turboLv) || 0));
+    const brakeLv = Math.max(0, Math.min(3, (t && t.brakeLv) || 0));
+    const suspLv = Math.max(0, Math.min(4, (t && t.suspLv) || 0));
+    const armorLv = Math.max(0, Math.min(5, (t && t.armorLv) || 0));
+    const nitroLv = Math.max(0, Math.min(2, (t && t.nitroLv) || 0));
+
+    const engRow = (up && up.engine[engLv]) || { speedMult: 1 + engLv * 0.05, accelMult: 1 + engLv * 0.09 };
+    const trRow = (up && up.transmission[transLv]) || { speedMult: 1 + transLv * 0.02, accelMult: 1 + transLv * 0.06 };
+    const tbRow = (up && up.turbo[turboLv]) || { speedMult: turboLv ? 1.08 : 1.0, accelMult: turboLv ? 1.18 : 1.0 };
+    const brRow = (up && up.brakes[brakeLv]) || { brakeMult: 1 + brakeLv * 0.18 };
+    const spRow = (up && up.suspension[suspLv]) || { dropY: -suspLv * 0.04, gripMult: 1 + suspLv * 0.05 };
+    const arRow = (up && up.armor[armorLv]) || { dmgMult: Math.max(0.25, 1 - armorLv * 0.15) };
+    const ntRow = (up && up.nitro[nitroLv]) || { nitroMax: 100 + nitroLv * 50 };
+
+    if (v.baseTopSpeedMs) {
+      v.maxTopSpeedMs = v.baseTopSpeedMs * engRow.speedMult * trRow.speedMult * tbRow.speedMult;
+    }
+    if (v.baseAccelPower) {
+      v.accelPower = v.baseAccelPower * engRow.accelMult * trRow.accelMult * tbRow.accelMult;
+    }
+    v.brakeMult = brRow.brakeMult;
+    v.gripMult = spRow.gripMult;
+    v.armorDmgMult = arRow.dmgMult;
+    v.turboInstalled = turboLv > 0;
+    v.nitroMax = (t && t.nitroMax) ? Math.max(t.nitroMax, ntRow.nitroMax) : ntRow.nitroMax;
+    if (v.nitro > v.nitroMax) v.nitro = v.nitroMax;
+
+    // Suspensão / Rebaixamento físico da carroceria
+    if (v.parts && v.parts.chassis) {
+      if (v.parts._chassisBaseY === undefined) v.parts._chassisBaseY = v.parts.chassis.position.y;
+      v.parts.chassis.position.y = v.parts._chassisBaseY + (spRow.dropY || 0);
+    }
+
     if (!t) return;
-    const eng = Math.max(0, Math.min(3, t.engineLv || 0));
-    if (v.baseTopSpeedMs) v.maxTopSpeedMs = v.baseTopSpeedMs * (1 + eng * 0.08);
-    if (v.baseAccelPower) v.accelPower = v.baseAccelPower * (1 + eng * 0.12);
-    if (t.nitroMax && v.nitro < t.nitroMax) v.nitro = t.nitroMax;
-    if (t.paint) paintVehicle(v, t.paint);
+
+    // Pintura primária com acabamento real do carcols.ymt
+    if (t.paint) paintVehicle(v, t.paint, t.paintCat || 'metallic');
+
+    // Cor das rodas (aros metálicos, preservando borracha do pneu)
+    if (t.wheelPaint && v.parts && Array.isArray(v.parts.wheels)) {
+      const tireRe = /tire|tyre|rubber|pneu/i;
+      v.parts.wheels.forEach((w) => {
+        if (!w || !w.spinGroup) return;
+        w.spinGroup.traverse((o) => {
+          if (!o.isMesh || !o.material) return;
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          mats.forEach((m) => {
+            if (!m || !m.color) return;
+            const mn = (m.name || o.name || '').toLowerCase();
+            if (tireRe.test(mn)) return;
+            m.color.set(t.wheelPaint);
+            if (typeof m.metalness === 'number') m.metalness = 0.78;
+            if (typeof m.roughness === 'number') m.roughness = 0.25;
+            m.needsUpdate = true;
+          });
+        });
+      });
+    }
+
+    // Insulfilm nos vidros
+    if (typeof t.tintLv === 'number' && v.mesh) {
+      const tintRow = (up && up.tint[t.tintLv]) || { opacity: 0.35 + t.tintLv * 0.2, hex: '#161a1f' };
+      const glassRe = /glass|window|vidro|windshield|parabrisa/i;
+      v.mesh.traverse((o) => {
+        if (!o.isMesh || !o.material) return;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach((m) => {
+          if (!m) return;
+          const nm = ((m.name || '') + ' ' + (o.name || '')).toLowerCase();
+          if (glassRe.test(nm) || (m.transparent && m.opacity < 0.85 && !/light|head|tail|neon/i.test(nm))) {
+            if (m.color) m.color.set(tintRow.hex);
+            m.transparent = true;
+            m.opacity = tintRow.opacity;
+            m.needsUpdate = true;
+          }
+        });
+      });
+    }
+
+    // Farol Xenon (cor do facho compartilhado + emissivo dos faróis)
+    const xHex = t.xenonHex || '#fff4d8';
+    v.xenonHex = xHex;
+    if (v.parts && Array.isArray(v.parts.headMats)) {
+      v.parts.headMats.forEach((m) => {
+        if (m && m.emissive) {
+          m.emissive.set(xHex);
+          m.needsUpdate = true;
+        }
+      });
+    }
+
+    // Kit Neon Inferior (mesh aditivo sob o chassi, ZERO PointLight extra!)
+    if (v.parts && v.parts.chassis) {
+      if (t.neonHex) {
+        if (!v._neonMesh) {
+          const geo = new THREE.PlaneGeometry(2.5, 4.4);
+          geo.rotateX(-Math.PI * 0.5);
+          const mat = new THREE.MeshBasicMaterial({
+            map: getNeonGlowTexture(),
+            color: new THREE.Color(t.neonHex),
+            transparent: true,
+            opacity: 0.72,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          });
+          const nm = new THREE.Mesh(geo, mat);
+          nm.name = 'LSC_NeonGlow';
+          nm.position.set(0, 0.08, 0);
+          v.parts.chassis.add(nm);
+          v._neonMesh = nm;
+        } else {
+          v._neonMesh.material.color.set(t.neonHex);
+          v._neonMesh.visible = true;
+        }
+      } else if (v._neonMesh) {
+        v._neonMesh.visible = false;
+      }
+    }
   }
 
   function cloneSkinnedObject(source) {
@@ -14887,7 +15047,7 @@
         // Botão dedicado de RÉ: se estiver andando pra frente freia, senão engata ré direto!
         if (forwardSpeed > 0.38) {
           car.inReverseGear = false;
-          accelForce = -34.0;
+          accelForce = -34.0 * (car.brakeMult || 1.0);
         } else {
           car.inReverseGear = true;
           const maxRevMs = 11.2;
@@ -14899,7 +15059,7 @@
           // Indo para frente: FREIA ATÉ PARAR (sem engatar ré automaticamente!)
           car.inReverseGear = false;
           car.reverseHoldTimer = 0;
-          accelForce = -34.0;
+          accelForce = -34.0 * (car.brakeMult || 1.0);
           if (forwardSpeed + accelForce * dt <= 0.12) {
             car.vel.set(0, 0, 0);
             accelForce = 0;
@@ -14961,7 +15121,7 @@
 
     const steerSensitivity = Math.abs(forwardSpeed) < 0.25 ? 0 : Math.min(1.0, Math.abs(forwardSpeed) / (car.apexPhysics ? 3.2 : 2.2));
     const driftMultiplier = drift ? 1.42 : 1.0;
-    const speedDamp = car.apexPhysics ? 0.0024 : 0.0030;
+    const speedDamp = (car.apexPhysics ? 0.0024 : 0.0030) / (car.gripMult || 1.0);
     const speedTurnFactor = Math.max(0.58, 1.0 / (1.0 + speedKmh * speedDamp));
     const cornerBite = (!drift && !gas && speedKmh > 40 && Math.abs(car.steerAngle) > 0.2) ? 1.15 : 1.0;
     const turnRate = (car.turnRate || 1.95) * 1.12 * speedTurnFactor * driftMultiplier * cornerBite;
@@ -15840,7 +16000,8 @@
         const hwz = v.pos.z - hm.x * sinY + hm.z * cosY;
         hs.position.set(hwx, v.pos.y + hm.y, hwz);
         hs.target.position.set(hwx + sinY * 24 * fs, v.pos.y - 0.15, hwz + cosY * 24 * fs);
-        hs.intensity = 2.6 + streetLampState.nightFactor * 1.4;
+        if (hs.color) hs.color.set(v.xenonHex || '#fff4d8');
+        hs.intensity = (v.xenonHex && v.xenonHex !== '#fff4d8' ? 3.4 : 2.6) + streetLampState.nightFactor * 1.4;
       }
       if (interiorLit && (v === player.inCar || (gameMode === 'lobby' && v === vehicles[0])) && window._sharedCarDomeLight) {
         activeDomeUsed = true;

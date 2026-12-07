@@ -80,6 +80,9 @@
     return null;
   }
 
+  let _lscTab = 'perf';
+  let _lscPaintCat = 'metallic';
+
   function renderTuningUI() {
     const b = B();
     if (!b || !b.save) return;
@@ -89,86 +92,297 @@
     if (!car) {
       box.innerHTML = `
         <div class="m-story-card" style="text-align:center">
-          <div class="m-card-title">🔧 Oficina do Mecânico Bola</div>
-          <div class="m-card-desc">Entre em um veículo ou fique ao lado dele (até 18m) para tunar, reparar ou pintar.</div>
+          <div class="m-card-title">🔧 Los Santos Customs</div>
+          <div class="m-card-desc">Entre em um veículo ou fique ao lado dele (até 18m) para personalizar com peças, física e cores reais do GTA V.</div>
         </div>`;
       return;
     }
 
-    if (!b.save.tuning) b.save.tuning = {};
-    const t = b.save.tuning[car.type] || { engineLv: 0, nitroMax: 100 };
-    const engLv = Math.max(0, Math.min(3, t.engineLv || 0));
-    const nextEngLv = engLv + 1;
-    const nextEngCost = nextEngLv <= 3 ? ENGINE_COSTS[nextEngLv] : 0;
-    const hpPct = Math.round(car.hp || 100);
-    const nitroMax = t.nitroMax || 100;
+    const data = window.BrasilLSCustomsData;
+    const up = (data && data.upgrades) ? data.upgrades : null;
+    const hInfo = (data && data.handling && data.handling[car.type]) || car.gta5Handling || {
+      handlingName: (car.type || 'CUSTOM').toUpperCase(),
+      brand: 'BrasilRP',
+      class: 'Custom',
+      fMass: Math.round((car.mass || 1.45) * 1000),
+      fInitialDriveMaxFlatVel: Math.round((car.baseTopSpeedMs || 65) * 2.1),
+      fInitialDriveForce: 0.30,
+      fDriveBiasFront: 0.0,
+      nInitialDriveGears: 5,
+      fBrakeForce: 0.80,
+      fTractionCurveMax: 2.30
+    };
 
-    let swatches = TUNING_PAINTS.map(p =>
-      `<button class="tun-swatch" data-paint="${p.hex}" title="${p.name}" style="background:${p.hex}"></button>`
-    ).join('');
+    if (!b.save.tuning) b.save.tuning = {};
+    if (!b.save.tuning[car.type]) b.save.tuning[car.type] = {};
+    const t = b.save.tuning[car.type];
+
+    const engLv = Math.max(0, Math.min(4, t.engineLv || 0));
+    const transLv = Math.max(0, Math.min(3, t.transLv || 0));
+    const turboLv = Math.max(0, Math.min(1, t.turboLv || 0));
+    const brakeLv = Math.max(0, Math.min(3, t.brakeLv || 0));
+    const suspLv = Math.max(0, Math.min(4, t.suspLv || 0));
+    const armorLv = Math.max(0, Math.min(5, t.armorLv || 0));
+    const nitroLv = Math.max(0, Math.min(2, t.nitroLv || 0));
+    const tintLv = Math.max(0, Math.min(3, t.tintLv || 0));
+    const hpPct = Math.round(car.hp || 100);
+
+    const driveTag = hInfo.fDriveBiasFront >= 0.9 ? 'FWD' : (hInfo.fDriveBiasFront <= 0.05 ? 'RWD' : 'AWD');
+    const curTopKmh = Math.round((car.maxTopSpeedMs || car.baseTopSpeedMs || 70) * 3.6);
+    const spdPct = Math.min(100, Math.round((curTopKmh / 440) * 100));
+    const accPct = Math.min(100, Math.round(((car.accelPower || 30) / 62) * 100));
+    const brkPct = Math.min(100, Math.round(((hInfo.fBrakeForce || 0.8) * (car.brakeMult || 1.0) / 1.55) * 100));
+    const grpPct = Math.min(100, Math.round(((hInfo.fTractionCurveMax || 2.3) * (car.gripMult || 1.0) / 3.25) * 100));
+    const armPct = Math.min(100, Math.round(armorLv * 20));
+
+    const statBar = (label, pct, valText, color) => `
+      <div style="display:flex;align-items:center;gap:6px;font-size:10px;margin:2px 0">
+        <span style="width:66px;color:#cbd5e1;font-weight:700">${label}</span>
+        <div style="flex:1;height:6px;background:rgba(15,23,42,0.85);border-radius:3px;overflow:hidden;border:1px solid rgba(148,163,184,0.2)">
+          <div style="width:${pct}%;height:100%;background:${color};transition:width 0.25s"></div>
+        </div>
+        <span style="width:48px;text-align:right;color:#f8fafc;font-weight:700">${valText}</span>
+      </div>`;
+
+    const tabBtn = (id, label) => `
+      <button data-lsc-tab="${id}" style="flex:1;padding:6px 4px;border-radius:7px;font-size:10px;font-weight:800;cursor:pointer;border:1px solid ${_lscTab === id ? '#f59e0b' : 'rgba(148,163,184,0.25)'};background:${_lscTab === id ? 'linear-gradient(180deg,#f59e0b,#d97706)' : 'rgba(15,23,42,0.75)'};color:${_lscTab === id ? '#111827' : '#e2e8f0'}">${label}</button>`;
+
+    const fmtR = (n) => 'R$ ' + Number(n || 0).toLocaleString('pt-BR');
+    let bodyHtml = '';
+
+    if (_lscTab === 'perf') {
+      const nextRow = (arr, cur) => (arr && cur + 1 < arr.length) ? arr[cur + 1] : null;
+      const nEng = nextRow(up && up.engine, engLv);
+      const nTr = nextRow(up && up.transmission, transLv);
+      const nTb = nextRow(up && up.turbo, turboLv);
+      const nBr = nextRow(up && up.brakes, brakeLv);
+      const nSp = nextRow(up && up.suspension, suspLv);
+      const nAr = nextRow(up && up.armor, armorLv);
+      const nNt = nextRow(up && up.nitro, nitroLv);
+
+      const upBtn = (id, icon, title, curLabel, nextObj) => `
+        <button class="m-btn gold" id="${id}" ${!nextObj ? 'disabled style="opacity:0.55"' : ''} style="text-align:left;padding:7px 10px;font-size:11px">
+          ${icon} <b>${title}:</b> ${curLabel}${nextObj ? ` → <span style="color:#fef08a">${nextObj.label} (${fmtR(nextObj.price)})</span>` : ' — MÁXIMO'}
+        </button>`;
+
+      bodyHtml = `
+        <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
+          <button class="m-btn gold" id="btnTunRepair" style="text-align:left;padding:7px 10px;font-size:11px">🛠️ <b>Reparar Veículo</b> (HP ${hpPct}%) — R$ 250</button>
+          ${upBtn('btnLscEng', '⚡', 'Motor', `EMS Nv ${engLv}/4`, nEng)}
+          ${upBtn('btnLscTrans', '⚙️', 'Transmissão', `Nv ${transLv}/3`, nTr)}
+          ${upBtn('btnLscTurbo', '💨', 'Turbo', turboLv ? 'Instalado' : 'Sem Turbo', nTb)}
+          ${upBtn('btnLscBrake', '🛑', 'Freios', `Nv ${brakeLv}/3`, nBr)}
+          ${upBtn('btnLscSusp', '📐', 'Suspensão', `Nv ${suspLv}/4`, nSp)}
+          ${upBtn('btnLscArmor', '🛡️', 'Blindagem', `${armorLv * 20}%`, nAr)}
+          ${upBtn('btnLscNitro', '🔥', 'Nitro', `${car.nitroMax || 100}%`, nNt)}
+        </div>`;
+    } else if (_lscTab === 'paint') {
+      const allCols = (data && Array.isArray(data.colors) && data.colors.length) ? data.colors : TUNING_PAINTS.map((p, i) => ({ id: i, name: p.name, hex: p.hex, cat: 'metallic' }));
+      const catTabs = [
+        ['metallic', 'Metálico'],
+        ['matte', 'Fosco'],
+        ['classic', 'Clássico'],
+        ['metal', 'Cromo/Metal'],
+        ['util', 'Utilitário']
+      ];
+      const filtered = allCols.filter((c) => c.cat === _lscPaintCat);
+      const paintPrice = _lscPaintCat === 'metal' ? 2800 : (_lscPaintCat === 'matte' ? 1400 : 950);
+      bodyHtml = `
+        <div style="display:flex;gap:4px;margin-top:8px;flex-wrap:wrap">
+          ${catTabs.map(([cid, clab]) => `<button data-pcat="${cid}" style="padding:4px 7px;border-radius:6px;font-size:10px;font-weight:700;cursor:pointer;border:1px solid ${_lscPaintCat === cid ? '#38bdf8' : 'rgba(148,163,184,0.25)'};background:${_lscPaintCat === cid ? '#0284c7' : 'rgba(15,23,42,0.75)'};color:#f8fafc">${clab}</button>`).join('')}
+        </div>
+        <div style="margin-top:6px;font-size:10px;color:#cbd5e1;font-weight:700">🎨 Paleta Oficial GTA V (carcols.ymt • ${filtered.length} cores) — ${fmtR(paintPrice)}</div>
+        <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-top:6px;max-height:190px;overflow-y:auto;padding-right:2px">
+          ${filtered.map((c) => {
+            const active = (t.paint || '').toLowerCase() === c.hex.toLowerCase() && (t.paintCat || 'metallic') === c.cat;
+            return `<button data-lsc-paint="${c.hex}" data-lsc-pcat="${c.cat}" data-lsc-pname="${c.name}" title="${c.name}" style="height:26px;border-radius:6px;background:${c.hex};border:${active ? '2px solid #facc15' : '1px solid rgba(255,255,255,0.28)'};cursor:pointer"></button>`;
+          }).join('')}
+        </div>`;
+    } else if (_lscTab === 'wheels') {
+      const wheelCols = [
+        { name: 'Liga Prata', hex: '#c7cdd6' },
+        { name: 'Preto Brilhante', hex: '#0d1014' },
+        { name: 'Grafite', hex: '#383e46' },
+        { name: 'Ouro Corrida', hex: '#d4af37' },
+        { name: 'Bronze', hex: '#8c6239' },
+        { name: 'Branco Gelo', hex: '#f1f5f9' },
+        { name: 'Vermelho Torino', hex: '#b91c1c' },
+        { name: 'Azul Ultra', hex: '#1d4ed8' },
+        { name: 'Verde Limão', hex: '#65a30d' },
+        { name: 'Laranja', hex: '#ea580c' },
+        { name: 'Roxo', hex: '#7e22ce' },
+        { name: 'Rosa', hex: '#db2777' }
+      ];
+      const tints = (up && up.tint) || [
+        { lv: 0, label: 'Vidro Transparente', price: 0 },
+        { lv: 1, label: 'Fumê Claro (G35)', price: 900 },
+        { lv: 2, label: 'Fumê Escuro (G20)', price: 1600 },
+        { lv: 3, label: 'Limousine (G5)', price: 2500 }
+      ];
+      bodyHtml = `
+        <div style="margin-top:8px;font-size:10px;color:#cbd5e1;font-weight:700">🛞 COR DOS AROS / RODAS — R$ 750</div>
+        <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-top:5px">
+          ${wheelCols.map((wc) => `<button data-wheel-paint="${wc.hex}" title="${wc.name}" style="height:26px;border-radius:6px;background:${wc.hex};border:${t.wheelPaint === wc.hex ? '2px solid #facc15' : '1px solid rgba(255,255,255,0.28)'};cursor:pointer"></button>`).join('')}
+        </div>
+        <div style="margin-top:10px;font-size:10px;color:#cbd5e1;font-weight:700">🪟 INSULFILM NOS VIDROS</div>
+        <div style="display:flex;flex-direction:column;gap:5px;margin-top:5px">
+          ${tints.map((tn) => `<button class="m-btn gold" data-tint-lv="${tn.lv}" data-tint-price="${tn.price}" style="text-align:left;padding:6px 9px;font-size:11px;${tintLv === tn.lv ? 'outline:2px solid #facc15' : ''}">${tintLv === tn.lv ? '✅ ' : ''}${tn.label} — ${tn.price ? fmtR(tn.price) : 'Grátis'}</button>`).join('')}
+        </div>`;
+    } else {
+      const xenons = (up && up.xenon) || [];
+      const neons = (up && up.neon) || [];
+      bodyHtml = `
+        <div style="margin-top:8px;font-size:10px;color:#cbd5e1;font-weight:700">💡 FARÓIS XENON</div>
+        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:5px;margin-top:5px">
+          ${xenons.map((x) => `<button class="m-btn gold" data-xenon-hex="${x.hex}" data-xenon-price="${x.price}" style="padding:6px 7px;font-size:10px;text-align:left;${(t.xenonHex || '#fff4d8') === x.hex ? 'outline:2px solid #facc15' : ''}"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${x.hex};margin-right:4px"></span>${x.label} (${x.price ? fmtR(x.price) : 'Padrão'})</button>`).join('')}
+        </div>
+        <div style="margin-top:10px;font-size:10px;color:#cbd5e1;font-weight:700">✨ KIT NEON INFERIOR</div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:5px">
+          ${neons.map((n) => `<button class="m-btn gold" data-neon-hex="${n.hex}" data-neon-price="${n.price}" style="padding:5px 6px;font-size:10px;text-align:left;${(t.neonHex || '') === n.hex ? 'outline:2px solid #facc15' : ''}"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${n.hex || '#334155'};margin-right:4px"></span>${n.label}</button>`).join('')}
+        </div>`;
+    }
 
     box.innerHTML = `
-      <div class="m-story-card">
-        <div class="m-card-head">
-          <span class="m-badge story">🔧 ${car.name || car.type}</span>
-          <span class="m-reward">Motor Nv ${engLv}/3 • HP ${hpPct}%</span>
+      <div class="m-story-card" style="padding:10px">
+        <div class="m-card-head" style="margin-bottom:4px">
+          <span class="m-badge story">🔧 LS CUSTOMS • ${car.name || car.type}</span>
+          <span class="m-reward" style="font-size:10px">${hInfo.brand} • ${hInfo.class}</span>
         </div>
-        <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
-          <button class="m-btn gold" id="btnTunRepair">🛠️ Reparar Lataria (${hpPct}%) — R$ 250</button>
-          <button class="m-btn gold" id="btnTunEngine" ${engLv >= 3 ? 'disabled style="opacity:0.5"' : ''}>
-            ${engLv >= 3 ? '⚡ Motor & Turbo NO MÁXIMO (Nv 3)' : `⚡ Upgrade Motor Nv ${nextEngLv} (+Vel/Acel) — R$ ${nextEngCost.toLocaleString('pt-BR')}`}
-          </button>
-          <button class="m-btn gold" id="btnTunNitro">🔥 Recarregar & Ampliar Nitro (${nitroMax}) — R$ 1.800</button>
+        <div style="font-size:10px;color:#94a3b8;margin-bottom:6px">
+          Handling: <b>${hInfo.handlingName}</b> • ${hInfo.fMass} kg • ${driveTag} • ${hInfo.nInitialDriveGears} marchas
         </div>
-        <div style="margin-top:10px;font-size:11px;color:#cbd5e1;font-weight:700">🎨 PINTURA RÁPIDA (R$ 800):</div>
-        <div class="tun-swatch-row">${swatches}</div>
+        ${statBar('Velocidade', spdPct, curTopKmh + ' km/h', '#38bdf8')}
+        ${statBar('Aceleração', accPct, accPct + '%', '#f59e0b')}
+        ${statBar('Frenagem', brkPct, brkPct + '%', '#ef4444')}
+        ${statBar('Tração', grpPct, grpPct + '%', '#22c55e')}
+        ${statBar('Blindagem', armPct, armPct + '%', '#a855f7')}
+        <div style="display:flex;gap:4px;margin-top:8px">
+          ${tabBtn('perf', '⚡ Perf.')}
+          ${tabBtn('paint', '🎨 Pintura')}
+          ${tabBtn('wheels', '🛞 Rodas')}
+          ${tabBtn('lights', '💡 Luzes')}
+        </div>
+        ${bodyHtml}
       </div>`;
+
+    box.querySelectorAll('[data-lsc-tab]').forEach((btn) => {
+      btn.onclick = () => { _lscTab = btn.getAttribute('data-lsc-tab'); renderTuningUI(); };
+    });
+    box.querySelectorAll('[data-pcat]').forEach((btn) => {
+      btn.onclick = () => { _lscPaintCat = btn.getAttribute('data-pcat'); renderTuningUI(); };
+    });
+
+    const installUpgrade = (btnId, field, arr, curLv, labelOk) => {
+      const btn = $(btnId);
+      if (!btn || !arr || curLv + 1 >= arr.length) return;
+      const next = arr[curLv + 1];
+      btn.onclick = () => {
+        if (!b.spendMoney(next.price)) {
+          b.showToast(`💰 Precisa de ${fmtR(next.price)}!`);
+          return;
+        }
+        t[field] = next.lv;
+        if (field === 'nitroLv' && next.nitroMax) { t.nitroMax = next.nitroMax; car.nitro = next.nitroMax; }
+        b.persistSave();
+        b.applyVehicleTuning(car);
+        b.AudioFX.coin();
+        b.showToast(`✅ ${labelOk}: ${next.label}!`);
+        renderTuningUI();
+      };
+    };
 
     const btnRep = $('btnTunRepair');
     if (btnRep) btnRep.onclick = () => {
       if (car.hp >= 99 && !car.broken) { b.showToast('✨ Veículo já está 100% intacto!'); return; }
       if (!b.spendMoney(250)) { b.showToast('💰 Precisa de R$ 250!'); return; }
-      car.hp = 100;
-      car.broken = false;
+      car.hp = 100; car.broken = false; car.burning = false; car.exploded = false;
       b.AudioFX.coin();
-      b.showToast('🛠️ Veículo reparado pelo Mecânico Bola!');
+      b.showToast('🛠️ Veículo reparado na Los Santos Customs!');
       renderTuningUI();
     };
 
-    const btnEng = $('btnTunEngine');
-    if (btnEng && engLv < 3) btnEng.onclick = () => {
-      if (!b.spendMoney(nextEngCost)) { b.showToast(`💰 Faltam R$ ${(nextEngCost - ((b.save.cash||0)+(b.save.bank||0))).toLocaleString('pt-BR')}!`); return; }
-      if (!b.save.tuning[car.type]) b.save.tuning[car.type] = {};
-      b.save.tuning[car.type].engineLv = nextEngLv;
-      b.persistSave();
-      b.applyVehicleTuning(car);
-      b.AudioFX.coin();
-      b.showToast(`⚡ Motor Nv ${nextEngLv} instalado em ${car.name}!`);
-      renderTuningUI();
-    };
+    if (up) {
+      installUpgrade('btnLscEng', 'engineLv', up.engine, engLv, 'Motor');
+      installUpgrade('btnLscTrans', 'transLv', up.transmission, transLv, 'Transmissão');
+      installUpgrade('btnLscTurbo', 'turboLv', up.turbo, turboLv, 'Turbo');
+      installUpgrade('btnLscBrake', 'brakeLv', up.brakes, brakeLv, 'Freios');
+      installUpgrade('btnLscSusp', 'suspLv', up.suspension, suspLv, 'Suspensão');
+      installUpgrade('btnLscArmor', 'armorLv', up.armor, armorLv, 'Blindagem');
+      installUpgrade('btnLscNitro', 'nitroLv', up.nitro, nitroLv, 'Nitro');
+    }
 
-    const btnNit = $('btnTunNitro');
-    if (btnNit) btnNit.onclick = () => {
-      if (!b.spendMoney(1800)) { b.showToast('💰 Precisa de R$ 1.800!'); return; }
-      if (!b.save.tuning[car.type]) b.save.tuning[car.type] = {};
-      b.save.tuning[car.type].nitroMax = 150;
-      car.nitro = 150;
-      b.persistSave();
-      b.AudioFX.coin();
-      b.showToast('🔥 Nitro ampliado e carregado (150%)!');
-      renderTuningUI();
-    };
-
-    box.querySelectorAll('[data-paint]').forEach((sw) => {
+    box.querySelectorAll('[data-lsc-paint]').forEach((sw) => {
       sw.onclick = () => {
-        const hex = sw.getAttribute('data-paint');
-        if (!b.spendMoney(800)) { b.showToast('💰 Pintura custa R$ 800!'); return; }
-        if (!b.save.tuning[car.type]) b.save.tuning[car.type] = {};
-        b.save.tuning[car.type].paint = hex;
+        const hex = sw.getAttribute('data-lsc-paint');
+        const pcat = sw.getAttribute('data-lsc-pcat') || 'metallic';
+        const pname = sw.getAttribute('data-lsc-pname') || 'Pintura GTA V';
+        const price = pcat === 'metal' ? 2800 : (pcat === 'matte' ? 1400 : 950);
+        if (!b.spendMoney(price)) { b.showToast(`💰 Pintura custa ${fmtR(price)}!`); return; }
+        t.paint = hex;
+        t.paintCat = pcat;
         b.persistSave();
-        b.paintVehicle(car, hex);
+        b.paintVehicle(car, hex, pcat);
         b.AudioFX.coin();
-        b.showToast('🎨 Nova pintura aplicada!');
+        b.showToast(`🎨 ${pname} aplicada!`);
+        renderTuningUI();
+      };
+    });
+
+    box.querySelectorAll('[data-wheel-paint]').forEach((sw) => {
+      sw.onclick = () => {
+        const hex = sw.getAttribute('data-wheel-paint');
+        if (!b.spendMoney(750)) { b.showToast('💰 Cor das rodas custa R$ 750!'); return; }
+        t.wheelPaint = hex;
+        b.persistSave();
+        b.applyVehicleTuning(car);
+        b.AudioFX.coin();
+        b.showToast('🛞 Cor dos aros aplicada!');
+        renderTuningUI();
+      };
+    });
+
+    box.querySelectorAll('[data-tint-lv]').forEach((btn) => {
+      btn.onclick = () => {
+        const lv = Number(btn.getAttribute('data-tint-lv') || 0);
+        const price = Number(btn.getAttribute('data-tint-price') || 0);
+        if (lv === tintLv) return;
+        if (price > 0 && !b.spendMoney(price)) { b.showToast(`💰 Insulfilm custa ${fmtR(price)}!`); return; }
+        t.tintLv = lv;
+        b.persistSave();
+        b.applyVehicleTuning(car);
+        b.AudioFX.coin();
+        b.showToast('🪟 Insulfilm aplicado nos vidros!');
+        renderTuningUI();
+      };
+    });
+
+    box.querySelectorAll('[data-xenon-hex]').forEach((btn) => {
+      btn.onclick = () => {
+        const hex = btn.getAttribute('data-xenon-hex');
+        const price = Number(btn.getAttribute('data-xenon-price') || 0);
+        if ((t.xenonHex || '#fff4d8') === hex) return;
+        if (price > 0 && !b.spendMoney(price)) { b.showToast(`💰 Xenon custa ${fmtR(price)}!`); return; }
+        t.xenonHex = hex;
+        b.persistSave();
+        b.applyVehicleTuning(car);
+        b.AudioFX.coin();
+        b.showToast('💡 Faróis Xenon instalados!');
+        renderTuningUI();
+      };
+    });
+
+    box.querySelectorAll('[data-neon-hex]').forEach((btn) => {
+      btn.onclick = () => {
+        const hex = btn.getAttribute('data-neon-hex') || '';
+        const price = Number(btn.getAttribute('data-neon-price') || 0);
+        if ((t.neonHex || '') === hex) return;
+        if (price > 0 && !b.spendMoney(price)) { b.showToast(`💰 Kit Neon custa ${fmtR(price)}!`); return; }
+        t.neonHex = hex;
+        b.persistSave();
+        b.applyVehicleTuning(car);
+        b.AudioFX.coin();
+        b.showToast(hex ? '✨ Kit Neon instalado!' : '✨ Neon removido!');
+        renderTuningUI();
       };
     });
   }

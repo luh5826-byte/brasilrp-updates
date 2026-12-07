@@ -1,0 +1,1652 @@
+{
+  "source": "GTA V androida.rpf/carcols.ymt + handling.meta",
+  "colorCount": 161,
+  "colors": [
+    {
+      "id": 0,
+      "name": "0 Metallic Black",
+      "hex": "#080808",
+      "metallicId": 1,
+      "cat": "metallic"
+    },
+    {
+      "id": 1,
+      "name": "1 Metallic Graphite Black",
+      "hex": "#0f0f0f",
+      "metallicId": 1,
+      "cat": "metallic"
+    },
+    {
+      "id": 2,
+      "name": "2 Metallic Black Steal",
+      "hex": "#1c1e21",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 3,
+      "name": "3 Metallic Dark Silver",
+      "hex": "#292c2e",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 4,
+      "name": "4 Metallic Silver",
+      "hex": "#5a5e66",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 5,
+      "name": "5 Metallic Blue Silver",
+      "hex": "#777c87",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 6,
+      "name": "6 Metallic Steel Gray",
+      "hex": "#515459",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 7,
+      "name": "7 Metallic Shadow Silver",
+      "hex": "#323b47",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 8,
+      "name": "8 Metallic Stone Silver",
+      "hex": "#333333",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 9,
+      "name": "9 Metallic Midnight Silver",
+      "hex": "#1f2226",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 10,
+      "name": "10 Metallic Gun Metal",
+      "hex": "#23292e",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 11,
+      "name": "11 Metallic Anthracite Grey",
+      "hex": "#121110",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 12,
+      "name": "12 Matte Black",
+      "hex": "#050505",
+      "metallicId": 3,
+      "cat": "matte"
+    },
+    {
+      "id": 13,
+      "name": "13 Matte Gray",
+      "hex": "#121212",
+      "metallicId": 3,
+      "cat": "matte"
+    },
+    {
+      "id": 14,
+      "name": "14 Matte Light Grey",
+      "hex": "#2f3233",
+      "metallicId": 3,
+      "cat": "matte"
+    },
+    {
+      "id": 15,
+      "name": "15 Util Black",
+      "hex": "#080808",
+      "metallicId": 4,
+      "cat": "util"
+    },
+    {
+      "id": 16,
+      "name": "16 Util Black Poly",
+      "hex": "#121212",
+      "metallicId": 4,
+      "cat": "util"
+    },
+    {
+      "id": 17,
+      "name": "17 Util Dark silver",
+      "hex": "#202224",
+      "metallicId": 4,
+      "cat": "util"
+    },
+    {
+      "id": 18,
+      "name": "18 Util Silver",
+      "hex": "#575961",
+      "metallicId": 4,
+      "cat": "util"
+    },
+    {
+      "id": 19,
+      "name": "19 Util Gun Metal",
+      "hex": "#23292e",
+      "metallicId": 4,
+      "cat": "util"
+    },
+    {
+      "id": 20,
+      "name": "20 Util Shadow Silver",
+      "hex": "#323b47",
+      "metallicId": 4,
+      "cat": "util"
+    },
+    {
+      "id": 21,
+      "name": "21 Worn Black",
+      "hex": "#0f1012",
+      "metallicId": 5,
+      "cat": "util"
+    },
+    {
+      "id": 22,
+      "name": "22 Worn Graphite",
+      "hex": "#212121",
+      "metallicId": 5,
+      "cat": "util"
+    },
+    {
+      "id": 23,
+      "name": "23 Worn Silver Grey",
+      "hex": "#5b5d5e",
+      "metallicId": 5,
+      "cat": "util"
+    },
+    {
+      "id": 24,
+      "name": "24 Worn Silver",
+      "hex": "#888a99",
+      "metallicId": 5,
+      "cat": "util"
+    },
+    {
+      "id": 25,
+      "name": "25 Worn Blue Silver",
+      "hex": "#697187",
+      "metallicId": 5,
+      "cat": "util"
+    },
+    {
+      "id": 26,
+      "name": "26 Worn \tShadow Silver",
+      "hex": "#3b4654",
+      "metallicId": 5,
+      "cat": "util"
+    },
+    {
+      "id": 27,
+      "name": "27 Metallic Red",
+      "hex": "#690000",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 28,
+      "name": "28 Metallic Torino Red",
+      "hex": "#8a0b00",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 29,
+      "name": "29 Metallic Formula Red",
+      "hex": "#6b0000",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 30,
+      "name": "30 Metallic Blaze Red",
+      "hex": "#611009",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 31,
+      "name": "31 Metallic Graceful Red",
+      "hex": "#4a0a0a",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 32,
+      "name": "32 Metallic Garnet Red",
+      "hex": "#470e0e",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 33,
+      "name": "33 Metallic Desert Red",
+      "hex": "#380c00",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 34,
+      "name": "34 Metallic Cabernet Red",
+      "hex": "#26030b",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 35,
+      "name": "35 Metallic Candy Red",
+      "hex": "#630012",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 36,
+      "name": "36 Metallic Sunrise Orange",
+      "hex": "#802800",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 37,
+      "name": "37 Metallic Classic Gold",
+      "hex": "#6e4f2d",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 38,
+      "name": "38 Metallic Orange",
+      "hex": "#bd4800",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 39,
+      "name": "39 Matte Red",
+      "hex": "#780000",
+      "metallicId": 3,
+      "cat": "matte"
+    },
+    {
+      "id": 40,
+      "name": "40 Matte Dark Red",
+      "hex": "#360000",
+      "metallicId": 3,
+      "cat": "matte"
+    },
+    {
+      "id": 41,
+      "name": "41 Matte Orange",
+      "hex": "#ab3f00",
+      "metallicId": 3,
+      "cat": "matte"
+    },
+    {
+      "id": 42,
+      "name": "42 Matte Yellow",
+      "hex": "#de7e00",
+      "metallicId": 3,
+      "cat": "matte"
+    },
+    {
+      "id": 43,
+      "name": "43 Util Red",
+      "hex": "#520000",
+      "metallicId": 4,
+      "cat": "util"
+    },
+    {
+      "id": 44,
+      "name": "44 Util Bright Red",
+      "hex": "#8c0404",
+      "metallicId": 4,
+      "cat": "util"
+    },
+    {
+      "id": 45,
+      "name": "45 Util Garnet Red",
+      "hex": "#4a1000",
+      "metallicId": 0,
+      "cat": "util"
+    },
+    {
+      "id": 46,
+      "name": "46 Worn Red",
+      "hex": "#592525",
+      "metallicId": 5,
+      "cat": "util"
+    },
+    {
+      "id": 47,
+      "name": "47 Worn Golden Red",
+      "hex": "#754231",
+      "metallicId": 5,
+      "cat": "util"
+    },
+    {
+      "id": 48,
+      "name": "48 Worn Dark Red",
+      "hex": "#210804",
+      "metallicId": 5,
+      "cat": "util"
+    },
+    {
+      "id": 49,
+      "name": "49 Metallic Dark Green",
+      "hex": "#001207",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 50,
+      "name": "50 Metallic Racing Green",
+      "hex": "#001a0b",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 51,
+      "name": "51 Metallic Sea Green",
+      "hex": "#00211e",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 52,
+      "name": "52 Metallic Olive Green",
+      "hex": "#1f261e",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 53,
+      "name": "53 Metallic Green",
+      "hex": "#003805",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 54,
+      "name": "54 Metallic Gasoline Blue Green",
+      "hex": "#0b4145",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 55,
+      "name": "55 Matte Lime Green",
+      "hex": "#418503",
+      "metallicId": 3,
+      "cat": "matte"
+    },
+    {
+      "id": 56,
+      "name": "56 Util Dark Green",
+      "hex": "#0f1f15",
+      "metallicId": 4,
+      "cat": "util"
+    },
+    {
+      "id": 57,
+      "name": "57 Util Green",
+      "hex": "#023613",
+      "metallicId": 4,
+      "cat": "util"
+    },
+    {
+      "id": 58,
+      "name": "58 Worn Dark Green",
+      "hex": "#162419",
+      "metallicId": 5,
+      "cat": "util"
+    },
+    {
+      "id": 59,
+      "name": "59 Worn Green",
+      "hex": "#2a3625",
+      "metallicId": 5,
+      "cat": "util"
+    },
+    {
+      "id": 60,
+      "name": "60 Worn Sea Wash",
+      "hex": "#455c56",
+      "metallicId": 5,
+      "cat": "util"
+    },
+    {
+      "id": 61,
+      "name": "61 Metallic Midnight Blue",
+      "hex": "#000d14",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 62,
+      "name": "62 Metallic Dark Blue",
+      "hex": "#001029",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 63,
+      "name": "63 Metallic Saxony Blue",
+      "hex": "#1c2f4f",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 64,
+      "name": "64 Metallic Blue",
+      "hex": "#001b57",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 65,
+      "name": "65 Metallic Mariner Blue",
+      "hex": "#3b4e78",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 66,
+      "name": "66 Metallic Harbor Blue",
+      "hex": "#272d3b",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 67,
+      "name": "67 Metallic Diamond Blue",
+      "hex": "#95b2db",
+      "metallicId": 2,
+      "cat": "metallic"
+    },
+    {
+      "id": 68,
+      "name": "68 Metallic Surf Blue",
+      "hex": "#3e627a",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 69,
+      "name": "69 Metallic Nautical Blue",
+      "hex": "#1c3140",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 70,
+      "name": "70 Metallic Bright Blue",
+      "hex": "#0055c4",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 71,
+      "name": "71 Metallic Purple Blue",
+      "hex": "#1a182e",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 72,
+      "name": "72 Metallic Spinnaker Blue",
+      "hex": "#161629",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 73,
+      "name": "73 Metallic Ultra Blue",
+      "hex": "#0e316d",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 74,
+      "name": "74 Metallic Bright Blue",
+      "hex": "#395a83",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 75,
+      "name": "75 Util Dark Blue",
+      "hex": "#09142e",
+      "metallicId": 4,
+      "cat": "util"
+    },
+    {
+      "id": 76,
+      "name": "76 Util Midnight Blue",
+      "hex": "#0f1021",
+      "metallicId": 4,
+      "cat": "util"
+    },
+    {
+      "id": 77,
+      "name": "77 Util Blue",
+      "hex": "#152a52",
+      "metallicId": 4,
+      "cat": "util"
+    },
+    {
+      "id": 78,
+      "name": "78 Util Sea Foam Blue",
+      "hex": "#324654",
+      "metallicId": 4,
+      "cat": "util"
+    },
+    {
+      "id": 79,
+      "name": "79 Uil Lightning blue",
+      "hex": "#152563",
+      "metallicId": 4,
+      "cat": "classic"
+    },
+    {
+      "id": 80,
+      "name": "80 Util Maui Blue Poly",
+      "hex": "#223ba1",
+      "metallicId": 4,
+      "cat": "util"
+    },
+    {
+      "id": 81,
+      "name": "81 Util Bright Blue",
+      "hex": "#1f1fa1",
+      "metallicId": 4,
+      "cat": "util"
+    },
+    {
+      "id": 82,
+      "name": "82 Matte Dark Blue",
+      "hex": "#030e2e",
+      "metallicId": 3,
+      "cat": "matte"
+    },
+    {
+      "id": 83,
+      "name": "83 Matte Blue",
+      "hex": "#0f1e73",
+      "metallicId": 3,
+      "cat": "matte"
+    },
+    {
+      "id": 84,
+      "name": "84 Matte Midnight Blue",
+      "hex": "#001c32",
+      "metallicId": 3,
+      "cat": "matte"
+    },
+    {
+      "id": 85,
+      "name": "85 Worn Dark blue",
+      "hex": "#2a3754",
+      "metallicId": 5,
+      "cat": "util"
+    },
+    {
+      "id": 86,
+      "name": "86 Worn Blue",
+      "hex": "#303c5e",
+      "metallicId": 5,
+      "cat": "util"
+    },
+    {
+      "id": 87,
+      "name": "87 Worn Light blue",
+      "hex": "#3b6796",
+      "metallicId": 5,
+      "cat": "util"
+    },
+    {
+      "id": 88,
+      "name": "88 Metallic Taxi Yellow",
+      "hex": "#f5890f",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 89,
+      "name": "89 Metallic Race Yellow",
+      "hex": "#d9a600",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 90,
+      "name": "90 Metallic Bronze",
+      "hex": "#4a341b",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 91,
+      "name": "91 Metallic Yellow Bird",
+      "hex": "#a2a827",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 92,
+      "name": "92 Metallic Lime",
+      "hex": "#568f00",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 93,
+      "name": "93 Metallic Champagne",
+      "hex": "#57514b",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 94,
+      "name": "94 Metallic Pueblo Beige",
+      "hex": "#291b06",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 95,
+      "name": "95 Metallic Dark Ivory",
+      "hex": "#262117",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 96,
+      "name": "96 Metallic Choco Brown",
+      "hex": "#120d07",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 97,
+      "name": "97 Metallic Golden Brown",
+      "hex": "#332111",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 98,
+      "name": "98 Metallic Light Brown",
+      "hex": "#3d3023",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 99,
+      "name": "99 Metallic Straw Beige",
+      "hex": "#5e5343",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 100,
+      "name": "100 Metallic Moss Brown",
+      "hex": "#37382b",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 101,
+      "name": "101 Metallic Biston Brown",
+      "hex": "#221918",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 102,
+      "name": "102 Metallic Beechwood",
+      "hex": "#575036",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 103,
+      "name": "103 Metallic Dark Beechwood",
+      "hex": "#241309",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 104,
+      "name": "104 Metallic Choco Orange",
+      "hex": "#3b1700",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 105,
+      "name": "105 Metallic Beach Sand",
+      "hex": "#6e6246",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 106,
+      "name": "106 Metallic Sun Bleeched Sand",
+      "hex": "#998d73",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 107,
+      "name": "107 Metallic Cream",
+      "hex": "#cfc0a5",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 108,
+      "name": "108 Util Brown",
+      "hex": "#1f1709",
+      "metallicId": 4,
+      "cat": "util"
+    },
+    {
+      "id": 109,
+      "name": "109 Util Medium Brown",
+      "hex": "#3d311d",
+      "metallicId": 4,
+      "cat": "util"
+    },
+    {
+      "id": 110,
+      "name": "110 Util Light Brown",
+      "hex": "#665847",
+      "metallicId": 4,
+      "cat": "util"
+    },
+    {
+      "id": 111,
+      "name": "111 Metallic White",
+      "hex": "#f0f0f0",
+      "metallicId": 2,
+      "cat": "metallic"
+    },
+    {
+      "id": 112,
+      "name": "112 Metallic Frost White",
+      "hex": "#b3b9c9",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 113,
+      "name": "113 Worn Honey Beige",
+      "hex": "#615f55",
+      "metallicId": 5,
+      "cat": "util"
+    },
+    {
+      "id": 114,
+      "name": "114 Worn Brown",
+      "hex": "#241e1a",
+      "metallicId": 5,
+      "cat": "util"
+    },
+    {
+      "id": 115,
+      "name": "115 Worn Dark Brown",
+      "hex": "#171413",
+      "metallicId": 5,
+      "cat": "util"
+    },
+    {
+      "id": 116,
+      "name": "116 Worn straw beige",
+      "hex": "#3b372f",
+      "metallicId": 5,
+      "cat": "util"
+    },
+    {
+      "id": 117,
+      "name": "117 Brushed Steel",
+      "hex": "#3b4045",
+      "metallicId": 6,
+      "cat": "metal"
+    },
+    {
+      "id": 118,
+      "name": "118 Brushed Black steel",
+      "hex": "#1a1e21",
+      "metallicId": 6,
+      "cat": "metal"
+    },
+    {
+      "id": 119,
+      "name": "119 Brushed Aluminium",
+      "hex": "#5e646b",
+      "metallicId": 6,
+      "cat": "metal"
+    },
+    {
+      "id": 120,
+      "name": "120 Chrome",
+      "hex": "#000000",
+      "metallicId": 7,
+      "cat": "metal"
+    },
+    {
+      "id": 121,
+      "name": "121 Worn Off White",
+      "hex": "#b0b0b0",
+      "metallicId": 5,
+      "cat": "util"
+    },
+    {
+      "id": 122,
+      "name": "122 Util Off White",
+      "hex": "#999999",
+      "metallicId": 4,
+      "cat": "util"
+    },
+    {
+      "id": 123,
+      "name": "123 Worn Orange",
+      "hex": "#b56519",
+      "metallicId": 5,
+      "cat": "util"
+    },
+    {
+      "id": 124,
+      "name": "124 Worn Light Orange",
+      "hex": "#c45c33",
+      "metallicId": 5,
+      "cat": "util"
+    },
+    {
+      "id": 125,
+      "name": "125 Metallic Securicor Green",
+      "hex": "#47783c",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 126,
+      "name": "126 Worn Taxi Yellow",
+      "hex": "#ba8425",
+      "metallicId": 5,
+      "cat": "util"
+    },
+    {
+      "id": 127,
+      "name": "127police car blue",
+      "hex": "#2a77a1",
+      "metallicId": 0,
+      "cat": "classic"
+    },
+    {
+      "id": 128,
+      "name": "128 Matte Green",
+      "hex": "#243022",
+      "metallicId": 3,
+      "cat": "matte"
+    },
+    {
+      "id": 129,
+      "name": "129 Matte Brown",
+      "hex": "#6b5f54",
+      "metallicId": 3,
+      "cat": "matte"
+    },
+    {
+      "id": 130,
+      "name": "130 Worn Orange",
+      "hex": "#c96e34",
+      "metallicId": 5,
+      "cat": "util"
+    },
+    {
+      "id": 131,
+      "name": "131 Matte White",
+      "hex": "#d9d9d9",
+      "metallicId": 3,
+      "cat": "matte"
+    },
+    {
+      "id": 132,
+      "name": "132 Worn White",
+      "hex": "#f0f0f0",
+      "metallicId": 5,
+      "cat": "util"
+    },
+    {
+      "id": 133,
+      "name": "133 Worn Olive Army Green",
+      "hex": "#3f4228",
+      "metallicId": 3,
+      "cat": "util"
+    },
+    {
+      "id": 134,
+      "name": "134 Pure White",
+      "hex": "#ffffff",
+      "metallicId": 0,
+      "cat": "classic"
+    },
+    {
+      "id": 135,
+      "name": "135 Hot Pink",
+      "hex": "#b01259",
+      "metallicId": 0,
+      "cat": "classic"
+    },
+    {
+      "id": 136,
+      "name": "136 Salmon pink",
+      "hex": "#f69799",
+      "metallicId": 0,
+      "cat": "classic"
+    },
+    {
+      "id": 137,
+      "name": "137 Metallic Vermillion Pink",
+      "hex": "#8f2f55",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 138,
+      "name": "138 Orange",
+      "hex": "#c26610",
+      "metallicId": 0,
+      "cat": "classic"
+    },
+    {
+      "id": 139,
+      "name": "139 Green",
+      "hex": "#69bd45",
+      "metallicId": 0,
+      "cat": "classic"
+    },
+    {
+      "id": 140,
+      "name": "140 Blue",
+      "hex": "#00aeef",
+      "metallicId": 0,
+      "cat": "classic"
+    },
+    {
+      "id": 141,
+      "name": "141 Mettalic Black Blue",
+      "hex": "#000108",
+      "metallicId": 1,
+      "cat": "classic"
+    },
+    {
+      "id": 142,
+      "name": "142 Metallic Black Purple",
+      "hex": "#050008",
+      "metallicId": 1,
+      "cat": "metallic"
+    },
+    {
+      "id": 143,
+      "name": "143 Metallic Black Red",
+      "hex": "#080000",
+      "metallicId": 1,
+      "cat": "metallic"
+    },
+    {
+      "id": 144,
+      "name": "144 hunter green",
+      "hex": "#565751",
+      "metallicId": 0,
+      "cat": "classic"
+    },
+    {
+      "id": 145,
+      "name": "145 Metallic Purple",
+      "hex": "#320642",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 146,
+      "name": "146 Metaillic V Dark Blue",
+      "hex": "#00080f",
+      "metallicId": 0,
+      "cat": "classic"
+    },
+    {
+      "id": 147,
+      "name": "147 MODSHOP BLACK1",
+      "hex": "#080808",
+      "metallicId": 1,
+      "cat": "classic"
+    },
+    {
+      "id": 148,
+      "name": "148 Matte Purple",
+      "hex": "#320642",
+      "metallicId": 3,
+      "cat": "matte"
+    },
+    {
+      "id": 149,
+      "name": "149 Matte Dark Purple",
+      "hex": "#050008",
+      "metallicId": 3,
+      "cat": "matte"
+    },
+    {
+      "id": 150,
+      "name": "150 Metallic Lava Red",
+      "hex": "#6b0b00",
+      "metallicId": 0,
+      "cat": "metallic"
+    },
+    {
+      "id": 151,
+      "name": "151 Matte Forest Green",
+      "hex": "#121710",
+      "metallicId": 3,
+      "cat": "matte"
+    },
+    {
+      "id": 152,
+      "name": "152 Matte Olive Drab",
+      "hex": "#323325",
+      "metallicId": 3,
+      "cat": "matte"
+    },
+    {
+      "id": 153,
+      "name": "153 Matte Desert Brown",
+      "hex": "#3b352d",
+      "metallicId": 3,
+      "cat": "matte"
+    },
+    {
+      "id": 154,
+      "name": "154 Matte Desert Tan",
+      "hex": "#706656",
+      "metallicId": 3,
+      "cat": "matte"
+    },
+    {
+      "id": 155,
+      "name": "155 Matte Foilage Green",
+      "hex": "#2b302b",
+      "metallicId": 3,
+      "cat": "matte"
+    },
+    {
+      "id": 156,
+      "name": "156 DEFAULT ALLOY COLOR",
+      "hex": "#414347",
+      "metallicId": 1,
+      "cat": "classic"
+    },
+    {
+      "id": 157,
+      "name": "157 Epsilon Blue",
+      "hex": "#6690b5",
+      "metallicId": 2,
+      "cat": "classic"
+    },
+    {
+      "id": 158,
+      "name": "158 MP100 GOLD",
+      "hex": "#47391b",
+      "metallicId": 8,
+      "cat": "classic"
+    },
+    {
+      "id": 159,
+      "name": "159 MP100 GOLD SATIN",
+      "hex": "#47391b",
+      "metallicId": 9,
+      "cat": "classic"
+    },
+    {
+      "id": 160,
+      "name": "160 MP100 GOLD SPEC",
+      "hex": "#ffd859",
+      "metallicId": 8,
+      "cat": "classic"
+    }
+  ],
+  "handling": {
+    "gta5_adder": {
+      "handlingName": "ADDER",
+      "brand": "Truffade",
+      "class": "Super",
+      "fMass": 1800,
+      "fInitialDriveMaxFlatVel": 165.0,
+      "fInitialDriveForce": 0.35,
+      "fDriveBiasFront": 0.25,
+      "nInitialDriveGears": 6,
+      "fBrakeForce": 0.9,
+      "fTractionCurveMax": 2.55,
+      "fSuspensionRaise": 0.0
+    },
+    "gta5_entityxf": {
+      "handlingName": "ENTITYXF",
+      "brand": "Överflöd",
+      "class": "Super",
+      "fMass": 1500,
+      "fInitialDriveMaxFlatVel": 157.0,
+      "fInitialDriveForce": 0.33,
+      "fDriveBiasFront": 0.2,
+      "nInitialDriveGears": 6,
+      "fBrakeForce": 0.95,
+      "fTractionCurveMax": 2.65,
+      "fSuspensionRaise": 0.0
+    },
+    "gta5_cheetah": {
+      "handlingName": "CHEETAH",
+      "brand": "Grotti",
+      "class": "Super",
+      "fMass": 1300,
+      "fInitialDriveMaxFlatVel": 156.0,
+      "fInitialDriveForce": 0.32,
+      "fDriveBiasFront": 0.0,
+      "nInitialDriveGears": 6,
+      "fBrakeForce": 0.9,
+      "fTractionCurveMax": 2.58,
+      "fSuspensionRaise": 0.0
+    },
+    "gta5_infernus": {
+      "handlingName": "INFERNUS",
+      "brand": "Pegassi",
+      "class": "Super",
+      "fMass": 1600,
+      "fInitialDriveMaxFlatVel": 155.0,
+      "fInitialDriveForce": 0.33,
+      "fDriveBiasFront": 0.2,
+      "nInitialDriveGears": 5,
+      "fBrakeForce": 0.8,
+      "fTractionCurveMax": 2.48,
+      "fSuspensionRaise": 0.0
+    },
+    "gta5_vacca": {
+      "handlingName": "VACCA",
+      "brand": "Pegassi",
+      "class": "Super",
+      "fMass": 1400,
+      "fInitialDriveMaxFlatVel": 154.0,
+      "fInitialDriveForce": 0.31,
+      "fDriveBiasFront": 0.2,
+      "nInitialDriveGears": 6,
+      "fBrakeForce": 0.85,
+      "fTractionCurveMax": 2.5,
+      "fSuspensionRaise": 0.0
+    },
+    "gta5_banshee": {
+      "handlingName": "BANSHEE",
+      "brand": "Bravado",
+      "class": "Sports",
+      "fMass": 1200,
+      "fInitialDriveMaxFlatVel": 152.0,
+      "fInitialDriveForce": 0.34,
+      "fDriveBiasFront": 0.0,
+      "nInitialDriveGears": 5,
+      "fBrakeForce": 0.85,
+      "fTractionCurveMax": 2.35,
+      "fSuspensionRaise": 0.0
+    },
+    "gta5_buffalo2": {
+      "handlingName": "BUFFALO2",
+      "brand": "Bravado",
+      "class": "Sports",
+      "fMass": 1650,
+      "fInitialDriveMaxFlatVel": 148.0,
+      "fInitialDriveForce": 0.29,
+      "fDriveBiasFront": 0.0,
+      "nInitialDriveGears": 5,
+      "fBrakeForce": 0.78,
+      "fTractionCurveMax": 2.25,
+      "fSuspensionRaise": 0.0
+    },
+    "gta5_police3": {
+      "handlingName": "POLICE3",
+      "brand": "Vapid",
+      "class": "Emergency",
+      "fMass": 1800,
+      "fInitialDriveMaxFlatVel": 150.0,
+      "fInitialDriveForce": 0.31,
+      "fDriveBiasFront": 0.3,
+      "nInitialDriveGears": 5,
+      "fBrakeForce": 0.85,
+      "fTractionCurveMax": 2.3,
+      "fSuspensionRaise": 0.02
+    },
+    "gta5_bati": {
+      "handlingName": "BATI",
+      "brand": "Pegassi",
+      "class": "Motorcycles",
+      "fMass": 210,
+      "fInitialDriveMaxFlatVel": 150.0,
+      "fInitialDriveForce": 0.45,
+      "fDriveBiasFront": 0.0,
+      "nInitialDriveGears": 5,
+      "fBrakeForce": 0.9,
+      "fTractionCurveMax": 2.65,
+      "fSuspensionRaise": 0.0
+    },
+    "gta5_sanchez": {
+      "handlingName": "SANCHEZ",
+      "brand": "Maibatsu",
+      "class": "Motorcycles",
+      "fMass": 185,
+      "fInitialDriveMaxFlatVel": 120.0,
+      "fInitialDriveForce": 0.38,
+      "fDriveBiasFront": 0.0,
+      "nInitialDriveGears": 5,
+      "fBrakeForce": 0.75,
+      "fTractionCurveMax": 2.35,
+      "fSuspensionRaise": 0.05
+    },
+    "car_gol": {
+      "handlingName": "BLISTA",
+      "brand": "Volkswagen",
+      "class": "Compacts",
+      "fMass": 1020,
+      "fInitialDriveMaxFlatVel": 135.0,
+      "fInitialDriveForce": 0.25,
+      "fDriveBiasFront": 1.0,
+      "nInitialDriveGears": 5,
+      "fBrakeForce": 0.72,
+      "fTractionCurveMax": 2.15,
+      "fSuspensionRaise": 0.0
+    },
+    "lexus_lc_500_wald": {
+      "handlingName": "ELEGY2",
+      "brand": "Lexus Wald",
+      "class": "Sports",
+      "fMass": 1780,
+      "fInitialDriveMaxFlatVel": 156.0,
+      "fInitialDriveForce": 0.33,
+      "fDriveBiasFront": 0.0,
+      "nInitialDriveGears": 6,
+      "fBrakeForce": 0.9,
+      "fTractionCurveMax": 2.48,
+      "fSuspensionRaise": 0.0
+    },
+    "toyota_gr_supra_gt300": {
+      "handlingName": "JESTER",
+      "brand": "Toyota GR",
+      "class": "Sports",
+      "fMass": 1460,
+      "fInitialDriveMaxFlatVel": 162.0,
+      "fInitialDriveForce": 0.35,
+      "fDriveBiasFront": 0.0,
+      "nInitialDriveGears": 6,
+      "fBrakeForce": 0.96,
+      "fTractionCurveMax": 2.62,
+      "fSuspensionRaise": 0.0
+    }
+  },
+  "upgrades": {
+    "engine": [
+      {
+        "lv": 0,
+        "label": "Padrão de Fábrica",
+        "price": 0,
+        "speedMult": 1.0,
+        "accelMult": 1.0
+      },
+      {
+        "lv": 1,
+        "label": "EMS Upgrade Nível 1",
+        "price": 2500,
+        "speedMult": 1.05,
+        "accelMult": 1.09
+      },
+      {
+        "lv": 2,
+        "label": "EMS Upgrade Nível 2",
+        "price": 5500,
+        "speedMult": 1.1,
+        "accelMult": 1.18
+      },
+      {
+        "lv": 3,
+        "label": "EMS Upgrade Nível 3",
+        "price": 9500,
+        "speedMult": 1.15,
+        "accelMult": 1.27
+      },
+      {
+        "lv": 4,
+        "label": "EMS Upgrade Nível 4",
+        "price": 15000,
+        "speedMult": 1.21,
+        "accelMult": 1.38
+      }
+    ],
+    "transmission": [
+      {
+        "lv": 0,
+        "label": "Transmissão Padrão",
+        "price": 0,
+        "accelMult": 1.0,
+        "speedMult": 1.0
+      },
+      {
+        "lv": 1,
+        "label": "Transmissão de Rua",
+        "price": 3200,
+        "accelMult": 1.06,
+        "speedMult": 1.02
+      },
+      {
+        "lv": 2,
+        "label": "Transmissão Esportiva",
+        "price": 6800,
+        "accelMult": 1.12,
+        "speedMult": 1.04
+      },
+      {
+        "lv": 3,
+        "label": "Transmissão de Corrida",
+        "price": 11500,
+        "accelMult": 1.19,
+        "speedMult": 1.07
+      }
+    ],
+    "turbo": [
+      {
+        "lv": 0,
+        "label": "Sem Turbo",
+        "price": 0,
+        "accelMult": 1.0,
+        "speedMult": 1.0
+      },
+      {
+        "lv": 1,
+        "label": "Turbo Tuning GTA V",
+        "price": 12000,
+        "accelMult": 1.18,
+        "speedMult": 1.08
+      }
+    ],
+    "brakes": [
+      {
+        "lv": 0,
+        "label": "Freios Padrão",
+        "price": 0,
+        "brakeMult": 1.0
+      },
+      {
+        "lv": 1,
+        "label": "Freios de Rua",
+        "price": 2400,
+        "brakeMult": 1.18
+      },
+      {
+        "lv": 2,
+        "label": "Freios Esportivos",
+        "price": 5200,
+        "brakeMult": 1.36
+      },
+      {
+        "lv": 3,
+        "label": "Freios de Corrida",
+        "price": 8800,
+        "brakeMult": 1.58
+      }
+    ],
+    "suspension": [
+      {
+        "lv": 0,
+        "label": "Suspensão Padrão",
+        "price": 0,
+        "dropY": 0.0,
+        "gripMult": 1.0
+      },
+      {
+        "lv": 1,
+        "label": "Suspensão Rebaixada",
+        "price": 1800,
+        "dropY": -0.05,
+        "gripMult": 1.05
+      },
+      {
+        "lv": 2,
+        "label": "Suspensão de Rua",
+        "price": 3600,
+        "dropY": -0.09,
+        "gripMult": 1.1
+      },
+      {
+        "lv": 3,
+        "label": "Suspensão Esportiva",
+        "price": 6200,
+        "dropY": -0.13,
+        "gripMult": 1.16
+      },
+      {
+        "lv": 4,
+        "label": "Suspensão Competição",
+        "price": 9800,
+        "dropY": -0.17,
+        "gripMult": 1.22
+      }
+    ],
+    "armor": [
+      {
+        "lv": 0,
+        "label": "Sem Blindagem",
+        "price": 0,
+        "dmgMult": 1.0
+      },
+      {
+        "lv": 1,
+        "label": "Blindagem 20%",
+        "price": 3000,
+        "dmgMult": 0.8
+      },
+      {
+        "lv": 2,
+        "label": "Blindagem 40%",
+        "price": 6000,
+        "dmgMult": 0.62
+      },
+      {
+        "lv": 3,
+        "label": "Blindagem 60%",
+        "price": 9500,
+        "dmgMult": 0.48
+      },
+      {
+        "lv": 4,
+        "label": "Blindagem 80%",
+        "price": 14000,
+        "dmgMult": 0.36
+      },
+      {
+        "lv": 5,
+        "label": "Blindagem 100%",
+        "price": 20000,
+        "dmgMult": 0.25
+      }
+    ],
+    "nitro": [
+      {
+        "lv": 0,
+        "label": "Cilindro Padrão (100%)",
+        "price": 0,
+        "nitroMax": 100
+      },
+      {
+        "lv": 1,
+        "label": "Cilindro Duplo (150%)",
+        "price": 2200,
+        "nitroMax": 150
+      },
+      {
+        "lv": 2,
+        "label": "Nitro Corrida (200%)",
+        "price": 5500,
+        "nitroMax": 200
+      }
+    ],
+    "xenon": [
+      {
+        "id": "stock",
+        "label": "Halógeno Padrão",
+        "price": 0,
+        "hex": "#fff4d8"
+      },
+      {
+        "id": "xenon",
+        "label": "Xenon Branco-Azulado",
+        "price": 1800,
+        "hex": "#dbeeff"
+      },
+      {
+        "id": "blue",
+        "label": "Xenon Azul Elétrico",
+        "price": 2600,
+        "hex": "#3b82f6"
+      },
+      {
+        "id": "mint",
+        "label": "Xenon Verde Menta",
+        "price": 2600,
+        "hex": "#34d399"
+      },
+      {
+        "id": "yellow",
+        "label": "Xenon Amarelo Ouro",
+        "price": 2600,
+        "hex": "#facc15"
+      },
+      {
+        "id": "red",
+        "label": "Xenon Vermelho",
+        "price": 2800,
+        "hex": "#ef4444"
+      },
+      {
+        "id": "purple",
+        "label": "Xenon Roxo Luz Negra",
+        "price": 2800,
+        "hex": "#a855f7"
+      }
+    ],
+    "tint": [
+      {
+        "lv": 0,
+        "label": "Vidro Transparente",
+        "price": 0,
+        "opacity": 0.35,
+        "hex": "#88aacc"
+      },
+      {
+        "lv": 1,
+        "label": "Fumê Claro (G35)",
+        "price": 900,
+        "opacity": 0.58,
+        "hex": "#333b44"
+      },
+      {
+        "lv": 2,
+        "label": "Fumê Escuro (G20)",
+        "price": 1600,
+        "opacity": 0.78,
+        "hex": "#161a1f"
+      },
+      {
+        "lv": 3,
+        "label": "Limousine (G5)",
+        "price": 2500,
+        "opacity": 0.94,
+        "hex": "#050608"
+      }
+    ],
+    "neon": [
+      {
+        "id": "none",
+        "label": "Sem Neon",
+        "price": 0,
+        "hex": ""
+      },
+      {
+        "id": "white",
+        "label": "Branco",
+        "price": 2400,
+        "hex": "#f8fafc"
+      },
+      {
+        "id": "blue",
+        "label": "Azul Elétrico",
+        "price": 2800,
+        "hex": "#2563eb"
+      },
+      {
+        "id": "cyan",
+        "label": "Ciano Vice",
+        "price": 2800,
+        "hex": "#06b6d4"
+      },
+      {
+        "id": "mint",
+        "label": "Verde Menta",
+        "price": 2800,
+        "hex": "#10b981"
+      },
+      {
+        "id": "lime",
+        "label": "Verde Limão",
+        "price": 2800,
+        "hex": "#84cc16"
+      },
+      {
+        "id": "yellow",
+        "label": "Amarelo",
+        "price": 2800,
+        "hex": "#eab308"
+      },
+      {
+        "id": "orange",
+        "label": "Laranja",
+        "price": 2800,
+        "hex": "#f97316"
+      },
+      {
+        "id": "red",
+        "label": "Vermelho",
+        "price": 3000,
+        "hex": "#ef4444"
+      },
+      {
+        "id": "pink",
+        "label": "Rosa Hot Pink",
+        "price": 3200,
+        "hex": "#ec4899"
+      },
+      {
+        "id": "purple",
+        "label": "Roxo Luz Negra",
+        "price": 3200,
+        "hex": "#9333ea"
+      }
+    ]
+  }
+}

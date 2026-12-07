@@ -1,8 +1,8 @@
 {
-  "otaVersion": 27,
+  "otaVersion": 28,
   "minApkCodeForOta": 54,
-  "changelog": "Regras de trânsito estilo LC aplicadas em Los Santos (restrição estrita de 5 pontos no asfalto, semáforo integrado sem furar sinal, retorno em becos) mantendo ultrapassagem inteligente pela esquerda!",
-  "totalBytes": 47273736,
+  "changelog": "Los Santos Customs com dados reais do GTA V (161 cores oficiais carcols.ymt, handling.meta real, Motor EMS 1-4, Transmissão, Turbo, Freios, Suspensão/Rebaixamento, Blindagem, Rodas, Insulfilm, Xenon e Neon)!",
+  "totalBytes": 47327013,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -133,8 +133,8 @@
       "size": 149854
     },
     "js/game.js": {
-      "sha256": "a9790ab1330426115161ff219573151dd1a6da4912d14d65414c4c5ad03c9e6c",
-      "size": 872753
+      "sha256": "645b1caa72887ad6ecbf6b461126dc071d84a610f1e57057fa4da13c613b1f61",
+      "size": 879678
     },
     "js/gta5_hud_audio.js": {
       "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",
@@ -153,8 +153,8 @@
       "size": 28569
     },
     "js/world_content.js": {
-      "sha256": "1057881891b8d14cca4c7af1bf1bd780137192242724ecaeb4da9fe6d143ddde",
-      "size": 41705
+      "sha256": "40ce0c98e316dcc7d409652d0e30c539cfae1aedcbffb9669d95a02b81ec1231",
+      "size": 54445
     },
     "models/chars/gta5_chop.glb": {
       "sha256": "c9771c74f09958ab60b7f098b490fbbfae7367994b10f75970d4720b0a864338",
@@ -407,6 +407,10 @@
     "models/weapons/sniper_awp.glb": {
       "sha256": "b0f0acd8c6db2e5cbaf9f139a47d24e0b5e6f46115f7f3e99937c69f22cc7e85",
       "size": 126948
+    },
+    "data/gta5_lscustoms.json": {
+      "sha256": "9500c64272197dbabf6cd36fe5e3986323ff5132c8db9e36ce7789926a692d2f",
+      "size": 33612
     }
   },
   "deleted": [
