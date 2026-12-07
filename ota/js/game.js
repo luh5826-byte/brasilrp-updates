@@ -15317,8 +15317,25 @@
       }
       const wastedOv = document.getElementById('gta5WastedOverlay');
       if (wastedOv) wastedOv.classList.remove('show');
+      // Pré-carrega o chunk do hospital mais próximo durante a tela SE FODEU para o chão já estar pronto no respawn!
+      let preHospital = null;
+      if (activeMapMode === 'ls') {
+        const lsHospitalsPre = [
+          { x: 305.0, y: 56.72, z: 589.0, label: 'Hospital Pillbox (LS)' },
+          { x: 340.0, y: 42.0, z: 1395.0, label: 'Hospital Central (LS)' }
+        ];
+        let bestDPre = Infinity;
+        for (const h of lsHospitalsPre) {
+          const d = Math.hypot((player.pos.x || 0) - h.x, (player.pos.z || 0) - h.z);
+          if (d < bestDPre) { bestDPre = d; preHospital = h; }
+        }
+      }
       setTimeout(() => {
         try {
+          if (preHospital && window.BrasilLosSantos) {
+            if (window.BrasilLosSantos.setPlayerAnchor) window.BrasilLosSantos.setPlayerAnchor(preHospital.x, preHospital.z, true);
+            if (window.BrasilLosSantos.updateStreaming) window.BrasilLosSantos.updateStreaming(preHospital.x, preHospital.z, true, false);
+          }
           if (wastedOv) {
             const titleEl = wastedOv.querySelector('.wasted-title');
             if (titleEl) titleEl.textContent = 'SE FODEU';
@@ -15386,9 +15403,13 @@
       sp = { x: 184.0, y: Number.isFinite(lcHospY) ? lcHospY : 12.0, z: -260.0, label: 'Hospital Geral (LC)' };
     }
     const gyRaw = getGroundHeight(sp.x, sp.z, sp.y);
-    const gy = Number.isFinite(gyRaw) ? gyRaw : sp.y;
+    const hasSolidGround = (gyRaw !== null && Number.isFinite(gyRaw) && gyRaw > (activeMapMode === 'ls' ? 5.0 : -2.0));
+    const gy = hasSolidGround ? gyRaw : sp.y;
     player.pos.set(sp.x, gy + 0.25, sp.z);
     player.fallStartY = gy + 0.25;
+    // Blindagem anti-queda no mar: se o chunk do hospital ainda estiver carregando, segura o jogador firme na altura do hospital até o chão sólido aparecer!
+    player._spawnSafeTimer = hasSolidGround ? 0.6 : 4.5;
+    player._spawnSafeY = gy;
     camFollowInit = false; // Corta a câmera direto para a porta do Hospital!
     if (player.mesh) {
       player.mesh.visible = true;
@@ -15792,6 +15813,30 @@
         player.fallIntensity = 0;
         player.fallStartY = player.pos.y;
       } else {
+        // Blindagem pós-respawn no Hospital: segura o jogador na altura da calçada enquanto o chunk do mapa termina de carregar (evita cair no mar!)
+        if ((player._spawnSafeTimer || 0) > 0) {
+          player._spawnSafeTimer = Math.max(0, player._spawnSafeTimer - dt);
+          if (gy !== null && Number.isFinite(gy) && gy > (activeMapMode === 'ls' ? 2.0 : -2.0)) {
+            player.pos.y = gy;
+            player.velY = 0;
+            player.grounded = true;
+            player.airTime = 0;
+            player.fallIntensity = 0;
+            player.fallStartY = gy;
+            player._spawnSafeTimer = 0;
+          } else {
+            const safeY = Number.isFinite(player._spawnSafeY) ? player._spawnSafeY : Math.max(player.pos.y, 42.0);
+            player.pos.y = safeY + 0.15;
+            player.velY = 0;
+            player.grounded = true;
+            player.airTime = 0;
+            player.fallIntensity = 0;
+            player.fallStartY = player.pos.y;
+            if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.updateStreaming) {
+              try { window.BrasilLosSantos.updateStreaming(player.pos.x, player.pos.z, true, false); } catch (_) {}
+            }
+          }
+        } else {
         const wasGrounded = Boolean(player.grounded);
         if (wasGrounded) {
           player.fallStartY = player.pos.y;
@@ -15851,6 +15896,7 @@
             respawnAtHospital('Caiu fora do mapa!');
             return;
           }
+        }
         }
       }
       const fInt = player.fallIntensity || 0;
