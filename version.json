@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 61,
+  "otaVersion": 62,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/85b62bcfe21b4e1238901fec036d05022ee1107c/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/85b62bcfe21b4e1238901fec036d05022ee1107c/ota_manifest.json",
-  "otaChangelog": "Correção do spawn/entrega do Helicóptero (distância segura 9.5m, visibilidade garantida, reset de estado quebrado/oculto e fallback de terreno em LS/LC)"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/40950c9c94c2b3ec71e3112ea0e2710e633980df/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/40950c9c94c2b3ec71e3112ea0e2710e633980df/ota_manifest.json",
+  "otaChangelog": "Sons de batida de carro, postes, paredes e atropelamento substituídos 100% pelos áudios originais do GTA V (crash_heavy.mp3 e melee_hit.mp3) com cooldown anti-spam"
 }
