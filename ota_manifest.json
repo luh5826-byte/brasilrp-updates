@@ -1,8 +1,8 @@
 {
-  "otaVersion": 20,
+  "otaVersion": 21,
   "minApkCodeForOta": 54,
-  "changelog": "Escala proporcional real GTA V (~0.80x) aplicada em todos os veículos jogáveis, motos, helicóptero e carros NPC do tráfego para combinar perfeitamente com os personagens de 1.38m e as faixas das ruas!",
-  "totalBytes": 31502649,
+  "changelog": "Los Santos viva com 27 veículos oficiais e 22 NPCs oficiais do GTA V (correção total do spawn, navegação e reciclagem de tráfego e pedestres em LS)!",
+  "totalBytes": 47252776,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -133,16 +133,16 @@
       "size": 149854
     },
     "js/game.js": {
-      "sha256": "a58f265fb0d43508cd8d389cd2815d7f796ec93d616a8a8d4a0af3bee59ec1c6",
-      "size": 845292
+      "sha256": "c55c1dbff5b46e58114e50079a136772f0a5a67cdbe491ec45dfc24fbc8e769c",
+      "size": 857113
     },
     "js/gta5_hud_audio.js": {
       "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",
       "size": 10528
     },
     "js/map_los_santos.js": {
-      "sha256": "80db7c30e9ed2d57a962635325f766cbf3c5e7da8aaa54b2d7c763027eaa248b",
-      "size": 152275
+      "sha256": "0c143f357714d27ab2dabba87ee44de9b1f3a5700429d400ac7d2223b13f7705",
+      "size": 156309
     },
     "js/shop.js": {
       "sha256": "2fd085677ea945de49f62edb94c8640ec434a46ca86fb223f5d3bf6bcd1cad08",
@@ -192,21 +192,69 @@
       "sha256": "6649a8590cad4b001b4a440c86aaaa7712033e557b7686a6165ac8a04a6a8b1c",
       "size": 511604
     },
+    "models/chars/gta5_ped_downtown_f.glb": {
+      "sha256": "6257df2e13c2c156ab11f46f7c3a490e5a0bd0bfc0635801b4ac5054289e8678",
+      "size": 573004
+    },
+    "models/chars/gta5_ped_eastsa_f.glb": {
+      "sha256": "969a99b63e9e07f52d8e41d55f0b44ceefe0f83620f6d57e540194682d641ce8",
+      "size": 487100
+    },
+    "models/chars/gta5_ped_eastsa_m.glb": {
+      "sha256": "d895fe1c50d38e3df3aa84ac21d706afa96f9bd3ec25cab4be78c95b831912b7",
+      "size": 333120
+    },
     "models/chars/gta5_ped_fam.glb": {
       "sha256": "63b6f2e07b7878a16a212f9dbd36a1203b89a697fdbb8ce2d1e050cf68195fa3",
       "size": 578232
+    },
+    "models/chars/gta5_ped_fireman.glb": {
+      "sha256": "93c1dadbd2f44f189c276a6865b6566f455e9c266d0057f934eba24c2b472895",
+      "size": 368732
+    },
+    "models/chars/gta5_ped_lost.glb": {
+      "sha256": "262f8d83cb7c0edf9fa4acd92277068bc32e3766ba9614a3fdb144bb0f9052c0",
+      "size": 373300
     },
     "models/chars/gta5_ped_man.glb": {
       "sha256": "db33e9a78fb13a641d6f511ad29f70c4d8b3ed76f8b6fdc3d9340bff75082fa6",
       "size": 349996
     },
+    "models/chars/gta5_ped_paramedic.glb": {
+      "sha256": "83b900ce4976b6f2a65eb37f4643ce8e273ed32ba464d9af93f93c9ab2b661c8",
+      "size": 403060
+    },
+    "models/chars/gta5_ped_security.glb": {
+      "sha256": "a0b59923d11f3d1a4bed94eae15ac063997975a1e71310374d33d017c7d5575e",
+      "size": 616924
+    },
+    "models/chars/gta5_ped_sheriff.glb": {
+      "sha256": "674b2e4044afabda04c9c3a4bcd35b589f91629299a5a5eb59f58ee81da77c72",
+      "size": 503624
+    },
+    "models/chars/gta5_ped_skater.glb": {
+      "sha256": "5b499c9ff5955d331350ca60af30851268c17d04ee33280a80f0adf920edf5c9",
+      "size": 632456
+    },
     "models/chars/gta5_ped_swat.glb": {
       "sha256": "001fcc11ca377c20dad4d15a540ad8e7bb3c955f4ebaf20fef0de26da42f4bed",
       "size": 416020
     },
+    "models/chars/gta5_ped_trucker.glb": {
+      "sha256": "c7bb3805b836ffcfc7fa6285ec0768c614507113c66276b5a54bf64b56e147c8",
+      "size": 538200
+    },
+    "models/chars/gta5_ped_vagos.glb": {
+      "sha256": "a2739e5957a60e6fcb3aed7bbd9219f94db29e379d55c7e3a4b0b5e48f6cd4b3",
+      "size": 346736
+    },
     "models/chars/gta5_ped_woman.glb": {
       "sha256": "ea98aae6ce7967b501d9895e3fb0a5b6fa9473e102ba230c5363ea47aa15d1e4",
       "size": 524204
+    },
+    "models/chars/gta5_ped_worker.glb": {
+      "sha256": "af8393a268d4af3749b4d8140dfa357cd2de3a5c88ab840a318cd44bfb92fc51",
+      "size": 559036
     },
     "models/chars/gta5_trevor.glb": {
       "sha256": "f149e50cc5f1518cbd21d350f725c08645ef22220b9e9bace3bf76355a24b688",
@@ -228,6 +276,14 @@
       "sha256": "b1a09341bdc5ebe56979bb10948c9c0bfdb02e8f8eea17e541c20ad692110d82",
       "size": 927136
     },
+    "models/vehicles/gta5_akuma.glb": {
+      "sha256": "99777d5e185710085389853e5a858fc6add3fe59c332edcf86ab91287001901e",
+      "size": 784772
+    },
+    "models/vehicles/gta5_ambulance.glb": {
+      "sha256": "053b4bc7b21bec45219428220a929084c4dd533650fdf920a55815f0a9bee60a",
+      "size": 769356
+    },
     "models/vehicles/gta5_baller.glb": {
       "sha256": "34906bc2bf17d309b6d0d2eb92e65e653c77da4429c4386691cadb80f742024e",
       "size": 946516
@@ -240,6 +296,10 @@
       "sha256": "1a3741c47b0de9d377eaafff91c6ef8e80b2cfd9b17633a1aca60a217c5fcf04",
       "size": 969452
     },
+    "models/vehicles/gta5_blista.glb": {
+      "sha256": "c9c9dafeccc1415b945f8b24fd8f69dc653dda3144b1dff2ae07b33601791b08",
+      "size": 687412
+    },
     "models/vehicles/gta5_buffalo2.glb": {
       "sha256": "0e52a8ec5f678c2e68f5569956ba84d0a4419d9504d6090ea68418d0ea4740a2",
       "size": 973520
@@ -248,21 +308,49 @@
       "sha256": "6e84fba8c0129f923c31d349abb05f334ed19bc7720ffd8cf9256715bbf44742",
       "size": 907196
     },
+    "models/vehicles/gta5_bus.glb": {
+      "sha256": "80f897f2619a1ec7eab5566b1a0eb021926f1be45040a26ec9e33aed23ea6e2b",
+      "size": 1142916
+    },
     "models/vehicles/gta5_cheetah.glb": {
       "sha256": "cd409c0716fcc5e1ee6aa500f306b52e1c6c9043037895095a1f458943333f6c",
       "size": 949672
+    },
+    "models/vehicles/gta5_comet2.glb": {
+      "sha256": "6278e64450d2302b1da65938d8153aca95f000d5f34bc8b9bf6864c84e6b3796",
+      "size": 777924
+    },
+    "models/vehicles/gta5_coquette.glb": {
+      "sha256": "74c7c6e844cdfa6d25b6da6b77b7fadefa0bffc6b82bf355d1380d62f76300ea",
+      "size": 642552
+    },
+    "models/vehicles/gta5_dominator.glb": {
+      "sha256": "0363e4bfe95cd0dc356bb57a932e65c200853164ed231c9e10d483681b3404de",
+      "size": 837640
     },
     "models/vehicles/gta5_entityxf.glb": {
       "sha256": "b1f1abeca35a2ab9fde96e09f0c56e690aa3085237e8ff74b6ac5376867fa2a5",
       "size": 975220
     },
+    "models/vehicles/gta5_firetruk.glb": {
+      "sha256": "cddbb950f9aaa329bb9abd2083a46e6a4440c05779ae137c5baa4b229607641d",
+      "size": 879052
+    },
     "models/vehicles/gta5_futo.glb": {
       "sha256": "1f767d842a5145f1c803ae9c5eca10ebc87b7d1f899686929746ff0fbe448b2b",
       "size": 843820
     },
+    "models/vehicles/gta5_granger.glb": {
+      "sha256": "e44567327d2a231893078e42e035e62f9cf63d621be929173b62d7157678f00a",
+      "size": 944240
+    },
     "models/vehicles/gta5_infernus.glb": {
       "sha256": "4ab3838643013f64a6c2548c65182af2cf5f81a7e1bb35dab9d5a6f66713c5b4",
       "size": 819204
+    },
+    "models/vehicles/gta5_police.glb": {
+      "sha256": "b709f5177e0c733081d7b2cde9f711a0193b9274f04b65c75dbb0d3f401c8c77",
+      "size": 930044
     },
     "models/vehicles/gta5_police3.glb": {
       "sha256": "88dd2133db63269ee3fad773287284994bbac37be78972f266546521b7e1e184",
@@ -275,6 +363,14 @@
     "models/vehicles/gta5_sanchez.glb": {
       "sha256": "60f687be0b0b7301323231498abe2fab90dcee5e869effac684de7aac2be5f97",
       "size": 768452
+    },
+    "models/vehicles/gta5_sandking.glb": {
+      "sha256": "6bf04d028bf8c9834d74439d3f91fe8ff5855ba88ab5face55b6f07d80fa9dd1",
+      "size": 886268
+    },
+    "models/vehicles/gta5_sultan.glb": {
+      "sha256": "95efd662b5e733d77649217b6c5a2cd036fa117dae921aa89bcaf3392327a608",
+      "size": 716804
     },
     "models/vehicles/gta5_taxi.glb": {
       "sha256": "ecc3766a98d904501ef2f32bc52560c9c779332d240defc2936c05f0d8ffe08d",
@@ -313,5 +409,37 @@
       "size": 126948
     }
   },
-  "deleted": []
+  "deleted": [
+    "models/chars/cat_woman.glb",
+    "models/chars/citizen_npc_pack_1_character_lowpoly_mobile.glb",
+    "models/chars/cool_man.glb",
+    "models/chars/doa_npc_fighter.glb",
+    "models/chars/fuse_woman_1.glb",
+    "models/chars/gta_iii_-_claude.glb",
+    "models/chars/gta_sa_npc_1.glb",
+    "models/chars/indian_office_woman.glb",
+    "models/chars/lily.glb",
+    "models/chars/mixamo_hero.glb",
+    "models/chars/npc_outer_plane.glb",
+    "models/chars/obj_gta_5_protagonist.glb",
+    "models/chars/player.glb",
+    "models/chars/redhead_woman_nude.glb",
+    "models/chars/special_force_swat_police.glb",
+    "models/chars/woman_walking.glb",
+    "models/vehicles/audi_r8_lms_2016.glb",
+    "models/vehicles/camaro_ls-dctm.glb",
+    "models/vehicles/car_sport.glb",
+    "models/vehicles/ferrari_296_gt3.glb",
+    "models/vehicles/ferrari_488_pista_widebody.glb",
+    "models/vehicles/ferrari_laferrari_new.glb",
+    "models/vehicles/ford_mustang_gt_drift_spec.glb",
+    "models/vehicles/ford_mustang_gtd.glb",
+    "models/vehicles/gol_gti_prototipo.glb",
+    "models/vehicles/lb_works_ferrari_f40.glb",
+    "models/vehicles/maserati_mc12_gt1_redbull.glb",
+    "models/vehicles/mclaren_mp45.glb",
+    "models/vehicles/saveiro_brasil.glb",
+    "models/vehicles/swat_vehicle.glb",
+    "models/vehicles/traffic_rider_npc_vehicles.glb"
+  ]
 }

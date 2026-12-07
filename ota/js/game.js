@@ -7588,7 +7588,29 @@
       Premier: 'Declasse Premier (GTA V)',
       Baller: 'Gallivanter Baller SUV (GTA V)',
       Futo: 'Karin Futo Street (GTA V)',
-      Burrito3: 'Declasse Burrito Van (GTA V)'
+      Burrito3: 'Declasse Burrito Van (GTA V)',
+      Ambulance: 'Ambulância LSFD (GTA V)',
+      Firetruk: 'Bombeiros LSFD (GTA V)',
+      Bus: 'Ônibus LS Transit (GTA V)',
+      Police: 'Viatura LSPD Cruiser (GTA V)',
+      Police3: 'Viatura LSPD Interceptor (GTA V)',
+      Dominator: 'Vapid Dominator (GTA V)',
+      Sultan: 'Karin Sultan (GTA V)',
+      Comet2: 'Pfister Comet (GTA V)',
+      Granger: 'Declasse Granger SUV (GTA V)',
+      Sandking: 'Vapid Sandking XL (GTA V)',
+      Blista: 'Dinka Blista (GTA V)',
+      Coquette: 'Invetero Coquette (GTA V)',
+      Akuma: 'Dinka Akuma Moto (GTA V)',
+      Adder: 'Truffade Adder (GTA V)',
+      Entityxf: 'Överflöd Entity XF (GTA V)',
+      Cheetah: 'Grotti Cheetah (GTA V)',
+      Infernus: 'Pegassi Infernus (GTA V)',
+      Vacca: 'Pegassi Vacca (GTA V)',
+      Banshee: 'Bravado Banshee (GTA V)',
+      Buffalo2: 'Bravado Buffalo S (GTA V)',
+      Bati: 'Pegassi Bati 801 (GTA V)',
+      Sanchez: 'Maibatsu Sanchez (GTA V)'
     };
     const label = niceNames[rawName] || `${rawName} (GTA V)`;
     const parts = {
@@ -10596,13 +10618,78 @@
     });
   }
 
+  function createTrafficCarFromTemplate(tpl, sp) {
+    const mesh = tpl.mesh.clone(true);
+    const wheels = [];
+    mesh.traverse((o) => { if (o.name === 'TrafficWheel' || /^WHEEL_/i.test(o.name)) wheels.push(o); });
+    mesh.position.set(sp.x, sp.y + 0.08, sp.z);
+    mesh.rotation.order = 'YXZ';
+    mesh.rotation.y = sp.yaw;
+    scene.add(mesh);
+    const carObj = {
+      name: tpl.name || 'GTA5_Vehicle',
+      mesh,
+      wheels,
+      pos: mesh.position,
+      radius: tpl.radius || 1.55,
+      mass: tpl.isHeavy ? 2.5 : 1.15,
+      yaw: sp.yaw,
+      speed: 5.5 + Math.random() * 2.5,
+      maxSpeed: tpl.isHeavy ? (6.5 + Math.random() * 1.8) : (8.6 + Math.random() * 3.2),
+      lsMode: Boolean(sp.lsMode),
+      bridgeMode: Boolean(sp.bridgeMode),
+      bridgeDir: sp.bridgeDir || 1,
+      gx: sp.gx || 0,
+      gy: sp.gy || 0,
+      nextGx: sp.nextGx || 0,
+      nextGy: sp.nextGy || 0,
+      dirIdx: sp.dirIdx || 0,
+      segStartX: sp.segStartX,
+      segStartZ: sp.segStartZ,
+      segEndX: sp.segEndX,
+      segEndZ: sp.segEndZ,
+      segLen: sp.segLen || 12,
+      segProgress: 0,
+      turning: false,
+      waitTimer: 0,
+      stuckTimer: 0,
+      physVel: new THREE.Vector3(),
+      physVelY: 0,
+      angVel: 0,
+      knockTimer: 0,
+      impactPitch: 0,
+      impactRoll: 0,
+      slopePitch: 0,
+      hornCooldown: 0,
+      isTraffic: true
+    };
+    trafficCars.push(carObj);
+    return carObj;
+  }
+
   function reseedLosSantosTraffic(px, pz) {
+    if (window.BrasilLosSantos && window.BrasilLosSantos.forceRebuildGrid) {
+      window.BrasilLosSantos.forceRebuildGrid(px, pz);
+    }
+    const targetCount = isTvOrLowRam ? 12 : 18;
+    // Se faltam carros no pool para encher Los Santos, cria novos usando a frota oficial GTA V!
+    if (trafficTemplates.length > 0 && trafficCars.length < targetCount) {
+      const need = targetCount - trafficCars.length;
+      for (let i = 0; i < need; i++) {
+        const sp = pickTrafficSpawnNear(px, pz, 18, 72);
+        if (!sp) continue;
+        const tpl = trafficTemplates[(trafficCars.length + i) % trafficTemplates.length];
+        createTrafficCarFromTemplate(tpl, sp);
+      }
+    }
     for (const tc of trafficCars) {
-      const sp = pickTrafficSpawnNear(px, pz, 28, 110);
+      const sp = pickTrafficSpawnNear(px, pz, 18, 72);
       if (sp) {
         tc.pos.set(sp.x, sp.y + 0.08, sp.z);
         tc.yaw = sp.yaw;
         tc.lsMode = true;
+        tc.lsRoute = null;
+        tc.lsWpIdx = 0;
         tc.speed = tc.maxSpeed * 0.65;
         tc.segStartX = sp.x;
         tc.segStartZ = sp.z;
@@ -10611,6 +10698,7 @@
         tc.segLen = sp.segLen;
         tc.segProgress = 0;
         tc.waitTimer = 0;
+        tc.stuckTimer = 0;
         tc.knockTimer = 0;
         tc.physVel.set(0, 0, 0);
         tc.physVelY = 0;
@@ -10619,6 +10707,59 @@
           tc.mesh.position.copy(tc.pos);
           tc.mesh.rotation.y = tc.yaw;
           tc.mesh.visible = true;
+        }
+      }
+    }
+  }
+
+  function reseedLosSantosNpcs(px, pz) {
+    if (!window.BrasilLosSantos || !window.BrasilLosSantos.pickPedSpawn) return;
+    if (window.BrasilLosSantos.forceRebuildGrid) {
+      window.BrasilLosSantos.forceRebuildGrid(px, pz);
+    }
+    const refY = player.pos ? player.pos.y : null;
+    const targetPeds = isTvOrLowRam ? 14 : 24;
+    let livePeds = 0;
+    for (const n of npcs) {
+      if (n.isJobNpc || n.aiState === 'mc_worker' || n.aiState === 'mc_eater') continue;
+      livePeds++;
+      const sp = window.BrasilLosSantos.pickPedSpawn(px, pz, 12, 62, refY);
+      if (sp) {
+        n.pos.set(sp.x, sp.y, sp.z);
+        n.yaw = sp.yaw;
+        n.hp = 100;
+        n.dead = false;
+        n.knockTimer = 0;
+        n.velY = 0;
+        n.aiState = 'walk';
+        n.aiTimer = 3.0 + Math.random() * 5.0;
+        if (n.mesh) {
+          n.mesh.position.copy(n.pos);
+          n.mesh.rotation.set(0, n.isCustomChar ? (n.yaw + Math.PI) : n.yaw, 0);
+          n.mesh.visible = true;
+        }
+      }
+    }
+    // Spawna NPCs oficiais extras (civis + gangues + serviços) até atingir a densidade real de Los Santos!
+    if (livePeds < targetPeds && citizenTemplates.length > 0) {
+      const need = targetPeds - livePeds;
+      for (let i = 0; i < need; i++) {
+        const sp = window.BrasilLosSantos.pickPedSpawn(px, pz, 12, 64, refY);
+        if (!sp) continue;
+        const useGang = gangTemplates.length > 0 && (i % 5 === 0);
+        if (useGang) {
+          const tplG = gangTemplates[i % gangTemplates.length];
+          const savedTpl = citizenTemplates;
+          citizenTemplates = [tplG];
+          try {
+            const p = spawnNPC(sp.x, sp.y, sp.z, false, { role: 'worker', isGang: true });
+            if (p && p.mesh) p.mesh.visible = true;
+          } finally {
+            citizenTemplates = savedTpl;
+          }
+        } else {
+          const p = spawnNPC(sp.x, sp.y, sp.z, false);
+          if (p && p.mesh) p.mesh.visible = true;
         }
       }
     }
@@ -10677,6 +10818,8 @@
           camFollowInit = false;
           const isAir = Boolean(player.inCar && player.inCar.isHelicopter && !player.inCar.grounded);
           window.BrasilLosSantos.updateStreaming(player.pos.x, player.pos.z, true, isAir);
+          reseedLosSantosTraffic(player.pos.x, player.pos.z);
+          reseedLosSantosNpcs(player.pos.x, player.pos.z);
           showToast(isAir ? '🏙️ Bem-vindo ao espaço aéreo de Los Santos!' : '🌉 Bem-vindo a Los Santos pela Ponte Golden Gate!', 3200);
         }
       } finally {
@@ -10781,6 +10924,13 @@
         SAFEHOUSE_POS.carZ = carPt.z;
         repositionPlayerAndVehiclesAt(sp);
         reseedLosSantosTraffic(sp.x, sp.z);
+        reseedLosSantosNpcs(sp.x, sp.z);
+        setTimeout(() => {
+          if (activeMapMode === 'ls' && player && player.pos) {
+            reseedLosSantosTraffic(player.pos.x, player.pos.z);
+            reseedLosSantosNpcs(player.pos.x, player.pos.z);
+          }
+        }, 1600);
       }
       return true;
     } catch (err) {
@@ -11866,8 +12016,8 @@
       citizenTemplates = [];
       gangTemplates = [];
 
-      // Carrega TODOS os 10 NPCs oficiais do GTA V (esqueleto SKEL_* + mobilidade real)
-      const gta5PedSpecs = [
+      // Carrega TODOS os 22 NPCs oficiais do GTA V (esqueleto SKEL_* + mobilidade real)
+      const gta5PedSpecsCore = [
         { file: 'models/chars/gta5_ped_man.glb',        group: 'citizen', male: true },
         { file: 'models/chars/gta5_ped_woman.glb',      group: 'citizen', female: true },
         { file: 'models/chars/gta5_ped_beach_f.glb',    group: 'citizen', female: true },
@@ -11879,13 +12029,23 @@
         { file: 'models/chars/gta5_ped_fam.glb',        group: 'gang',    male: true },
         { file: 'models/chars/gta5_ped_swat.glb',       group: 'gang',    male: true, cop: true }
       ];
-      const gta5PedScenes = await Promise.all(
-        gta5PedSpecs.map((sp) => loadGLB(sp.file).catch(() => null))
-      );
+      const gta5PedSpecsExtra = [
+        { file: 'models/chars/gta5_ped_paramedic.glb',  group: 'citizen', male: true },
+        { file: 'models/chars/gta5_ped_fireman.glb',    group: 'citizen', male: true },
+        { file: 'models/chars/gta5_ped_sheriff.glb',    group: 'citizen', male: true, cop: true },
+        { file: 'models/chars/gta5_ped_trucker.glb',    group: 'citizen', male: true },
+        { file: 'models/chars/gta5_ped_worker.glb',     group: 'citizen', male: true },
+        { file: 'models/chars/gta5_ped_security.glb',   group: 'citizen', male: true },
+        { file: 'models/chars/gta5_ped_eastsa_m.glb',   group: 'citizen', male: true },
+        { file: 'models/chars/gta5_ped_eastsa_f.glb',   group: 'citizen', female: true },
+        { file: 'models/chars/gta5_ped_downtown_f.glb', group: 'citizen', female: true },
+        { file: 'models/chars/gta5_ped_skater.glb',     group: 'citizen', male: true },
+        { file: 'models/chars/gta5_ped_vagos.glb',      group: 'gang',    male: true },
+        { file: 'models/chars/gta5_ped_lost.glb',       group: 'gang',    male: true }
+      ];
       let jobFem1 = null, jobFem2 = null;
-      gta5PedScenes.forEach((sc, idx) => {
+      const registerGta5PedScene = (sc, spec) => {
         if (!sc) return;
-        const spec = gta5PedSpecs[idx];
         const built = normalizeCustomCharScene(sc, 1.38);
         built.traverse((o) => { if (o.isMesh) o.castShadow = false; });
         built.userData.isSkinnedCitizen = true;
@@ -11905,23 +12065,55 @@
         } else {
           citizenTemplates.push(built);
         }
-      });
-
-      // Carrega os 5 carros OFICIAIS de tráfego NPC do GTA V em escala proporcional (~0.80x) ao personagem de 1.38m!
-      const gta5TrafficSpecs = [
-        { name: 'GTA5_Taxi',     file: 'models/vehicles/gta5_taxi.glb',     len: 3.90, isHeavy: false },
-        { name: 'GTA5_Premier',  file: 'models/vehicles/gta5_premier.glb',  len: 3.75, isHeavy: false },
-        { name: 'GTA5_Baller',   file: 'models/vehicles/gta5_baller.glb',   len: 3.92, isHeavy: false },
-        { name: 'GTA5_Futo',     file: 'models/vehicles/gta5_futo.glb',     len: 3.48, isHeavy: false },
-        { name: 'GTA5_Burrito3', file: 'models/vehicles/gta5_burrito3.glb', len: 4.20, isHeavy: true }
-      ];
-      const gta5TrafficScenes = await Promise.all(
-        gta5TrafficSpecs.map((sp) => loadGLB(sp.file).catch(() => null))
+      };
+      const gta5PedScenes = await Promise.all(
+        gta5PedSpecsCore.map((sp) => loadGLB(sp.file).catch(() => null))
       );
+      gta5PedScenes.forEach((sc, idx) => registerGta5PedScene(sc, gta5PedSpecsCore[idx]));
+      // Carrega os 12 NPCs oficiais extras de Los Santos em segundo plano sem atrasar o boot
+      Promise.all(
+        gta5PedSpecsExtra.map((sp) =>
+          loadGLB(sp.file).then((sc) => registerGta5PedScene(sc, sp)).catch(() => null)
+        )
+      ).then(() => {
+        if (activeMapMode === 'ls' && player && player.pos) reseedLosSantosNpcs(player.pos.x, player.pos.z);
+      }).catch(() => {});
+
+      // Carrega TODA a frota de 27 veículos OFICIAIS do GTA V em escala proporcional (~0.80x) ao personagem de 1.38m!
+      const gta5TrafficSpecsCore = [
+        { name: 'GTA5_Taxi',      file: 'models/vehicles/gta5_taxi.glb',      len: 3.90, isHeavy: false },
+        { name: 'GTA5_Premier',   file: 'models/vehicles/gta5_premier.glb',   len: 3.75, isHeavy: false },
+        { name: 'GTA5_Baller',    file: 'models/vehicles/gta5_baller.glb',    len: 3.92, isHeavy: false },
+        { name: 'GTA5_Futo',      file: 'models/vehicles/gta5_futo.glb',      len: 3.48, isHeavy: false },
+        { name: 'GTA5_Burrito3',  file: 'models/vehicles/gta5_burrito3.glb',  len: 4.20, isHeavy: true },
+        { name: 'GTA5_Police',    file: 'models/vehicles/gta5_police.glb',    len: 3.96, isHeavy: false },
+        { name: 'GTA5_Ambulance', file: 'models/vehicles/gta5_ambulance.glb', len: 4.65, isHeavy: true },
+        { name: 'GTA5_Dominator', file: 'models/vehicles/gta5_dominator.glb', len: 3.82, isHeavy: false },
+        { name: 'GTA5_Sultan',    file: 'models/vehicles/gta5_sultan.glb',    len: 3.72, isHeavy: false },
+        { name: 'GTA5_Blista',    file: 'models/vehicles/gta5_blista.glb',    len: 3.35, isHeavy: false }
+      ];
+      const gta5TrafficSpecsExtra = [
+        { name: 'GTA5_Bus',       file: 'models/vehicles/gta5_bus.glb',       len: 7.40, isHeavy: true },
+        { name: 'GTA5_Firetruk',  file: 'models/vehicles/gta5_firetruk.glb',  len: 6.20, isHeavy: true },
+        { name: 'GTA5_Police3',   file: 'models/vehicles/gta5_police3.glb',   len: 4.02, isHeavy: false },
+        { name: 'GTA5_Comet2',    file: 'models/vehicles/gta5_comet2.glb',    len: 3.58, isHeavy: false },
+        { name: 'GTA5_Granger',   file: 'models/vehicles/gta5_granger.glb',   len: 4.28, isHeavy: true },
+        { name: 'GTA5_Sandking',  file: 'models/vehicles/gta5_sandking.glb',  len: 4.50, isHeavy: true },
+        { name: 'GTA5_Coquette',  file: 'models/vehicles/gta5_coquette.glb',  len: 3.60, isHeavy: false },
+        { name: 'GTA5_Akuma',     file: 'models/vehicles/gta5_akuma.glb',     len: 1.70, isHeavy: false },
+        { name: 'GTA5_Buffalo2',  file: 'models/vehicles/gta5_buffalo2.glb',  len: 3.88, isHeavy: false },
+        { name: 'GTA5_Banshee',   file: 'models/vehicles/gta5_banshee.glb',   len: 3.60, isHeavy: false },
+        { name: 'GTA5_Adder',     file: 'models/vehicles/gta5_adder.glb',     len: 3.55, isHeavy: false },
+        { name: 'GTA5_Cheetah',   file: 'models/vehicles/gta5_cheetah.glb',   len: 3.62, isHeavy: false },
+        { name: 'GTA5_Infernus',  file: 'models/vehicles/gta5_infernus.glb',  len: 3.65, isHeavy: false },
+        { name: 'GTA5_Vacca',     file: 'models/vehicles/gta5_vacca.glb',     len: 3.58, isHeavy: false },
+        { name: 'GTA5_Entityxf',  file: 'models/vehicles/gta5_entityxf.glb',  len: 3.60, isHeavy: false },
+        { name: 'GTA5_Bati',      file: 'models/vehicles/gta5_bati.glb',      len: 1.68, isHeavy: false },
+        { name: 'GTA5_Sanchez',   file: 'models/vehicles/gta5_sanchez.glb',   len: 1.72, isHeavy: false }
+      ];
       trafficTemplates = [];
-      gta5TrafficScenes.forEach((sc, idx) => {
+      const registerGta5TrafficScene = (sc, sp) => {
         if (!sc) return;
-        const sp = gta5TrafficSpecs[idx];
         const built = normalizeApexVehicleScene(sc, sp.len, 0);
         built.traverse((o) => { if (o.isMesh) o.castShadow = false; });
         trafficTemplates.push({
@@ -11929,10 +12121,22 @@
           mesh: built,
           length: sp.len,
           width: sp.isHeavy ? 1.74 : 1.52,
-          radius: Math.max(1.22, sp.len * 0.40),
+          radius: Math.max(1.12, sp.len * 0.38),
           isHeavy: sp.isHeavy
         });
-      });
+      };
+      const gta5TrafficScenes = await Promise.all(
+        gta5TrafficSpecsCore.map((sp) => loadGLB(sp.file).catch(() => null))
+      );
+      gta5TrafficScenes.forEach((sc, idx) => registerGta5TrafficScene(sc, gta5TrafficSpecsCore[idx]));
+      // Carrega os 17 veículos oficiais extras em segundo plano para popular 100% da frota em Los Santos
+      Promise.all(
+        gta5TrafficSpecsExtra.map((sp) =>
+          loadGLB(sp.file).then((sc) => registerGta5TrafficScene(sc, sp)).catch(() => null)
+        )
+      ).then(() => {
+        if (activeMapMode === 'ls' && player && player.pos) reseedLosSantosTraffic(player.pos.x, player.pos.z);
+      }).catch(() => {});
 
       npcTemplate = null;
       npcJobTemplate = jobFem1 || citizenTemplates[0] || null;
@@ -16353,7 +16557,10 @@
   }
 
   function isNpcBlockedAt(x, z, curY, selfNpc) {
-    if (colMeta && colGrid) {
+    if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.isWalkablePedSpot) {
+      const lh = window.BrasilLosSantos.isWalkablePedSpot(x, z, curY);
+      if (lh === null || Math.abs(curY - lh) > 2.2) return true;
+    } else if (colMeta && colGrid) {
       const ix = Math.floor((x - colMeta.minX) / colMeta.step);
       const iy = Math.floor((-z - colMeta.minY) / colMeta.step);
       const h = sampleCellWalkableH(ix, iy, curY, 1.15);
@@ -16661,20 +16868,35 @@
         inCamFront = ((toNpcX * invD) * _npcCamFwd.x + (toNpcZ * invD) * _npcCamFwd.z) > -0.25;
       }
       n.mesh.visible = (distP < 65) && inCamFront;
-      if (distP > 100 || (n.dead && n.knockTimer <= 0.1)) {
-        for (let t = 0; t < 16; t++) {
-          const a = Math.random() * Math.PI * 2;
-          const r = 18 + Math.random() * 44;
-          const rx = player.pos.x + Math.cos(a) * r;
-          const rz = player.pos.z + Math.sin(a) * r;
-          const rc = getRoadCellAt(rx, rz);
-          if (t < 12 ? (rc !== 2) : (rc < 1)) continue;
-          const rgy = getSafeGroundForSpawn(rx, rz, player.pos.y);
-          if (rgy !== null && Math.abs(rgy - player.pos.y) <= 14.0 && !isNpcBlockedAt(rx, rz, rgy, n)) {
-            n.pos.set(rx, rgy, rz);
+      const recycleDist = activeMapMode === 'ls' ? 74 : 100;
+      if (distP > recycleDist || (n.dead && n.knockTimer <= 0.1)) {
+        if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.pickPedSpawn) {
+          const sp = window.BrasilLosSantos.pickPedSpawn(player.pos.x, player.pos.z, 14, 64, player.pos.y);
+          if (sp && !isNpcBlockedAt(sp.x, sp.z, sp.y, n)) {
+            n.pos.set(sp.x, sp.y, sp.z);
+            n.yaw = sp.yaw;
             n.hp = 100; n.dead = false; n.knockTimer = 0; n.velY = 0;
+            n.aiState = 'walk';
+            n.aiTimer = 3.0 + Math.random() * 5.0;
             n.mesh.rotation.x = 0;
-            break;
+            n.mesh.position.copy(n.pos);
+            n.mesh.visible = true;
+          }
+        } else {
+          for (let t = 0; t < 16; t++) {
+            const a = Math.random() * Math.PI * 2;
+            const r = 18 + Math.random() * 44;
+            const rx = player.pos.x + Math.cos(a) * r;
+            const rz = player.pos.z + Math.sin(a) * r;
+            const rc = getRoadCellAt(rx, rz);
+            if (t < 12 ? (rc !== 2) : (rc < 1)) continue;
+            const rgy = getSafeGroundForSpawn(rx, rz, player.pos.y);
+            if (rgy !== null && Math.abs(rgy - player.pos.y) <= 14.0 && !isNpcBlockedAt(rx, rz, rgy, n)) {
+              n.pos.set(rx, rgy, rz);
+              n.hp = 100; n.dead = false; n.knockTimer = 0; n.velY = 0;
+              n.mesh.rotation.x = 0;
+              break;
+            }
           }
         }
       }
@@ -16861,17 +17083,19 @@
         n.sprintBlend = Math.max(0, (n.sprintBlend || 0) - dt * 5);
         n.turnTimer -= dt;
         if (n.turnTimer <= 0) { n.yaw += (Math.random() - 0.5) * 1.4; n.turnTimer = 2.2 + Math.random() * 4.5; }
-        // Prefere andar nas calçadas (roadCell === 2) e atravessar apenas pelas faixas de pedestres!
-        const curCell = getRoadCellAt(n.pos.x, n.pos.z);
-        const nextX = n.pos.x - Math.sin(n.yaw) * 2.2;
-        const nextZ = n.pos.z - Math.cos(n.yaw) * 2.2;
-        const nextCell = getRoadCellAt(nextX, nextZ);
-        if (curCell === 2 && nextCell === 1) {
-          let nearCrosswalk = false;
-          for (const cw of crosswalks) {
-            if (Math.hypot(n.pos.x - cw.x, n.pos.z - cw.z) < 7.5) { nearCrosswalk = true; break; }
+        // Prefere andar nas calçadas (roadCell === 2) em LC; em LS navega livremente evitando paredes
+        if (activeMapMode !== 'ls') {
+          const curCell = getRoadCellAt(n.pos.x, n.pos.z);
+          const nextX = n.pos.x - Math.sin(n.yaw) * 2.2;
+          const nextZ = n.pos.z - Math.cos(n.yaw) * 2.2;
+          const nextCell = getRoadCellAt(nextX, nextZ);
+          if (curCell === 2 && nextCell === 1) {
+            let nearCrosswalk = false;
+            for (const cw of crosswalks) {
+              if (Math.hypot(n.pos.x - cw.x, n.pos.z - cw.z) < 7.5) { nearCrosswalk = true; break; }
+            }
+            if (!nearCrosswalk) n.yaw += 0.85;
           }
-          if (!nearCrosswalk) n.yaw += 0.85;
         }
       }
 
@@ -17212,13 +17436,14 @@
       if (bsp) return bsp;
     }
     if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.pickTrafficSpawn) {
-      const lsSp = window.BrasilLosSantos.pickTrafficSpawn(px, pz, minDist, maxDist);
+      const refY = player && player.pos ? player.pos.y : null;
+      const lsSp = window.BrasilLosSantos.pickTrafficSpawn(px, pz, minDist, Math.min(maxDist, 74), refY);
       if (!lsSp) return null;
       for (const tc of trafficCars) {
-        if (Math.hypot(tc.pos.x - lsSp.x, tc.pos.z - lsSp.z) < 16.0) return null;
+        if (Math.hypot(tc.pos.x - lsSp.x, tc.pos.z - lsSp.z) < 12.0) return null;
       }
       for (const v of vehicles) {
-        if (Math.hypot(v.pos.x - lsSp.x, v.pos.z - lsSp.z) < 11.0) return null;
+        if (Math.hypot(v.pos.x - lsSp.x, v.pos.z - lsSp.z) < 9.5) return null;
       }
       const fx = Math.sin(lsSp.yaw), fz = Math.cos(lsSp.yaw);
       return {
@@ -17280,57 +17505,18 @@
   }
 
   function setupTrafficSystem(px, pz) {
-    if (trafficTemplates.length === 0 || roadCells.length === 0) return;
-    // Prioriza carros de passeio variados (máximo 1 caminhão no tráfego, sem repetir 3 iguais!)
+    if (trafficTemplates.length === 0 || (activeMapMode !== 'ls' && roadCells.length === 0)) return;
     const lightPool = trafficTemplates.filter((t) => !t.isHeavy);
     const heavyPool = trafficTemplates.filter((t) => t.isHeavy);
     const pool = lightPool.length >= 4 ? lightPool : trafficTemplates;
-    const TARGET_TRAFFIC = 8;
+    const TARGET_TRAFFIC = isTvOrLowRam ? 10 : 16;
     for (let i = 0; i < TARGET_TRAFFIC; i++) {
-      const sp = pickTrafficSpawnNear(px, pz, i < 8 ? 18 : 38, i < 8 ? 65 : 125);
+      const sp = pickTrafficSpawnNear(px, pz, i < 8 ? 18 : 34, i < 8 ? 65 : 115);
       if (!sp) continue;
-      const tpl = (i === 9 && heavyPool.length > 0)
+      const tpl = (i % 5 === 4 && heavyPool.length > 0)
         ? heavyPool[Math.floor(Math.random() * heavyPool.length)]
         : pool[i % pool.length];
-      const mesh = tpl.mesh.clone(true);
-      const wheels = [];
-      mesh.traverse((o) => { if (o.name === 'TrafficWheel') wheels.push(o); });
-      mesh.position.set(sp.x, sp.y, sp.z);
-      mesh.rotation.order = 'YXZ';
-      mesh.rotation.y = sp.yaw;
-      scene.add(mesh);
-      trafficCars.push({
-        mesh,
-        wheels,
-        pos: mesh.position,
-        radius: tpl.radius,
-        mass: tpl.isHeavy ? 2.5 : 1.15,
-        yaw: sp.yaw,
-        speed: 5.5 + Math.random() * 2.5,
-        maxSpeed: tpl.isHeavy ? (6.5 + Math.random() * 1.8) : (8.2 + Math.random() * 2.8),
-        gx: sp.gx,
-        gy: sp.gy,
-        nextGx: sp.nextGx,
-        nextGy: sp.nextGy,
-        dirIdx: sp.dirIdx,
-        segStartX: sp.segStartX,
-        segStartZ: sp.segStartZ,
-        segEndX: sp.segEndX,
-        segEndZ: sp.segEndZ,
-        segLen: sp.segLen,
-        segProgress: 0,
-        turning: false,
-        waitTimer: 0,
-        physVel: new THREE.Vector3(),
-        physVelY: 0,
-        angVel: 0,
-        knockTimer: 0,
-        impactPitch: 0,
-        impactRoll: 0,
-        slopePitch: 0,
-        hornCooldown: 0,
-        isTraffic: true
-      });
+      createTrafficCarFromTemplate(tpl, sp);
     }
 
     // Garotas do Job circulando pelas ruas (1 Lexus + 1 Mustang com LOD para manter +60 FPS)
@@ -17443,12 +17629,33 @@
 
       if (highFlying) continue;
 
-      // Recicla apenas quando bem longe para circular por toda a cidade (ou ao trocar de cidade)
-      if (distP > 190 || isOutsideIsland(tc.pos.x, tc.pos.z) || (activeMapMode === 'ls' && !tc.lsMode)) {
-        const sp = pickTrafficSpawnNear(pFocus.x, pFocus.z, activeMapMode === 'ls' ? 28 : 45, activeMapMode === 'ls' ? 115 : 165);
+      // Recicla quando longe para manter a cidade viva (em LS o localGrid tem raio 80m, recicla em >82m!)
+      const maxTrafficDist = activeMapMode === 'ls' ? 82 : 190;
+      if (distP > maxTrafficDist || isOutsideIsland(tc.pos.x, tc.pos.z) || (activeMapMode === 'ls' && !tc.lsMode) || (activeMapMode === 'ls' && (tc.stuckTimer || 0) > 4.0)) {
+        const sp = pickTrafficSpawnNear(pFocus.x, pFocus.z, activeMapMode === 'ls' ? 18 : 45, activeMapMode === 'ls' ? 70 : 165);
         if (sp) {
+          if (!tc.isJobNpcCar && trafficTemplates.length > 5 && Math.random() < 0.65) {
+            const newTpl = trafficTemplates[Math.floor(Math.random() * trafficTemplates.length)];
+            if (newTpl && newTpl.mesh && newTpl.name !== tc.name) {
+              if (tc.mesh && tc.mesh.parent) tc.mesh.parent.remove(tc.mesh);
+              const nm = newTpl.mesh.clone(true);
+              const nw = [];
+              nm.traverse((o) => { if (o.name === 'TrafficWheel' || /^WHEEL_/i.test(o.name)) nw.push(o); });
+              nm.rotation.order = 'YXZ';
+              scene.add(nm);
+              tc.mesh = nm;
+              tc.pos = nm.position;
+              tc.wheels = nw;
+              tc.name = newTpl.name;
+              tc.radius = newTpl.radius || 1.55;
+              tc.mass = newTpl.isHeavy ? 2.5 : 1.15;
+              tc.maxSpeed = newTpl.isHeavy ? (6.5 + Math.random() * 1.8) : (8.6 + Math.random() * 3.2);
+            }
+          }
           tc.pos.set(sp.x, sp.y + 0.08, sp.z);
           tc.lsMode = Boolean(sp.lsMode);
+          tc.lsRoute = null;
+          tc.lsWpIdx = 0;
           tc.bridgeMode = Boolean(sp.bridgeMode);
           tc.bridgeDir = sp.bridgeDir || 1;
           tc.gx = sp.gx; tc.gy = sp.gy;
@@ -17469,6 +17676,11 @@
           tc.impactPitch = 0;
           tc.impactRoll = 0;
           tc.slopePitch = 0;
+          if (tc.mesh) {
+            tc.mesh.position.copy(tc.pos);
+            tc.mesh.rotation.y = tc.yaw;
+            tc.mesh.visible = true;
+          }
         }
         continue;
       }
@@ -17831,24 +18043,30 @@
             const stepM = Math.min(distW, tc.speed * dt);
             const nextTx = tc.pos.x + Math.sin(tc.yaw) * stepM;
             const nextTz = tc.pos.z + Math.cos(tc.yaw) * stepM;
-            if (ls.isClearDriveable(nextTx, nextTz, tc.pos.y) !== null) {
+            const lsDriveH = ls.isClearDriveable(nextTx, nextTz, tc.pos.y) ?? (ls.isDriveableRelaxed ? ls.isDriveableRelaxed(nextTx, nextTz, tc.pos.y) : null);
+            if (lsDriveH !== null) {
               tc.pos.x = nextTx;
               tc.pos.z = nextTz;
+              tc.stuckTimer = Math.max(0, (tc.stuckTimer || 0) - dt * 2);
             } else {
               tc.lsRoute = null;
               tc.speed *= 0.35;
+              tc.stuckTimer = (tc.stuckTimer || 0) + dt * 1.5;
             }
           }
         } else {
           const stepM = tc.speed * dt;
           const nextTx = tc.pos.x + Math.sin(tc.yaw) * stepM;
           const nextTz = tc.pos.z + Math.cos(tc.yaw) * stepM;
-          if (ls.isClearDriveable(nextTx, nextTz, tc.pos.y) !== null) {
+          const lsDriveH = ls.isClearDriveable(nextTx, nextTz, tc.pos.y) ?? (ls.isDriveableRelaxed ? ls.isDriveableRelaxed(nextTx, nextTz, tc.pos.y) : null);
+          if (lsDriveH !== null) {
             tc.pos.x = nextTx;
             tc.pos.z = nextTz;
+            tc.stuckTimer = Math.max(0, (tc.stuckTimer || 0) - dt * 2);
           } else {
             tc.yaw += Math.PI * 0.5;
             tc.speed *= 0.3;
+            tc.stuckTimer = (tc.stuckTimer || 0) + dt * 1.5;
           }
         }
         if (distP < 70 && resolveMapWallCollision(tc.pos, tc.radius * 0.78, null, 0.42)) {

@@ -2820,31 +2820,113 @@ self.onmessage = async function(ev) {
     return { x: wx, y: fallbackH !== null ? fallbackH : (refY ?? DEFAULT_SPAWN.y), z: wz };
   }
 
-  function pickTrafficSpawn(px, pz, minDist = 26, maxDist = 115) {
-    ensureLocalGrid(px, pz);
+  function isDriveableRelaxed(wx, wz, refY) {
+    ensureLocalGrid(wx, wz);
+    const h = sampleGrid(wx, wz, refY, 3.0);
+    if (h === null || h < 0.2 || h > 220) return null;
+    const ix0 = Math.floor((wx - localGrid.minX) / GRID_STEP);
+    const iz0 = Math.floor((wz - localGrid.minZ) / GRID_STEP);
+    for (let dz = -1; dz <= 1; dz++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const ix = ix0 + dx, iz = iz0 + dz;
+        if (ix < 0 || iz < 0 || ix >= GRID_N || iz >= GRID_N) return null;
+        if (hasWallAtCell(iz * GRID_N + ix, h + 0.55, h + 2.0)) return null;
+      }
+    }
+    const hx1 = sampleCellLayer(ix0 + 1, iz0, h, 1.8);
+    const hx2 = sampleCellLayer(ix0 - 1, iz0, h, 1.8);
+    const hz1 = sampleCellLayer(ix0, iz0 + 1, h, 1.8);
+    const hz2 = sampleCellLayer(ix0, iz0 - 1, h, 1.8);
+    if (hx1 === null || hx2 === null || hz1 === null || hz2 === null) return null;
+    if (Math.abs(hx1 - hx2) > 1.15 || Math.abs(hz1 - hz2) > 1.15) return null;
+    return h;
+  }
+
+  function isWalkablePedSpot(wx, wz, refY = null) {
+    ensureLocalGrid(wx, wz);
+    const h = sampleGrid(wx, wz, refY, 2.8);
+    if (h === null || h < 0.25 || h > 220) return null;
+    if (Number.isFinite(refY) && Math.abs(h - refY) > 12.0) return null;
+    const ix0 = Math.floor((wx - localGrid.minX) / GRID_STEP);
+    const iz0 = Math.floor((wz - localGrid.minZ) / GRID_STEP);
+    if (ix0 < 1 || iz0 < 1 || ix0 >= GRID_N - 1 || iz0 >= GRID_N - 1) return null;
+    if (hasWallAtCell(iz0 * GRID_N + ix0, h + 0.45, h + 1.85)) return null;
+    const hx1 = sampleCellLayer(ix0 + 1, iz0, h, 1.4);
+    const hx2 = sampleCellLayer(ix0 - 1, iz0, h, 1.4);
+    const hz1 = sampleCellLayer(ix0, iz0 + 1, h, 1.4);
+    const hz2 = sampleCellLayer(ix0, iz0 - 1, h, 1.4);
+    if (hx1 === null && hx2 === null && hz1 === null && hz2 === null) return null;
+    return h;
+  }
+
+  function pickPedSpawn(px, pz, minDist = 14, maxDist = 66, refY = null) {
+    if (localGrid.cx > 1e8 || Math.hypot(px - localGrid.cx, pz - localGrid.cz) > 45) {
+      rebuildLocalGrid(px, pz);
+    }
     const halfSpan = Math.min(GRID_HALF - 4, maxDist);
-    for (let t = 0; t < 48; t++) {
+    const baseY = Number.isFinite(refY) ? refY : (sampleGrid(px, pz, null, 3.0) ?? DEFAULT_SPAWN.y);
+    for (let t = 0; t < 64; t++) {
       const ang = Math.random() * Math.PI * 2;
-      const dist = Math.min(halfSpan, minDist + Math.random() * Math.max(8, halfSpan - minDist));
+      const dist = Math.min(halfSpan, minDist + Math.random() * Math.max(6, halfSpan - minDist));
       const tx = px + Math.cos(ang) * dist;
       const tz = pz + Math.sin(ang) * dist;
-      const h = isClearDriveable(tx, tz, null);
+      const h = isWalkablePedSpot(tx, tz, baseY);
       if (h === null) continue;
-      // Escolhe direção com corredor livre de pelo menos 12m (ruas, viadutos ou túneis)
-      let bestYaw = null;
-      for (let d = 0; d < 8; d++) {
-        const yaw = (d / 8) * Math.PI * 2;
-        const fx = Math.sin(yaw), fz = Math.cos(yaw);
-        let ok = true;
-        let curH = h;
-        for (let step = 4; step <= 12; step += 4) {
-          const sh = isClearDriveable(tx + fx * step, tz + fz * step, curH);
-          if (sh === null || Math.abs(sh - curH) > 1.4) { ok = false; break; }
-          curH = sh;
+      // Nos primeiros 32 attempts prefere calçadas (próximo a borda/muro ou terreno plano fora do meio exato da avenida)
+      if (t < 32) {
+        const ix0 = Math.floor((tx - localGrid.minX) / GRID_STEP);
+        const iz0 = Math.floor((tz - localGrid.minZ) / GRID_STEP);
+        let nearBuilding = false;
+        for (let dz = -4; dz <= 4 && !nearBuilding; dz += 2) {
+          for (let dx = -4; dx <= 4 && !nearBuilding; dx += 2) {
+            const ix = ix0 + dx, iz = iz0 + dz;
+            if (ix >= 0 && iz >= 0 && ix < GRID_N && iz < GRID_N) {
+              if (hasWallAtCell(iz * GRID_N + ix, h + 0.6, h + 2.5)) nearBuilding = true;
+            }
+          }
         }
-        if (ok) { bestYaw = yaw; break; }
+        if (!nearBuilding && t < 20) continue;
       }
-      if (bestYaw !== null) return { x: tx, y: h, z: tz, yaw: bestYaw };
+      return { x: tx, y: h, z: tz, yaw: Math.random() * Math.PI * 2 };
+    }
+    return null;
+  }
+
+  function pickTrafficSpawn(px, pz, minDist = 20, maxDist = 74, refY = null) {
+    if (localGrid.cx > 1e8 || Math.hypot(px - localGrid.cx, pz - localGrid.cz) > 45) {
+      rebuildLocalGrid(px, pz);
+    }
+    const halfSpan = Math.min(GRID_HALF - 4, maxDist);
+    const baseY = Number.isFinite(refY) ? refY : (sampleGrid(px, pz, null, 3.0) ?? null);
+    for (let pass = 0; pass < 2; pass++) {
+      const checkFn = pass === 0 ? isClearDriveable : isDriveableRelaxed;
+      const attempts = pass === 0 ? 64 : 56;
+      const reqDist = pass === 0 ? 8 : 4;
+      for (let t = 0; t < attempts; t++) {
+        const ang = Math.random() * Math.PI * 2;
+        const dist = Math.min(halfSpan, minDist + Math.random() * Math.max(8, halfSpan - minDist));
+        const tx = px + Math.cos(ang) * dist;
+        const tz = pz + Math.sin(ang) * dist;
+        const h = checkFn(tx, tz, baseY);
+        if (h === null || h < 0.2) continue;
+        if (Number.isFinite(baseY) && Math.abs(h - baseY) > 16.0) continue;
+        let bestYaw = null;
+        const startD = Math.floor(Math.random() * 8);
+        for (let k = 0; k < 8; k++) {
+          const d = (startD + k) % 8;
+          const yaw = (d / 8) * Math.PI * 2;
+          const fx = Math.sin(yaw), fz = Math.cos(yaw);
+          let ok = true;
+          let curH = h;
+          for (let step = 4; step <= reqDist; step += 4) {
+            const sh = checkFn(tx + fx * step, tz + fz * step, curH);
+            if (sh === null || Math.abs(sh - curH) > 1.6) { ok = false; break; }
+            curH = sh;
+          }
+          if (ok) { bestYaw = yaw; break; }
+        }
+        if (bestYaw !== null) return { x: tx, y: h, z: tz, yaw: bestYaw };
+      }
     }
     return null;
   }
@@ -3718,8 +3800,12 @@ self.onmessage = async function(ev) {
     raycastWallDist,
     resolveMapWallCollision,
     isClearDriveable,
+    isDriveableRelaxed,
+    isWalkablePedSpot,
     findDriveablePointNear,
     pickTrafficSpawn,
+    pickPedSpawn,
+    forceRebuildGrid: rebuildLocalGrid,
     getWorldBounds,
     getPois,
     drawFullMapBackground,
