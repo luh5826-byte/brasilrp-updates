@@ -19956,43 +19956,75 @@
       input.camYaw += diff * (1.0 - Math.exp(-followRate * dt));
     }
 
-    let cx = target.x + Math.sin(input.camYaw) * Math.cos(input.camPitch) * dist;
-    let cy = target.y + height + Math.sin(input.camPitch) * dist;
-    let cz = target.z + Math.cos(input.camYaw) * Math.cos(input.camPitch) * dist;
-    if (player.inCar && cy < target.y + 0.26) cy = target.y + 0.26;
+    // Câmera oficial Over-the-Shoulder (sobre o ombro direito) ao mirar a pé — estilo GTA V!
+    const isFootAiming = Boolean(!player.inCar && player.aiming);
+    const isSniperAim = isFootAiming && window.BrasilWeapons && window.BrasilWeapons.getEquippedId && window.BrasilWeapons.getEquippedId() === 'sniper_awp';
+    const targetFov = isSniperAim ? 22 : (isFootAiming ? 48 : 62);
+    if (Math.abs(camera.fov - targetFov) > 0.15) {
+      camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 10);
+      camera.updateProjectionMatrix();
+    }
 
-    if (activeMapMode === 'ls' && window.BrasilLosSantos && !isHeliCam) {
-      if (!player.inCar && window.BrasilLosSantos.getCeilingHeight) {
-        const ceilY = window.BrasilLosSantos.getCeilingHeight(target.x, target.z, target.y);
-        if (ceilY !== null && cy > ceilY - 0.32) cy = ceilY - 0.32;
+    if (isFootAiming) {
+      const aimDist = isSniperAim ? 0.35 : 1.72;
+      const shoulderRight = isSniperAim ? 0.0 : 0.56;
+      const rightX = Math.cos(input.camYaw);
+      const rightZ = -Math.sin(input.camYaw);
+      const lookDirX = -Math.sin(input.camYaw) * Math.cos(input.camPitch);
+      const lookDirY = -Math.sin(input.camPitch);
+      const lookDirZ = -Math.cos(input.camYaw) * Math.cos(input.camPitch);
+      const cx = target.x + rightX * shoulderRight - lookDirX * aimDist;
+      const cy = target.y + (player.crouching ? 1.18 : 1.56) - lookDirY * aimDist * 0.55;
+      const cz = target.z + rightZ * shoulderRight - lookDirZ * aimDist;
+      camera.position.set(cx, cy, cz);
+      if (camShakeTimer > 0) {
+        const s = camShakePower * (camShakeTimer / 0.65);
+        camera.position.x += (Math.random() - 0.5) * s;
+        camera.position.y += (Math.random() - 0.5) * s;
+        camera.position.z += (Math.random() - 0.5) * s;
       }
-      if (window.BrasilLosSantos.raycastWallDist) {
-        const frac = window.BrasilLosSantos.raycastWallDist(target.x, target.z, cx, cz, target.y);
-        if (frac < 0.99) {
-          cx = target.x + (cx - target.x) * frac;
-          cz = target.z + (cz - target.z) * frac;
-          if (!player.inCar) {
-            cy = target.y + (height - (1 - frac) * 0.22) + Math.sin(input.camPitch) * (dist * frac);
+      camera.lookAt(cx + lookDirX * 45, cy + lookDirY * 45, cz + lookDirZ * 45);
+      if (player.mesh) player.mesh.visible = !isSniperAim;
+    } else {
+      if (!player.inCar && player.mesh && !player.firstPersonFoot) player.mesh.visible = true;
+      let cx = target.x + Math.sin(input.camYaw) * Math.cos(input.camPitch) * dist;
+      let cy = target.y + height + Math.sin(input.camPitch) * dist;
+      let cz = target.z + Math.cos(input.camYaw) * Math.cos(input.camPitch) * dist;
+      if (player.inCar && cy < target.y + 0.26) cy = target.y + 0.26;
+
+      if (activeMapMode === 'ls' && window.BrasilLosSantos && !isHeliCam) {
+        if (!player.inCar && window.BrasilLosSantos.getCeilingHeight) {
+          const ceilY = window.BrasilLosSantos.getCeilingHeight(target.x, target.z, target.y);
+          if (ceilY !== null && cy > ceilY - 0.32) cy = ceilY - 0.32;
+        }
+        if (window.BrasilLosSantos.raycastWallDist) {
+          const frac = window.BrasilLosSantos.raycastWallDist(target.x, target.z, cx, cz, target.y);
+          if (frac < 0.99) {
+            cx = target.x + (cx - target.x) * frac;
+            cz = target.z + (cz - target.z) * frac;
+            if (!player.inCar) {
+              cy = target.y + (height - (1 - frac) * 0.22) + Math.sin(input.camPitch) * (dist * frac);
+            }
           }
         }
       }
-    }
 
-    if (!player.inCar) {
-      const camGy = getWalkableGround(cx, cz, target.y, 1.35);
-      if (camGy !== null && cy < camGy + 0.35) cy = camGy + 0.35;
+      if (!player.inCar) {
+        const camGy = getWalkableGround(cx, cz, target.y, 1.35);
+        if (camGy !== null && cy < camGy + 0.35) cy = camGy + 0.35;
+      }
+      // Posicionamento direto sem lerp defasado em X/Z = 100% fluido e ZERO trepidação em qualquer velocidade!
+      camera.position.set(cx, cy, cz);
+      if (camShakeTimer > 0) {
+        const s = camShakePower * (camShakeTimer / 0.65);
+        camera.position.x += (Math.random() - 0.5) * s;
+        camera.position.y += (Math.random() - 0.5) * s;
+        camera.position.z += (Math.random() - 0.5) * s;
+      }
+      const upSkyLook = input.camPitch < -0.15 ? (-input.camPitch - 0.15) * 6.8 : 0;
+      const lookY = (player.inCar ? (1.12 - closeT * 0.30) : 1.48) + upSkyLook;
+      camera.lookAt(target.x, target.y + lookY, target.z);
     }
-    // Posicionamento direto sem lerp defasado em X/Z = 100% fluido e ZERO trepidação em qualquer velocidade!
-    camera.position.set(cx, cy, cz);
-    if (camShakeTimer > 0) {
-      const s = camShakePower * (camShakeTimer / 0.65);
-      camera.position.x += (Math.random() - 0.5) * s;
-      camera.position.y += (Math.random() - 0.5) * s;
-      camera.position.z += (Math.random() - 0.5) * s;
-    }
-    const upSkyLook = input.camPitch < -0.15 ? (-input.camPitch - 0.15) * 6.8 : 0;
-    const lookY = (player.inCar ? (1.12 - closeT * 0.30) : 1.48) + upSkyLook;
-    camera.lookAt(target.x, target.y + lookY, target.z);
     if (skyVisuals && skyVisuals.skyDome) {
       skyVisuals.skyDome.position.copy(camera.position);
       skyVisuals.cloudDome.position.copy(camera.position);

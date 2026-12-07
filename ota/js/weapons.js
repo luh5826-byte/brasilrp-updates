@@ -463,7 +463,7 @@
       muzzleFlashMesh.scale.setScalar(0.85 + Math.random() * 0.55);
     }
 
-    // Direção do tiro: frente do protagonista (-sin(yaw), 0, -cos(yaw))
+    // Direção do tiro: quando mirando, usa exatamente a retícula da câmera (ou alvo travado no Auto-Aim!)
     const fwdX = -Math.sin(b.player.yaw);
     const fwdZ = -Math.cos(b.player.yaw);
     const rightX = Math.cos(b.player.yaw);
@@ -471,21 +471,37 @@
 
     const origin = new THREE.Vector3(
       b.player.pos.x + rightX * 0.18 + fwdX * 0.55,
-      b.player.pos.y + 1.18,
+      b.player.pos.y + (b.player.crouching ? 0.92 : 1.18),
       b.player.pos.z + rightZ * 0.18 + fwdZ * 0.55
     );
+
+    const baseDir = new THREE.Vector3(fwdX, 0, fwdZ).normalize();
+    const lockedNpc = window._gta5AimTarget;
+    if (b.player.aiming && lockedNpc && !lockedNpc.dead && lockedNpc.pos) {
+      baseDir.set(
+        lockedNpc.pos.x - origin.x,
+        (lockedNpc.pos.y + 1.12) - origin.y,
+        lockedNpc.pos.z - origin.z
+      ).normalize();
+    } else if (b.player.aiming && b.camera) {
+      const camDir = new THREE.Vector3();
+      b.camera.getWorldDirection(camDir);
+      const aimPt = b.camera.position.clone().addScaledVector(camDir, Math.min(48, def.range));
+      baseDir.copy(aimPt).sub(origin).normalize();
+    }
 
     let totalNpcHits = 0;
     let totalCarHits = 0;
     let lastHitNpc = null;
 
+    const aimSpreadMult = b.player.aiming ? 0.32 : 1.0;
     for (let pIdx = 0; pIdx < def.pellets; pIdx++) {
-      const spX = (Math.random() - 0.5) * def.spread;
-      const spY = (Math.random() - 0.5) * def.spread * 0.6;
+      const spX = (Math.random() - 0.5) * def.spread * aimSpreadMult;
+      const spY = (Math.random() - 0.5) * def.spread * 0.6 * aimSpreadMult;
       const dir = new THREE.Vector3(
-        fwdX + rightX * spX,
-        spY,
-        fwdZ + rightZ * spX
+        baseDir.x + rightX * spX,
+        baseDir.y + spY,
+        baseDir.z + rightZ * spX
       ).normalize();
 
       let bestDist = def.range;
@@ -511,6 +527,9 @@
           hitNpc = n;
           hitCar = null;
           hitPoint.set(n.pos.x, n.pos.y + 1.05, n.pos.z);
+          if (window.BrasilGTA5Mechanics && window.BrasilGTA5Mechanics.flashHitmarker) {
+            window.BrasilGTA5Mechanics.flashHitmarker();
+          }
         }
       }
 

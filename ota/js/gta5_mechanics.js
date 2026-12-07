@@ -45,6 +45,69 @@
       font-weight: 700; text-transform: uppercase;
     }
 
+    /* Botão oficial de Mira (usa img/touch/aim.png) */
+    #btnGta5Aim {
+      border-color: rgba(255,255,255,0.42);
+      background: rgba(12,18,28,0.82);
+    }
+    #btnGta5Aim img {
+      width: 24px; height: 24px; object-fit: contain; pointer-events: none;
+      filter: drop-shadow(0 1px 3px rgba(0,0,0,0.8));
+    }
+    #btnGta5Aim.active {
+      border-color: #ef4444; background: rgba(185,28,28,0.88);
+      box-shadow: 0 0 16px rgba(239,68,68,0.75);
+    }
+
+    /* Retícula Oficial GTA V no centro da tela */
+    #gta5Reticle {
+      position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      z-index: 64; pointer-events: none; width: 34px; height: 34px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #gta5Reticle.hidden { display: none !important; }
+    #gta5Reticle .ret-dot {
+      width: 5px; height: 5px; border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 0 0 1.5px rgba(0,0,0,0.85), 0 0 6px rgba(255,255,255,0.65);
+      transition: background 0.08s, transform 0.08s;
+    }
+    #gta5Reticle .ret-ring {
+      position: absolute; width: 22px; height: 22px; border-radius: 50%;
+      border: 1.5px solid rgba(255,255,255,0.45);
+      box-shadow: 0 0 2px rgba(0,0,0,0.75);
+      transition: border-color 0.08s, transform 0.1s;
+    }
+    #gta5Reticle.locked .ret-dot { background: #ef4444; transform: scale(1.25); }
+    #gta5Reticle.locked .ret-ring { border-color: #ef4444; transform: scale(0.84); }
+    #gta5Reticle .ret-hit {
+      position: absolute; width: 24px; height: 24px; opacity: 0;
+      transition: opacity 0.09s;
+    }
+    #gta5Reticle .ret-hit::before, #gta5Reticle .ret-hit::after {
+      content: ''; position: absolute; left: 50%; top: 50%;
+      width: 18px; height: 2.2px; background: #ef4444;
+      box-shadow: 0 0 4px rgba(0,0,0,0.9);
+    }
+    #gta5Reticle .ret-hit::before { transform: translate(-50%,-50%) rotate(45deg); }
+    #gta5Reticle .ret-hit::after { transform: translate(-50%,-50%) rotate(-45deg); }
+    #gta5Reticle.hit .ret-hit { opacity: 1; }
+
+    /* Luneta Sniper estilo GTA V */
+    #gta5SniperScope {
+      position: fixed; inset: 0; z-index: 62; pointer-events: none;
+      background: radial-gradient(circle at center, transparent 34%, rgba(0,0,0,0.96) 36%);
+    }
+    #gta5SniperScope.hidden { display: none !important; }
+    #gta5SniperScope::before {
+      content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1.5px;
+      background: rgba(255,255,255,0.65);
+    }
+    #gta5SniperScope::after {
+      content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 1.5px;
+      background: rgba(255,255,255,0.65);
+    }
+
     /* Botão de Paraquedas (só aparece em queda livre ou planando) */
     #gta5ChuteHud {
       position: fixed; left: 50%; bottom: 118px; transform: translateX(-50%);
@@ -215,6 +278,9 @@
   dock.id = 'gta5ActionDock';
   dock.className = 'gta5-mech-font hidden';
   dock.innerHTML = `
+    <button class="gta5-mini-btn" id="btnGta5Aim" title="Mirar com Auto-Aim (Botão Direito)">
+      <img src="img/touch/aim.png" alt="Mira" />
+    </button>
     <button class="gta5-mini-btn" id="btnGta5Switch" title="Trocar Protagonista (Michael / Franklin / Trevor)">
       <span>🔄</span><small>Trocar</small>
     </button>
@@ -229,6 +295,17 @@
     </button>
   `;
   document.body.appendChild(dock);
+
+  const reticleEl = document.createElement('div');
+  reticleEl.id = 'gta5Reticle';
+  reticleEl.className = 'hidden';
+  reticleEl.innerHTML = `<div class="ret-ring"></div><div class="ret-dot"></div><div class="ret-hit"></div>`;
+  document.body.appendChild(reticleEl);
+
+  const sniperScopeEl = document.createElement('div');
+  sniperScopeEl.id = 'gta5SniperScope';
+  sniperScopeEl.className = 'hidden';
+  document.body.appendChild(sniperScopeEl);
 
   const chuteHud = document.createElement('div');
   chuteHud.id = 'gta5ChuteHud';
@@ -1226,6 +1303,152 @@
     if (u >= 1) stopCrashCam();
   }
 
+  // =========================================================================
+  // SISTEMA OFICIAL DE MIRA GTA V (OVER-THE-SHOULDER + AUTO-AIM + RETÍCULA)
+  // =========================================================================
+  const aimSt = {
+    active: false,
+    targetNpc: null,
+    hitTimer: 0
+  };
+
+  function findBestAimTarget(maxAngleRad) {
+    const b = B();
+    if (!b || !b.player || !b.camera || !b.npcs) return null;
+    const camPos = b.camera.position;
+    const camDir = new THREE.Vector3();
+    b.camera.getWorldDirection(camDir);
+    let bestNpc = null;
+    let bestScore = 1e9;
+    const maxRange = 55;
+    for (let i = 0; i < b.npcs.length; i++) {
+      const n = b.npcs[i];
+      if (!n || n.dead || !n.pos) continue;
+      const tx = n.pos.x;
+      const ty = n.pos.y + 1.15;
+      const tz = n.pos.z;
+      const dx = tx - camPos.x;
+      const dy = ty - camPos.y;
+      const dz = tz - camPos.z;
+      const dist = Math.hypot(dx, dy, dz);
+      if (dist < 1.2 || dist > maxRange) continue;
+      const dot = (dx * camDir.x + dy * camDir.y + dz * camDir.z) / dist;
+      const ang = Math.acos(Math.max(-1, Math.min(1, dot)));
+      if (ang > maxAngleRad) continue;
+      const score = ang * 28 + dist * 0.25;
+      if (score < bestScore) {
+        bestScore = score;
+        bestNpc = n;
+      }
+    }
+    return bestNpc;
+  }
+
+  function setAiming(on) {
+    const b = B();
+    if (!b || !b.player || b.player.inCar || chuteSt.skydive || chuteSt.open || switchSt.active) {
+      on = false;
+    }
+    aimSt.active = Boolean(on);
+    if (b && b.player) {
+      b.player.aiming = aimSt.active;
+      if (b.input) b.input.aim = aimSt.active;
+    }
+    const btn = document.getElementById('btnGta5Aim');
+    if (btn) btn.classList.toggle('active', aimSt.active);
+    if (aimSt.active) {
+      // Lock-on inicial estilo GTA V no NPC mais próximo do centro da tela
+      aimSt.targetNpc = findBestAimTarget(0.42);
+      window._gta5AimTarget = aimSt.targetNpc;
+      if (A() && A().playSfx) A().playSfx('ui_nav', 0.35, 1.25);
+    } else {
+      aimSt.targetNpc = null;
+      window._gta5AimTarget = null;
+      reticleEl.classList.add('hidden');
+      sniperScopeEl.classList.add('hidden');
+    }
+  }
+
+  function flashHitmarker() {
+    aimSt.hitTimer = 0.18;
+    reticleEl.classList.add('hit');
+  }
+
+  function tickAimSystem(dt) {
+    const b = B();
+    if (!b || !b.player || !b.camera) return;
+    if (aimSt.hitTimer > 0) {
+      aimSt.hitTimer -= dt;
+      if (aimSt.hitTimer <= 0) reticleEl.classList.remove('hit');
+    }
+    if (!aimSt.active) return;
+    if (b.player.inCar || chuteSt.skydive || chuteSt.open || switchSt.active) {
+      setAiming(false);
+      return;
+    }
+
+    const wApi = W();
+    const eqId = (wApi && wApi.getEquippedId) ? wApi.getEquippedId() : null;
+    const isSniper = eqId === 'sniper_awp';
+    b.player.weaponAimTimer = Math.max(b.player.weaponAimTimer || 0, 0.4);
+
+    // Mantém lock-on suave no alvo (ou encontra novo alvo sob a retícula)
+    if (aimSt.targetNpc && (aimSt.targetNpc.dead || !aimSt.targetNpc.pos ||
+        Math.hypot(aimSt.targetNpc.pos.x - b.player.pos.x, aimSt.targetNpc.pos.z - b.player.pos.z) > 58)) {
+      aimSt.targetNpc = null;
+    }
+    const underReticle = findBestAimTarget(0.14);
+    if (underReticle) aimSt.targetNpc = underReticle;
+    window._gta5AimTarget = aimSt.targetNpc;
+
+    // Auto-aim assistido estilo GTA V: gira suavemente a câmera para o peito do alvo travado
+    if (aimSt.targetNpc && b.input) {
+      const tx = aimSt.targetNpc.pos.x;
+      const ty = aimSt.targetNpc.pos.y + 1.15;
+      const tz = aimSt.targetNpc.pos.z;
+      const dx = tx - b.player.pos.x;
+      const dz = tz - b.player.pos.z;
+      const horiz = Math.max(0.5, Math.hypot(dx, dz));
+      // No game.js, a câmera olha de (+sin(camYaw), +cos(camYaw)) para o target, então frente é (-sin(camYaw), -cos(camYaw))
+      const desiredCamYaw = Math.atan2(-dx, -dz);
+      let dYaw = desiredCamYaw - (b.input.camYaw || 0);
+      while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+      while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+      if (Math.abs(dYaw) < 0.45) {
+        b.input.camYaw += dYaw * Math.min(1, dt * 8.5);
+      } else {
+        // Jogador virou a câmera para longe -> solta o lock-on
+        aimSt.targetNpc = null;
+        window._gta5AimTarget = null;
+      }
+      const desiredPitch = Math.max(-0.55, Math.min(0.45, -Math.atan2(ty - (b.player.pos.y + 1.48), horiz)));
+      b.input.camPitch = (b.input.camPitch || 0) + (desiredPitch - (b.input.camPitch || 0)) * Math.min(1, dt * 6.5);
+    }
+
+    // Alinha o personagem exatamente na direção da mira
+    if (b.input && Number.isFinite(b.input.camYaw)) {
+      b.player.yaw = b.input.camYaw;
+    }
+
+    reticleEl.classList.remove('hidden');
+    reticleEl.classList.toggle('locked', Boolean(aimSt.targetNpc));
+    sniperScopeEl.classList.toggle('hidden', !isSniper);
+  }
+
+  document.getElementById('btnGta5Aim').addEventListener('click', (e) => {
+    e.stopPropagation();
+    setAiming(!aimSt.active);
+  });
+  window.addEventListener('mousedown', (e) => {
+    if (e.button === 2) setAiming(true);
+  });
+  window.addEventListener('mouseup', (e) => {
+    if (e.button === 2) setAiming(false);
+  });
+  window.addEventListener('contextmenu', (e) => {
+    if (B() && (!B().getGameMode || B().getGameMode() === 'playing')) e.preventDefault();
+  });
+
   document.getElementById('gta5CrashSkip').addEventListener('click', (e) => {
     e.stopPropagation();
     stopCrashCam();
@@ -1242,9 +1465,11 @@
 
     // Mostra dock tático apenas jogando; em veículos deixa só o botão de trocar protagonista
     dock.classList.toggle('hidden', !playing || switchSt.active || crashCam.active);
+    const btnAim = document.getElementById('btnGta5Aim');
     const btnWheel = document.getElementById('btnGta5Wheel');
     const btnCover = document.getElementById('btnGta5Cover');
     const btnRoll = document.getElementById('btnGta5Roll');
+    if (btnAim) btnAim.style.display = (inCar || chuteSt.skydive || chuteSt.open) ? 'none' : 'flex';
     if (btnWheel) btnWheel.style.display = inCar ? 'none' : 'flex';
     if (btnCover) btnCover.style.display = (inCar || chuteSt.skydive || chuteSt.open) ? 'none' : 'flex';
     if (btnRoll) btnRoll.style.display = (inCar || chuteSt.skydive || chuteSt.open) ? 'none' : 'flex';
@@ -1252,6 +1477,7 @@
     tickCharacterSwitch(rawDt || dt);
     tickCrashCam(rawDt || dt);
     if (!switchSt.active) {
+      tickAimSystem(dt);
       tickCoverAndRoll(dt);
       tickParachute(dt);
     }
@@ -1270,6 +1496,10 @@
     resetParachuteState,
     triggerCrashCam,
     stopCrashCam,
+    setAiming,
+    flashHitmarker,
+    isAiming: () => aimSt.active,
+    getAimTarget: () => aimSt.targetNpc,
     isInCover: () => coverSt.active,
     isRolling: () => rollSt.active,
     isRollInvuln: () => rollSt.invuln,
