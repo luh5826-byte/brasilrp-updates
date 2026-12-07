@@ -11331,11 +11331,37 @@
     navCooldown: 0
   };
 
+  let _gpLegendEl = null;
+  let _gpLegendLastMode = '';
+  function updateGamepadLegend(modeKey) {
+    if (!document.body.classList.contains('gamepad-mode') || gameMode !== 'playing') {
+      if (_gpLegendEl) _gpLegendEl.style.display = 'none';
+      return;
+    }
+    if (!_gpLegendEl) {
+      _gpLegendEl = document.createElement('div');
+      _gpLegendEl.id = 'gamepadLegendBar';
+      _gpLegendEl.style.cssText = 'position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:48;pointer-events:none;background:rgba(10,14,22,0.78);color:#e2e8f0;font:700 10.5px/1.35 system-ui,sans-serif;padding:5px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.16);backdrop-filter:blur(4px);white-space:nowrap;letter-spacing:0.3px;';
+      document.body.appendChild(_gpLegendEl);
+    }
+    _gpLegendEl.style.display = 'block';
+    if (_gpLegendLastMode === modeKey) return;
+    _gpLegendLastMode = modeKey;
+    const maps = {
+      aim:  'LT Mirar • RT Atirar • R3 Zoom 1-8x • B Rolar • RB Cover • X Recarregar • LB Armas',
+      foot: 'A Pular/Paraq • B Correr/Rolar • X Soco/Rec • Y Carro/Avião • LT Mira • RT Tiro • LB Armas • RB Cover • L3 Agachar • R3 Câm • ↑Cel ↓Pers ←Voz →Chat',
+      car:  'RT Acelerar • LT Freio/Ré • A Drift • B/RB Nitro • X Câm • Y Sair • LB/L3 Buzina • R3 Zoom • ↑Farol ↓Portas ←Rádio →Cel',
+      heli: 'RT/A Subir • LT/B Descer • LB/RB Giro • X Câm • Y Sair • L3 Centr • R3 Zoom • ↑Farol ↓Hover ←Rádio →Cel'
+    };
+    _gpLegendEl.textContent = maps[modeKey] || maps.foot;
+  }
+
   function setGamepadUiMode(enabled) {
     if (enabled) {
       document.body.classList.add('gamepad-mode');
     } else {
       document.body.classList.remove('gamepad-mode');
+      if (_gpLegendEl) _gpLegendEl.style.display = 'none';
       if (padState.menuFocusEl) {
         padState.menuFocusEl.classList.remove('gp-focus');
         padState.menuFocusEl = null;
@@ -11539,27 +11565,105 @@
     if (justPressed(8) && el('minimapBtn')) el('minimapBtn').click();
 
     if (gameMode === 'playing') {
+      const g5m = window.BrasilGTA5Mechanics;
+      // Qualquer botão X/A/B pula Crash Cam ativa se o jogador quiser
+      if (g5m && g5m.isCrashCamActive && g5m.isCrashCamActive() && (justPressed(0) || justPressed(1) || justPressed(2))) {
+        g5m.stopCrashCam();
+      }
+
       if (!player.inCar) {
+        const ltAimNow = val(6) > 0.35;
+        const wasLtAim = Boolean(padState._ltAimActive);
+        if (g5m && g5m.setAiming) {
+          if (ltAimNow && !wasLtAim) g5m.setAiming(true);
+          else if (!ltAimNow && wasLtAim) g5m.setAiming(false);
+        }
+        padState._ltAimActive = ltAimNow;
+        const isAimNow = Boolean(player.aiming || ltAimNow);
+
         padState.joyX = lx * Math.min(1.2, pSens);
         padState.joyY = ly * Math.min(1.2, pSens);
-        input.sprint = btn(1) || btn(5);
-        if (justPressed(0)) input.jumpPressed = true; // A = Pular
-        if (justPressed(2) || val(7) > 0.65 && !padState.prevBtns[7]) { // X / RT = Soco / Ação
-          if (el('btnPunch')) el('btnPunch').click();
+        input.sprint = !isAimNow && btn(1); // Segurar B = Correr (Sprint)
+
+        // A (0) = Pular ou Abrir Paraquedas em queda livre
+        if (justPressed(0)) {
+          if (g5m && g5m.isSkydiving && g5m.isSkydiving() && !g5m.isParachuting()) {
+            g5m.openParachute();
+          } else {
+            input.jumpPressed = true;
+          }
         }
-        if (justPressed(3)) { // Y = Entrar no carro ou Interagir
-          if (nearestCar) enterVehicle(nearestCar);
-          else if (nearestProp && el('btnInteract')) el('btnInteract').click();
+        // B (1) enquanto mirando ou em cover = Rolamento Tático
+        if (justPressed(1) && (isAimNow || (g5m && g5m.isInCover && g5m.isInCover()))) {
+          if (g5m && g5m.triggerTacticalRoll) g5m.triggerTacticalRoll();
         }
-        if (btn(4)) input.camZoomOffset = Math.max(-1.8, input.camZoomOffset - 3.5 * dt); // LB = Zoom Perto
-        if (btn(6)) input.camZoomOffset = Math.min(7.0, input.camZoomOffset + 3.5 * dt); // LT = Zoom Longe
-        if (justPressed(10) && el('btnFrontCam')) el('btnFrontCam').click(); // L3 = Câmera Frontal
-        if (justPressed(11) && el('btnCamMode')) el('btnCamMode').click(); // R3 = 1ª/3ª Pessoa
-        if (justPressed(12) && el('btnPhone')) el('btnPhone').click(); // D-Pad Cima = Celular
-        if (justPressed(13) && el('btnChatToggle')) el('btnChatToggle').click(); // D-Pad Baixo = Chat
-        if (justPressed(14) && el('btnVoice')) el('btnVoice').click(); // D-Pad Esq = Voz
-        if (justPressed(15) && el('btnWeaponHud')) el('btnWeaponHud').click(); // D-Pad Dir = Equipamento
+        // RT (7) = Atirar (suporta tiro contínuo segurando RT!) ou Soco; X (2) = Soco/Chute ou Recarregar arma
+        const rtPressed = val(7) > 0.45;
+        if (rtPressed) {
+          if (window.BrasilWeapons && window.BrasilWeapons.getEquippedId && window.BrasilWeapons.getEquippedId()) {
+            window.BrasilWeapons.fireEquippedWeapon();
+          } else if (!padState._rtPrev && el('btnPunch')) {
+            el('btnPunch').click();
+          }
+        }
+        padState._rtPrev = rtPressed;
+        if (justPressed(2)) {
+          if (window.BrasilWeapons && window.BrasilWeapons.getEquippedId && window.BrasilWeapons.getEquippedId()) {
+            // X armado: dispara ou recarrega
+            if (el('btnPunch')) el('btnPunch').click();
+          } else if (el('btnPunch')) {
+            el('btnPunch').click();
+          }
+        }
+        // Y (3) = Entrar no carro, Interagir ou Embarcar na Ponte Aérea GOL
+        if (justPressed(3)) {
+          const adiosBtn = document.getElementById('adiosNearBtn');
+          if (adiosBtn && adiosBtn.style.display !== 'none' && !adiosBtn.classList.contains('hidden')) {
+            adiosBtn.click();
+          } else if (nearestCar) {
+            enterVehicle(nearestCar);
+          } else if (nearestProp && el('btnInteract')) {
+            el('btnInteract').click();
+          }
+        }
+        // LB (4) = Roda de Armas GTA V (abrir/fechar)
+        if (justPressed(4) && g5m) {
+          const ww = document.getElementById('gta5WeaponWheel');
+          if (ww && !ww.classList.contains('hidden')) g5m.closeWeaponWheel(true);
+          else if (g5m.openWeaponWheel) g5m.openWeaponWheel();
+        }
+        // RB (5) = Cobertura (Cover) atrás de carros/muros
+        if (justPressed(5) && g5m && g5m.toggleCover) {
+          g5m.toggleCover();
+        }
+        // L3 (10) = Agachar / Levantar
+        if (justPressed(10)) {
+          if (typeof togglePlayerCrouch === 'function') togglePlayerCrouch();
+          else if (el('btnCrouch')) el('btnCrouch').click();
+        }
+        // R3 (11) = Alternar Zoom da Mira (1x/2x/4x/8x) quando mirando, ou 1ª/3ª Pessoa quando não mirando
+        if (justPressed(11)) {
+          if (isAimNow && g5m && g5m.cycleAimZoom) {
+            g5m.cycleAimZoom();
+          } else if (el('btnCamMode')) {
+            el('btnCamMode').click();
+          }
+        }
+        // D-Pad: Cima=Celular, Baixo=Trocar Personagem (Franklin/Michael/Trevor), Esq=Voz, Dir=Chat RP
+        if (justPressed(12) && el('btnPhone')) el('btnPhone').click();
+        if (justPressed(13)) {
+          if (g5m && g5m.toggleCharWheel) g5m.toggleCharWheel();
+          else if (el('btnChatToggle')) el('btnChatToggle').click();
+        }
+        if (justPressed(14) && el('btnVoice')) el('btnVoice').click();
+        if (justPressed(15)) {
+          if (el('btnChatToggle')) el('btnChatToggle').click();
+          else if (el('btnWeaponHud')) el('btnWeaponHud').click();
+        }
+        updateGamepadLegend(isAimNow ? 'aim' : 'foot');
       } else if (player.inCar.isHelicopter) {
+        padState._ltAimActive = false;
+        updateGamepadLegend('heli');
         // Controles completos de Helicóptero no Joystick (todos os botões mapeados)
         padState.heliPitch = Math.max(-1, Math.min(1, -ly * pSens));
         padState.heliRoll = Math.max(-1, Math.min(1, -lx * pSens));
@@ -11584,6 +11688,8 @@
         if (justPressed(14)) GtaRadio.next();                                     // D-Pad Esq = Trocar Rádio
         if (justPressed(15) && el('btnPhone')) el('btnPhone').click();           // D-Pad Dir = Celular iFruit
       } else {
+        padState._ltAimActive = false;
+        updateGamepadLegend('car');
         padState.heliUp = false; padState.heliDown = false; padState.heliPitch = 0; padState.heliRoll = 0; padState.heliYaw = 0;
         padState.steer = Math.max(-1, Math.min(1, lx * pSens));
         const rtVal = val(7);

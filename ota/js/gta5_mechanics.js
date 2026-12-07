@@ -1711,6 +1711,7 @@
     triggerCrashCam,
     stopCrashCam,
     setAiming,
+    cycleAimZoom,
     flashHitmarker,
     isAiming: () => aimSt.active,
     getAimTarget: () => aimSt.targetNpc,

@@ -1,8 +1,8 @@
 {
-  "otaVersion": 63,
+  "otaVersion": 64,
   "minApkCodeForOta": 54,
-  "changelog": "Física real de tiros em carros: pneus murcham e rebaixam/inclinam o chassi (puxando direção), lataria amassa em qualquer calibre, portas/capô soltam e arrancam, e suspensão balança no impacto",
-  "totalBytes": 54870189,
+  "changelog": "Mapeamento completo do Controle/Joystick para todas as novas opções (Mira LT, Tiro contínuo RT, Zoom 1-8x R3, Roda de Armas LB, Cover RB, Rolar B, Agachar L3, Trocar Personagem D-Pad Baixo, Paraquedas A, Ponte Aérea Y) + barra de legenda automática",
+  "totalBytes": 54875006,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -141,16 +141,16 @@
       "size": 158844
     },
     "js/game.js": {
-      "sha256": "60830514328e463f920160a86defab764d3e3fa8c0b65bd784c5d6d3b3a393fd",
-      "size": 950476
+      "sha256": "c96bb06a40860c5c2a17767bd86fe5c872b3088de511268d260a61d80a958023",
+      "size": 955275
     },
     "js/gta5_hud_audio.js": {
       "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",
       "size": 10528
     },
     "js/gta5_mechanics.js": {
-      "sha256": "dd9a1ae89f14453b225725c16690eaf066c3775995f89efdb1e83eb38b2c2b9c",
-      "size": 67575
+      "sha256": "606f6dd7adb4b4a4a88be811dc8b54ef7caaa4c6376e45c6a8ca136e5d07ec68",
+      "size": 67593
     },
     "js/map_los_santos.js": {
       "sha256": "42def827b21559adb049d4b4c935a66ceafc1eed9a933d28b226865061892a8c",
