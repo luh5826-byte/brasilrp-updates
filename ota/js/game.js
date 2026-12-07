@@ -4432,6 +4432,7 @@
       }
       if (pType && !seen.has(o)) {
         seen.add(o);
+        const initHp = pType.startsWith('bumper') ? 70 : (pType.startsWith('door_') ? 135 : 95);
         parts.push({
           node: o,
           type: pType,
@@ -4439,7 +4440,8 @@
           origPos: o.position.clone(),
           origRot: o.rotation.clone(),
           origScale: o.scale.clone(),
-          hp: 100,
+          hp: initHp,
+          initHp: initHp,
           state: 'intact', // 'intact' | 'loose' | 'detached'
           angle: 0,
           angVel: 0
@@ -4567,7 +4569,7 @@
           dp.node.visible = true;
         }
         dp.state = 'intact';
-        dp.hp = 100;
+        dp.hp = dp.initHp || 100;
         dp.angle = 0;
         dp.angVel = 0;
       }
@@ -4584,7 +4586,7 @@
   }
 
   function damageVehicleDetachableParts(car, worldHitPos, worldPushDir, impactKmh) {
-    if (!car || !car.mesh || !worldHitPos || impactKmh < 18) return;
+    if (!car || !car.mesh || !worldHitPos || impactKmh < 24) return;
     damageVehicleLightsAtImpact(car, worldHitPos, impactKmh);
     ensureVehicleDetachableParts(car);
     if (!car._detachParts || !car._detachParts.length) return;
@@ -4592,46 +4594,82 @@
     _dpTmpPos.copy(worldHitPos);
     car.mesh.worldToLocal(_dpTmpPos);
     const fs = car.forwardSign || 1;
-    const hitIsFront = (_dpTmpPos.z * fs) > 0.25;
-    const hitIsRear = (_dpTmpPos.z * fs) < -0.25;
+    const localFwd = _dpTmpPos.z * fs;
+    const localSide = _dpTmpPos.x;
+    const ext = getVehicleOBBExtents(car);
+    const halfL = Math.max(1.8, ext.hl || 2.3);
+    const halfW = Math.max(0.75, ext.hw || 0.95);
+
+    // Classificação física real por ZONA DE IMPACTO (bater de frente NUNCA arranca portas nem traseira!)
+    const normFwd = localFwd / halfL;
+    const normSide = localSide / halfW;
+    const isPredominantlyLongitudinal = Math.abs(normFwd) >= Math.abs(normSide) * 0.85;
+    const isFrontHit = localFwd > halfL * 0.34 && (isPredominantlyLongitudinal || localFwd > halfL * 0.58);
+    const isRearHit = localFwd < -halfL * 0.34 && (isPredominantlyLongitudinal || localFwd < -halfL * 0.58);
+    const isPureSideHit = !isPredominantlyLongitudinal && Math.abs(localFwd) <= halfL * 0.58 && Math.abs(localSide) > halfW * 0.42;
 
     for (let i = 0; i < car._detachParts.length; i++) {
       const dp = car._detachParts[i];
       if (dp.state === 'detached') continue;
-      dp.node.getWorldPosition(_dpTmpPos);
-      const dist = _dpTmpPos.distanceTo(worldHitPos);
-      const forcedFront = hitIsFront && impactKmh >= 42 && (dp.type === 'bonnet' || dp.type === 'bumper_f');
-      const forcedRear = hitIsRear && impactKmh >= 42 && (dp.type === 'boot' || dp.type === 'bumper_r');
-      if (dist > 4.2 && !forcedFront && !forcedRear) continue;
-      if (dp.type === 'glass') {
-        if (impactKmh >= 42) {
-          dp.state = 'detached';
-          dp.node.visible = false;
-          playGlassShatterSFX();
-          spawnCrashSparksAndDebris(_dpTmpPos, worldPushDir, Math.min(90, impactKmh));
+      const t = dp.type;
+
+      // Filtro estrito de zona: só danifica a peça que REALMENTE recebeu o impacto!
+      let zoneMatch = false;
+      if (t === 'bumper_f' || t === 'bonnet') {
+        zoneMatch = isFrontHit;
+      } else if (t === 'bumper_r' || t === 'boot') {
+        zoneMatch = isRearHit;
+      } else if (t.startsWith('door_')) {
+        if (isPureSideHit && impactKmh >= 40) {
+          dp.node.getWorldPosition(_dpTmpPos);
+          car.mesh.worldToLocal(_dpTmpPos);
+          // Só danifica a porta do MESMO lado do impacto lateral
+          if (Math.abs(_dpTmpPos.x) > 0.1) {
+            zoneMatch = (_dpTmpPos.x * localSide) > 0;
+          } else {
+            const isLeftDoor = t.includes('dside');
+            zoneMatch = isLeftDoor ? (localSide > 0) : (localSide < 0);
+          }
         }
+      } else if (t === 'glass') {
+        // Vidros só estilhaçam em pancada muito forte (>= 85 km/h) e próxima do impacto
+        if (impactKmh >= 85) {
+          dp.node.getWorldPosition(_dpTmpPos);
+          zoneMatch = _dpTmpPos.distanceTo(worldHitPos) < 2.4;
+        }
+      }
+      if (!zoneMatch) continue;
+
+      if (t === 'glass') {
+        dp.state = 'detached';
+        dp.node.visible = false;
+        playGlassShatterSFX();
+        spawnCrashSparksAndDebris(worldHitPos, worldPushDir, Math.min(90, impactKmh));
         continue;
       }
-      const prox = Math.max(0.25, 1.0 - Math.min(dist, 4.2) / 4.2);
-      const partDmg = (impactKmh - 14) * (0.90 + prox * 1.30);
+
+      // Dano proporcional à força real da batida naquela peça
+      const mult = (t === 'bumper_f' || t === 'bumper_r') ? 1.15 : (t.startsWith('door_') ? 0.72 : 0.92);
+      const partDmg = Math.max(8, (impactKmh - 18) * mult);
       dp.hp -= partDmg;
-      if (dp.hp <= 0 || impactKmh >= 88) {
+      const looseThreshold = (dp.initHp || 100) * 0.58;
+      if (dp.hp <= 0) {
         detachCarPartToWorld(car, dp, worldPushDir, impactKmh);
-      } else if (dp.hp <= 68 && dp.state === 'intact') {
+      } else if (dp.hp <= looseThreshold && dp.state === 'intact') {
         dp.state = 'loose';
-        if (dp.type === 'bonnet') {
-          dp.angle = -0.38;
-          dp.angVel = -2.6;
-        } else if (dp.type === 'boot') {
-          dp.angle = 0.38;
-          dp.angVel = 2.2;
-        } else if (dp.type === 'bumper_f' || dp.type === 'bumper_r') {
-          dp.angle = (Math.random() < 0.5 ? 1 : -1) * 0.24;
+        if (t === 'bonnet') {
+          dp.angle = -0.34;
+          dp.angVel = -2.4;
+        } else if (t === 'boot') {
+          dp.angle = 0.34;
+          dp.angVel = 2.0;
+        } else if (t === 'bumper_f' || t === 'bumper_r') {
+          dp.angle = (Math.random() < 0.5 ? 1 : -1) * 0.22;
           dp.node.position.y = dp.origPos.y - 0.08;
-        } else if (dp.type.startsWith('door_')) {
-          const isLeft = dp.type.includes('dside');
-          dp.angle = isLeft ? 0.52 : -0.52;
-          dp.angVel = isLeft ? 2.6 : -2.6;
+        } else if (t.startsWith('door_')) {
+          const isLeft = t.includes('dside');
+          dp.angle = isLeft ? 0.45 : -0.45;
+          dp.angVel = isLeft ? 2.2 : -2.2;
         }
       }
     }
@@ -5982,25 +6020,27 @@
     if (parts.doorLR) parts.doorLRSign = computeOutwardSign(parts.doorLR);
     if (parts.doorRR) parts.doorRRSign = computeOutwardSign(parts.doorRR);
 
-    // Determina posição e escala exatas do assento DENTRO da cabine (nunca atravessa teto, portas ou assoalho!)
-    const actualRoofY = Math.max(0.92, localBox.max.y);
+    // Determina posição e escala exatas do assento DENTRO da cabine (universal para QUALQUER altura de personagem!)
+    const actualRoofY = Math.max(1.02, localBox.max.y);
     const actualWidth = Math.max(1.4, localBox.max.x - localBox.min.x);
-    let seatScale = Math.max(0.62, Math.min(0.86, (actualRoofY - 0.24) / 1.24));
-    // Garante folga simultânea no teto (top <= actualRoofY - 0.16) e no assoalho (pés dobrados >= 0.14)
-    if ((actualRoofY - 0.16) - (1.36 * seatScale) < (0.14 - 0.36 * seatScale)) {
-      seatScale = Math.max(0.56, (actualRoofY - 0.30) / 1.00);
-    }
+    parts.roofY = actualRoofY;
+    parts.floorY = 0.16;
+    parts.cabWidth = actualWidth;
+    const refCharH = 1.76;
+    const headMargin = 0.14;
+    const availCabH = Math.max(0.76, actualRoofY - headMargin - parts.floorY);
+    let seatScale = Math.max(0.46, Math.min(0.84, availCabH / (refCharH * 0.68)));
     parts.driverSeatScale = seatScale;
-    const maxSeatOriginY = (actualRoofY - 0.16) - (1.36 * seatScale);
-    const minSeatOriginY = 0.14 - (0.36 * seatScale);
-    const safeSeatY = Math.max(minSeatOriginY, Math.min(maxSeatOriginY, (minSeatOriginY + maxSeatOriginY) * 0.55));
-    const maxSafeX = Math.min(0.32, actualWidth * 0.19);
+    const maxSeatOriginY = (actualRoofY - headMargin) - (refCharH * 0.96 * seatScale);
+    const minSeatOriginY = parts.floorY - (refCharH * 0.26 * seatScale);
+    const safeSeatY = Math.max(minSeatOriginY, Math.min(maxSeatOriginY, (minSeatOriginY + maxSeatOriginY) * 0.50));
+    const maxSafeX = Math.min(0.42, actualWidth * 0.21);
     if (parts.steeringWheel) {
       parts.steeringWheel.getWorldPosition(_wp);
       _wp.applyMatrix4(invRoot);
       const clampedX = Math.max(-maxSafeX, Math.min(maxSafeX, _wp.x));
-      const idealY = Math.max(minSeatOriginY, Math.min(_wp.y - (1.06 * seatScale), maxSeatOriginY));
-      parts.driverSeatOffset.set(clampedX, idealY, _wp.z - 0.42);
+      const idealY = Math.max(minSeatOriginY, Math.min(_wp.y - (refCharH * 0.64 * seatScale), maxSeatOriginY));
+      parts.driverSeatOffset.set(clampedX, idealY, _wp.z - 0.44);
     } else {
       parts.driverSeatOffset.set(maxSafeX, safeSeatY, -0.22);
     }
@@ -9525,6 +9565,7 @@
     wrapper.userData.customRoot = inner;
     wrapper.userData.customBaseY = inner.position.y;
     wrapper.userData._animations = rawScene.userData._animations || [];
+    wrapper.userData.charHeight = targetHeight || 1.76;
     return wrapper;
   }
 
@@ -12142,6 +12183,7 @@
   }
 
   const BASE_VEHICLE_FILES = {
+    saveiro_brasil: { file: 'saveiro_brasil.glb', mode: 'apex', len: 4.55 },
     lexus_lc_500_wald: { file: 'lexus_lc_500_wald.glb', mode: 'apex', len: 4.76 },
     toyota_gr_supra_gt300: { file: 'toyota_gr_supra_gt300.glb', mode: 'apex', len: 4.75 },
     car_gol: { file: 'gol_gti_g2.glb', mode: 'apex', len: 4.18 },
@@ -12367,6 +12409,7 @@
     };
   });
 
+  if (el('phCallSaveiro')) el('phCallSaveiro').onclick = () => deliverPhoneCar('saveiro_brasil', '🇧🇷 VW Saveiro Brasil');
   if (el('phCallGta5Adder')) el('phCallGta5Adder').onclick = () => deliverPhoneCar('gta5_adder', '🏎️ Truffade Adder (GTA V)');
   if (el('phCallGta5EntityXf')) el('phCallGta5EntityXf').onclick = () => deliverPhoneCar('gta5_entityxf', '🏎️ Överflöd Entity XF (GTA V)');
   if (el('phCallGta5Cheetah')) el('phCallGta5Cheetah').onclick = () => deliverPhoneCar('gta5_cheetah', '🏎️ Grotti Cheetah (GTA V)');
@@ -14296,9 +14339,35 @@
     if (!player.mesh.visible) return;
     const rawSeatRef = player.seat || ((car.parts && car.parts.driverSeatOffset) ? car.parts.driverSeatOffset : { x: 0.35, y: -0.31, z: -0.22 });
     const baseSeatRef = (car.parts && car.parts.driverSeatOffset) ? car.parts.driverSeatOffset : { x: 0.35, y: -0.31, z: -0.22 };
+    if (player.mesh && player.mesh.userData && !player.mesh.userData.charHeight) {
+      const prevS = player.mesh.scale.x || 1;
+      player.mesh.scale.setScalar(1.0);
+      player.mesh.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(player.mesh);
+      const measuredH = b.max.y - b.min.y;
+      player.mesh.userData.charHeight = (Number.isFinite(measuredH) && measuredH > 0.5 && measuredH < 4.5) ? measuredH : 1.76;
+      player.mesh.scale.setScalar(prevS);
+    }
+    const charH = (player.mesh && player.mesh.userData && player.mesh.userData.charHeight) ? player.mesh.userData.charHeight : 1.76;
+    const roofY = (car.parts && car.parts.roofY) ? car.parts.roofY : 1.42;
+    const floorY = (car.parts && car.parts.floorY) ? car.parts.floorY : 0.16;
+    const cabW = (car.parts && car.parts.cabWidth) ? car.parts.cabWidth : 1.80;
+    const headMargin = 0.14;
+    const availCabH = Math.max(0.76, roofY - headMargin - floorY);
+    // Encaixe dinâmico universal: qualquer tamanho de personagem cabe 100% dentro da cabine sem atravessar teto ou portas!
+    const seatScale = car.isHelicopter
+      ? ((car.parts && car.parts.driverSeatScale) ? car.parts.driverSeatScale : 0.72)
+      : Math.max(0.36, Math.min(0.84, availCabH / (charH * 0.68)));
+    const maxFitY = (roofY - headMargin) - (charH * 0.96 * seatScale);
+    const minFitY = floorY - (charH * 0.26 * seatScale);
+    const rawSeatX = Number.isFinite(rawSeatRef.x) ? rawSeatRef.x : (rawSeatRef.offset && Number.isFinite(rawSeatRef.offset.x) ? rawSeatRef.offset.x : baseSeatRef.x);
+    const rawSeatY = Number.isFinite(rawSeatRef.y) ? rawSeatRef.y : (rawSeatRef.offset && Number.isFinite(rawSeatRef.offset.y) ? rawSeatRef.offset.y : baseSeatRef.y);
+    const maxCabX = Math.max(0.32, cabW * 0.24);
+    const fittedX = car.isHelicopter ? rawSeatX : Math.max(-maxCabX, Math.min(maxCabX, rawSeatX));
+    const fittedY = car.isHelicopter ? rawSeatY : Math.max(minFitY, Math.min(maxFitY, rawSeatY));
     const seat = {
-      x: Number.isFinite(rawSeatRef.x) ? rawSeatRef.x : (rawSeatRef.offset && Number.isFinite(rawSeatRef.offset.x) ? rawSeatRef.offset.x : baseSeatRef.x),
-      y: Number.isFinite(rawSeatRef.y) ? rawSeatRef.y : (rawSeatRef.offset && Number.isFinite(rawSeatRef.offset.y) ? rawSeatRef.offset.y : baseSeatRef.y),
+      x: fittedX,
+      y: fittedY,
       z: Number.isFinite(rawSeatRef.z) ? rawSeatRef.z : (rawSeatRef.offset && Number.isFinite(rawSeatRef.offset.z) ? rawSeatRef.offset.z : baseSeatRef.z)
     };
     car.mesh.updateMatrixWorld(true);
@@ -14310,7 +14379,6 @@
     }
     window._seatWorldPos.set(seat.x, seat.y, seat.z).applyMatrix4(bodyRef.matrixWorld);
     bodyRef.getWorldQuaternion(window._seatWorldQuat);
-    const seatScale = (car.parts && car.parts.driverSeatScale) ? car.parts.driverSeatScale : 0.82;
     player.mesh.scale.setScalar(seatScale);
     player.mesh.position.copy(window._seatWorldPos);
     player.mesh.quaternion.copy(window._seatWorldQuat);

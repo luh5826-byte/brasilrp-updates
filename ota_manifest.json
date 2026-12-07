@@ -1,8 +1,8 @@
 {
-  "otaVersion": 34,
+  "otaVersion": 35,
   "minApkCodeForOta": 54,
-  "changelog": "Colisão física OBB e deformação universal em todos os carros + verniz PBR showroom nos veículos GTA V + correção dos quadrados nas portas do Gol",
-  "totalBytes": 53401894,
+  "changelog": "Física de destruição realista por zona de impacto (frente/traseira/laterais independentes) + encaixe dinâmico universal do personagem na cabine + Saveiro Brasil com bandeira no capô restaurada",
+  "totalBytes": 53405673,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -137,12 +137,12 @@
       "size": 25118
     },
     "index.html": {
-      "sha256": "9a909558c0c54cd7ed312736af184fdc11e2c6fd9d093c5e3f02e7c632dc2a74",
-      "size": 149904
+      "sha256": "8d87c2a434fa7b2ff456d9865e2032372f6fcddc557d70fb074460c0962d4cf2",
+      "size": 150091
     },
     "js/game.js": {
-      "sha256": "68bb4f5b1d2a936a3cfb82375c676fa205af18420d8a49c2a78b9514faad8370",
-      "size": 897100
+      "sha256": "b22442808f5b5e4da4cecf525fb60b8019907c0e5117a2e80e2aa809e59751dd",
+      "size": 900692
     },
     "js/gta5_hud_audio.js": {
       "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",
@@ -454,7 +454,6 @@
     "models/vehicles/lb_works_ferrari_f40.glb",
     "models/vehicles/maserati_mc12_gt1_redbull.glb",
     "models/vehicles/mclaren_mp45.glb",
-    "models/vehicles/saveiro_brasil.glb",
     "models/vehicles/swat_vehicle.glb",
     "models/vehicles/traffic_rider_npc_vehicles.glb"
   ]
