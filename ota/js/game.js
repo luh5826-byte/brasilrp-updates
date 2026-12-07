@@ -14065,11 +14065,7 @@
           try { if (window.BrasilNative && window.BrasilNative.vibrate) window.BrasilNative.vibrate(70); } catch (_) {}
           try { AudioFX.beep(130, 0.09); } catch (_) {}
           if (player.hp <= 0) {
-            showToast(`🥊 Nocauteado por ${attackerName || 'Jogador'}! Levado ao hospital.`);
-            player.hp = 100;
-            if (ui && ui.hpFill) ui.hpFill.style.width = '100%';
-            if (player.inCar) { try { exitVehicle(); } catch (_) {} }
-            if (player.pos) { player.pos.set(-148, 22, -45); }
+            respawnAtHospital(`Nocauteado por ${attackerName || 'Jogador'}!`);
             return true; // nocauteado
           }
           showToast(`👊 ${attackerName || 'Jogador'} te acertou (-${d} HP)`);
@@ -15309,20 +15305,24 @@
       const wastedOv = document.getElementById('gta5WastedOverlay');
       if (wastedOv) wastedOv.classList.remove('show');
       setTimeout(() => {
-        if (wastedOv) {
-          const titleEl = wastedOv.querySelector('.wasted-title');
-          if (titleEl) titleEl.textContent = 'SE FODEU';
-          const subEl = wastedOv.querySelector('.wasted-sub');
-          if (subEl) subEl.textContent = reason || 'Renascer no Hospital de Los Santos...';
-          wastedOv.classList.add('show');
-        }
-        setTimeout(() => {
-          window._gta5TimeScale = 1.0;
-          if (wastedOv) wastedOv.classList.remove('show');
-          if (window.BrasilPhysics && window.BrasilPhysics.stopRagdoll) {
-            window.BrasilPhysics.stopRagdoll(player);
+        try {
+          if (wastedOv) {
+            const titleEl = wastedOv.querySelector('.wasted-title');
+            if (titleEl) titleEl.textContent = 'SE FODEU';
+            const subEl = wastedOv.querySelector('.wasted-sub');
+            if (subEl) subEl.textContent = reason || 'Renascer no Hospital de Los Santos...';
+            wastedOv.classList.add('show');
           }
-          if (window.BrasilMixamo && window.BrasilMixamo.resetState) window.BrasilMixamo.resetState(player);
+        } catch (_) {}
+        setTimeout(() => {
+          try {
+            window._gta5TimeScale = 1.0;
+            if (wastedOv) wastedOv.classList.remove('show');
+            if (window.BrasilPhysics && window.BrasilPhysics.stopRagdoll) {
+              window.BrasilPhysics.stopRagdoll(player);
+            }
+            if (window.BrasilMixamo && window.BrasilMixamo.resetState) window.BrasilMixamo.resetState(player);
+          } catch (_) {}
           respawnAtHospital(reason, true);
         }, 2200);
       }, 4000);
@@ -15340,9 +15340,15 @@
     player.velZ = 0;
     player.velY = 0;
     player.waterTimer = 0;
-    ui.hpFill.style.width = '100%';
-    ui.stamFill.style.width = '100%';
-    // Spawna no Hospital de Los Santos mais próximo (Hospital Pillbox ou Hospital Central LS)
+    player.airTime = 0;
+    player.fallIntensity = 0;
+    player.knockTimer = 0;
+    player.knockdownTimer = 0;
+    player.rollTimer = 0;
+    player.grounded = true;
+    if (ui && ui.hpFill) ui.hpFill.style.width = '100%';
+    if (ui && ui.stamFill) ui.stamFill.style.width = '100%';
+    // Spawna na porta do Hospital (Los Santos: Pillbox ou Central LS; Liberty City: Hospital Staunton)
     let sp;
     if (activeMapMode === 'ls') {
       const lsHospitals = [
@@ -15356,18 +15362,28 @@
         if (d < bestD) { bestD = d; bestH = h; }
       }
       sp = bestH;
-      if (window.BrasilLosSantos && window.BrasilLosSantos.updateStreaming) {
-        try { window.BrasilLosSantos.updateStreaming(sp.x, sp.z, true, false); } catch (_) {}
+      if (window.BrasilLosSantos) {
+        try {
+          if (window.BrasilLosSantos.setPlayerAnchor) window.BrasilLosSantos.setPlayerAnchor(sp.x, sp.z, true);
+          if (window.BrasilLosSantos.updateStreaming) window.BrasilLosSantos.updateStreaming(sp.x, sp.z, true, false);
+        } catch (_) {}
       }
     } else {
-      sp = (mapManifest ? mapManifest.spawn : { x: -180, y: 1, z: -179 });
+      const lcHospY = getSafeGroundForSpawn(184.0, -260.0, 12.0);
+      sp = { x: 184.0, y: Number.isFinite(lcHospY) ? lcHospY : 12.0, z: -260.0, label: 'Hospital Geral (LC)' };
     }
-    const gy = getGroundHeight(sp.x, sp.z, sp.y) ?? sp.y;
+    const gyRaw = getGroundHeight(sp.x, sp.z, sp.y);
+    const gy = Number.isFinite(gyRaw) ? gyRaw : sp.y;
     player.pos.set(sp.x, gy + 0.25, sp.z);
+    player.fallStartY = gy + 0.25;
+    camFollowInit = false; // Corta a câmera direto para a porta do Hospital!
     if (player.mesh) {
+      player.mesh.visible = true;
       player.mesh.position.copy(player.pos);
-      player.mesh.rotation.x = 0;
-      player.mesh.rotation.z = 0;
+      player.mesh.rotation.set(0, player.yaw || 0, 0);
+    }
+    if (typeof saveCheckpointTick === 'function') {
+      try { saveCheckpointTick(sp.x, gy + 0.25, sp.z, true); } catch (_) {}
     }
     if (vehicles[0]) {
       const carGy = getGroundHeight(sp.x + 3.2, sp.z + 6.0) ?? gy;
@@ -17920,13 +17936,15 @@
       return;
     }
     if (n.isCustomChar) {
-      // NPCs com customRig usam a biblioteca completa Mixamo v3 sincronizada com o estado e velocidade reais!
+      // NPCs e Policiais (isCopNpc) com customRig usam 100% Mixamo v3 sincronizado com estado e velocidade reais!
       if (n !== player && n.customRig && n.boneWorldInitQ && window.BrasilMixamo && window.BrasilMixamo.isReady()) {
-        const realSpd = typeof n._realSpeed === 'number' ? n._realSpeed : (isWalking ? 1.65 : 0);
+        const isCop = Boolean(n.isCopNpc || n.isPolice);
+        const realSpd = typeof n._realSpeed === 'number' ? n._realSpeed : (isWalking ? (isCop ? 3.8 : 1.65) : 0);
         const effWalk = isWalking && realSpd > 0.18;
-        const isPanic = (n.aiState === 'panic_flee' || n.aiState === 'flee' || n.aiState === 'cower' || (n.panicTimer || 0) > 0);
+        const isPanic = !isCop && (n.aiState === 'panic_flee' || n.aiState === 'flee' || n.aiState === 'cower' || (n.panicTimer || 0) > 0);
+        const copAlert = isCop && ((player.wanted || 0) >= 1 || n.hostileToPlayer);
         let mood = '';
-        if (!effWalk && !isPanic && !n.isPolice && !n.hostileToPlayer) {
+        if (!effWalk && !isPanic && !isCop && !n.hostileToPlayer) {
           if (n.aiState === 'chat') {
             mood = 'talk';
           } else if (n.aiState === 'idle_look') {
@@ -17940,15 +17958,16 @@
         }
         const okMix = window.BrasilMixamo.updatePlayer(n, dt, {
           speed: effWalk ? realSpd : 0,
-          isSprinting: effWalk && (realSpd >= 3.3 || n.aiState === 'panic_flee' || n.aiState === 'flee'),
-          armed: Boolean(n.isPolice || n.weaponEquipped),
-          weaponCat: n.weaponCat || (n.isPolice ? 'Pistola' : ''),
-          isFiring: Boolean(n.isPolice && (n.shootTimer || 0) > 0),
+          isSprinting: effWalk && (realSpd >= 3.2 || n.aiState === 'panic_flee' || n.aiState === 'flee' || copAlert),
+          armed: Boolean(copAlert || n.weaponEquipped),
+          weaponCat: n.weaponCat || (isCop ? 'Pistola' : ''),
+          isAiming: Boolean(copAlert && !effWalk),
+          isFiring: Boolean(isCop && (n.shootTimer || 0) > 0),
           grounded: n.grounded !== false && Math.abs(n.velY || 0) <= 1.2,
           velY: n.velY || 0,
           isDead: Boolean(n.dead),
           hp: n.hp,
-          isFemale: !n.isMaleNpc,
+          isFemale: !n.isMaleNpc && !isCop,
           isPanicking: isPanic,
           npcMood: mood
         });
@@ -18744,6 +18763,57 @@
       n.fallTilt = 0;
       n.mesh.rotation.x = 0;
       n.mesh.rotation.z = 0;
+
+      // Policial a pé (isCopNpc) em perseguição quando o jogador está procurado (1+ estrela): YUKA Pursuit + Mixamo v3 armado!
+      if (n.isCopNpc && !n.dead && (player.wanted || 0) >= 1 && distP < 48) {
+        if ((n.shootTimer || 0) > 0) n.shootTimer = Math.max(0, n.shootTimer - dt);
+        if ((n.copShotCd || 0) > 0) n.copShotCd = Math.max(0, n.copShotCd - dt);
+        const cdx = player.pos.x - n.pos.x;
+        const cdz = player.pos.z - n.pos.z;
+        const cDist = Math.hypot(cdx, cdz) || 1;
+        const aimYaw = Math.atan2(-cdx, -cdz);
+        const prevCX = n.pos.x, prevCZ = n.pos.z;
+        let copMoving = false;
+        if (cDist > 13.5) {
+          copMoving = true;
+          let moveYaw = aimYaw;
+          if (window.BrasilAI && window.BrasilAI.isEnabled()) {
+            const st = window.BrasilAI.steerAgent(n, 'police', dt);
+            if (st) moveYaw = Math.atan2(-st.vx, -st.vz);
+          }
+          n.yaw = lerpAngleRad(n.yaw, moveYaw, Math.min(1, dt * 6.5));
+          const copSpd = cDist > 22 ? 4.4 : 3.2;
+          n.pos.x -= Math.sin(n.yaw) * copSpd * dt;
+          n.pos.z -= Math.cos(n.yaw) * copSpd * dt;
+          resolveMapWallCollision(n.pos, 0.58);
+        } else {
+          n.yaw = lerpAngleRad(n.yaw, aimYaw, Math.min(1, dt * 8.0));
+          // Dispara em rajadas cadenciadas com Mixamo pistol_shoot!
+          if ((n.copShotCd || 0) <= 0 && !isPlayerSlowMoProtected() && !player.dead) {
+            n.copShotCd = 1.15 + Math.random() * 0.65;
+            n.shootTimer = 0.42;
+            if (window.BrasilGTA5Audio && window.BrasilGTA5Audio.playSfx) {
+              window.BrasilGTA5Audio.playSfx('gunshot', 0.48, 1.02 + Math.random() * 0.1);
+            }
+            if (!player.inCar && !player.rollInvuln && Math.random() < (player.inCover ? 0.2 : 0.48)) {
+              const dmg = player.inCover ? 2 : 7;
+              player.hp = Math.max(0, player.hp - dmg);
+              if (ui && ui.hpFill) ui.hpFill.style.width = player.hp + '%';
+              if (window.BrasilMixamo && window.BrasilMixamo.triggerHitReact) window.BrasilMixamo.triggerHitReact(player, 0.32);
+              if (player.hp <= 0) { respawnAtHospital('Baleado pela Polícia!'); return; }
+            }
+          }
+        }
+        const cMoved = Math.hypot(n.pos.x - prevCX, n.pos.z - prevCZ);
+        const cInstSpd = dt > 0.001 ? (cMoved / dt) : 0;
+        n._realSpeed = (n._realSpeed || 0) + (cInstSpd - (n._realSpeed || 0)) * Math.min(1, dt * 10);
+        const cgy = getWalkableGround(n.pos.x, n.pos.z, n.pos.y);
+        if (cgy !== null) n.pos.y = cgy;
+        n.mesh.position.copy(n.pos);
+        n.mesh.rotation.y = n.isCustomChar ? (n.yaw + Math.PI) : n.yaw;
+        animateJobNpcBones(n, dt, copMoving);
+        continue;
+      }
 
       // Se o NPC ficou hostil após ser agredido (gangues/pedestres), persegue o jogador e revida com combo de socos!
       if (n.hostileToPlayer && !player.inCar && distP < 18) {
@@ -20616,9 +20686,9 @@
         u.hitCooldown = 0.95 + Math.random() * 0.55;
         const shotOrigin = new THREE.Vector3(u.pos.x, u.pos.y + 1.35, u.pos.z);
         const shotTarget = new THREE.Vector3(
-          p.x + (Math.random() - 0.5) * 0.9,
-          p.y + (player.inCar ? 0.95 : 1.15),
-          p.z + (Math.random() - 0.5) * 0.9
+          focus.x + (Math.random() - 0.5) * 0.9,
+          focus.y + (player.inCar ? 0.95 : 1.15),
+          focus.z + (Math.random() - 0.5) * 0.9
         );
         if (window.BrasilGTA5Audio && window.BrasilGTA5Audio.playSfx) {
           window.BrasilGTA5Audio.playSfx('gunshot', 0.55, 0.95 + Math.random() * 0.12);

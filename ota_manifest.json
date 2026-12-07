@@ -1,8 +1,8 @@
 {
-  "otaVersion": 64,
+  "otaVersion": 65,
   "minApkCodeForOta": 54,
-  "changelog": "Mapeamento completo do Controle/Joystick para todas as novas opções (Mira LT, Tiro contínuo RT, Zoom 1-8x R3, Roda de Armas LB, Cover RB, Rolar B, Agachar L3, Trocar Personagem D-Pad Baixo, Paraquedas A, Ponte Aérea Y) + barra de legenda automática",
-  "totalBytes": 54875006,
+  "changelog": "Correção definitiva do renascimento no Hospital (LS Pillbox/Central e LC Geral com âncora/streaming/câmera) + Policiais 100% Mixamo v3 armado com perseguição tática YUKA",
+  "totalBytes": 54878651,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -141,8 +141,8 @@
       "size": 158844
     },
     "js/game.js": {
-      "sha256": "c96bb06a40860c5c2a17767bd86fe5c872b3088de511268d260a61d80a958023",
-      "size": 955275
+      "sha256": "a37599f30b0fc1bc95e934053eb9e5df58f3b55b7e69e268f4f75f4752429d5d",
+      "size": 958920
     },
     "js/gta5_hud_audio.js": {
       "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",
