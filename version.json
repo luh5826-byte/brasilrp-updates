@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 15,
+  "otaVersion": 16,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/b6f33774ab154c4fd1d5c3883cba3ed290dfa5b9/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/b6f33774ab154c4fd1d5c3883cba3ed290dfa5b9/ota_manifest.json",
-  "otaChangelog": "Correção imediata dos 15 veículos GTA V: carroceria 100% inteira sem peças faltando ou deslocadas!"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/0a58bd3029fcb5e3cec9a1d7f95fbe447a1d771c/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/0a58bd3029fcb5e3cec9a1d7f95fbe447a1d771c/ota_manifest.json",
+  "otaChangelog": "Peças Destacáveis 100% Íntegras + Vidros Estilhaçáveis (PART_glass): carros completos sem buracos com capô, portas, para-choques soltando/voando e vidros quebrando!"
 }
