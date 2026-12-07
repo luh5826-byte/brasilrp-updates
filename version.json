@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 62,
+  "otaVersion": 63,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/40950c9c94c2b3ec71e3112ea0e2710e633980df/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/40950c9c94c2b3ec71e3112ea0e2710e633980df/ota_manifest.json",
-  "otaChangelog": "Sons de batida de carro, postes, paredes e atropelamento substituídos 100% pelos áudios originais do GTA V (crash_heavy.mp3 e melee_hit.mp3) com cooldown anti-spam"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/ddd15faf36d4aa41b6ad8134e3c09bfeecf60cfd/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/ddd15faf36d4aa41b6ad8134e3c09bfeecf60cfd/ota_manifest.json",
+  "otaChangelog": "Física real de tiros em carros: pneus murcham e rebaixam/inclinam o chassi (puxando direção), lataria amassa em qualquer calibre, portas/capô soltam e arrancam, e suspensão balança no impacto"
 }
