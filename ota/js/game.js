@@ -15323,7 +15323,7 @@
           }
           if (AudioFX && AudioFX.curbThump) AudioFX.curbThump(0.3);
         } else {
-          player.velY = 8.2;
+          player.velY = 5.4;
           player.grounded = false;
         }
       }
@@ -18152,7 +18152,7 @@
           }
         } else if (n.followingPlayer) {
           // Fica parada no lugar; antes de pular, flexiona os joelhos (crouchTimer) e depois pula com altura natural!
-          if (!player.grounded && player.velY > 5.5 && n.velY === 0 && (n.crouchTimer || 0) <= 0 && distToPlayer < 8.5) {
+          if (!player.grounded && player.velY > 3.8 && n.velY === 0 && (n.crouchTimer || 0) <= 0 && distToPlayer < 8.5) {
             n.crouchTimer = 0.18;
           }
           if ((n.crouchTimer || 0) > 0) {
@@ -18172,7 +18172,7 @@
           }
         } else {
           // Fica visível perto da Central Delivery / Spawn (ronda num raio curto de 7m) e reage quando o jogador pula perto!
-          if (!player.grounded && player.velY > 5.5 && n.velY === 0 && (n.crouchTimer || 0) <= 0 && distToPlayer < 8.5) {
+          if (!player.grounded && player.velY > 3.8 && n.velY === 0 && (n.crouchTimer || 0) <= 0 && distToPlayer < 8.5) {
             n.crouchTimer = 0.18;
           }
           if ((n.crouchTimer || 0) > 0) {

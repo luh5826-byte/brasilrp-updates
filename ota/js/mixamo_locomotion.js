@@ -393,7 +393,7 @@
     if (n.customRoot && typeof n.customBaseY === 'number') {
       const minDy = (wantState === 'death_front' || wantState === 'roll') ? -0.95
         : ((wantState === 'crouch_idle' || wantState === 'crouch_walk' || wantState === 'hit_react') ? -0.58 : -0.32);
-      const maxDy = (wantState === 'jump') ? 0.52 : 0.20;
+      const maxDy = (wantState === 'jump') ? 0.08 : 0.20;
       const clampedDy = Math.max(minDy, Math.min(maxDy, dy));
       n.customRoot.position.y = n.customBaseY + clampedDy;
     }

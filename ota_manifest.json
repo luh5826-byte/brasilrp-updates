@@ -1,7 +1,7 @@
 {
-  "otaVersion": 50,
+  "otaVersion": 51,
   "minApkCodeForOta": 54,
-  "changelog": "Mobilidade Mixamo v2 reconstruída do zero: 21 animações oficiais calibradas (desarmado, agachado, pistola, rifle, pulo, queda, rolamento, natação, hit reaction e morte)",
+  "changelog": "Calibragem realista da altura do pulo (velY 8.2 -> 5.4 e remoção do salto duplo no quadril Mixamo)",
   "totalBytes": 53774117,
   "files": {
     "audio/gta5/ambience_city.mp3": {
@@ -141,7 +141,7 @@
       "size": 158003
     },
     "js/game.js": {
-      "sha256": "f350acf93b5dc184f659f8487d0346ae6265127e504267a6dada94c5186f03e8",
+      "sha256": "544e1b3d620968059ff6bce526364492817e1f37786b7d29dc237607782f9b49",
       "size": 933044
     },
     "js/gta5_hud_audio.js": {
@@ -157,7 +157,7 @@
       "size": 162198
     },
     "js/mixamo_locomotion.js": {
-      "sha256": "905c216397fa3758bc6d219c51c8cfc4ddc488c2461bd08819d330514a6a30b9",
+      "sha256": "08533d3005bc5309ed03ebbdbf7c8fa2a4f687300d5a6dabc6e2836eb7af203e",
       "size": 16009
     },
     "js/shop.js": {
