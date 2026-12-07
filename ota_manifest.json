@@ -1,8 +1,8 @@
 {
-  "otaVersion": 30,
+  "otaVersion": 31,
   "minApkCodeForOta": 54,
-  "changelog": "Interior 3D oficial completo da Casa do Franklin (Forum Dr) extraído do GTA V (v_int_57.rpf) com sala, cozinha, quartos, móveis e ação de descansar/salvar, além dos portais de LSPD, LS Customs e Loja de Armas conectados aos interiores 3D!",
-  "totalBytes": 53342718,
+  "changelog": "Correção do erro 'Limite do mapa' ao entrar em interiores 3D (Casa do Franklin e demais interiores em INT_ORIGIN)!",
+  "totalBytes": 53342892,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -133,8 +133,8 @@
       "size": 149854
     },
     "js/game.js": {
-      "sha256": "11777a6646f71b9a08db0e6586f35095802bc87b794867dee003545cf09d15df",
-      "size": 886216
+      "sha256": "8451dabe79825f747e0a041f7142d167194f0ad69b2c45e21ba0f08f9a57561d",
+      "size": 886390
     },
     "js/gta5_hud_audio.js": {
       "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",

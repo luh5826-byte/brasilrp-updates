@@ -1118,6 +1118,7 @@
 
   let oceanWarnCooldown = 0;
   function clampOceanBounds(pos, vel = null) {
+    if (typeof activeGta5Interior !== 'undefined' && activeGta5Interior) return false;
     const isLS = activeMapMode === 'ls';
     const isFlyingHeli = Boolean(player && player.inCar && player.inCar.isHelicopter && !player.inCar.grounded);
     const onBridge = isOnBridge(pos.x, pos.z);
@@ -2224,6 +2225,7 @@
   }
 
   function isOutsideIsland(x, z) {
+    if (typeof activeGta5Interior !== 'undefined' && activeGta5Interior) return false;
     if (isOnBridge(x, z)) return false;
     if (activeMapMode === 'ls' && window.BrasilLosSantos) {
       return window.BrasilLosSantos.isOutsideIsland(x, z);
