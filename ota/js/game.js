@@ -13738,8 +13738,8 @@
             try {
               const drv = cloneSkinnedObject(copPool[useInterceptor ? (copPool.length - 1) : 0]);
               drv.name = 'Gta5CopDriver';
-              drv.scale.setScalar(0.86);
-              drv.position.set(0.34, 0.22, -0.05);
+              drv.scale.setScalar(0.76);
+              drv.position.set(0.34, -0.18, -0.05);
               mesh.add(drv);
             } catch (_) {}
           }
@@ -17974,6 +17974,8 @@
           velY: n.velY || 0,
           isDead: Boolean(n.dead),
           hp: n.hp,
+          legInjured: Boolean(n.legInjured),
+          armInjured: Boolean(n.armInjured),
           isFemale: !n.isMaleNpc && !isCop,
           isPanicking: isPanic,
           npcMood: mood
@@ -18719,6 +18721,7 @@
             n.pos.set(sp.x, sp.y, sp.z);
             n.yaw = sp.yaw;
             n.hp = 100; n.dead = false; n.knockTimer = 0; n.velY = 0; n.fallTilt = 0;
+            n.legInjured = false; n.armInjured = false; n.hostileToPlayer = false;
             if (window.BrasilMixamo && window.BrasilMixamo.resetState) window.BrasilMixamo.resetState(n);
             if (window.BrasilPhysics && window.BrasilPhysics.stopRagdoll) window.BrasilPhysics.stopRagdoll(n);
             n.aiState = 'walk';
@@ -18740,6 +18743,7 @@
             if (rgy !== null && Math.abs(rgy - player.pos.y) <= 14.0 && !isNpcBlockedAt(rx, rz, rgy, n)) {
               n.pos.set(rx, rgy, rz);
               n.hp = 100; n.dead = false; n.knockTimer = 0; n.velY = 0; n.fallTilt = 0;
+            n.legInjured = false; n.armInjured = false; n.hostileToPlayer = false;
               if (window.BrasilMixamo && window.BrasilMixamo.resetState) window.BrasilMixamo.resetState(n);
               if (window.BrasilPhysics && window.BrasilPhysics.stopRagdoll) window.BrasilPhysics.stopRagdoll(n);
               n.mesh.rotation.x = 0;
@@ -18777,8 +18781,21 @@
       n.mesh.rotation.x = 0;
       n.mesh.rotation.z = 0;
 
-      // Policial a pé (isCopNpc) em perseguição quando o jogador está procurado (1+ estrela): YUKA Pursuit + Mixamo v3 armado!
-      if (n.isCopNpc && !n.dead && (player.wanted || 0) >= 1 && distP < 48) {
+      // Policial a pé (isCopNpc) em perseguição quando o jogador está procurado (1+ estrela): YUKA Pursuit + Mixamo v3 armado + dano local!
+      if (n.isCopNpc && !n.dead && (player.wanted || 0) >= 1 && distP < 65) {
+        // Garante arma 3D na mão direita do policial!
+        if (!n._copGunMesh && n.customRig && n.customRig.handR && n.bones && n.bones[n.customRig.handR]) {
+          try {
+            const gGrp = new THREE.Group();
+            const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 0.26), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.35 }));
+            barrel.position.set(0, 0.03, 0.12);
+            const grip = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.12, 0.06), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 }));
+            grip.position.set(0, -0.04, 0.02);
+            gGrp.add(barrel, grip);
+            n.bones[n.customRig.handR].add(gGrp);
+            n._copGunMesh = gGrp;
+          } catch (_) {}
+        }
         if ((n.shootTimer || 0) > 0) n.shootTimer = Math.max(0, n.shootTimer - dt);
         if ((n.copShotCd || 0) > 0) n.copShotCd = Math.max(0, n.copShotCd - dt);
         const cdx = player.pos.x - n.pos.x;
@@ -18795,20 +18812,22 @@
             if (st) moveYaw = Math.atan2(-st.vx, -st.vz);
           }
           n.yaw = lerpAngleRad(n.yaw, moveYaw, Math.min(1, dt * 6.5));
-          const copSpd = cDist > 22 ? 4.4 : 3.2;
+          const baseCopSpd = cDist > 22 ? 4.2 : 3.0;
+          const copSpd = n.legInjured ? Math.min(1.15, baseCopSpd * 0.35) : baseCopSpd;
           n.pos.x -= Math.sin(n.yaw) * copSpd * dt;
           n.pos.z -= Math.cos(n.yaw) * copSpd * dt;
           resolveMapWallCollision(n.pos, 0.58);
         } else {
           n.yaw = lerpAngleRad(n.yaw, aimYaw, Math.min(1, dt * 8.0));
-          // Dispara em rajadas cadenciadas com Mixamo pistol_shoot!
+          // Dispara em rajadas cadenciadas com Mixamo pistol_shoot (braço ferido perde 80% da precisão!)
           if ((n.copShotCd || 0) <= 0 && !isPlayerSlowMoProtected() && !player.dead) {
-            n.copShotCd = 1.15 + Math.random() * 0.65;
+            n.copShotCd = (n.armInjured ? 2.1 : 1.15) + Math.random() * 0.65;
             n.shootTimer = 0.42;
             if (window.BrasilGTA5Audio && window.BrasilGTA5Audio.playSfx) {
-              window.BrasilGTA5Audio.playSfx('gunshot', 0.48, 1.02 + Math.random() * 0.1);
+              window.BrasilGTA5Audio.playSfx('weapon_pistol', 0.48, 0.98 + Math.random() * 0.1);
             }
-            if (!player.inCar && !player.rollInvuln && Math.random() < (player.inCover ? 0.2 : 0.48)) {
+            const acc = n.armInjured ? 0.10 : (player.inCover ? 0.20 : 0.48);
+            if (!player.inCar && !player.rollInvuln && Math.random() < acc) {
               const dmg = player.inCover ? 2 : 7;
               player.hp = Math.max(0, player.hp - dmg);
               if (ui && ui.hpFill) ui.hpFill.style.width = player.hp + '%';
@@ -19045,8 +19064,9 @@
       if (isMoving) {
         const smartYaw = steerNpcSmart(n, n.yaw, n.pos.y);
         n.yaw = lerpAngleRad(n.yaw, smartYaw, Math.min(1, dt * 6.5));
+        const effWalkSpd = n.legInjured ? Math.min(0.95, curSpeed * 0.42) : curSpeed;
         const dx = -Math.sin(n.yaw), dz = -Math.cos(n.yaw);
-        n.pos.x += dx * curSpeed * dt; n.pos.z += dz * curSpeed * dt;
+        n.pos.x += dx * effWalkSpd * dt; n.pos.z += dz * effWalkSpd * dt;
         if (resolveMapWallCollision(n.pos, 0.65)) {
           n.yaw = lerpAngleRad(n.yaw, n.yaw + Math.PI * 0.6, Math.min(1, dt * 8.0));
         }
@@ -20593,12 +20613,12 @@
   }
 
   function updateSwatPatrol(dt) {
-    if (gameMode !== 'playing' || !window._swatVehicleTemplate) return;
+    if (gameMode !== 'playing' || (!window._swatVehicleTemplate && !window._createGta5PoliceChaser)) return;
     if (bustAnim.active) {
       updateSwatBustSequence(dt);
       return;
     }
-    if (player.wanted < 5) {
+    if ((player.wanted || 0) < 1) {
       swatSurroundTimer = 0;
       if (swatUnits.length > 0) {
         swatUnits.forEach((u) => { if (u.mesh && u.mesh.parent) u.mesh.parent.remove(u.mesh); });
@@ -20608,37 +20628,46 @@
       return;
     }
 
+    const wantUnits = (player.wanted >= 3) ? 2 : 1;
     if (!swatAlerted) {
       swatAlerted = true;
-      showToast('🚔🚨 ALERTA MÁXIMO (★★★★★): UNIDADE SWAT EM PATRULHAMENTO!', 4500);
-      if (AudioFX && AudioFX.beep) AudioFX.beep(940, 0.18, 'square', 0.1);
+      showToast(player.wanted >= 4 ? '🚔🚨 SWAT & LSPD A CAMINHO!' : '🚓 Viaturas LSPD despachadas para sua posição!', 3800);
     }
 
     const focus = player.inCar ? player.inCar.pos : player.pos;
-    // Mantém até 2 viaturas blindadas da SWAT em patrulha e perseguição
-    while (swatUnits.length < 2) {
-      let sx = focus.x + (swatUnits.length === 0 ? 58 : -58);
-      let sz = focus.z + (swatUnits.length === 0 ? 48 : -48);
-      for (let att = 0; att < 20; att++) {
+    // Viaturas vêm de LONGE (95m–130m) pelas ruas como no GTA V — nunca surgem do nada na sua frente!
+    while (swatUnits.length < wantUnits) {
+      const ang0 = Math.random() * Math.PI * 2;
+      let sx = focus.x + Math.cos(ang0) * 112;
+      let sz = focus.z + Math.sin(ang0) * 112;
+      for (let att = 0; att < 24; att++) {
         const ang = Math.random() * Math.PI * 2;
-        const r = 48 + Math.random() * 42;
+        const r = 95 + Math.random() * 38;
         const tx = focus.x + Math.cos(ang) * r;
         const tz = focus.z + Math.sin(ang) * r;
-        if (getRoadCellAt(tx, tz) >= 1 && !isWaterAt(tx, tz)) {
+        if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.findDriveablePointNear) {
+          const rp = window.BrasilLosSantos.findDriveablePointNear(tx, tz, focus.y, 18);
+          if (rp && Math.hypot(rp.x - focus.x, rp.z - focus.z) >= 85) { sx = rp.x; sz = rp.z; break; }
+        } else if (getRoadCellAt(tx, tz) >= 1 && !isWaterAt(tx, tz)) {
           sx = tx; sz = tz; break;
         }
       }
       const sy = getSafeGroundForSpawn(sx, sz, focus.y);
-      const mesh = cloneSkinnedObject(window._swatVehicleTemplate);
+      let mesh, sBlue = null, sRed = null, doorL = null, doorR = null;
+      if (window._createGta5PoliceChaser) {
+        const built = window._createGta5PoliceChaser(player.wanted >= 3);
+        mesh = built.grp; sBlue = built.lightB; sRed = built.lightR;
+      } else {
+        mesh = cloneSkinnedObject(window._swatVehicleTemplate);
+        mesh.traverse((o) => {
+          if (o.name === 'SwatSirenBlue') sBlue = o;
+          if (o.name === 'SwatSirenRed') sRed = o;
+          if (o.isBone && o.name === 'puerta_01') doorL = o;
+          if (o.isBone && o.name === 'puerta1_03') doorR = o;
+        });
+      }
       mesh.position.set(sx, sy, sz);
       scene.add(mesh);
-      let sBlue = null, sRed = null, doorL = null, doorR = null;
-      mesh.traverse((o) => {
-        if (o.name === 'SwatSirenBlue') sBlue = o;
-        if (o.name === 'SwatSirenRed') sRed = o;
-        if (o.isBone && o.name === 'puerta_01') doorL = o;
-        if (o.isBone && o.name === 'puerta1_03') doorR = o;
-      });
       swatUnits.push({
         mesh,
         pos: mesh.position,
@@ -20651,7 +20680,8 @@
         doorLInitZ: doorL ? doorL.rotation.z : 0,
         doorRInitZ: doorR ? doorR.rotation.z : 0,
         doorOpen: 0,
-        hitCooldown: 0
+        hitCooldown: 0,
+        deployedCops: false
       });
     }
 
@@ -20682,8 +20712,30 @@
       while (dYaw < -Math.PI) dYaw += Math.PI * 2;
       u.yaw += Math.max(-2.1 * dt, Math.min(2.1 * dt, dYaw));
 
-      const targetSpd = dist > 7.5 ? 17.5 : (dist > 4.2 ? 7.0 : 0.0);
+      const targetSpd = dist > 20.0 ? 17.5 : (dist > 14.0 ? 6.5 : 0.0);
       u.speed += (targetSpd - u.speed) * Math.min(1, dt * 2.8);
+
+      // Quando a viatura chega perto (< 22m), desembarca um policial armado (Mixamo v3) da porta da viatura!
+      if (!u.deployedCops && dist < 22.0) {
+        u.deployedCops = true;
+        const copPool = citizenTemplates.concat(gangTemplates).filter((t) => t && t.userData && t.userData.isCopNpc);
+        if (copPool.length > 0 && npcs.length < 48) {
+          const sideX = Math.cos(u.yaw) * 2.1;
+          const sideZ = -Math.sin(u.yaw) * 2.1;
+          const cpx = u.pos.x + sideX;
+          const cpz = u.pos.z + sideZ;
+          const cpy = getWalkableGround(cpx, cpz, u.pos.y) ?? u.pos.y;
+          const copTpl = copPool[Math.floor(Math.random() * copPool.length)];
+          const deployed = spawnNpc(copTpl, cpx, cpy, cpz, false);
+          if (deployed) {
+            deployed.isCopNpc = true;
+            deployed.hostileToPlayer = true;
+            deployed.weaponEquipped = true;
+            deployed.weaponCat = 'Pistola';
+            npcs.push(deployed);
+          }
+        }
+      }
 
       u.pos.x += Math.sin(u.yaw) * u.speed * dt;
       u.pos.z += Math.cos(u.yaw) * u.speed * dt;

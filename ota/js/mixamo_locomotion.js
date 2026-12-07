@@ -204,6 +204,9 @@
     const isLong = armed && weaponCat && weaponCat !== 'Pistola' && weaponCat !== 'Revólver';
     if (isLong && getClip('death_rifle')) return 'death_rifle';
     if (c.includes('head') && getClip('death_headshot')) return 'death_headshot';
+    if (c.includes('chest') || c.includes('peito')) {
+      return getClip('death_back') ? 'death_back' : 'death_front';
+    }
     const pool = ['death_front', 'death_back', 'death_headshot'].filter((k) => !!getClip(k));
     if (pool.length === 0) return 'death_front';
     return pool[Math.floor(Math.random() * pool.length)];
@@ -256,7 +259,8 @@
     const grounded = o.grounded !== false;
     const velY = o.velY || 0;
     const isRolling = !!o.isRolling;
-    const isInjured = typeof o.hp === 'number' && o.hp > 0 && o.hp <= 28;
+    const isInjured = Boolean(o.legInjured) || (typeof o.hp === 'number' && o.hp > 0 && o.hp <= 28);
+    const isArmInjured = Boolean(o.armInjured);
     const isFemale = !!o.isFemale;
     const isPanicking = !!o.isPanicking;
     const npcMood = o.npcMood || '';
@@ -337,7 +341,12 @@
       const isRunning = isSprinting || speed >= 3.9;
       const isWalking = speed >= 0.28;
 
-      if (isPanicking && !armed) {
+      if (isInjured && isWalking && getClip('npc_injured_walk')) {
+        // Tiro na perna: manca visivelmente com animação Mixamo Injured Walk (mesmo armado ou correndo!)
+        wantState = 'npc_injured_walk';
+        tScale = Math.max(0.65, Math.min(1.25, cyclesPerSec * getClip('npc_injured_walk').dur));
+        if (armed && !isArmInjured && isFiring) wantUpper = shootClipId;
+      } else if (isPanicking && !armed) {
         if (isWalking && getClip('npc_flee_run')) {
           wantState = 'npc_flee_run';
           tScale = Math.max(0.85, Math.min(1.4, cyclesPerSec * getClip('npc_flee_run').dur));

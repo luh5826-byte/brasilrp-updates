@@ -1432,13 +1432,20 @@
     active: false,
     targetNpc: null,
     hitTimer: 0,
-    zoomIdx: 0 // 0=1x, 1=2x, 2=4x, 3=8x
+    zoomIdx: 0, // 0=1x, 1=2x, 2=4x, 3=8x
+    lastScanMs: 0,
+    lastCamYaw: null,
+    lastCamPitch: null,
+    manualMoveCooldown: 0
   };
   const ZOOM_LEVELS = [1, 2, 4, 8];
   const _losFrom = new THREE.Vector3();
   const _losTo = new THREE.Vector3();
   const _losDir = new THREE.Vector3();
   const _losProbe = new THREE.Vector3();
+  const _aimCamDir = new THREE.Vector3();
+  const _aimEyePos = new THREE.Vector3();
+  const _aimTargetPos = new THREE.Vector3();
 
   function hasLineOfSight(fromPos, toPos) {
     _losFrom.copy(fromPos);
@@ -1490,9 +1497,8 @@
     const b = B();
     if (!b || !b.player || !b.camera || !b.npcs) return null;
     const camPos = b.camera.position;
-    const camDir = new THREE.Vector3();
-    b.camera.getWorldDirection(camDir);
-    const eyePos = new THREE.Vector3(b.player.pos.x, b.player.pos.y + 1.45, b.player.pos.z);
+    b.camera.getWorldDirection(_aimCamDir);
+    _aimEyePos.set(b.player.pos.x, b.player.pos.y + 1.45, b.player.pos.z);
     let bestNpc = null;
     let bestScore = 1e9;
     const maxRange = 48;
@@ -1507,14 +1513,13 @@
       const dz = tz - camPos.z;
       const dist = Math.hypot(dx, dy, dz);
       if (dist < 1.2 || dist > maxRange) continue;
-      const dot = (dx * camDir.x + dy * camDir.y + dz * camDir.z) / dist;
+      const dot = (dx * _aimCamDir.x + dy * _aimCamDir.y + dz * _aimCamDir.z) / dist;
       const ang = Math.acos(Math.max(-1, Math.min(1, dot)));
       if (ang > maxAngleRad) continue;
       const score = ang * 34 + dist * 0.25;
       if (score < bestScore) {
-        // Verifica linha de visão limpa (NUNCA trava atrás de paredes/prédios!)
-        const targetVec = new THREE.Vector3(tx, ty, tz);
-        if (!hasLineOfSight(eyePos, targetVec)) continue;
+        _aimTargetPos.set(tx, ty, tz);
+        if (!hasLineOfSight(_aimEyePos, _aimTargetPos)) continue;
         bestScore = score;
         bestNpc = n;
       }
@@ -1595,22 +1600,42 @@
     const isSniper = eqId === 'sniper_awp';
     b.player.weaponAimTimer = Math.max(b.player.weaponAimTimer || 0, 0.4);
 
-    // Checa se alvo atual ainda está vivo, perto e com LINHA DE VISÃO LIMPA (não atrás de parede!)
-    const eyePos = new THREE.Vector3(b.player.pos.x, b.player.pos.y + 1.45, b.player.pos.z);
-    if (aimSt.targetNpc) {
-      const tPos = aimSt.targetNpc.pos;
-      const outOfRange = !tPos || Math.hypot(tPos.x - b.player.pos.x, tPos.z - b.player.pos.z) > 50;
-      const blocked = !outOfRange && !hasLineOfSight(eyePos, new THREE.Vector3(tPos.x, tPos.y + 1.15, tPos.z));
-      if (aimSt.targetNpc.dead || outOfRange || blocked) {
-        aimSt.targetNpc = null;
+    // Detecta se o jogador está movendo a mira manualmente -> garante 60 FPS lisos sem o auto-aim brigar com o dedo/analógico!
+    if (b.input) {
+      if (aimSt.lastCamYaw !== null) {
+        const movedManual = Math.abs((b.input.camYaw || 0) - aimSt.lastCamYaw) > 0.0025 ||
+          Math.abs((b.input.camPitch || 0) - (aimSt.lastCamPitch || 0)) > 0.0025;
+        if (movedManual) aimSt.manualMoveCooldown = 0.20;
+      }
+      if (aimSt.manualMoveCooldown > 0) aimSt.manualMoveCooldown = Math.max(0, aimSt.manualMoveCooldown - dt);
+    }
+
+    // Throttle de scan BVH/Line-of-Sight para 8 Hz (125ms) -> mantém 60 FPS cravados enquanto gira a mira!
+    const nowScanMs = performance.now();
+    if (nowScanMs - aimSt.lastScanMs >= 125) {
+      aimSt.lastScanMs = nowScanMs;
+      _aimEyePos.set(b.player.pos.x, b.player.pos.y + 1.45, b.player.pos.z);
+      if (aimSt.targetNpc) {
+        const tPos = aimSt.targetNpc.pos;
+        const outOfRange = !tPos || Math.hypot(tPos.x - b.player.pos.x, tPos.z - b.player.pos.z) > 50;
+        let blocked = false;
+        if (!outOfRange) {
+          _aimTargetPos.set(tPos.x, tPos.y + 1.15, tPos.z);
+          blocked = !hasLineOfSight(_aimEyePos, _aimTargetPos);
+        }
+        if (aimSt.targetNpc.dead || outOfRange || blocked) {
+          aimSt.targetNpc = null;
+        }
+      }
+      if (!aimSt.targetNpc) {
+        const underReticle = findBestAimTarget(0.14);
+        if (underReticle) aimSt.targetNpc = underReticle;
       }
     }
-    const underReticle = findBestAimTarget(0.13);
-    if (underReticle) aimSt.targetNpc = underReticle;
     window._gta5AimTarget = aimSt.targetNpc;
 
-    // Assistência de mira SUAVE (nunca trava duro — respeita o controle do jogador!)
-    if (aimSt.targetNpc && b.input) {
+    // Assistência de mira SUAVE (pausada enquanto o jogador arrasta a mira -> zero travamento!)
+    if (aimSt.targetNpc && b.input && aimSt.manualMoveCooldown <= 0) {
       const tx = aimSt.targetNpc.pos.x;
       const ty = aimSt.targetNpc.pos.y + 1.15;
       const tz = aimSt.targetNpc.pos.z;
@@ -1621,16 +1646,20 @@
       let dYaw = desiredCamYaw - (b.input.camYaw || 0);
       while (dYaw > Math.PI) dYaw -= Math.PI * 2;
       while (dYaw < -Math.PI) dYaw += Math.PI * 2;
-      if (Math.abs(dYaw) < 0.22) {
-        b.input.camYaw += dYaw * Math.min(1, dt * 2.6);
+      if (Math.abs(dYaw) < 0.20) {
+        b.input.camYaw += dYaw * Math.min(1, dt * 2.4);
       } else {
         aimSt.targetNpc = null;
         window._gta5AimTarget = null;
       }
       if (aimSt.targetNpc) {
         const desiredPitch = Math.max(-0.55, Math.min(0.45, -Math.atan2(ty - (b.player.pos.y + 1.48), horiz)));
-        b.input.camPitch = (b.input.camPitch || 0) + (desiredPitch - (b.input.camPitch || 0)) * Math.min(1, dt * 2.2);
+        b.input.camPitch = (b.input.camPitch || 0) + (desiredPitch - (b.input.camPitch || 0)) * Math.min(1, dt * 2.0);
       }
+    }
+    if (b.input) {
+      aimSt.lastCamYaw = b.input.camYaw || 0;
+      aimSt.lastCamPitch = b.input.camPitch || 0;
     }
 
     // Alinha o personagem exatamente na direção da mira

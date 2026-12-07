@@ -946,27 +946,57 @@
         if (hitNpc.isJobNpc) {
           hitNpc.springVel = (hitNpc.springVel || 0) + 1.5;
         } else {
-          hitNpc.hp = Math.max(0, (hitNpc.hp || 100) - def.dmg);
+          // Dano Local Real por Região do Corpo (Cabeça HS / Peito / Braços / Pernas) + Animações Mixamo v3!
+          const hitWorldY = origin.y + dir.y * bestDist;
+          const hitRelY = hitWorldY - hitNpc.pos.y;
+          const hitWorldX = origin.x + dir.x * bestDist;
+          const hitWorldZ = origin.z + dir.z * bestDist;
+          const sideDist = Math.hypot(hitWorldX - hitNpc.pos.x, hitWorldZ - hitNpc.pos.z);
+
+          let hitZone = 'chest';
+          let zoneMult = 1.0;
+          if (hitRelY >= 1.36) {
+            hitZone = 'head';
+            zoneMult = 3.2; // Headshot letal!
+          } else if (hitRelY < 0.88) {
+            hitZone = 'leg';
+            zoneMult = 0.65;
+            hitNpc.legInjured = true; // Tiro na perna -> manca com Mixamo npc_injured_walk!
+          } else if (sideDist > 0.21) {
+            hitZone = 'arm';
+            zoneMult = 0.60;
+            hitNpc.armInjured = true; // Tiro no braço -> perde precisão e movimento do braço!
+          } else {
+            hitZone = 'chest';
+            zoneMult = 1.15;
+          }
+
+          const finalDmg = Math.round(def.dmg * zoneMult);
+          hitNpc.hp = Math.max(0, (hitNpc.hp || 100) - finalDmg);
+          hitNpc._lastHitZone = hitZone;
+
           if (hitNpc.hp <= 0) {
             hitNpc.dead = true;
             if (window.BrasilMixamo && window.BrasilMixamo.triggerDeath) {
-              window.BrasilMixamo.triggerDeath(hitNpc, def.cat === 'Sniper' ? 'headshot' : 'shot', Boolean(hitNpc.isPolice || hitNpc.weaponEquipped), hitNpc.weaponCat || '');
+              const deathCause = hitZone === 'head' ? 'headshot' : (hitZone === 'chest' ? 'chest' : 'shot');
+              window.BrasilMixamo.triggerDeath(hitNpc, deathCause, Boolean(hitNpc.isCopNpc || hitNpc.isPolice || hitNpc.weaponEquipped), hitNpc.weaponCat || '');
             }
-            if (hitNpc.vel) hitNpc.vel.set(dir.x * 5.5, 0, dir.z * 5.5);
-            hitNpc.velY = 1.8;
+            if (hitNpc.vel) hitNpc.vel.set(dir.x * 4.5, 0, dir.z * 4.5);
+            hitNpc.velY = 1.2;
             hitNpc.knockTimer = 9.5;
-            const loot = 40 + Math.floor(Math.random() * 85);
+            const loot = (hitZone === 'head' ? 75 : 40) + Math.floor(Math.random() * 85);
             b.save.cash = (b.save.cash || 0) + loot;
             b.persistSave();
             if (b.refreshMoneyUI) b.refreshMoneyUI();
             b.player.wanted = Math.min(5, (b.player.wanted || 0) + 1);
             b.player.wantedTimer = 30;
           } else {
-            hitNpc.hitStagger = 0.45;
+            hitNpc.hitStagger = 0.48;
             if (window.BrasilMixamo && window.BrasilMixamo.triggerHitReact) {
-              window.BrasilMixamo.triggerHitReact(hitNpc, 0.45, def.dmg >= 35);
+              // Tiro no peito usa reação pesada (Stomach Hit); perna/braço usa hit_react
+              window.BrasilMixamo.triggerHitReact(hitNpc, 0.50, hitZone === 'chest' || finalDmg >= 32);
             }
-            if (hitNpc.isGangNpc) {
+            if (hitNpc.isGangNpc || hitNpc.isCopNpc) {
               hitNpc.hostileToPlayer = true;
             } else {
               hitNpc.aiState = 'flee';
@@ -1027,10 +1057,13 @@
     }
 
     if (totalNpcHits > 0 && lastHitNpc) {
+      const z = lastHitNpc._lastHitZone || 'chest';
       if (lastHitNpc.dead) {
-        b.showToast(`💥 Alvo abatido com ${def.name}! Procurado!`, 1800);
+        b.showToast(z === 'head' ? `💀 HEADSHOT com ${def.name}!` : `💥 Alvo abatido (${def.name})!`, 1800);
       } else if (!lastHitNpc.isJobNpc) {
-        b.showToast(`🎯 Acerto (${def.name}) • HP alvo: ${Math.round(lastHitNpc.hp)}%`, 1000);
+        if (z === 'leg') b.showToast(`🦵 Tiro na perna! Alvo mancando (${Math.round(lastHitNpc.hp)}% HP)`, 1300);
+        else if (z === 'arm') b.showToast(`💪 Tiro no braço! Perdeu precisão (${Math.round(lastHitNpc.hp)}% HP)`, 1300);
+        else b.showToast(`🎯 Acerto no peito (${def.name}) • HP: ${Math.round(lastHitNpc.hp)}%`, 1000);
       }
     } else if (totalCarHits > 0) {
       b.showToast(`💥 Veículo alvejado!`, 900);
