@@ -9298,7 +9298,7 @@
     if (boneCount > 6 && headY > -1e6 && footY < 1e6 && (headY - footY) > 0.2) {
       // Olhos/cabeça ficam a ~92% da altura total do personagem
       const estHeight = (headY - footY) / 0.92;
-      const s = (targetHeight || 1.38) / estHeight;
+      const s = (targetHeight || 1.76) / estHeight;
       inner.scale.setScalar(s);
       wrapper.updateMatrixWorld(true);
 
@@ -9341,7 +9341,7 @@
       }
 
       const h = Math.max(size.y, 0.001);
-      const s = (targetHeight || 1.38) / h;
+      const s = (targetHeight || 1.76) / h;
       inner.scale.setScalar(s);
       wrapper.updateMatrixWorld(true);
       box.setFromObject(inner);
@@ -10187,7 +10187,8 @@
           }
         });
         const riggedSub = autoRigTPoseToSkinned(sub, { aPose: true });
-        built = normalizeCustomCharScene(riggedSub, 1.38);
+        const isFemChar = (charId === 'gta5_woman' || charId === 'gta5_beach_f');
+        built = normalizeCustomCharScene(riggedSub, isFemChar ? 1.68 : 1.76);
       } else {
         const raw = await loadGLB(info.path);
         if (info.kind === 'npc1') {
@@ -10197,11 +10198,13 @@
         } else if (info.kind === 'mixamo_anim') {
           built = normalizeMixamoAnimChar(raw, 1.48);
         } else if (info.kind === 'gta5_ped') {
-          built = normalizeCustomCharScene(raw, 1.38);
+          const isFemChar = (charId === 'gta5_woman' || charId === 'gta5_beach_f');
+          built = normalizeCustomCharScene(raw, isFemChar ? 1.68 : 1.76);
           built.userData.isGta5Ped = true;
           built.userData.customArmDownZ = info.armDownZ !== undefined ? info.armDownZ : 0.14;
         } else {
-          built = normalizeCustomCharScene(raw, 1.38);
+          const isFemChar = (charId === 'gta5_woman' || charId === 'gta5_beach_f');
+          built = normalizeCustomCharScene(raw, isFemChar ? 1.68 : 1.76);
         }
       }
       playableCharCache[charId] = built;
@@ -11934,16 +11937,16 @@
   const SAFEHOUSE_POS = { x: -135.0, y: 0.02, z: -182.0, carX: -129.2, carZ: -182.0 };
 
   const APEX_CIRCUIT_CARS = {
-    gta5_adder:    { file: 'gta5_adder.glb',    name: 'Truffade Adder (GTA V)',      topKmh: 348, accel: 34.5, mass: 1.80, scaleLen: 3.55, rotY: 0, price: 0, spot: { x: -124.0, z: -176.0, yaw: 0.4 } },
-    gta5_entityxf: { file: 'gta5_entityxf.glb', name: 'Överflöd Entity XF (GTA V)',  topKmh: 352, accel: 35.5, mass: 1.52, scaleLen: 3.60, rotY: 0, price: 0, spot: { x: 12.0, z: -530.0, yaw: 0.4 } },
-    gta5_cheetah:  { file: 'gta5_cheetah.glb',  name: 'Grotti Cheetah (GTA V)',      topKmh: 344, accel: 34.0, mass: 1.48, scaleLen: 3.62, rotY: 0, price: 0, spot: { x: -804.0, z: -172.0, yaw: 1.1 } },
-    gta5_infernus: { file: 'gta5_infernus.glb', name: 'Pegassi Infernus (GTA V)',    topKmh: 340, accel: 33.8, mass: 1.50, scaleLen: 3.65, rotY: 0, price: 0, spot: { x: -510.0, z: 240.0, yaw: 0.0 } },
-    gta5_vacca:    { file: 'gta5_vacca.glb',    name: 'Pegassi Vacca (GTA V)',       topKmh: 332, accel: 33.0, mass: 1.45, scaleLen: 3.58, rotY: 0, price: 0, spot: { x: -1380.0, z: -420.0, yaw: 0.8 } },
-    gta5_banshee:  { file: 'gta5_banshee.glb',  name: 'Bravado Banshee (GTA V)',     topKmh: 315, accel: 31.0, mass: 1.38, scaleLen: 3.60, rotY: 0, price: 0, spot: { x: 240.0, z: -110.0, yaw: 0.2 } },
-    gta5_buffalo2: { file: 'gta5_buffalo2.glb', name: 'Bravado Buffalo S (Franklin)',topKmh: 285, accel: 29.0, mass: 1.65, scaleLen: 3.88, rotY: 0, price: 0, spot: { x: -110.0, z: 180.0, yaw: 1.2 } },
-    gta5_police3:  { file: 'gta5_police3.glb',  name: 'Viatura Interceptor LSPD',    topKmh: 265, accel: 27.5, mass: 1.75, scaleLen: 4.02, rotY: 0, price: 0, spot: { x: -119.0, z: -176.0, yaw: 0.4 } },
-    gta5_bati:     { file: 'gta5_bati.glb',     name: 'Pegassi Bati 801 (Moto)',     topKmh: 295, accel: 36.0, mass: 0.25, scaleLen: 1.68, rotY: 0, price: 0, spot: { x: -114.0, z: -176.0, yaw: 0.4 } },
-    gta5_sanchez:  { file: 'gta5_sanchez.glb',  name: 'Maibatsu Sanchez (Trilha)',   topKmh: 215, accel: 32.0, mass: 0.20, scaleLen: 1.72, rotY: 0, price: 0, spot: { x: -360.0, z: -260.0, yaw: -0.9 } }
+    gta5_adder:    { file: 'gta5_adder.glb',    name: 'Truffade Adder (GTA V)',      topKmh: 348, accel: 34.5, mass: 1.80, scaleLen: 4.62, rotY: 0, price: 0, spot: { x: -124.0, z: -176.0, yaw: 0.4 } },
+    gta5_entityxf: { file: 'gta5_entityxf.glb', name: 'Överflöd Entity XF (GTA V)',  topKmh: 352, accel: 35.5, mass: 1.52, scaleLen: 4.65, rotY: 0, price: 0, spot: { x: 12.0, z: -530.0, yaw: 0.4 } },
+    gta5_cheetah:  { file: 'gta5_cheetah.glb',  name: 'Grotti Cheetah (GTA V)',      topKmh: 344, accel: 34.0, mass: 1.48, scaleLen: 4.68, rotY: 0, price: 0, spot: { x: -804.0, z: -172.0, yaw: 1.1 } },
+    gta5_infernus: { file: 'gta5_infernus.glb', name: 'Pegassi Infernus (GTA V)',    topKmh: 340, accel: 33.8, mass: 1.50, scaleLen: 4.72, rotY: 0, price: 0, spot: { x: -510.0, z: 240.0, yaw: 0.0 } },
+    gta5_vacca:    { file: 'gta5_vacca.glb',    name: 'Pegassi Vacca (GTA V)',       topKmh: 332, accel: 33.0, mass: 1.45, scaleLen: 4.62, rotY: 0, price: 0, spot: { x: -1380.0, z: -420.0, yaw: 0.8 } },
+    gta5_banshee:  { file: 'gta5_banshee.glb',  name: 'Bravado Banshee (GTA V)',     topKmh: 315, accel: 31.0, mass: 1.38, scaleLen: 4.65, rotY: 0, price: 0, spot: { x: 240.0, z: -110.0, yaw: 0.2 } },
+    gta5_buffalo2: { file: 'gta5_buffalo2.glb', name: 'Bravado Buffalo S (Franklin)',topKmh: 285, accel: 29.0, mass: 1.65, scaleLen: 5.02, rotY: 0, price: 0, spot: { x: -110.0, z: 180.0, yaw: 1.2 } },
+    gta5_police3:  { file: 'gta5_police3.glb',  name: 'Viatura Interceptor LSPD',    topKmh: 265, accel: 27.5, mass: 1.75, scaleLen: 5.12, rotY: 0, price: 0, spot: { x: -119.0, z: -176.0, yaw: 0.4 } },
+    gta5_bati:     { file: 'gta5_bati.glb',     name: 'Pegassi Bati 801 (Moto)',     topKmh: 295, accel: 36.0, mass: 0.25, scaleLen: 2.18, rotY: 0, price: 0, spot: { x: -114.0, z: -176.0, yaw: 0.4 } },
+    gta5_sanchez:  { file: 'gta5_sanchez.glb',  name: 'Maibatsu Sanchez (Trilha)',   topKmh: 215, accel: 32.0, mass: 0.20, scaleLen: 2.22, rotY: 0, price: 0, spot: { x: -360.0, z: -260.0, yaw: -0.9 } }
   };
   const _apexLoadingMap = new Map();
   async function ensureApexVehicleTemplate(typeKey) {
@@ -11969,10 +11972,10 @@
   }
 
   const BASE_VEHICLE_FILES = {
-    lexus_lc_500_wald: { file: 'lexus_lc_500_wald.glb', mode: 'apex', len: 3.65 },
-    toyota_gr_supra_gt300: { file: 'toyota_gr_supra_gt300.glb', mode: 'apex', len: 3.70 },
-    car_gol: { file: 'gol_gti_g2.glb', mode: 'apex', len: 3.30 },
-    helicopter: { file: 'helicopter.glb', mode: 'heli', len: 9.6 }
+    lexus_lc_500_wald: { file: 'lexus_lc_500_wald.glb', mode: 'apex', len: 4.76 },
+    toyota_gr_supra_gt300: { file: 'toyota_gr_supra_gt300.glb', mode: 'apex', len: 4.75 },
+    car_gol: { file: 'gol_gti_g2.glb', mode: 'apex', len: 4.18 },
+    helicopter: { file: 'helicopter.glb', mode: 'heli', len: 11.8 }
   };
   const _vehLoadingMap = new Map();
   async function ensureVehicleTemplate(typeKey) {
@@ -12505,7 +12508,7 @@
       let jobFem1 = null, jobFem2 = null;
       const registerGta5PedScene = (sc, spec) => {
         if (!sc) return;
-        const built = normalizeCustomCharScene(sc, 1.38);
+        const built = normalizeCustomCharScene(sc, spec.female ? 1.68 : 1.76);
         built.traverse((o) => { if (o.isMesh) o.castShadow = false; });
         built.userData.isSkinnedCitizen = true;
         built.userData.isCustomNpc = true;
@@ -12538,37 +12541,37 @@
         if (activeMapMode === 'ls' && player && player.pos) reseedLosSantosNpcs(player.pos.x, player.pos.z);
       }).catch(() => {});
 
-      // Carrega TODA a frota de 27 veículos OFICIAIS do GTA V em escala proporcional (~0.80x) ao personagem de 1.38m!
+      // Carrega TODA a frota de 27 veículos OFICIAIS do GTA V em escala 1:1 REAL de Los Santos!
       const gta5TrafficSpecsCore = [
-        { name: 'GTA5_Taxi',      file: 'models/vehicles/gta5_taxi.glb',      len: 3.90, isHeavy: false },
-        { name: 'GTA5_Premier',   file: 'models/vehicles/gta5_premier.glb',   len: 3.75, isHeavy: false },
-        { name: 'GTA5_Baller',    file: 'models/vehicles/gta5_baller.glb',    len: 3.92, isHeavy: false },
-        { name: 'GTA5_Futo',      file: 'models/vehicles/gta5_futo.glb',      len: 3.48, isHeavy: false },
-        { name: 'GTA5_Burrito3',  file: 'models/vehicles/gta5_burrito3.glb',  len: 4.20, isHeavy: true },
-        { name: 'GTA5_Police',    file: 'models/vehicles/gta5_police.glb',    len: 3.96, isHeavy: false },
-        { name: 'GTA5_Ambulance', file: 'models/vehicles/gta5_ambulance.glb', len: 4.65, isHeavy: true },
-        { name: 'GTA5_Dominator', file: 'models/vehicles/gta5_dominator.glb', len: 3.82, isHeavy: false },
-        { name: 'GTA5_Sultan',    file: 'models/vehicles/gta5_sultan.glb',    len: 3.72, isHeavy: false },
-        { name: 'GTA5_Blista',    file: 'models/vehicles/gta5_blista.glb',    len: 3.35, isHeavy: false }
+        { name: 'GTA5_Taxi',      file: 'models/vehicles/gta5_taxi.glb',      len: 5.02, isHeavy: false },
+        { name: 'GTA5_Premier',   file: 'models/vehicles/gta5_premier.glb',   len: 4.78, isHeavy: false },
+        { name: 'GTA5_Baller',    file: 'models/vehicles/gta5_baller.glb',    len: 5.02, isHeavy: false },
+        { name: 'GTA5_Futo',      file: 'models/vehicles/gta5_futo.glb',      len: 4.42, isHeavy: false },
+        { name: 'GTA5_Burrito3',  file: 'models/vehicles/gta5_burrito3.glb',  len: 5.45, isHeavy: true },
+        { name: 'GTA5_Police',    file: 'models/vehicles/gta5_police.glb',    len: 5.08, isHeavy: false },
+        { name: 'GTA5_Ambulance', file: 'models/vehicles/gta5_ambulance.glb', len: 6.10, isHeavy: true },
+        { name: 'GTA5_Dominator', file: 'models/vehicles/gta5_dominator.glb', len: 4.88, isHeavy: false },
+        { name: 'GTA5_Sultan',    file: 'models/vehicles/gta5_sultan.glb',    len: 4.74, isHeavy: false },
+        { name: 'GTA5_Blista',    file: 'models/vehicles/gta5_blista.glb',    len: 4.25, isHeavy: false }
       ];
       const gta5TrafficSpecsExtra = [
-        { name: 'GTA5_Bus',       file: 'models/vehicles/gta5_bus.glb',       len: 7.40, isHeavy: true },
-        { name: 'GTA5_Firetruk',  file: 'models/vehicles/gta5_firetruk.glb',  len: 6.20, isHeavy: true },
-        { name: 'GTA5_Police3',   file: 'models/vehicles/gta5_police3.glb',   len: 4.02, isHeavy: false },
-        { name: 'GTA5_Comet2',    file: 'models/vehicles/gta5_comet2.glb',    len: 3.58, isHeavy: false },
-        { name: 'GTA5_Granger',   file: 'models/vehicles/gta5_granger.glb',   len: 4.28, isHeavy: true },
-        { name: 'GTA5_Sandking',  file: 'models/vehicles/gta5_sandking.glb',  len: 4.50, isHeavy: true },
-        { name: 'GTA5_Coquette',  file: 'models/vehicles/gta5_coquette.glb',  len: 3.60, isHeavy: false },
-        { name: 'GTA5_Akuma',     file: 'models/vehicles/gta5_akuma.glb',     len: 1.70, isHeavy: false },
-        { name: 'GTA5_Buffalo2',  file: 'models/vehicles/gta5_buffalo2.glb',  len: 3.88, isHeavy: false },
-        { name: 'GTA5_Banshee',   file: 'models/vehicles/gta5_banshee.glb',   len: 3.60, isHeavy: false },
-        { name: 'GTA5_Adder',     file: 'models/vehicles/gta5_adder.glb',     len: 3.55, isHeavy: false },
-        { name: 'GTA5_Cheetah',   file: 'models/vehicles/gta5_cheetah.glb',   len: 3.62, isHeavy: false },
-        { name: 'GTA5_Infernus',  file: 'models/vehicles/gta5_infernus.glb',  len: 3.65, isHeavy: false },
-        { name: 'GTA5_Vacca',     file: 'models/vehicles/gta5_vacca.glb',     len: 3.58, isHeavy: false },
-        { name: 'GTA5_Entityxf',  file: 'models/vehicles/gta5_entityxf.glb',  len: 3.60, isHeavy: false },
-        { name: 'GTA5_Bati',      file: 'models/vehicles/gta5_bati.glb',      len: 1.68, isHeavy: false },
-        { name: 'GTA5_Sanchez',   file: 'models/vehicles/gta5_sanchez.glb',   len: 1.72, isHeavy: false }
+        { name: 'GTA5_Bus',       file: 'models/vehicles/gta5_bus.glb',       len: 10.60, isHeavy: true },
+        { name: 'GTA5_Firetruk',  file: 'models/vehicles/gta5_firetruk.glb',  len: 8.20, isHeavy: true },
+        { name: 'GTA5_Police3',   file: 'models/vehicles/gta5_police3.glb',   len: 5.12, isHeavy: false },
+        { name: 'GTA5_Comet2',    file: 'models/vehicles/gta5_comet2.glb',    len: 4.60, isHeavy: false },
+        { name: 'GTA5_Granger',   file: 'models/vehicles/gta5_granger.glb',   len: 5.55, isHeavy: true },
+        { name: 'GTA5_Sandking',  file: 'models/vehicles/gta5_sandking.glb',  len: 5.85, isHeavy: true },
+        { name: 'GTA5_Coquette',  file: 'models/vehicles/gta5_coquette.glb',  len: 4.65, isHeavy: false },
+        { name: 'GTA5_Akuma',     file: 'models/vehicles/gta5_akuma.glb',     len: 2.20, isHeavy: false },
+        { name: 'GTA5_Buffalo2',  file: 'models/vehicles/gta5_buffalo2.glb',  len: 5.02, isHeavy: false },
+        { name: 'GTA5_Banshee',   file: 'models/vehicles/gta5_banshee.glb',   len: 4.65, isHeavy: false },
+        { name: 'GTA5_Adder',     file: 'models/vehicles/gta5_adder.glb',     len: 4.62, isHeavy: false },
+        { name: 'GTA5_Cheetah',   file: 'models/vehicles/gta5_cheetah.glb',   len: 4.68, isHeavy: false },
+        { name: 'GTA5_Infernus',  file: 'models/vehicles/gta5_infernus.glb',  len: 4.72, isHeavy: false },
+        { name: 'GTA5_Vacca',     file: 'models/vehicles/gta5_vacca.glb',     len: 4.62, isHeavy: false },
+        { name: 'GTA5_Entityxf',  file: 'models/vehicles/gta5_entityxf.glb',  len: 4.65, isHeavy: false },
+        { name: 'GTA5_Bati',      file: 'models/vehicles/gta5_bati.glb',      len: 2.18, isHeavy: false },
+        { name: 'GTA5_Sanchez',   file: 'models/vehicles/gta5_sanchez.glb',   len: 2.22, isHeavy: false }
       ];
       trafficTemplates = [];
       const registerGta5TrafficScene = (sc, sp) => {
@@ -12579,8 +12582,8 @@
           name: sp.name,
           mesh: built,
           length: sp.len,
-          width: sp.isHeavy ? 1.74 : 1.52,
-          radius: Math.max(1.12, sp.len * 0.38),
+          width: sp.isHeavy ? 2.28 : 1.96,
+          radius: Math.max(1.50, sp.len * 0.40),
           isHeavy: sp.isHeavy
         });
       };
@@ -12602,8 +12605,8 @@
       npcDoaTemplate = jobFem2 || npcJobTemplate;
       buildRoadCells();
 
-      // Personagem Principal (Franklin GTA V nativo no boot — zero carga de cool_man.glb!)
-      const franklinBuilt = normalizeCustomCharScene(franklinScene, 1.38);
+      // Personagem Principal (Franklin GTA V nativo no boot — escala 1:1 real 1.76m!)
+      const franklinBuilt = normalizeCustomCharScene(franklinScene, 1.76);
       franklinBuilt.userData.isGta5Ped = true;
       franklinBuilt.userData.customArmDownZ = 0.14;
       playableCharCache.gta5_p2 = franklinBuilt;
@@ -12721,7 +12724,7 @@
           sRed.position.set(0.28, 2.15, 0.45);
           swatBuilt.add(sBlue, sRed);
           if (swatGuardScene) {
-            const driver = normalizeCustomCharScene(swatGuardScene, 1.15);
+            const driver = normalizeCustomCharScene(swatGuardScene, 1.48);
             driver.position.set(-0.35, 0.45, 0.55);
             swatBuilt.add(driver);
           }
@@ -13723,7 +13726,7 @@
         focus.y + 1.65 + input.camPitch * 1.2,
         focus.z + Math.cos(yaw) * lDist
       );
-      camera.lookAt(focus.x, focus.y + 0.72, focus.z);
+      camera.lookAt(focus.x, focus.y + 0.95, focus.z);
       if (player.mesh && !player.inCar) {
         player.mesh.visible = true;
         player.mesh.position.set(focus.x - 1.75, focus.y, focus.z + 0.85);
@@ -16647,7 +16650,7 @@
         built = raw;
       } else {
         if (g.model.includes('claude')) raw.rotation.y = -Math.PI * 0.5;
-        built = normalizeCustomCharScene(raw, 1.38);
+        built = normalizeCustomCharScene(raw, 1.76);
       }
       finishSetup(built, g.kind !== 'npc1');
     }).catch(() => { g.loading = false; });
@@ -16743,7 +16746,7 @@
         if (n.customRoot) {
           const stepBob = Math.abs(c) * (isCrouching ? 0.016 : 0.028) * mb;
           // Compensa exatamente o encurtamento das pernas dobradas no agachamento para os pés ficarem PLANTADOS no asfalto!
-          const crouchDrop = isCrouching ? 0.22 : (isRollingNow ? 0.14 : 0);
+          const crouchDrop = isCrouching ? 0.28 : (isRollingNow ? 0.18 : 0);
           n.customRoot.position.y = n.customBaseY - crouchDrop + stepBob;
         }
 
@@ -19365,7 +19368,7 @@
     }
     if (!player.inCar && player.firstPersonFoot) {
       if (player.mesh) player.mesh.visible = false;
-      const eye = new THREE.Vector3(player.pos.x, player.pos.y + 1.28, player.pos.z);
+      const eye = new THREE.Vector3(player.pos.x, player.pos.y + 1.62, player.pos.z);
       const fpPitch = Math.max(-1.42, Math.min(1.42, (0.24 - input.camPitch) * 1.8));
       const cosP = Math.cos(fpPitch);
       // Em 3ª pessoa câmera fica em +sin(camYaw), +cos(camYaw) olhando para -sin(camYaw), -cos(camYaw)
@@ -19394,7 +19397,7 @@
       }
       const fSign = car.forwardSign || -1;
       const eyeX = fSign > 0 ? 0.36 : -0.34;
-      const eyeY = fSign > 0 ? 1.03 : 1.06;
+      const eyeY = fSign > 0 ? 1.22 : 1.25;
       const eyeZ = fSign > 0 ? -0.02 : 0.04;
       const localEye = new THREE.Vector3(eyeX, eyeY, eyeZ).applyAxisAngle(new THREE.Vector3(0, 1, 0), car.yaw).add(car.pos);
       const totalYaw = car.yaw + (fSign > 0 ? 0 : Math.PI) + input.interiorYaw;
@@ -19430,10 +19433,10 @@
     }
     const target = camFollow;
     const isHeliCam = !!(player.inCar && player.inCar.isHelicopter);
-    const baseDist = isHeliCam ? 12.8 : (player.inCar ? 5.2 : 3.2);
-    const dist = Math.max(player.inCar ? 1.05 : 0.65, Math.min(22.0, baseDist + input.camZoomOffset));
-    const closeT = player.inCar ? Math.max(0, Math.min(1, (3.4 - dist) / 2.35)) : 0;
-    const height = isHeliCam ? (3.5 - closeT * 1.2) : (player.inCar ? (1.85 - closeT * 1.05) : (dist < 1.5 ? 1.32 : 1.45));
+    const baseDist = isHeliCam ? 13.5 : (player.inCar ? 6.2 : 3.7);
+    const dist = Math.max(player.inCar ? 1.25 : 0.75, Math.min(24.0, baseDist + input.camZoomOffset));
+    const closeT = player.inCar ? Math.max(0, Math.min(1, (3.8 - dist) / 2.55)) : 0;
+    const height = isHeliCam ? (3.8 - closeT * 1.2) : (player.inCar ? (2.15 - closeT * 1.15) : (dist < 1.8 ? 1.62 : 1.78));
 
     if (camManualTimer > 0) camManualTimer -= dt;
     if (player.inCar && !player.carFreeCam360 && (isHeliCam || Math.abs(player.inCar.speed) > 0.8) && camTouchId === null && camManualTimer <= 0) {
@@ -19481,7 +19484,7 @@
       camera.position.z += (Math.random() - 0.5) * s;
     }
     const upSkyLook = input.camPitch < -0.15 ? (-input.camPitch - 0.15) * 6.8 : 0;
-    const lookY = (player.inCar ? (0.95 - closeT * 0.30) : 1.18) + upSkyLook;
+    const lookY = (player.inCar ? (1.12 - closeT * 0.30) : 1.48) + upSkyLook;
     camera.lookAt(target.x, target.y + lookY, target.z);
     if (skyVisuals && skyVisuals.skyDome) {
       skyVisuals.skyDome.position.copy(camera.position);

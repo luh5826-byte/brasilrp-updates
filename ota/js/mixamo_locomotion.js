@@ -257,7 +257,7 @@
 
     // Aplica deslocamento vertical do quadril (mantém pés plantados no chão)
     if (n.customRoot && typeof n.customBaseY === 'number') {
-      const clampedDy = Math.max(-0.22, Math.min(0.16, dy));
+      const clampedDy = Math.max(-0.28, Math.min(0.20, dy));
       n.customRoot.position.y = n.customBaseY + clampedDy;
     }
 
