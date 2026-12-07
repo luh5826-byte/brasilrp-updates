@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 36,
+  "otaVersion": 37,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/c7bc7fed92b75b5e496427cf4b4a711ca722da32/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/c7bc7fed92b75b5e496427cf4b4a711ca722da32/ota_manifest.json",
-  "otaChangelog": "GPS em aeronaves: desativa traçado rodoviário no minimapa/mapa e chevrons no asfalto, exibindo apenas marcador e distância direta"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/2dc9b9cf6cbef0b2341c51f3ca88328c86cc2f7f/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/2dc9b9cf6cbef0b2341c51f3ca88328c86cc2f7f/ota_manifest.json",
+  "otaChangelog": "GTA V Pack: Troca de Protagonista com zoom aéreo (Michael/Franklin/Trevor) + Roda de Armas radial em slow-motion + Cobertura e Rolamento tático + Paraquedas 3D com salto de helicóptero/prédios"
 }
