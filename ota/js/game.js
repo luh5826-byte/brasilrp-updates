@@ -953,6 +953,9 @@
         const anVal = (typeof save.anisotropy === 'number') ? save.anisotropy : (isTvOrLowRam ? 1 : (currentGfxQuality === 'low' ? 1 : (currentGfxQuality === 'medium' ? 4 : 8)));
         window.BrasilLosSantos.setQuality(currentGfxQuality, anVal);
       }
+      if (window.BrasilPostFX && window.BrasilPostFX.setQuality) {
+        window.BrasilPostFX.setQuality(currentGfxQuality);
+      }
     } catch (e) {
       console.warn('applyGfxQuality fallback:', e);
     }
@@ -1176,6 +1179,9 @@
     ktx2Loader.setWorkerLimit(workerLimit);
     ktx2Loader.detectSupport(renderer);
     gltfLoader.setKTX2Loader(ktx2Loader);
+  }
+  if (window.MeshoptDecoder && typeof gltfLoader.setMeshoptDecoder === 'function') {
+    try { gltfLoader.setMeshoptDecoder(window.MeshoptDecoder); } catch (_) {}
   }
   function convertToFastMapMaterial(m, obj) {
     if (!m) return m;
@@ -4961,15 +4967,16 @@
       }
     }
 
-    // Dano equivalente ao protagonista dentro do veículo em batidas médias/fortes (>= 42 km/h)
-    if (car === player.inCar && impactKmh >= 42) {
+    // Dano ao protagonista dentro do veículo: difícil morrer em acidente comum (só batidas fortes >= 68 km/h)
+    if (car === player.inCar && impactKmh >= 68) {
       const nowDmg = performance.now();
-      if (!car._lastDriverDmgMs || nowDmg - car._lastDriverDmgMs > 450) {
+      if (!car._lastDriverDmgMs || nowDmg - car._lastDriverDmgMs > 1200) {
         car._lastDriverDmgMs = nowDmg;
-        const motoMult = car.isMoto ? 1.55 : 1.0;
-        const baseDriverDmg = Math.pow((impactKmh - 34) / 14.5, 1.45) * 6.2 * motoMult;
-        const traumaBonus = (car.engineDead || car.wheelsDisabled) ? 8 : 0;
-        const driverDmg = Math.min(92, Math.max(4, Math.round(baseDriverDmg + traumaBonus)));
+        const motoMult = car.isMoto ? 1.45 : 1.0;
+        const baseDriverDmg = Math.pow((impactKmh - 62) / 26.0, 1.25) * 8.5 * motoMult;
+        const traumaBonus = (car.engineDead && impactKmh >= 105) ? 6 : 0;
+        const maxSingleDmg = car.isMoto ? 34 : 22;
+        const driverDmg = Math.min(maxSingleDmg, Math.max(3, Math.round(baseDriverDmg + traumaBonus)));
         player.hp = Math.max(0, (player.hp || 100) - driverDmg);
         if (ui && ui.hpFill) ui.hpFill.style.width = player.hp + '%';
         vibrate(Math.min(180, 40 + driverDmg * 1.8));
@@ -5001,8 +5008,8 @@
       }
     }
 
-    // Dispara Crash Cam cinematográfica em slow-motion girando em volta do carro em batidas fortes!
-    if (car === player.inCar && (impactKmh >= 58 || (brokePart && impactKmh >= 44))) {
+    // Dispara Crash Cam cinematográfica em slow-motion (curta em batidas leves >= 36 km/h, mais longa em fortes) focando peças/estilhaços!
+    if (car === player.inCar && (impactKmh >= 36 || brokePart)) {
       if (window.BrasilGTA5Mechanics && typeof window.BrasilGTA5Mechanics.triggerCrashCam === 'function') {
         window.BrasilGTA5Mechanics.triggerCrashCam(car, worldHitPos, impactKmh);
       }
@@ -13661,6 +13668,9 @@
         input,
         player,
         npcs,
+        resolveMapWallCollision,
+        getWalkableGround,
+        getGroundHeight,
         vehicles,
         trafficCars,
         getGroundHeight,
@@ -14582,9 +14592,71 @@
     sunLight.target.position.set(snapX, snapY, snapZ);
     sunLight.target.updateMatrixWorld();
 
+    // Integração em tempo real: Ragdoll/Suspensão, IK, IA Yuka, BVH Anti-Clipping, InstancedMesh2 e PostFX
+    if (window.BrasilPhysics) {
+      try {
+        window.BrasilPhysics.updateRagdolls(dt, getWalkableGround);
+        if (player.inCar) window.BrasilPhysics.updateVehicleSuspension(player.inCar, dt, getWalkableGround);
+      } catch (_) {}
+    }
+    if (window.BrasilIK) {
+      try {
+        if (player.inCar) {
+          window.BrasilIK.applySteeringIK(player, player.inCar.steerAngle || 0, dt);
+        } else {
+          window.BrasilIK.applyFootIK(player, dt, getWalkableGround);
+          window.BrasilIK.applyAimIK(player, input ? input.camPitch : 0, Boolean(player.aiming || player.weaponAimTimer > 0), dt);
+        }
+      } catch (_) {}
+    }
+    if (window.BrasilAI) {
+      try {
+        window.BrasilAI.updateTargetPlayer(player.pos.x, player.pos.y, player.pos.z, player.velX || 0, player.velZ || 0);
+      } catch (_) {}
+    }
+    if (window.BrasilInstanced2) {
+      try {
+        if (!window._brpSceneScanTimer) window._brpSceneScanTimer = 0;
+        window._brpSceneScanTimer += dt;
+        if (window._brpSceneScanTimer >= 3.0) {
+          window._brpSceneScanTimer = 0;
+          window.BrasilInstanced2.scanSceneForInstancedMeshes(scene);
+          if (window.BrasilBVH && window.BrasilBVH.isEnabled()) {
+            // Registra chunks de mapa/prédios recém-carregados no BVH
+            if (window.BrasilLosSantos && window.BrasilLosSantos.getWorldGroup) {
+              const wg = window.BrasilLosSantos.getWorldGroup();
+              if (wg) window.BrasilBVH.registerCollider(wg);
+            }
+          }
+        }
+        window.BrasilInstanced2.updateAll(camera);
+      } catch (_) {}
+    }
+    if (window.BrasilBVH && !window._gta5CameraOverride && !player.firstPersonFoot && !player.firstPersonCar) {
+      try {
+        const focusEnt = player.inCar ? player.inCar.pos : player.pos;
+        if (focusEnt) {
+          if (!window._brpCamPivotTmp) window._brpCamPivotTmp = new THREE.Vector3();
+          if (!window._brpCamSafeTmp) window._brpCamSafeTmp = new THREE.Vector3();
+          window._brpCamPivotTmp.set(focusEnt.x, focusEnt.y + (player.inCar ? 1.35 : 1.48), focusEnt.z);
+          if (window.BrasilBVH.resolveCameraAntiClip(window._brpCamPivotTmp, camera.position, window._brpCamSafeTmp, dt, 0.35)) {
+            camera.position.copy(window._brpCamSafeTmp);
+          }
+        }
+      } catch (_) {}
+    }
+
     const _rndT0 = performance.now();
     _lastFrameCpuMs = _rndT0 - _frameCpuT0;
-    renderer.render(scene, camera);
+    if (window.BrasilPostFX) {
+      if (!window._brpPostFxBooted) {
+        window._brpPostFxBooted = true;
+        window.BrasilPostFX.init(renderer, scene, camera, currentGfxQuality);
+      }
+      window.BrasilPostFX.render(dt);
+    } else {
+      renderer.render(scene, camera);
+    }
     _lastFrameRndMs = performance.now() - _rndT0;
   }
 
@@ -14936,42 +15008,56 @@
     }
   }
 
-  function respawnAtHospital(reason = 'Atendido no Hospital!') {
+  function respawnAtHospital(reason = 'Atendido no Hospital!', skipDeathSeq = false) {
     if (player.inCar) exitVehicle();
-    // Reproduz animação Mixamo Death From The Front + Overlay "SE LASCOU!" em CÂMERA LENTA estilo GTA V!
-    if (!player._deathSequenceActive) {
+    // 1) Primeiro: 4s de câmera lenta mostrando a morte, depois exibe "SE FODEU" (sem faixa preta) e spawna no Hospital de LS!
+    if (!skipDeathSeq) {
+      if (player._deathSequenceActive) return;
       player._deathSequenceActive = true;
       player.dead = true;
       player.hp = 0;
       player.velX = 0; player.velZ = 0; player.velY = 0;
       if (ui && ui.hpFill) ui.hpFill.style.width = '0%';
-      if (window.BrasilGTA5Mechanics && window.BrasilGTA5Mechanics.setAiming) window.BrasilGTA5Mechanics.setAiming(false);
-      window._gta5TimeScale = 0.22; // Câmera lenta dramática oficial!
-      const wastedOv = document.getElementById('gta5WastedOverlay');
-      if (wastedOv) {
-        const subEl = wastedOv.querySelector('.wasted-sub');
-        if (subEl) subEl.textContent = reason || 'Renascer no Hospital de Los Santos...';
-        wastedOv.classList.add('show');
+      if (window.BrasilGTA5Mechanics) {
+        if (window.BrasilGTA5Mechanics.setAiming) window.BrasilGTA5Mechanics.setAiming(false);
+        if (window.BrasilGTA5Mechanics.stopCrashCam) window.BrasilGTA5Mechanics.stopCrashCam();
       }
+      window._gta5TimeScale = 0.22; // 4 segundos em câmera lenta antes do texto SE FODEU
       if (window.BrasilGTA5Audio && window.BrasilGTA5Audio.playSfx) {
         window.BrasilGTA5Audio.playSfx('playerSwitch', 0.9, 0.58);
       }
       if (window.BrasilMixamo && window.BrasilMixamo.triggerDeathFront) {
         window.BrasilMixamo.triggerDeathFront(player);
       }
+      if (window.BrasilPhysics && window.BrasilPhysics.triggerRagdoll) {
+        window.BrasilPhysics.triggerRagdoll(player, (Math.random() - 0.5) * 2.5, 2.2, (Math.random() - 0.5) * 2.5, 5.8);
+      }
+      const wastedOv = document.getElementById('gta5WastedOverlay');
+      if (wastedOv) wastedOv.classList.remove('show');
       setTimeout(() => {
-        window._gta5TimeScale = 1.0;
-        if (wastedOv) wastedOv.classList.remove('show');
-        player._deathSequenceActive = false;
-        player.dead = false;
-        if (window.BrasilMixamo && window.BrasilMixamo.resetState) window.BrasilMixamo.resetState(player);
-        respawnAtHospital(reason);
-      }, 2800);
+        if (wastedOv) {
+          const titleEl = wastedOv.querySelector('.wasted-title');
+          if (titleEl) titleEl.textContent = 'SE FODEU';
+          const subEl = wastedOv.querySelector('.wasted-sub');
+          if (subEl) subEl.textContent = reason || 'Renascer no Hospital de Los Santos...';
+          wastedOv.classList.add('show');
+        }
+        setTimeout(() => {
+          window._gta5TimeScale = 1.0;
+          if (wastedOv) wastedOv.classList.remove('show');
+          if (window.BrasilPhysics && window.BrasilPhysics.stopRagdoll) {
+            window.BrasilPhysics.stopRagdoll(player);
+          }
+          if (window.BrasilMixamo && window.BrasilMixamo.resetState) window.BrasilMixamo.resetState(player);
+          respawnAtHospital(reason, true);
+        }, 2200);
+      }, 4000);
       return;
     }
     window._gta5TimeScale = 1.0;
     player.dead = false;
     player._deathSequenceActive = false;
+    if (window.BrasilPhysics && window.BrasilPhysics.stopRagdoll) window.BrasilPhysics.stopRagdoll(player);
     if (window.BrasilMixamo && window.BrasilMixamo.resetState) window.BrasilMixamo.resetState(player);
     player.hp = 100;
     player.stamina = 100;
@@ -14982,11 +15068,33 @@
     player.waterTimer = 0;
     ui.hpFill.style.width = '100%';
     ui.stamFill.style.width = '100%';
-    const sp = (activeMapMode === 'ls' && window.BrasilLosSantos)
-      ? window.BrasilLosSantos.DEFAULT_SPAWN
-      : (mapManifest ? mapManifest.spawn : { x: -180, y: 1, z: -179 });
-    const gy = getGroundHeight(sp.x, sp.z) ?? sp.y;
+    // Spawna no Hospital de Los Santos mais próximo (Hospital Pillbox ou Hospital Central LS)
+    let sp;
+    if (activeMapMode === 'ls') {
+      const lsHospitals = [
+        { x: 305.0, y: 56.72, z: 589.0, label: 'Hospital Pillbox (LS)' },
+        { x: 340.0, y: 42.0, z: 1395.0, label: 'Hospital Central (LS)' }
+      ];
+      let bestH = lsHospitals[0];
+      let bestD = Infinity;
+      for (const h of lsHospitals) {
+        const d = Math.hypot((player.pos.x || 0) - h.x, (player.pos.z || 0) - h.z);
+        if (d < bestD) { bestD = d; bestH = h; }
+      }
+      sp = bestH;
+      if (window.BrasilLosSantos && window.BrasilLosSantos.updateStreaming) {
+        try { window.BrasilLosSantos.updateStreaming(sp.x, sp.z, true, false); } catch (_) {}
+      }
+    } else {
+      sp = (mapManifest ? mapManifest.spawn : { x: -180, y: 1, z: -179 });
+    }
+    const gy = getGroundHeight(sp.x, sp.z, sp.y) ?? sp.y;
     player.pos.set(sp.x, gy + 0.25, sp.z);
+    if (player.mesh) {
+      player.mesh.position.copy(player.pos);
+      player.mesh.rotation.x = 0;
+      player.mesh.rotation.z = 0;
+    }
     if (vehicles[0]) {
       const carGy = getGroundHeight(sp.x + 3.2, sp.z + 6.0) ?? gy;
       vehicles[0].pos.set(sp.x + 3.2, carGy + 0.08, sp.z + 6.0);

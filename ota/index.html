@@ -220,7 +220,7 @@
       transition: opacity 0.22s ease;
       background: radial-gradient(circle at center, transparent 52%, rgba(220, 20, 20, 0.62) 100%);
     }
-    /* Tela Cinematográfica WASTED / MORTO */
+    /* Tela Cinematográfica WASTED / SE FODEU (sem faixa preta) */
     #gta5WastedOverlay {
       position: fixed;
       inset: 0;
@@ -229,9 +229,9 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      background: rgba(8, 10, 14, 0.58);
-      backdrop-filter: grayscale(100%) contrast(1.18);
-      -webkit-backdrop-filter: grayscale(100%) contrast(1.18);
+      background: radial-gradient(circle at center, rgba(0, 0, 0, 0.08) 35%, rgba(0, 0, 0, 0.48) 100%);
+      backdrop-filter: grayscale(85%) contrast(1.12);
+      -webkit-backdrop-filter: grayscale(85%) contrast(1.12);
       pointer-events: none;
       opacity: 0;
       transition: opacity 0.45s ease;
@@ -239,23 +239,25 @@
     #gta5WastedOverlay.show { opacity: 1; }
     #gta5WastedOverlay .wasted-strip {
       width: 100%;
-      padding: 20px 0;
-      background: linear-gradient(90deg, transparent, rgba(0,0,0,0.82) 22%, rgba(0,0,0,0.82) 78%, transparent);
+      padding: 12px 0;
+      background: transparent;
       text-align: center;
     }
     #gta5WastedOverlay .wasted-title {
-      font-size: 54px;
+      font-size: 58px;
       font-weight: 900;
       color: #ef4444;
       letter-spacing: 6px;
-      text-shadow: 0 4px 18px rgba(0,0,0,0.95);
+      text-shadow: 0 3px 0 #000, 0 -2px 0 #000, 3px 0 0 #000, -3px 0 0 #000, 0 8px 26px rgba(0,0,0,0.95);
     }
     #gta5WastedOverlay .wasted-sub {
       font-size: 14px;
-      color: #e2e8f0;
+      font-weight: 700;
+      color: #f8fafc;
       letter-spacing: 2px;
-      margin-top: 4px;
+      margin-top: 6px;
       text-transform: uppercase;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.95);
     }
   </style>
 </head>
@@ -2433,6 +2435,19 @@
   </div>
 
   <script src="js/three.min.js"></script>
+  <!-- Bibliotecas GitHub integradas (compatíveis com Three.js r128) -->
+  <script src="js/vendor/three-mesh-bvh.umd.js"></script>
+  <script src="js/vendor/yuka.min.js"></script>
+  <script src="js/vendor/postprocessing.min.js"></script>
+  <script src="js/vendor/snapshot-interpolation.js"></script>
+  <script src="js/vendor/peerjs.min.js"></script>
+  <script src="js/vendor/meshopt_decoder.js"></script>
+  <script src="js/brp_bvh_controller.js"></script>
+  <script src="js/brp_physics_ragdoll.js"></script>
+  <script src="js/brp_ik_controller.js"></script>
+  <script src="js/brp_instanced_mesh2.js"></script>
+  <script src="js/brp_postprocessing.js"></script>
+  <script src="js/brp_ai_navigation.js"></script>
   <script src="js/DRACOLoader.js"></script>
   <script src="js/BasisTextureLoader.js"></script>
   <script src="js/basis/ktx-parse.js"></script>
@@ -2446,7 +2461,7 @@
   <div id="gta5DamageVignette"></div>
   <div id="gta5VehicleBanner"><div class="v-name" id="gta5VehName">Truffade Adder</div><div class="v-class" id="gta5VehClass">SUPER</div></div>
   <div id="gta5ZoneBanner">DOWNTOWN LOS SANTOS</div>
-  <div id="gta5WastedOverlay"><div class="wasted-strip"><div class="wasted-title">SE LASCOU</div><div class="wasted-sub">Renascer no Hospital de Los Santos...</div></div></div>
+  <div id="gta5WastedOverlay"><div class="wasted-strip"><div class="wasted-title">SE FODEU</div><div class="wasted-sub">Renascer no Hospital de Los Santos...</div></div></div>
 
   <script src="js/weapons.js"></script>
   <script src="js/gta5_hud_audio.js"></script>

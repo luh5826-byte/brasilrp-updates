@@ -1,8 +1,8 @@
 {
-  "otaVersion": 51,
+  "otaVersion": 52,
   "minApkCodeForOta": 54,
-  "changelog": "Calibragem realista da altura do pulo (velY 8.2 -> 5.4 e remoção do salto duplo no quadril Mixamo)",
-  "totalBytes": 53774117,
+  "changelog": "Mega Pacote GitHub (BVH, Yuka IA, Postprocessing, Snapshot Interpolation, PeerJS, Meshopt, InstancedMesh2, Ragdoll/Suspensão, IK) + Mira assistida com Line-of-Sight + Saída fácil da mira 2x/4x/8x + Slow-mo 4s -> SE FODEU sem faixa preta -> Hospital LS + Crash Cam limpa sem obstáculos",
+  "totalBytes": 54522420,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -137,20 +137,20 @@
       "size": 25118
     },
     "index.html": {
-      "sha256": "8c961c30909c0987b7cfe819233fb77867629fce079abe309f5dc6d2a24e3930",
-      "size": 158003
+      "sha256": "458570cd2988740f3e29d8f90fa622ac022fb53449636073887b0aea0e06884c",
+      "size": 158844
     },
     "js/game.js": {
-      "sha256": "544e1b3d620968059ff6bce526364492817e1f37786b7d29dc237607782f9b49",
-      "size": 933044
+      "sha256": "df865b8ff6d0a725f3a0efb6ca8fd0f0cc4fd321d457bc6d7164876331c9973d",
+      "size": 937897
     },
     "js/gta5_hud_audio.js": {
       "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",
       "size": 10528
     },
     "js/gta5_mechanics.js": {
-      "sha256": "de0246d7ee62a2c38ee312707b39446e83bf85d65d5b32760acc5dc1306640c3",
-      "size": 61281
+      "sha256": "10a713479569306214cd9114f47cfd42361ad2a972c930d3993cff7db80f44ee",
+      "size": 67473
     },
     "js/map_los_santos.js": {
       "sha256": "71c1369b91aa4544af079e6f3ee28d456ef1c10719bd77c54f6a2530b42c015c",
@@ -427,6 +427,58 @@
     "models/weapons/sniper_awp.glb": {
       "sha256": "b0f0acd8c6db2e5cbaf9f139a47d24e0b5e6f46115f7f3e99937c69f22cc7e85",
       "size": 126948
+    },
+    "js/multiplayer.js": {
+      "sha256": "1b9539288c33d0788fbde7020ae9888c0bbe6707a0dc42d3e7e87124a8870314",
+      "size": 63931
+    },
+    "js/brp_bvh_controller.js": {
+      "sha256": "cb9fb72294d5e20b0064e81bc1cb96944744b580540adb43cc388da1415eed7e",
+      "size": 6269
+    },
+    "js/brp_physics_ragdoll.js": {
+      "sha256": "a64860a4adef396e38aac48d079b666b372dc2103787b28ce8eec2e269bcce3e",
+      "size": 8743
+    },
+    "js/brp_ik_controller.js": {
+      "sha256": "c1ab734ad6c611c36b3497c9f4cb3511cc97f1e02deb64b615ed687a6391e9a7",
+      "size": 4444
+    },
+    "js/brp_instanced_mesh2.js": {
+      "sha256": "5256fbb9619d7a8bf2fd7ae84feb4af0456b148a82dd7aa4d445dc8978922092",
+      "size": 4356
+    },
+    "js/brp_postprocessing.js": {
+      "sha256": "9cbad0f149a1a11c5f0aae7433d26ba93d73b0f49dbe39f48ce828e5c166dde2",
+      "size": 2994
+    },
+    "js/brp_ai_navigation.js": {
+      "sha256": "eda91c7ec802ac262f82d1c16888abd78f54c18e6ee2b4a43082236025168abb",
+      "size": 2991
+    },
+    "js/vendor/three-mesh-bvh.umd.js": {
+      "sha256": "fa21fed24af67f5ba55b23211685e0c960047dda182ac8babb3586b33788cb83",
+      "size": 149044
+    },
+    "js/vendor/yuka.min.js": {
+      "sha256": "525fb85e2f9dee055b453b302098c1ccaaf0bbf7f9b072f1f11b5cc25e24209b",
+      "size": 123214
+    },
+    "js/vendor/postprocessing.min.js": {
+      "sha256": "45a89d670b60d7a287477a2697299f600b5830ec782809ac2adf3e2435e693bc",
+      "size": 247485
+    },
+    "js/vendor/snapshot-interpolation.js": {
+      "sha256": "489952da04bd58135117f5abe57b02eba6160cac2499dd2548f9ea55014b8a22",
+      "size": 6638
+    },
+    "js/vendor/peerjs.min.js": {
+      "sha256": "7604d8c31bec4f134b0d15c2d80b1d095ea18af005354f439f14291fcd7b4168",
+      "size": 86948
+    },
+    "js/vendor/meshopt_decoder.js": {
+      "sha256": "fabafaaa29cbb1cfa367f20e896d7f6e95b86e575e2ea86ddb6f8cca1a87152d",
+      "size": 29360
     }
   },
   "deleted": [

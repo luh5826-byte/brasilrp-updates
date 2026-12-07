@@ -1256,18 +1256,60 @@
   });
 
   // =========================================================================
-  // CRASH CAM CINEMÁTICA EM SLOW-MOTION GIRANDO EM VOLTA DO CARRO QUEBRANDO
+  // CRASH CAM CINEMÁTICA EM SLOW-MOTION FOCADA NOS ESTILHAÇOS/PEÇAS SEM OBSTÁCULOS
   // =========================================================================
   const crashCam = {
     active: false,
     car: null,
     t: 0,
-    dur: 1.85,
+    dur: 1.4,
+    timeScale: 0.30,
     baseAngle: 0,
     orbitDir: 1,
     hitOffset: { x: 0, y: 0.7, z: 0 },
-    lastTriggerMs: 0
+    lastTriggerMs: 0,
+    _pivot: new THREE.Vector3(),
+    _desired: new THREE.Vector3(),
+    _safe: new THREE.Vector3()
   };
+
+  function isCrashViewClear(pivot, candidatePos) {
+    if (!window.BrasilBVH || !window.BrasilBVH.isEnabled || !window.BrasilBVH.isEnabled()) return true;
+    const dir = candidatePos.clone().sub(pivot);
+    const dist = dir.length();
+    if (dist < 0.3) return true;
+    dir.multiplyScalar(1 / dist);
+    const hit = window.BrasilBVH.raycastShot(pivot, dir, dist - 0.25);
+    return !hit;
+  }
+
+  function findDamagedFocusOffset(car, worldHitPos) {
+    // Prioriza portas soltas, capô, rodas ou ponto exato de impacto com estilhaços
+    if (worldHitPos && car && car.pos) {
+      const dx = worldHitPos.x - car.pos.x;
+      const dz = worldHitPos.z - car.pos.z;
+      return {
+        x: Math.max(-1.8, Math.min(1.8, dx * 0.65)),
+        y: 0.65,
+        z: Math.max(-2.3, Math.min(2.3, dz * 0.65))
+      };
+    }
+    if (car && Array.isArray(car.detachableParts)) {
+      for (let i = 0; i < car.detachableParts.length; i++) {
+        const dp = car.detachableParts[i];
+        if (dp && (dp.state === 'loose' || dp.state === 'detached') && dp.node) {
+          const wp = new THREE.Vector3();
+          dp.node.getWorldPosition(wp);
+          return {
+            x: Math.max(-1.8, Math.min(1.8, wp.x - car.pos.x)),
+            y: Math.max(0.45, Math.min(1.3, wp.y - car.pos.y)),
+            z: Math.max(-2.3, Math.min(2.3, wp.z - car.pos.z))
+          };
+        }
+      }
+    }
+    return { x: 0, y: 0.72, z: 0 };
+  }
 
   function stopCrashCam() {
     if (!crashCam.active) return;
@@ -1283,69 +1325,108 @@
   function triggerCrashCam(car, worldHitPos, impactKmh) {
     const b = B();
     if (!b || !b.camera || !car || !car.pos || switchSt.active || crashCam.active) return;
+    if (b.player && b.player.dead) return;
     const now = performance.now();
-    if (now - crashCam.lastTriggerMs < 5500) return;
+    const isLight = (impactKmh || 0) < 72;
+    const minCooldown = isLight ? 4200 : 5200;
+    if (now - crashCam.lastTriggerMs < minCooldown) return;
     crashCam.lastTriggerMs = now;
     crashCam.active = true;
     crashCam.car = car;
     crashCam.t = 0;
-    crashCam.dur = impactKmh >= 85 ? 2.1 : 1.75;
+    // Acidentes leves: câmera lenta mais curta (1.15s–1.45s); graves/capotamento: 2.0s–2.35s
+    crashCam.dur = isLight
+      ? Math.max(1.15, Math.min(1.45, 0.95 + (impactKmh || 40) * 0.007))
+      : Math.max(1.95, Math.min(2.35, 1.55 + (impactKmh || 80) * 0.007));
+    crashCam.timeScale = isLight ? 0.34 : 0.24;
     crashCam.orbitDir = Math.random() < 0.5 ? 1 : -1;
-    // Começa do lado do impacto para mostrar peças/pneus quebrando logo de cara!
+    crashCam.hitOffset = findDamagedFocusOffset(car, worldHitPos);
+
+    // Escolhe ângulo inicial do lado do impacto garantindo ZERO obstáculo na frente da visão
+    let preferredAngle = (car.yaw || 0) + 0.75;
     if (worldHitPos) {
       const dx = worldHitPos.x - car.pos.x;
       const dz = worldHitPos.z - car.pos.z;
-      crashCam.baseAngle = Math.atan2(dx, dz) - crashCam.orbitDir * 0.42;
-      crashCam.hitOffset = {
-        x: Math.max(-1.6, Math.min(1.6, dx * 0.45)),
-        y: 0.75,
-        z: Math.max(-2.2, Math.min(2.2, dz * 0.45))
-      };
-    } else {
-      crashCam.baseAngle = (car.yaw || 0) + 0.8;
-      crashCam.hitOffset = { x: 0, y: 0.8, z: 0 };
+      preferredAngle = Math.atan2(dx, dz) - crashCam.orbitDir * 0.32;
     }
+    const pivot = crashCam._pivot.set(
+      car.pos.x + crashCam.hitOffset.x,
+      car.pos.y + crashCam.hitOffset.y,
+      car.pos.z + crashCam.hitOffset.z
+    );
+    const probeDist = isLight ? 4.3 : 5.1;
+    let chosenAngle = preferredAngle;
+    const offsets = [0, 0.45, -0.45, 0.95, -0.95, 1.55, -1.55, Math.PI];
+    for (let i = 0; i < offsets.length; i++) {
+      const candAng = preferredAngle + offsets[i];
+      crashCam._desired.set(
+        pivot.x + Math.sin(candAng) * probeDist,
+        pivot.y + 1.35,
+        pivot.z + Math.cos(candAng) * probeDist
+      );
+      if (isCrashViewClear(pivot, crashCam._desired)) {
+        chosenAngle = candAng;
+        break;
+      }
+    }
+    crashCam.baseAngle = chosenAngle;
     window._gta5CameraOverride = true;
-    window._gta5TimeScale = 0.24;
+    window._gta5TimeScale = crashCam.timeScale;
     crashBars.classList.remove('hidden');
-    flashScreen('rgba(255,255,255,0.22)', 130);
+    flashScreen('rgba(255,255,255,0.18)', 110);
   }
 
   function tickCrashCam(rawDt) {
     if (!crashCam.active) return;
     const b = B();
-    if (!b || !b.camera || !crashCam.car || !crashCam.car.pos) {
+    if (!b || !b.camera || !crashCam.car || !crashCam.car.pos || (b.player && b.player.dead)) {
       stopCrashCam();
       return;
     }
     crashCam.t += rawDt;
     const u = Math.min(1, crashCam.t / crashCam.dur);
-    // Slow-motion forte nos primeiros 72% da cena, depois acelera suavemente de volta ao normal
-    if (u < 0.72) {
-      window._gta5TimeScale = 0.24;
+    const baseTs = crashCam.timeScale || 0.28;
+    if (u < 0.70) {
+      window._gta5TimeScale = baseTs;
     } else {
-      const ramp = (u - 0.72) / 0.28;
-      window._gta5TimeScale = 0.24 + (1.0 - 0.24) * ramp;
+      const ramp = (u - 0.70) / 0.30;
+      window._gta5TimeScale = baseTs + (1.0 - baseTs) * ramp;
     }
 
     const car = crashCam.car;
-    const angle = crashCam.baseAngle + crashCam.orbitDir * (u * 2.45); // gira ~140° ao redor do carro
-    const dist = 5.4 + Math.sin(u * Math.PI) * 0.9;
-    const camY = car.pos.y + 1.85 + Math.sin(u * Math.PI) * 0.85;
-    const camX = car.pos.x + Math.sin(angle) * dist;
-    const camZ = car.pos.z + Math.cos(angle) * dist;
-    b.camera.position.set(camX, camY, camZ);
-    b.camera.lookAt(
-      car.pos.x + crashCam.hitOffset.x * (1 - u * 0.5),
+    const pivot = crashCam._pivot.set(
+      car.pos.x + crashCam.hitOffset.x * (1 - u * 0.35),
       car.pos.y + crashCam.hitOffset.y,
-      car.pos.z + crashCam.hitOffset.z * (1 - u * 0.5)
+      car.pos.z + crashCam.hitOffset.z * (1 - u * 0.35)
     );
+    const orbitArc = crashCam.dur < 1.6 ? 1.35 : 2.15;
+    const angle = crashCam.baseAngle + crashCam.orbitDir * (u * orbitArc);
+    const dist = (crashCam.dur < 1.6 ? 4.2 : 5.0) + Math.sin(u * Math.PI) * 0.65;
+    const camY = Math.max(car.pos.y + 1.25, pivot.y + 0.95 + Math.sin(u * Math.PI) * 0.55);
+    crashCam._desired.set(
+      pivot.x + Math.sin(angle) * dist,
+      camY,
+      pivot.z + Math.cos(angle) * dist
+    );
+
+    // Garante 100% que NENHUM obstáculo (prédio, muro, poste) fique na frente da visão
+    if (window.BrasilBVH && window.BrasilBVH.resolveCameraAntiClip) {
+      window.BrasilBVH.resolveCameraAntiClip(pivot, crashCam._desired, crashCam._safe, rawDt, 0.45);
+      // Se ficou muito colado por causa de muro, eleva o ângulo por cima para manter visão limpa das peças
+      if (crashCam._safe.distanceTo(pivot) < 2.2) {
+        crashCam._safe.y = Math.max(crashCam._safe.y, pivot.y + 2.4);
+      }
+      b.camera.position.copy(crashCam._safe);
+    } else {
+      b.camera.position.copy(crashCam._desired);
+    }
+    b.camera.lookAt(pivot);
 
     if (u >= 1) stopCrashCam();
   }
 
   // =========================================================================
-  // SISTEMA OFICIAL DE MIRA GTA V (OVER-THE-SHOULDER + AUTO-AIM + RETÍCULA)
+  // SISTEMA OFICIAL DE MIRA GTA V (ASSISTÊNCIA SUAVE COM LINE-OF-SIGHT + SCOPE)
   // =========================================================================
   const aimSt = {
     active: false,
@@ -1354,10 +1435,50 @@
     zoomIdx: 0 // 0=1x, 1=2x, 2=4x, 3=8x
   };
   const ZOOM_LEVELS = [1, 2, 4, 8];
+  const _losFrom = new THREE.Vector3();
+  const _losTo = new THREE.Vector3();
+  const _losDir = new THREE.Vector3();
+  const _losProbe = new THREE.Vector3();
+
+  function hasLineOfSight(fromPos, toPos) {
+    _losFrom.copy(fromPos);
+    _losTo.copy(toPos);
+    _losDir.subVectors(_losTo, _losFrom);
+    const dist = _losDir.length();
+    if (dist < 0.4) return true;
+    _losDir.multiplyScalar(1 / dist);
+
+    // 1) Checagem real BVH contra prédios, muros e terrenos
+    if (window.BrasilBVH && window.BrasilBVH.isEnabled && window.BrasilBVH.isEnabled()) {
+      const hit = window.BrasilBVH.raycastShot(_losFrom, _losDir, dist - 0.45);
+      if (hit && hit.distance < dist - 0.55) return false;
+    }
+
+    // 2) Fallback: amostragem contra colisão de paredes do mapa (se disponível no bridge)
+    const b = B();
+    if (b && typeof b.resolveMapWallCollision === 'function') {
+      const steps = Math.min(12, Math.max(4, Math.ceil(dist / 3.5)));
+      for (let s = 1; s < steps; s++) {
+        const f = s / steps;
+        _losProbe.lerpVectors(_losFrom, _losTo, f);
+        const ox = _losProbe.x, oz = _losProbe.z;
+        b.resolveMapWallCollision(_losProbe, 0.28);
+        if (Math.hypot(_losProbe.x - ox, _losProbe.z - oz) > 0.08) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
 
   function cycleAimZoom() {
     if (!aimSt.active) return;
-    aimSt.zoomIdx = (aimSt.zoomIdx + 1) % ZOOM_LEVELS.length;
+    // Se já está no máximo (8x), mais um toque sai da mira facilmente!
+    if (aimSt.zoomIdx >= ZOOM_LEVELS.length - 1) {
+      setAiming(false);
+      return;
+    }
+    aimSt.zoomIdx = aimSt.zoomIdx + 1;
     const z = ZOOM_LEVELS[aimSt.zoomIdx];
     window._gta5AimZoom = z;
     const zBtn = document.getElementById('btnGta5Zoom');
@@ -1371,9 +1492,10 @@
     const camPos = b.camera.position;
     const camDir = new THREE.Vector3();
     b.camera.getWorldDirection(camDir);
+    const eyePos = new THREE.Vector3(b.player.pos.x, b.player.pos.y + 1.45, b.player.pos.z);
     let bestNpc = null;
     let bestScore = 1e9;
-    const maxRange = 55;
+    const maxRange = 48;
     for (let i = 0; i < b.npcs.length; i++) {
       const n = b.npcs[i];
       if (!n || n.dead || !n.pos) continue;
@@ -1388,8 +1510,11 @@
       const dot = (dx * camDir.x + dy * camDir.y + dz * camDir.z) / dist;
       const ang = Math.acos(Math.max(-1, Math.min(1, dot)));
       if (ang > maxAngleRad) continue;
-      const score = ang * 28 + dist * 0.25;
+      const score = ang * 34 + dist * 0.25;
       if (score < bestScore) {
+        // Verifica linha de visão limpa (NUNCA trava atrás de paredes/prédios!)
+        const targetVec = new THREE.Vector3(tx, ty, tz);
+        if (!hasLineOfSight(eyePos, targetVec)) continue;
         bestScore = score;
         bestNpc = n;
       }
@@ -1399,7 +1524,8 @@
 
   function setAiming(on) {
     const b = B();
-    if (!b || !b.player || b.player.inCar || chuteSt.skydive || chuteSt.open || switchSt.active) {
+    const playing = Boolean(b && (!b.getGameMode || b.getGameMode() === 'playing'));
+    if (!playing || !b || !b.player || b.player.dead || b.player.inCar || chuteSt.skydive || chuteSt.open || switchSt.active) {
       on = false;
     }
     aimSt.active = Boolean(on);
@@ -1408,22 +1534,28 @@
       if (b.input) b.input.aim = aimSt.active;
     }
     const btn = document.getElementById('btnGta5Aim');
-    if (btn) btn.classList.toggle('active', aimSt.active);
+    if (btn) {
+      btn.classList.toggle('active', aimSt.active);
+      btn.innerHTML = aimSt.active
+        ? '<span>✕</span><small>Sair</small>'
+        : '<span>🎯</span><small>Mira</small>';
+    }
     const zBtn = document.getElementById('btnGta5Zoom');
     if (aimSt.active) {
       const wApi = W();
       const isSnip = wApi && wApi.getEquippedId && wApi.getEquippedId() === 'sniper_awp';
-      aimSt.zoomIdx = isSnip ? 2 : 0; // Sniper já abre em 4x; demais armas abrem em 1x (toque alterna 2x/4x/8x)
+      aimSt.zoomIdx = isSnip ? 2 : 0; // Sniper abre em 4x; demais em 1x (2x -> 4x -> 8x -> sair)
       window._gta5AimZoom = ZOOM_LEVELS[aimSt.zoomIdx];
       if (zBtn) {
         zBtn.textContent = window._gta5AimZoom + 'x';
         zBtn.classList.remove('hidden');
       }
-      // Lock-on inicial estilo GTA V no NPC mais próximo do centro da tela
-      aimSt.targetNpc = findBestAimTarget(0.42);
+      // Assistência suave apenas com linha de visão livre (cone moderado 0.24 rad)
+      aimSt.targetNpc = findBestAimTarget(0.24);
       window._gta5AimTarget = aimSt.targetNpc;
       if (A() && A().playSfx) A().playSfx('ui_nav', 0.35, 1.25);
     } else {
+      aimSt.zoomIdx = 0;
       aimSt.targetNpc = null;
       window._gta5AimTarget = null;
       window._gta5AimZoom = 1;
@@ -1445,8 +1577,15 @@
       aimSt.hitTimer -= dt;
       if (aimSt.hitTimer <= 0) reticleEl.classList.remove('hit');
     }
+    const playing = !b.getGameMode || b.getGameMode() === 'playing';
+    if (!playing) {
+      if (aimSt.active || !sniperScopeEl.classList.contains('hidden') || !reticleEl.classList.contains('hidden')) {
+        setAiming(false);
+      }
+      return;
+    }
     if (!aimSt.active) return;
-    if (b.player.inCar || chuteSt.skydive || chuteSt.open || switchSt.active) {
+    if (b.player.dead || b.player.inCar || chuteSt.skydive || chuteSt.open || switchSt.active) {
       setAiming(false);
       return;
     }
@@ -1456,16 +1595,21 @@
     const isSniper = eqId === 'sniper_awp';
     b.player.weaponAimTimer = Math.max(b.player.weaponAimTimer || 0, 0.4);
 
-    // Mantém lock-on suave no alvo (ou encontra novo alvo sob a retícula)
-    if (aimSt.targetNpc && (aimSt.targetNpc.dead || !aimSt.targetNpc.pos ||
-        Math.hypot(aimSt.targetNpc.pos.x - b.player.pos.x, aimSt.targetNpc.pos.z - b.player.pos.z) > 58)) {
-      aimSt.targetNpc = null;
+    // Checa se alvo atual ainda está vivo, perto e com LINHA DE VISÃO LIMPA (não atrás de parede!)
+    const eyePos = new THREE.Vector3(b.player.pos.x, b.player.pos.y + 1.45, b.player.pos.z);
+    if (aimSt.targetNpc) {
+      const tPos = aimSt.targetNpc.pos;
+      const outOfRange = !tPos || Math.hypot(tPos.x - b.player.pos.x, tPos.z - b.player.pos.z) > 50;
+      const blocked = !outOfRange && !hasLineOfSight(eyePos, new THREE.Vector3(tPos.x, tPos.y + 1.15, tPos.z));
+      if (aimSt.targetNpc.dead || outOfRange || blocked) {
+        aimSt.targetNpc = null;
+      }
     }
-    const underReticle = findBestAimTarget(0.14);
+    const underReticle = findBestAimTarget(0.13);
     if (underReticle) aimSt.targetNpc = underReticle;
     window._gta5AimTarget = aimSt.targetNpc;
 
-    // Auto-aim assistido estilo GTA V: gira suavemente a câmera para o peito do alvo travado
+    // Assistência de mira SUAVE (nunca trava duro — respeita o controle do jogador!)
     if (aimSt.targetNpc && b.input) {
       const tx = aimSt.targetNpc.pos.x;
       const ty = aimSt.targetNpc.pos.y + 1.15;
@@ -1473,20 +1617,20 @@
       const dx = tx - b.player.pos.x;
       const dz = tz - b.player.pos.z;
       const horiz = Math.max(0.5, Math.hypot(dx, dz));
-      // No game.js, a câmera olha de (+sin(camYaw), +cos(camYaw)) para o target, então frente é (-sin(camYaw), -cos(camYaw))
       const desiredCamYaw = Math.atan2(-dx, -dz);
       let dYaw = desiredCamYaw - (b.input.camYaw || 0);
       while (dYaw > Math.PI) dYaw -= Math.PI * 2;
       while (dYaw < -Math.PI) dYaw += Math.PI * 2;
-      if (Math.abs(dYaw) < 0.45) {
-        b.input.camYaw += dYaw * Math.min(1, dt * 8.5);
+      if (Math.abs(dYaw) < 0.22) {
+        b.input.camYaw += dYaw * Math.min(1, dt * 2.6);
       } else {
-        // Jogador virou a câmera para longe -> solta o lock-on
         aimSt.targetNpc = null;
         window._gta5AimTarget = null;
       }
-      const desiredPitch = Math.max(-0.55, Math.min(0.45, -Math.atan2(ty - (b.player.pos.y + 1.48), horiz)));
-      b.input.camPitch = (b.input.camPitch || 0) + (desiredPitch - (b.input.camPitch || 0)) * Math.min(1, dt * 6.5);
+      if (aimSt.targetNpc) {
+        const desiredPitch = Math.max(-0.55, Math.min(0.45, -Math.atan2(ty - (b.player.pos.y + 1.48), horiz)));
+        b.input.camPitch = (b.input.camPitch || 0) + (desiredPitch - (b.input.camPitch || 0)) * Math.min(1, dt * 2.2);
+      }
     }
 
     // Alinha o personagem exatamente na direção da mira
@@ -1498,6 +1642,12 @@
     reticleEl.classList.toggle('locked', Boolean(aimSt.targetNpc));
     sniperScopeEl.classList.toggle('hidden', !(isSniper || (window._gta5AimZoom || 1) >= 4));
   }
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Escape' && aimSt.active) {
+      setAiming(false);
+    }
+  });
 
   window.addEventListener('mousedown', (e) => {
     if (e.button === 2) setAiming(true);
@@ -1522,6 +1672,15 @@
     if (!b || !b.player) return;
     const playing = !b.getGameMode || b.getGameMode() === 'playing';
     const inCar = Boolean(b.player.inCar);
+
+    // Ao sair para o Lobby/Menu: limpa imediatamente mira 2x/4x/8x, scope, retícula e crashCam!
+    if (!playing) {
+      if (aimSt.active || !sniperScopeEl.classList.contains('hidden') || !reticleEl.classList.contains('hidden')) {
+        setAiming(false);
+      }
+      if (crashCam.active) stopCrashCam();
+      if (coverSt.active) exitCover();
+    }
 
     // Mostra dock superior-esquerdo (Trocar + Armas) e pad tático de combate (Cover + Mira) sem sobrepor o HUD original
     dock.classList.toggle('hidden', !playing || switchSt.active || crashCam.active);
