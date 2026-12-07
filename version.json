@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 50,
+  "otaVersion": 51,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/205ce45af67b8cee53a6a3e1f648ba072b1c2bf2/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/205ce45af67b8cee53a6a3e1f648ba072b1c2bf2/ota_manifest.json",
-  "otaChangelog": "Mobilidade Mixamo v2 reconstruída do zero: 21 animações oficiais calibradas (desarmado, agachado, pistola, rifle, pulo, queda, rolamento, natação, hit reaction e morte)"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/294b283fc63029bb9d5652a8d05c921cf8949b23/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/294b283fc63029bb9d5652a8d05c921cf8949b23/ota_manifest.json",
+  "otaChangelog": "Calibragem realista da altura do pulo (velY 8.2 -> 5.4 e remoção do salto duplo no quadril Mixamo)"
 }
