@@ -3683,31 +3683,31 @@
     return v._obbExtents;
   }
 
-  // Cálculo universal de dano severo estilo GTA V (aplicado a TODOS os carros atuais e futuros + tráfego)
+  // Cálculo universal de dano equilibrado estilo GTA V (aguenta várias batidas médias; dano alto só em pancadas fortes/extremas!)
   function computeGta5CrashDamage(impactKmh, massRatio) {
-    if (impactKmh < 18) return 0;
-    const mFac = Math.max(0.55, Math.min(1.65, massRatio || 1.0));
+    if (impactKmh < 22) return 0;
+    const mFac = Math.max(0.65, Math.min(1.35, massRatio || 1.0));
     let dmg = 0;
-    if (impactKmh < 38) {
-      // Toque leve (18..38 km/h): 2 a 8 HP
-      dmg = 2 + ((impactKmh - 18) / 20) * 6;
-    } else if (impactKmh < 75) {
-      // Batida média (38..75 km/h): 8 a 28 HP
-      dmg = 8 + ((impactKmh - 38) / 37) * 20;
-    } else if (impactKmh < 130) {
-      // Batida forte (75..130 km/h): 28 a 62 HP
-      dmg = 28 + ((impactKmh - 75) / 55) * 34;
+    if (impactKmh < 48) {
+      // Toque leve (22..48 km/h): 1 a 4% HP
+      dmg = 1 + ((impactKmh - 22) / 26) * 3;
+    } else if (impactKmh < 90) {
+      // Batida média (48..90 km/h): 4 a 12% HP
+      dmg = 4 + ((impactKmh - 48) / 42) * 8;
+    } else if (impactKmh < 155) {
+      // Batida forte (90..155 km/h): 12 a 28% HP
+      dmg = 12 + ((impactKmh - 90) / 65) * 16;
     } else {
-      // Batida SEVERA / CATASTRÓFICA (130+ km/h): 62 a 100 HP (destrói motor em pancada seca de alta velocidade!)
-      dmg = 62 + ((impactKmh - 130) / 55) * 38;
+      // Pancada severa/extrema (155+ km/h): 28 a 50% HP
+      dmg = 28 + ((impactKmh - 155) / 70) * 22;
     }
-    return Math.min(100, dmg * mFac);
+    return Math.min(52, dmg * mFac);
   }
 
   function applyUniversalVehicleDamage(veh, impactKmh, massRatio, isPlayerControlled) {
-    if (!veh || impactKmh < 18 || veh.broken || veh.burning || veh.exploded) return 0;
+    if (!veh || impactKmh < 22 || veh.broken || veh.burning || veh.exploded) return 0;
     const now = performance.now();
-    if (veh._lastDmgMs && now - veh._lastDmgMs < 260) return 0;
+    if (veh._lastDmgMs && now - veh._lastDmgMs < 520) return 0;
     veh._lastDmgMs = now;
     if (typeof veh.hp !== 'number') veh.hp = 100;
     const dmg = computeGta5CrashDamage(impactKmh, massRatio);
@@ -3715,24 +3715,24 @@
     veh.hp = Math.max(0, veh.hp - dmg);
 
     if (isPlayerControlled) {
-      // Dano proporcional ao piloto em batidas severas (igual GTA V!)
-      if (impactKmh >= 85 && player) {
-        const pDmg = Math.min(45, Math.round((impactKmh - 75) * 0.34));
+      // Dano proporcional ao piloto apenas em batidas fortes (105+ km/h)
+      if (impactKmh >= 105 && player) {
+        const pDmg = Math.min(32, Math.round((impactKmh - 95) * 0.22));
         player.hp = Math.max(5, (player.hp || 100) - pDmg);
         if (ui && ui.hpFill) ui.hpFill.style.width = `${Math.max(0, player.hp)}%`;
       }
       if (veh.hp <= 0) {
         veh.burning = true;
-        veh.burnTimer = 2.4;
+        veh.burnTimer = 3.2;
         veh.nitroActive = false;
-        showToast('🔥 BATIDA SEVERA! Motor pegando fogo — SAIA DO CARRO!', 2600);
-      } else if (dmg >= 28) {
-        showToast(`💥 Batida forte! Lataria e motor danificados (${Math.round(veh.hp)}% HP)`, 1800);
+        showToast('🔥 MOTOR PEGANDO FOGO! SAIA DO CARRO!', 2800);
+      } else if (dmg >= 22) {
+        showToast(`💥 Batida forte! Lataria danificada (${Math.round(veh.hp)}% HP)`, 1600);
       }
     } else {
       if (veh.hp <= 0 && !veh.burning) {
         veh.burning = true;
-        veh.burnTimer = 2.8;
+        veh.burnTimer = 3.2;
       }
     }
     return dmg;
@@ -4039,15 +4039,35 @@
     exPos.y += 0.85;
 
     AudioFX.explosion();
+    if (window.BrasilGTA5Audio && window.BrasilGTA5Audio.playSfx) {
+      window.BrasilGTA5Audio.playSfx('explosion', 0.95, 0.96);
+    }
     vibratePreset('explosion', 1.0);
-    if (typeof notifyGta5PedAlert === 'function') notifyGta5PedAlert(pos.x, pos.z, 'explosion', 55);
-    camShakeTimer = 0.65;
-    camShakePower = 0.65;
+    if (typeof notifyGta5PedAlert === 'function') notifyGta5PedAlert(exPos.x, exPos.z, 'explosion', 55);
+    camShakeTimer = 0.85;
+    camShakePower = 0.80;
 
-    // Salto físico do carro explodido + escurecer lataria
-    car.velY = 5.4;
+    // Salto físico do carro explodido + arranca todas as peças restantes + faíscas + flash luminoso GTA V!
+    car.velY = 6.8;
     car.vel.y = 0;
-    car.roll = 0.16;
+    car.roll = 0.22;
+    car.angVel = (car.angVel || 0) + (Math.random() < 0.5 ? 2.6 : -2.6);
+    if (typeof ensureVehicleDetachableParts === 'function') {
+      ensureVehicleDetachableParts(car);
+      if (car._detachParts) {
+        for (const dp of car._detachParts) {
+          if (dp.state !== 'detached') {
+            if (dp.type === 'glass') { dp.state = 'detached'; dp.node.visible = false; }
+            else detachCarPartToWorld(car, dp, new THREE.Vector3((Math.random() - 0.5) * 2, 1.4, (Math.random() - 0.5) * 2).normalize(), 160);
+          }
+        }
+      }
+    }
+    spawnCrashSparksAndDebris(exPos, new THREE.Vector3(0, 1, 0), 160);
+    const exLight = new THREE.PointLight(0xff7700, 9.0, 32, 1.4);
+    exLight.position.copy(exPos).add(new THREE.Vector3(0, 1.2, 0));
+    scene.add(exLight);
+    setTimeout(() => { try { scene.remove(exLight); } catch (_) {} }, 520);
     if (car.mesh) {
       car.mesh.traverse((obj) => {
         if (obj.isMesh && obj.material) {

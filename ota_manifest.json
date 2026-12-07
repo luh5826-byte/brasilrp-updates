@@ -1,8 +1,8 @@
 {
-  "otaVersion": 16,
+  "otaVersion": 17,
   "minApkCodeForOta": 54,
-  "changelog": "Peças Destacáveis 100% Íntegras (corrigido bug NumPy .ravel() que cortava 2/3 dos triângulos!) + Vidros Estilhaçáveis (PART_glass) com som de vidro quebrando: carros 100% inteiros que soltam capô, portas, para-choques e estilhaçam vidros em batidas severas!",
-  "totalBytes": 31341912,
+  "changelog": "Correção da animação de explosão 3D (corrigido crash de variável pos -> exPos + bola de fogo, luz laranja, salto físico, peças voando e som explosion.mp3 do GTA V) + reequilíbrio da curva de dano % dos carros!",
+  "totalBytes": 31342913,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -133,8 +133,8 @@
       "size": 149854
     },
     "js/game.js": {
-      "sha256": "4b1eddaeac04e0d30c7fe219c82951fe50bd4ed6534f0bdf0802d32eac5868e6",
-      "size": 836830
+      "sha256": "fb07f1a69905de45f2318f9052c2aa4aa5c1a11a0b8a8f6db0c8146d9b71effc",
+      "size": 837831
     },
     "js/gta5_hud_audio.js": {
       "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",
