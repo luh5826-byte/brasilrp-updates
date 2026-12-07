@@ -7908,12 +7908,6 @@
     car.doorsOpen = false;
     if (!Number.isFinite(car.doorAngle)) car.doorAngle = 0;
     car.doorAutoTimer = 0;
-    if (!Number.isFinite(seat.x)) seat.x = (car.parts && car.parts.driverSeatOffset) ? car.parts.driverSeatOffset.x : 0.36;
-    if (!Number.isFinite(seat.y)) seat.y = (car.parts && car.parts.driverSeatOffset) ? car.parts.driverSeatOffset.y : 0.14;
-    if (!Number.isFinite(seat.z)) seat.z = (car.parts && car.parts.driverSeatOffset) ? car.parts.driverSeatOffset.z : -0.05;
-    if (!Number.isFinite(seat.doorSide)) seat.doorSide = seat.x >= 0 ? 1 : -1;
-    if (!Number.isFinite(seat.standX)) seat.standX = seat.doorSide * 1.32;
-    if (!Number.isFinite(seat.standZ)) seat.standZ = seat.z;
     car.burnoutActive = false;
     car.speed = 0;
     car.vel.set(0, 0, 0);
