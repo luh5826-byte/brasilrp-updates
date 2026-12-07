@@ -1,8 +1,8 @@
 {
-  "otaVersion": 54,
+  "otaVersion": 55,
   "minApkCodeForOta": 54,
-  "changelog": "Restaurado MSAA nativo no Ultra/Alto (desativado EffectComposer offscreen que causava serrilhado e linhas no WebGL r128)",
-  "totalBytes": 54579900,
+  "changelog": "Biblioteca Mixamo v3 expandida para 47 animações oficiais: sprints c/ e s/ arma, mortes variadas (tiro, rifle, explosão), queda/levantar em explosões, combo soco/chute, ferido e animações completas de NPCs",
+  "totalBytes": 54839188,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -57,8 +57,8 @@
       "size": 33612
     },
     "data/mixamo_locomotion.json": {
-      "sha256": "b04434497c797ce3bd06be93556e8858a08d3cf7d3b2537691129d31dad53b07",
-      "size": 291044
+      "sha256": "11206f490adb2f4e1dd1188b6cb33aa16be08031f6f96cad9026eabb95e747ce",
+      "size": 541142
     },
     "fonts/chalet.otf": {
       "sha256": "9aa5674e2e3f234f8dda1a71be9549d3f3f333d4f108e8c6541ffc4cda71810c",
@@ -141,8 +141,8 @@
       "size": 158844
     },
     "js/game.js": {
-      "sha256": "df865b8ff6d0a725f3a0efb6ca8fd0f0cc4fd321d457bc6d7164876331c9973d",
-      "size": 937897
+      "sha256": "c79cf446672b81bea271d89a1ceb580ffd38c1349992bf346a94afd6dadfabf1",
+      "size": 940587
     },
     "js/gta5_hud_audio.js": {
       "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",
@@ -157,8 +157,8 @@
       "size": 162198
     },
     "js/mixamo_locomotion.js": {
-      "sha256": "08533d3005bc5309ed03ebbdbf7c8fa2a4f687300d5a6dabc6e2836eb7af203e",
-      "size": 16009
+      "sha256": "3aefb03b9d72e98568d7fd627ba2d820d07d0ee9238327a0feacb560e82699df",
+      "size": 22509
     },
     "js/shop.js": {
       "sha256": "2fd085677ea945de49f62edb94c8640ec434a46ca86fb223f5d3bf6bcd1cad08",

@@ -140,17 +140,23 @@
     return null;
   }
 
-  function triggerPunch(n) {
-    if (!n || !rawData || !getClip('punch')) return false;
-    if (n._mixState && n._mixState !== 'punch') {
+  function triggerPunch(n, heavy = false) {
+    if (!n || !rawData) return false;
+    n._mixPunchStep = ((n._mixPunchStep || 0) + 1) % 3;
+    const desired = heavy
+      ? (getClip('punch_heavy') ? 'punch_heavy' : 'punch')
+      : (n._mixPunchStep === 2 && getClip('kick') ? 'kick' : (n._mixPunchStep === 1 && getClip('punch_heavy') ? 'punch_heavy' : 'punch'));
+    if (!getClip(desired)) return false;
+    if (n._mixState && n._mixState !== desired) {
       n._mixPrevState = n._mixState;
       n._mixPrevTime = n._mixTime || 0;
     }
-    n._mixState = 'punch';
+    n._mixPunchClip = desired;
+    n._mixState = desired;
     n._mixTime = 0;
     n._mixFade = 0;
     n._mixFadeDur = 0.08;
-    n._mixPunchTimer = 0.68;
+    n._mixPunchTimer = desired === 'kick' ? 0.78 : 0.68;
     return true;
   }
 
@@ -160,32 +166,76 @@
     return true;
   }
 
-  function triggerHitReact(n, durSec = 0.42) {
-    if (!n || !rawData || !getClip('hit_react')) return false;
+  function triggerReload(n, durSec = 1.6) {
+    if (!n || !rawData || !getClip('rifle_reload')) return false;
+    n._mixReloadTimer = Math.max(n._mixReloadTimer || 0, durSec);
+    return true;
+  }
+
+  function triggerHitReact(n, durSec = 0.45, heavy = false) {
+    if (!n || !rawData) return false;
+    const clip = (heavy && getClip('hit_react_heavy')) ? 'hit_react_heavy' : (getClip('hit_react') ? 'hit_react' : null);
+    if (!clip) return false;
+    n._mixHitClip = clip;
     n._mixHitTimer = Math.max(n._mixHitTimer || 0, durSec);
     return true;
   }
 
-  function triggerDeathFront(n) {
-    if (!n || !rawData || !getClip('death_front')) return false;
-    if (n._mixState !== 'death_front') {
+  function triggerExplosionKnockdown(n) {
+    if (!n || !rawData) return false;
+    const kd = getClip('explosion_knockdown') ? 'explosion_knockdown' : null;
+    if (!kd) return triggerHitReact(n, 0.7, true);
+    n._mixPrevState = n._mixState || 'idle';
+    n._mixPrevTime = n._mixTime || 0;
+    n._mixState = kd;
+    n._mixTime = 0;
+    n._mixFade = 0;
+    n._mixFadeDur = 0.09;
+    n._mixKnockdownTimer = getClip(kd).dur + 0.15;
+    n._mixGetUpPending = !!getClip('get_up');
+    return true;
+  }
+
+  function pickDeathClip(cause, armed, weaponCat) {
+    const c = String(cause || '').toLowerCase();
+    if ((c.includes('explo') || c.includes('boom') || c.includes('bomba')) && getClip('death_explosion')) {
+      return 'death_explosion';
+    }
+    const isLong = armed && weaponCat && weaponCat !== 'Pistola' && weaponCat !== 'Revólver';
+    if (isLong && getClip('death_rifle')) return 'death_rifle';
+    if (c.includes('head') && getClip('death_headshot')) return 'death_headshot';
+    const pool = ['death_front', 'death_back', 'death_headshot'].filter((k) => !!getClip(k));
+    if (pool.length === 0) return 'death_front';
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function triggerDeath(n, cause = '', armed = false, weaponCat = '') {
+    if (!n || !rawData) return false;
+    const clip = pickDeathClip(cause, armed, weaponCat);
+    if (!getClip(clip)) return false;
+    if (!n._mixDeathActive || n._mixDeathClip !== clip) {
       n._mixPrevState = n._mixState || 'idle';
       n._mixPrevTime = n._mixTime || 0;
-      n._mixState = 'death_front';
+      n._mixDeathClip = clip;
+      n._mixState = clip;
       n._mixTime = 0;
       n._mixFade = 0;
-      n._mixFadeDur = 0.12;
+      n._mixFadeDur = 0.10;
     }
     n._mixDeathActive = true;
     return true;
   }
 
+  function triggerDeathFront(n, cause = '') {
+    return triggerDeath(n, cause, !!(n && n.weaponEquipped), (n && n.weaponCat) || '');
+  }
+
   /**
-   * Máquina de estados completa de mobilidade Mixamo v2.
+   * Máquina de estados completa de mobilidade Mixamo v3 (47 clipes calibrados).
    * opts: {
    *   speed, isSprinting, phaseRate, lowerBodyOnly, forceIdle,
-   *   armed, weaponCat, isFiring, isDead, isCrouching, inWater,
-   *   grounded, velY, isRolling
+   *   armed, weaponCat, isAiming, isFiring, isDead, isCrouching, inWater,
+   *   grounded, velY, isRolling, hp, isFemale, isPanicking, npcMood
    * }
    */
   function updatePlayer(n, dt, opts) {
@@ -197,6 +247,7 @@
     const lowerBodyOnly = !!o.lowerBodyOnly;
     const forceIdle = !!o.forceIdle;
     const armed = !!o.armed;
+    const isAiming = armed && !!o.isAiming;
     const isPistol = armed && (o.weaponCat === 'Pistola' || o.weaponCat === 'Revólver');
     const isLongWeapon = armed && !isPistol;
     const isDead = !!o.isDead || !!n._mixDeathActive;
@@ -205,21 +256,43 @@
     const grounded = o.grounded !== false;
     const velY = o.velY || 0;
     const isRolling = !!o.isRolling;
+    const isInjured = typeof o.hp === 'number' && o.hp > 0 && o.hp <= 28;
+    const isFemale = !!o.isFemale;
+    const isPanicking = !!o.isPanicking;
+    const npcMood = o.npcMood || '';
 
     if ((n._mixFireTimer || 0) > 0) n._mixFireTimer = Math.max(0, n._mixFireTimer - dt);
     if ((n._mixHitTimer || 0) > 0) n._mixHitTimer = Math.max(0, n._mixHitTimer - dt);
+    if ((n._mixReloadTimer || 0) > 0) n._mixReloadTimer = Math.max(0, n._mixReloadTimer - dt);
+    if ((n._mixKnockdownTimer || 0) > 0) {
+      n._mixKnockdownTimer = Math.max(0, n._mixKnockdownTimer - dt);
+      if (n._mixKnockdownTimer <= 0 && n._mixGetUpPending && getClip('get_up')) {
+        n._mixGetUpPending = false;
+        n._mixGetUpTimer = getClip('get_up').dur;
+      }
+    }
+    if ((n._mixGetUpTimer || 0) > 0) n._mixGetUpTimer = Math.max(0, n._mixGetUpTimer - dt);
+
     const isFiring = armed && (!!o.isFiring || (n._mixFireTimer || 0) > 0);
+    const isReloading = armed && (n._mixReloadTimer || 0) > 0 && !!getClip('rifle_reload');
     const shootClipId = isPistol ? (getClip('pistol_shoot') ? 'pistol_shoot' : 'firing_rifle') : 'firing_rifle';
 
     let wantState = 'idle';
     let wantUpper = null;
     let tScale = 1.0;
 
-    if (isDead && getClip('death_front')) {
-      wantState = 'death_front';
+    if (isDead) {
+      const dc = (n._mixDeathClip && getClip(n._mixDeathClip)) ? n._mixDeathClip : 'death_front';
+      wantState = getClip(dc) ? dc : 'idle';
       tScale = 1.0;
+    } else if ((n._mixKnockdownTimer || 0) > 0 && getClip('explosion_knockdown')) {
+      wantState = 'explosion_knockdown';
+      tScale = 1.1;
+    } else if ((n._mixGetUpTimer || 0) > 0 && getClip('get_up')) {
+      wantState = 'get_up';
+      tScale = 1.25;
     } else if (forceIdle) {
-      wantState = 'idle';
+      wantState = (isFemale && getClip('npc_idle_female')) ? 'npc_idle_female' : 'idle';
       tScale = 1.0;
     } else if (inWater) {
       wantState = (speed >= 0.45 && getClip('swim')) ? 'swim' : (getClip('tread_water') ? 'tread_water' : 'idle');
@@ -241,60 +314,105 @@
       if (speed >= 0.25 && getClip('crouch_walk')) {
         wantState = 'crouch_walk';
         tScale = Math.max(0.75, Math.min(1.45, speed * 0.55));
+      } else if (isLongWeapon && getClip('crouch_rifle_idle')) {
+        wantState = 'crouch_rifle_idle';
+        tScale = 1.0;
       } else if (getClip('crouch_idle')) {
         wantState = 'crouch_idle';
         tScale = 1.0;
       }
       if (armed) {
-        wantUpper = isFiring ? shootClipId : (isLongWeapon ? 'rifle_idle' : 'pistol_idle');
+        wantUpper = isReloading ? 'rifle_reload' : (isFiring ? shootClipId : (isLongWeapon ? (isAiming && getClip('rifle_aim_idle') ? 'rifle_aim_idle' : 'rifle_idle') : (isAiming && getClip('pistol_aim_idle') ? 'pistol_aim_idle' : 'pistol_idle')));
       }
-    } else if (!lowerBodyOnly && (n._mixHitTimer || 0) > 0 && getClip('hit_react')) {
-      wantState = 'hit_react';
-      tScale = 1.4;
-    } else if (!lowerBodyOnly && !armed && (n._mixPunchTimer || 0) > 0 && getClip('punch')) {
-      wantState = 'punch';
-      tScale = 1.5;
+    } else if (!lowerBodyOnly && (n._mixHitTimer || 0) > 0) {
+      wantState = (n._mixHitClip && getClip(n._mixHitClip)) ? n._mixHitClip : (getClip('hit_react') ? 'hit_react' : 'idle');
+      tScale = 1.35;
+    } else if (!lowerBodyOnly && !armed && (n._mixPunchTimer || 0) > 0) {
+      wantState = (n._mixPunchClip && getClip(n._mixPunchClip)) ? n._mixPunchClip : 'punch';
+      tScale = wantState === 'kick' ? 1.35 : 1.5;
       n._mixPunchTimer = Math.max(0, n._mixPunchTimer - dt);
     } else {
       const cyclesPerSec = phaseRate > 0 ? (phaseRate / (Math.PI * 2)) : (speed * 0.42);
-      const isRunning = isSprinting || speed >= 4.4;
-      const isWalking = speed >= 0.30;
+      const isFastSprint = isSprinting && speed >= 4.5;
+      const isRunning = isSprinting || speed >= 3.9;
+      const isWalking = speed >= 0.28;
 
-      if (isPistol) {
+      if (isPanicking && !armed) {
+        if (isWalking && getClip('npc_flee_run')) {
+          wantState = 'npc_flee_run';
+          tScale = Math.max(0.85, Math.min(1.4, cyclesPerSec * getClip('npc_flee_run').dur));
+        } else if (getClip('npc_scared_idle')) {
+          wantState = 'npc_scared_idle';
+          tScale = 1.0;
+        }
+      } else if (isPistol) {
         if (isRunning && getClip('pistol_run')) {
           wantState = 'pistol_run';
-          tScale = Math.max(0.75, Math.min(1.3, cyclesPerSec * getClip('pistol_run').dur));
-          if (isFiring) wantUpper = shootClipId;
+          tScale = Math.max(0.78, Math.min(isFastSprint ? 1.48 : 1.3, cyclesPerSec * getClip('pistol_run').dur));
+          if (isReloading) wantUpper = 'rifle_reload';
+          else if (isFiring) wantUpper = shootClipId;
         } else if (isWalking && getClip('pistol_walk')) {
           wantState = 'pistol_walk';
           tScale = Math.max(0.65, Math.min(1.35, cyclesPerSec * getClip('pistol_walk').dur));
-          if (isFiring) wantUpper = shootClipId;
+          if (isReloading) wantUpper = 'rifle_reload';
+          else if (isFiring) wantUpper = shootClipId;
         } else {
-          wantState = (isFiring && getClip(shootClipId)) ? shootClipId : (getClip('pistol_idle') ? 'pistol_idle' : 'idle');
+          wantState = isReloading ? 'rifle_reload'
+            : (isFiring && getClip(shootClipId) ? shootClipId
+            : (isAiming && getClip('pistol_aim_idle') ? 'pistol_aim_idle'
+            : (getClip('pistol_idle') ? 'pistol_idle' : 'idle')));
           tScale = 1.0;
         }
       } else if (isLongWeapon) {
-        if (isRunning && getClip('rifle_run')) {
+        if (isFastSprint && getClip('rifle_sprint')) {
+          wantState = 'rifle_sprint';
+          tScale = Math.max(0.85, Math.min(1.4, cyclesPerSec * getClip('rifle_sprint').dur));
+          if (isReloading) wantUpper = 'rifle_reload';
+          else if (isFiring) wantUpper = shootClipId;
+        } else if (isRunning && getClip('rifle_run')) {
           wantState = 'rifle_run';
           tScale = Math.max(0.75, Math.min(1.3, cyclesPerSec * getClip('rifle_run').dur));
-          if (isFiring) wantUpper = shootClipId;
+          if (isReloading) wantUpper = 'rifle_reload';
+          else if (isFiring) wantUpper = shootClipId;
         } else if (isWalking && getClip('rifle_walk')) {
           wantState = 'rifle_walk';
           tScale = Math.max(0.65, Math.min(1.35, cyclesPerSec * getClip('rifle_walk').dur));
-          if (isFiring) wantUpper = shootClipId;
+          if (isReloading) wantUpper = 'rifle_reload';
+          else if (isFiring) wantUpper = shootClipId;
         } else {
-          wantState = (isFiring && getClip(shootClipId)) ? shootClipId : (getClip('rifle_idle') ? 'rifle_idle' : 'idle');
+          wantState = isReloading ? 'rifle_reload'
+            : (isFiring && getClip(shootClipId) ? shootClipId
+            : (isAiming && getClip('rifle_aim_idle') ? 'rifle_aim_idle'
+            : (getClip('rifle_idle') ? 'rifle_idle' : 'idle')));
           tScale = 1.0;
         }
       } else {
-        if (isRunning && getClip('run')) {
+        if (isFastSprint && getClip('sprint')) {
+          wantState = 'sprint';
+          tScale = Math.max(0.82, Math.min(1.35, cyclesPerSec * getClip('sprint').dur));
+        } else if (isRunning && getClip('run')) {
           wantState = 'run';
           tScale = Math.max(0.72, Math.min(1.25, cyclesPerSec * getClip('run').dur));
-        } else if (isWalking && getClip('walk')) {
-          wantState = 'walk';
-          tScale = Math.max(0.58, Math.min(1.25, cyclesPerSec * getClip('walk').dur));
+        } else if (isWalking) {
+          if (isInjured && getClip('npc_injured_walk')) {
+            wantState = 'npc_injured_walk';
+            tScale = Math.max(0.65, Math.min(1.2, cyclesPerSec * getClip('npc_injured_walk').dur));
+          } else if (isFemale && getClip('npc_walk_female')) {
+            wantState = 'npc_walk_female';
+            tScale = Math.max(0.60, Math.min(1.25, cyclesPerSec * getClip('npc_walk_female').dur));
+          } else if (getClip('walk')) {
+            wantState = 'walk';
+            tScale = Math.max(0.58, Math.min(1.25, cyclesPerSec * getClip('walk').dur));
+          }
         } else {
-          wantState = 'idle';
+          const moodClip = npcMood ? ('npc_' + npcMood) : '';
+          if (moodClip && getClip(moodClip)) {
+            wantState = moodClip;
+          } else if (isFemale && getClip('npc_idle_female')) {
+            wantState = 'npc_idle_female';
+          } else {
+            wantState = 'idle';
+          }
           tScale = 1.0;
         }
       }
@@ -391,8 +509,9 @@
 
     // Deslocamento vertical do quadril calibrado por estado
     if (n.customRoot && typeof n.customBaseY === 'number') {
-      const minDy = (wantState === 'death_front' || wantState === 'roll') ? -0.95
-        : ((wantState === 'crouch_idle' || wantState === 'crouch_walk' || wantState === 'hit_react') ? -0.58 : -0.32);
+      const isLowBody = wantState.startsWith('death_') || wantState === 'roll' || wantState === 'explosion_knockdown' || wantState === 'get_up';
+      const isMidLow = wantState.startsWith('crouch_') || wantState.startsWith('hit_react') || wantState === 'npc_sit_idle';
+      const minDy = isLowBody ? -0.95 : (isMidLow ? -0.58 : -0.32);
       const maxDy = (wantState === 'jump') ? 0.08 : 0.20;
       const clampedDy = Math.max(minDy, Math.min(maxDy, dy));
       n.customRoot.position.y = n.customBaseY + clampedDy;
@@ -443,15 +562,24 @@
     n._mixPunchTimer = 0;
     n._mixFireTimer = 0;
     n._mixHitTimer = 0;
+    n._mixReloadTimer = 0;
+    n._mixKnockdownTimer = 0;
+    n._mixGetUpTimer = 0;
+    n._mixGetUpPending = false;
     n._mixDeathActive = false;
+    n._mixDeathClip = null;
   }
 
   window.BrasilMixamo = {
     isReady: () => !!rawData,
+    getClipCount: () => rawData && rawData.clips ? Object.keys(rawData.clips).length : 0,
     updatePlayer,
     triggerPunch,
     triggerFirePose,
+    triggerReload,
     triggerHitReact,
+    triggerExplosionKnockdown,
+    triggerDeath,
     triggerDeathFront,
     resetState
   };

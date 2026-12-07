@@ -4235,21 +4235,39 @@
         const inv = 1 / Math.max(0.5, d);
         if (n.vel) n.vel.set(dx * inv * 10 * frac, 0, dz * inv * 10 * frac);
         n.velY = 4.5 * frac;
-        if (n.hp <= 0) n.dead = true;
+        if (n.hp <= 0) {
+          n.dead = true;
+          if (window.BrasilMixamo && window.BrasilMixamo.triggerDeath) {
+            window.BrasilMixamo.triggerDeath(n, 'explosion', Boolean(n.isPolice || n.weaponEquipped), n.weaponCat || '');
+          }
+          if (window.BrasilPhysics && window.BrasilPhysics.triggerRagdoll) {
+            window.BrasilPhysics.triggerRagdoll(n, dx * inv * 8 * frac, 4.2 * frac, dz * inv * 8 * frac, 4.5);
+          }
+        } else if (window.BrasilMixamo && window.BrasilMixamo.triggerExplosionKnockdown) {
+          window.BrasilMixamo.triggerExplosionKnockdown(n);
+        }
       }
     }
     if (player.inCar === car) {
       exitVehicle();
       player.hp = Math.max(0, player.hp - 75);
       if (ui && ui.hpFill) ui.hpFill.style.width = player.hp + '%';
-      if (player.hp <= 0) respawnAtHospital('Explodiu dentro do veículo!');
+      if (player.hp <= 0) {
+        respawnAtHospital('Explodiu dentro do veículo!');
+      } else if (window.BrasilMixamo && window.BrasilMixamo.triggerExplosionKnockdown) {
+        window.BrasilMixamo.triggerExplosionKnockdown(player);
+      }
     } else if (!player.inCar && player.pos) {
       const pd = Math.hypot(player.pos.x - exPos.x, player.pos.z - exPos.z);
       if (pd < blastR) {
         const pDmg = Math.round(78 * (1 - pd / blastR));
         player.hp = Math.max(0, player.hp - pDmg);
         if (ui && ui.hpFill) ui.hpFill.style.width = player.hp + '%';
-        if (player.hp <= 0) respawnAtHospital('Atingido pela explosão do veículo!');
+        if (player.hp <= 0) {
+          respawnAtHospital('Atingido pela explosão do veículo!');
+        } else if (window.BrasilMixamo && window.BrasilMixamo.triggerExplosionKnockdown) {
+          window.BrasilMixamo.triggerExplosionKnockdown(player);
+        }
       }
     }
     showToast('💥 BOOM! Veículo explodiu!', 3200);
@@ -15026,8 +15044,10 @@
       if (window.BrasilGTA5Audio && window.BrasilGTA5Audio.playSfx) {
         window.BrasilGTA5Audio.playSfx('playerSwitch', 0.9, 0.58);
       }
-      if (window.BrasilMixamo && window.BrasilMixamo.triggerDeathFront) {
-        window.BrasilMixamo.triggerDeathFront(player);
+      if (window.BrasilMixamo && window.BrasilMixamo.triggerDeath) {
+        window.BrasilMixamo.triggerDeath(player, reason, Boolean(player.weaponEquippedId), player.weaponCat || '');
+      } else if (window.BrasilMixamo && window.BrasilMixamo.triggerDeathFront) {
+        window.BrasilMixamo.triggerDeathFront(player, reason);
       }
       if (window.BrasilPhysics && window.BrasilPhysics.triggerRagdoll) {
         window.BrasilPhysics.triggerRagdoll(player, (Math.random() - 0.5) * 2.5, 2.2, (Math.random() - 0.5) * 2.5, 5.8);
@@ -15630,19 +15650,24 @@
         animateJobNpcBones(player, dt * animTimeScale, curHorizSpeed > 0.35 || seqWalk);
         window.BrasilMixamo.updatePlayer(player, dt, { speed: effSpeed, isSprinting, phaseRate, lowerBodyOnly: true });
       } else {
+        const isFiringNow = isArmedFoot && Boolean((player.weaponRecoilTimer || 0) > 0.02);
+        const isAimingNow = isArmedFoot && Boolean(player.aiming || (player.weaponAimTimer || 0) > 0.25);
         window.BrasilMixamo.updatePlayer(player, dt, {
           speed: effSpeed,
           isSprinting,
           phaseRate,
           armed: isArmedFoot,
           weaponCat: player.weaponCat || '',
+          isAiming: isAimingNow,
           isFiring: isFiringNow,
           isCrouching: isCrouchNow,
           inWater: Boolean(inWater),
           grounded: player.grounded !== false && Math.abs(player.velY || 0) <= 1.2,
           velY: player.velY || 0,
           isRolling: isRollNow,
-          isDead: Boolean(player.dead)
+          isDead: Boolean(player.dead),
+          hp: player.hp,
+          isFemale: Boolean(player.isFemale)
         });
       }
     } else {
@@ -17641,6 +17666,29 @@
       return;
     }
     if (n.isCustomChar) {
+      // NPCs com customRig usam a biblioteca completa Mixamo v3 (47 clipes: feminino, celular, conversa, pânico/fuga, polícia, mortes)
+      if (n !== player && n.customRig && n.boneWorldInitQ && window.BrasilMixamo && window.BrasilMixamo.isReady()) {
+        if (n._npcMood === undefined) {
+          const moods = ['', '', 'talk', 'phone', 'wave', 'angry'];
+          n._npcMood = moods[Math.floor(Math.random() * moods.length)];
+        }
+        const npcSpd = isWalking ? (n.fleeing || (n.panicTimer || 0) > 0 || n.isPolice ? 4.4 : 1.75) : 0;
+        const okMix = window.BrasilMixamo.updatePlayer(n, dt, {
+          speed: npcSpd,
+          isSprinting: Boolean(n.fleeing || (n.panicTimer || 0) > 0),
+          armed: Boolean(n.isPolice || n.weaponEquipped),
+          weaponCat: n.weaponCat || (n.isPolice ? 'Pistola' : ''),
+          isFiring: Boolean(n.isPolice && (n.shootTimer || 0) > 0),
+          grounded: n.grounded !== false && Math.abs(n.velY || 0) <= 1.2,
+          velY: n.velY || 0,
+          isDead: Boolean(n.dead),
+          hp: n.hp,
+          isFemale: !n.isMaleNpc,
+          isPanicking: Boolean(n.fleeing || (n.panicTimer || 0) > 0),
+          npcMood: n.isPolice ? '' : n._npcMood
+        });
+        if (okMix) return;
+      }
       if (n.customRig) {
         const t = performance.now() * 0.001;
         n.moveBlend = (n.moveBlend || 0) + ((isWalking ? 1 : 0) - (n.moveBlend || 0)) * Math.min(1, dt * 11);
