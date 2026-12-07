@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 69,
+  "otaVersion": 70,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/b3cd1a14edea7a66cb7e9aa1e81c9ba21722b536/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/b3cd1a14edea7a66cb7e9aa1e81c9ba21722b536/ota_manifest.json",
-  "otaChangelog": "Respawn no Hospital blindado contra queda no mar (pré-carregamento do chunk do Hospital durante SE FODEU + trava de gravidade até o chão sólido carregar) + Zoom óptico exato 1x/2x/4x/8x"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/47bcbfd89e8ba7c160540659d93535475dd6d424/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/47bcbfd89e8ba7c160540659d93535475dd6d424/ota_manifest.json",
+  "otaChangelog": "Dano veicular calibrado estilo GTA V (batidas comuns não imobilizam nem desmontam o carro fácil; cooldown anti-multi-hit; pneu furado continua rodando; motor/rodas só quebram em pancadas violentas >= 85 km/h)"
 }
