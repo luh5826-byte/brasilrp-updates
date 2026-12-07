@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 28,
+  "otaVersion": 29,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/de78102a12d465bcf4a25db87c9937b34284e2ae/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/de78102a12d465bcf4a25db87c9937b34284e2ae/ota_manifest.json",
-  "otaChangelog": "Los Santos Customs com dados reais do GTA V (161 cores oficiais carcols.ymt, handling.meta real, Motor EMS 1-4, Transmissão, Turbo, Freios, Suspensão/Rebaixamento, Blindagem, Rodas, Insulfilm, Xenon e Neon)!"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/d2e6ba02044d4fe2fe7b018965536f1f5a62318b/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/d2e6ba02044d4fe2fe7b018965536f1f5a62318b/ota_manifest.json",
+  "otaChangelog": "Correção do dano de colisão no Entity XF, sombras lisas sem travar/cintilar (texel snapping + Y real), quebra real de faróis/lanternas nas batidas e ativação das peças destacáveis PART_* (capô abrindo, portas/para-choques arrancando)!"
 }
