@@ -1,0 +1,7 @@
+{
+  "app": "BrasilRP_GTAV",
+  "patch_version": 1,
+  "patch_url": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/main/gtav_ota/brasilrp_patch.dex",
+  "patch_sha256": "723507e9a2f94320dc51043cdbe3940e3bfa7bb30beb962be77de1053bbdad45",
+  "notes": "Base OTA v1 com HUD nativo GTA V, categorias completas e otimizacao FPS"
+}
