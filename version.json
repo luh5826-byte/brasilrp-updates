@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 30,
+  "otaVersion": 31,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/b4e72738f00a5ac522eceb0a9d322581e355c35f/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/b4e72738f00a5ac522eceb0a9d322581e355c35f/ota_manifest.json",
-  "otaChangelog": "Interior 3D oficial completo da Casa do Franklin (Forum Dr) extraído do GTA V (v_int_57.rpf) com sala, cozinha, quartos, móveis e ação de descansar/salvar, além dos portais de LSPD, LS Customs e Loja de Armas conectados aos interiores 3D!"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/f4ecf52a8078ddd3c2186644204c2daada444f33/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/f4ecf52a8078ddd3c2186644204c2daada444f33/ota_manifest.json",
+  "otaChangelog": "Correção do erro 'Limite do mapa' ao entrar em interiores 3D (Casa do Franklin e demais interiores em INT_ORIGIN)!"
 }
