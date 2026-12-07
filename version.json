@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 3,
+  "otaVersion": 4,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/314c16bc4ee786cfda41d986acd51166498f4d3a/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/314c16bc4ee786cfda41d986acd51166498f4d3a/ota_manifest.json",
-  "otaChangelog": "Correção completa dos Personagens e NPCs GTA V: esqueleto compactado para 25 ossos SKEL_* (fim de bug WebGL), roupas limpas sem sobreposição, frente +Z nativa e animação/mobilidade ativada no Player!"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/4074a3ae008ddcb222eb4207668e3a08190011e5/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/4074a3ae008ddcb222eb4207668e3a08190011e5/ota_manifest.json",
+  "otaChangelog": "Correção definitiva do skinning de Franklin, Michael, Trevor e NPCs GTA V: sub-esqueleto local (.ydd) mapeado 100% por nome para os 25 ossos SKEL_* (fim total do esticamento da cabeça/cabelo/braços)!"
 }
