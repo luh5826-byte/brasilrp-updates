@@ -1,7 +1,7 @@
 {
-  "otaVersion": 4,
+  "otaVersion": 5,
   "minApkCodeForOta": 54,
-  "changelog": "Correção definitiva do skinning de Franklin, Michael, Trevor e NPCs GTA V: sub-esqueleto local (.ydd) mapeado 100% por nome para os 25 ossos SKEL_* (fim total do esticamento da cabeça/cabelo/braços)!",
+  "changelog": "Correção dos pulsos/braços de Franklin, Michael e Trevor: RB_L/R_ForeArmRoll mapeados corretamente para SKEL_L/R_Forearm (0 vértices presos no SKEL_ROOT)!",
   "totalBytes": 8167563,
   "files": {
     "index.html": {
@@ -17,11 +17,11 @@
       "size": 25846
     },
     "models/chars/gta5_franklin.glb": {
-      "sha256": "1ad205439b767abebbaac60925e700f6fbd680528f0c6151238c2128c3787e9d",
+      "sha256": "6425c73a1af227a3c93882f2b9a935f83ee6be05bba512381764e6f0cc51128d",
       "size": 1255740
     },
     "models/chars/gta5_michael.glb": {
-      "sha256": "25f2d6b9730acd49064367c8e3830ddf0ac274536576d307644f0cea4744eb5d",
+      "sha256": "1db74fb3d2543ee4752320bd23af2cbe7ffecd1e070fe723aeec3495dc5f61b6",
       "size": 1724352
     },
     "models/chars/gta5_ped_balla.glb": {
@@ -49,7 +49,7 @@
       "size": 524204
     },
     "models/chars/gta5_trevor.glb": {
-      "sha256": "143024f20ae569cbe732ae56d002113c0744ae4ca96c41614248b16351ab52a4",
+      "sha256": "f149e50cc5f1518cbd21d350f725c08645ef22220b9e9bace3bf76355a24b688",
       "size": 1378884
     }
   },
