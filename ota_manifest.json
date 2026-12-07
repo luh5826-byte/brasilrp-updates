@@ -1,20 +1,24 @@
 {
-  "otaVersion": 6,
+  "otaVersion": 7,
   "minApkCodeForOta": 54,
-  "changelog": "Correção da movimentação GTA V: Agachar com joelhos dobrados e pés plantados no chão (sem afundar), Rolamento tático com pivô acima do asfalto e postura de corrida/sprint refinada!",
-  "totalBytes": 8169333,
+  "changelog": "Pacote GTA V HD: 7 Armas 3D oficiais + 3 Novos Interiores (Oficina LSC, Concessionária Simeon, Delegacia LSPD) com animação física de abertura de portas + Chop (Rottweiler 3D) + Capacete automático na moto!",
+  "totalBytes": 14534783,
   "files": {
     "index.html": {
-      "sha256": "d6ed83dcda17871013de9baae0f7044b59c478591400a64184d8992d58a0b956",
-      "size": 145941
+      "sha256": "b098fd6f9e6ac5d77d23766ab5b0d04f5315351fd7603949d3d20d55dcb6e004",
+      "size": 146735
     },
     "js/game.js": {
-      "sha256": "425addfc86143ca7c16c84f289bb56b0a605323fd3f35bdb0521c9143dcc207b",
-      "size": 793662
+      "sha256": "d63fb9af91d76873dbf0c68fc137ce866e34f32f97bb22c6c1474bf87127fe2c",
+      "size": 814570
     },
     "js/weapons.js": {
-      "sha256": "cc2604537dff807d49e9ad8202225e78a479cee27e6dd4579ea18526576fda1c",
-      "size": 25846
+      "sha256": "73d95c60a2108072c0d8d277e7275e8e910e170b35efd9a6bcb869e850b5a4fa",
+      "size": 25834
+    },
+    "models/chars/gta5_chop.glb": {
+      "sha256": "c9771c74f09958ab60b7f098b490fbbfae7367994b10f75970d4720b0a864338",
+      "size": 332928
     },
     "models/chars/gta5_franklin.glb": {
       "sha256": "6425c73a1af227a3c93882f2b9a935f83ee6be05bba512381764e6f0cc51128d",
@@ -51,6 +55,46 @@
     "models/chars/gta5_trevor.glb": {
       "sha256": "f149e50cc5f1518cbd21d350f725c08645ef22220b9e9bace3bf76355a24b688",
       "size": 1378884
+    },
+    "models/interiors/ls_int_lsc.glb": {
+      "sha256": "c5aa488393d89f10e3de9ada7e349e247a62d0e50d280d4471fa4c171c6084c5",
+      "size": 2388312
+    },
+    "models/interiors/ls_int_lspd.glb": {
+      "sha256": "ceb5cf27cbc775def39d0a25c26d6184870c94b4ae2d9fae92ac0204dba991c5",
+      "size": 1791492
+    },
+    "models/interiors/ls_int_simeon.glb": {
+      "sha256": "f7d8a7f708f970fdbef2d2cb2ae71b800470e4ee4b59db91c95afb1b71c7b226",
+      "size": 1102820
+    },
+    "models/weapons/pistol_9mm.glb": {
+      "sha256": "79b7bc1b44d3b8ec3c7b5a25decf0fdc68b05f79b943023128dae3b273d09de0",
+      "size": 66464
+    },
+    "models/weapons/pistol_deagle.glb": {
+      "sha256": "7a4ba9c5ebacb0a9d2af268f092219f7adf5d35662858e7faf30b0efb0ef16ad",
+      "size": 67420
+    },
+    "models/weapons/rifle_ak.glb": {
+      "sha256": "85626cf0a8bd40863af6069f7cfd58d2c535d95a5446940e7e687a70563d6b3e",
+      "size": 122152
+    },
+    "models/weapons/rifle_m4.glb": {
+      "sha256": "51139b8e126472d45a61257c04a534c7d234cc6c449e0f8530a0eae99836ca06",
+      "size": 176580
+    },
+    "models/weapons/shotgun_12.glb": {
+      "sha256": "61e0d812fa3863f778e0299bad0cc2710fc9df9daa960d003aa3fcb34c33abea",
+      "size": 99268
+    },
+    "models/weapons/smg_uzi.glb": {
+      "sha256": "345cdbca02ea02013cf5a5839cd3d493a84b1993c049e412469e430704fcc1cf",
+      "size": 69376
+    },
+    "models/weapons/sniper_awp.glb": {
+      "sha256": "b0f0acd8c6db2e5cbaf9f139a47d24e0b5e6f46115f7f3e99937c69f22cc7e85",
+      "size": 126948
     }
   },
   "deleted": []

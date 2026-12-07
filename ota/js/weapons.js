@@ -4,14 +4,14 @@
   function B() { return window.BrasilRPBridge; }
 
   // =========================================================================
-  // CATÁLOGO DE ARMAS 3D (Ultimate Gun Pack by Quaternius - CC0)
+  // CATÁLOGO DE ARMAS 3D (GTA V HD + Complementares)
   // =========================================================================
   const WEAPON_CATALOG = [
     {
       id: 'pistol_9mm', name: 'Pistola 9mm', cat: 'Pistola', icon: '🔫',
       glb: 'models/weapons/pistol_9mm.glb',
       price: 0, dmg: 28, cooldownMs: 300, range: 44, pellets: 1, spread: 0.018,
-      mag: 15, ammoPack: 30, ammoPrice: 120, sound: 'pistol', muzzleZ: -0.26
+      mag: 15, ammoPack: 30, ammoPrice: 120, sound: 'pistol', muzzleZ: -0.15
     },
     {
       id: 'revolver_38', name: 'Revólver .38', cat: 'Revólver', icon: '🔫',
@@ -23,13 +23,13 @@
       id: 'pistol_deagle', name: 'Desert Eagle .50', cat: 'Pistola', icon: '🔫',
       glb: 'models/weapons/pistol_deagle.glb',
       price: 3200, dmg: 58, cooldownMs: 440, range: 54, pellets: 1, spread: 0.015,
-      mag: 8, ammoPack: 24, ammoPrice: 200, sound: 'heavy_pistol', muzzleZ: -0.30
+      mag: 8, ammoPack: 24, ammoPrice: 200, sound: 'heavy_pistol', muzzleZ: -0.21
     },
     {
       id: 'smg_uzi', name: 'Micro Uzi', cat: 'SMG', icon: '🔫',
       glb: 'models/weapons/smg_uzi.glb',
       price: 4200, dmg: 19, cooldownMs: 115, range: 38, pellets: 1, spread: 0.042,
-      mag: 32, ammoPack: 64, ammoPrice: 240, sound: 'smg', muzzleZ: -0.36
+      mag: 32, ammoPack: 64, ammoPrice: 240, sound: 'smg', muzzleZ: -0.18
     },
     {
       id: 'smg_mp5', name: 'SMG MP5', cat: 'SMG', icon: '🔫',
@@ -47,19 +47,19 @@
       id: 'shotgun_12', name: 'Escopeta 12', cat: 'Shotgun', icon: '💥',
       glb: 'models/weapons/shotgun_12.glb',
       price: 6800, dmg: 17, cooldownMs: 720, range: 28, pellets: 6, spread: 0.075,
-      mag: 8, ammoPack: 16, ammoPrice: 280, sound: 'shotgun', muzzleZ: -0.64
+      mag: 8, ammoPack: 16, ammoPrice: 280, sound: 'shotgun', muzzleZ: -0.57
     },
     {
       id: 'rifle_ak', name: 'Fuzil AK-47', cat: 'Rifle', icon: '🎯',
       glb: 'models/weapons/rifle_ak.glb',
       price: 9500, dmg: 38, cooldownMs: 150, range: 74, pellets: 1, spread: 0.024,
-      mag: 30, ammoPack: 60, ammoPrice: 350, sound: 'rifle', muzzleZ: -0.68
+      mag: 30, ammoPack: 60, ammoPrice: 350, sound: 'rifle', muzzleZ: -0.57
     },
     {
       id: 'rifle_m4', name: 'Fuzil M4A1', cat: 'Rifle', icon: '🎯',
       glb: 'models/weapons/rifle_m4.glb',
       price: 11000, dmg: 36, cooldownMs: 130, range: 78, pellets: 1, spread: 0.018,
-      mag: 30, ammoPack: 60, ammoPrice: 380, sound: 'rifle', muzzleZ: -0.66
+      mag: 30, ammoPack: 60, ammoPrice: 380, sound: 'rifle', muzzleZ: -0.48
     },
     {
       id: 'rifle_bullpup', name: 'Bullpup AUG', cat: 'Rifle', icon: '🎯',
@@ -71,7 +71,7 @@
       id: 'sniper_awp', name: 'Sniper AWP .50', cat: 'Sniper', icon: '🔭',
       glb: 'models/weapons/sniper_awp.glb',
       price: 16000, dmg: 115, cooldownMs: 1100, range: 135, pellets: 1, spread: 0.004,
-      mag: 5, ammoPack: 10, ammoPrice: 450, sound: 'sniper', muzzleZ: -0.86
+      mag: 5, ammoPack: 10, ammoPrice: 450, sound: 'sniper', muzzleZ: -0.83
     }
   ];
 

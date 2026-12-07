@@ -4291,6 +4291,8 @@
       halfX: 15.5,
       halfZ: 10.2,
       spawnOff: { x: 0, z: 6.5, yaw: Math.PI },
+      doorOff: { x: 0, z: 8.6 },
+      doorStyle: 'glass',
       lightColor: 0xfff1d6,
       accentColor: 0xffd54f
     },
@@ -4302,6 +4304,8 @@
       halfX: 9.2,
       halfZ: 20.5,
       spawnOff: { x: 0, z: 8.0, yaw: Math.PI },
+      doorOff: { x: 0, z: 10.2 },
+      doorStyle: 'iron',
       lightColor: 0xffe8c2,
       accentColor: 0xff7043
     },
@@ -4313,8 +4317,49 @@
       halfX: 18.5,
       halfZ: 12.2,
       spawnOff: { x: 0, z: 6.0, yaw: Math.PI },
+      doorOff: { x: 0, z: 8.2 },
+      doorStyle: 'vip',
       lightColor: 0xff80ff,
       accentColor: 0x00e5ff
+    },
+    lsc: {
+      id: 'lsc',
+      file: 'ls_int_lsc.glb',
+      title: '🔧 OFICINA LOS SANTOS CUSTOMS',
+      actionLabel: '🔧 REPARAR CARROS & TUNING',
+      halfX: 8.8,
+      halfZ: 15.2,
+      spawnOff: { x: 0, z: 10.2, yaw: Math.PI },
+      doorOff: { x: 0, z: 12.5 },
+      doorStyle: 'industrial',
+      lightColor: 0xfff4e0,
+      accentColor: 0xffb300
+    },
+    simeon: {
+      id: 'simeon',
+      file: 'ls_int_simeon.glb',
+      title: '🚘 CONCESSIONÁRIA SIMEON',
+      actionLabel: '🚘 COMISSÃO SHOWROOM (+R$ 4.500)',
+      halfX: 16.5,
+      halfZ: 14.0,
+      spawnOff: { x: 0, z: 9.8, yaw: Math.PI },
+      doorOff: { x: 0, z: 12.0 },
+      doorStyle: 'glass',
+      lightColor: 0xf4f8ff,
+      accentColor: 0x38bdf8
+    },
+    lspd: {
+      id: 'lspd',
+      file: 'ls_int_lspd.glb',
+      title: '🚔 DELEGACIA LSPD',
+      actionLabel: '⭐ LIMPAR PROCURADO + COLETE',
+      halfX: 17.5,
+      halfZ: 12.0,
+      spawnOff: { x: 0, z: 7.8, yaw: Math.PI },
+      doorOff: { x: 0, z: 10.0 },
+      doorStyle: 'glass',
+      lightColor: 0xe6f0ff,
+      accentColor: 0x3b82f6
     }
   };
   let activeGta5Interior = null;
@@ -4322,6 +4367,249 @@
   const interiorMeshCache = {};
   let interiorRootGroup = null;
   let interiorActionCooldown = 0;
+
+  // Sistema de Portas 3D Animadas estilo GTA V (dobradiça + mola + empurrão do braço + áudio)
+  let interiorDoorPortal = null;
+  const interiorDoorState = {
+    angleL: 0,
+    angleR: 0,
+    velL: 0,
+    velR: 0,
+    targetL: 0,
+    targetR: 0,
+    seqMode: null, // 'enter' | 'exit' | null
+    seqTimer: 0,
+    wasNear: false
+  };
+
+  function playDoorSwingSFX(isOpen) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!window._doorAudioCtx) window._doorAudioCtx = new AC();
+      const ctx = window._doorAudioCtx;
+      if (ctx.state === 'suspended') ctx.resume();
+      const t0 = ctx.currentTime;
+      // Clique da maçaneta / trava
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(isOpen ? 220 : 150, t0);
+      osc.frequency.exponentialRampToValueAtTime(isOpen ? 95 : 65, t0 + 0.14);
+      gain.gain.setValueAtTime(0.16, t0);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.18);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.19);
+      // Deslizamento / mola da porta
+      const osc2 = ctx.createOscillator();
+      const g2 = ctx.createGain();
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(isOpen ? 130 : 110, t0 + 0.05);
+      osc2.frequency.linearRampToValueAtTime(isOpen ? 185 : 80, t0 + 0.32);
+      g2.gain.setValueAtTime(0.07, t0 + 0.05);
+      g2.gain.exponentialRampToValueAtTime(0.001, t0 + 0.36);
+      osc2.connect(g2);
+      g2.connect(ctx.destination);
+      osc2.start(t0 + 0.05);
+      osc2.stop(t0 + 0.38);
+    } catch (_) {}
+  }
+
+  function buildInteriorDoorPortal(chamber) {
+    if (interiorDoorPortal) return interiorDoorPortal;
+    const g = new THREE.Group();
+    g.name = 'GTA5InteriorDoorPortal';
+
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x22262e, roughness: 0.45, metalness: 0.72 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x90caf9, roughness: 0.18, metalness: 0.35, transparent: true, opacity: 0.62 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0xd4d8e0, roughness: 0.25, metalness: 0.85 });
+    const signMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+
+    // Batente lateral esquerdo, direito e verga superior
+    const postGeo = new THREE.BoxGeometry(0.16, 2.55, 0.24);
+    const postL = new THREE.Mesh(postGeo, frameMat);
+    postL.position.set(-1.12, 1.275, 0);
+    const postR = new THREE.Mesh(postGeo, frameMat);
+    postR.position.set(1.12, 1.275, 0);
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(2.42, 0.22, 0.26), frameMat);
+    topBar.position.set(0, 2.58, 0);
+    const exitSign = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.16, 0.08), signMat);
+    exitSign.position.set(0, 2.82, -0.1);
+    g.add(postL, postR, topBar, exitSign);
+
+    // Folha Esquerda (pivô na dobradiça esquerda x = -1.04)
+    const pivotL = new THREE.Group();
+    pivotL.position.set(-1.04, 0, 0);
+    const panelL = new THREE.Mesh(new THREE.BoxGeometry(0.98, 2.42, 0.06), leafMat);
+    panelL.position.set(0.50, 1.21, 0);
+    panelL.name = 'doorLeafPanelL';
+    const borderL = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.12, 0.08), frameMat);
+    borderL.position.set(0.50, 0.06, 0);
+    const handleL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.42, 0.14), trimMat);
+    handleL.position.set(0.88, 1.06, 0);
+    pivotL.add(panelL, borderL, handleL);
+
+    // Folha Direita (pivô na dobradiça direita x = +1.04)
+    const pivotR = new THREE.Group();
+    pivotR.position.set(1.04, 0, 0);
+    const panelR = new THREE.Mesh(new THREE.BoxGeometry(0.98, 2.42, 0.06), leafMat);
+    panelR.position.set(-0.50, 1.21, 0);
+    panelR.name = 'doorLeafPanelR';
+    const borderR = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.12, 0.08), frameMat);
+    borderR.position.set(-0.50, 0.06, 0);
+    const handleR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.42, 0.14), trimMat);
+    handleR.position.set(-0.88, 1.06, 0);
+    pivotR.add(panelR, borderR, handleR);
+
+    g.add(pivotL, pivotR);
+    chamber.add(g);
+    interiorDoorPortal = { group: g, pivotL, pivotR, leafMat, frameMat, signMat };
+    return interiorDoorPortal;
+  }
+
+  function applyInteriorDoorStyle(spec) {
+    if (!interiorDoorPortal || !spec) return;
+    const dOff = spec.doorOff || { x: spec.spawnOff.x, z: spec.spawnOff.z + 2.0 };
+    interiorDoorPortal.group.position.set(dOff.x, 0, dOff.z);
+    const st = spec.doorStyle || 'glass';
+    if (st === 'industrial') {
+      interiorDoorPortal.leafMat.color.setHex(0x475569);
+      interiorDoorPortal.leafMat.opacity = 0.96;
+      interiorDoorPortal.leafMat.transparent = false;
+      interiorDoorPortal.signMat.color.setHex(0xf59e0b);
+    } else if (st === 'iron') {
+      interiorDoorPortal.leafMat.color.setHex(0x27272a);
+      interiorDoorPortal.leafMat.opacity = 0.98;
+      interiorDoorPortal.leafMat.transparent = false;
+      interiorDoorPortal.signMat.color.setHex(0xf97316);
+    } else if (st === 'vip') {
+      interiorDoorPortal.leafMat.color.setHex(0x1e1b4b);
+      interiorDoorPortal.leafMat.opacity = 0.92;
+      interiorDoorPortal.leafMat.transparent = true;
+      interiorDoorPortal.signMat.color.setHex(0xe879f9);
+    } else {
+      interiorDoorPortal.leafMat.color.setHex(0x93c5fd);
+      interiorDoorPortal.leafMat.opacity = 0.56;
+      interiorDoorPortal.leafMat.transparent = true;
+      interiorDoorPortal.signMat.color.setHex(0x22c55e);
+    }
+    interiorDoorPortal.leafMat.needsUpdate = true;
+  }
+
+  function finishExitGta5Interior() {
+    if (!activeGta5Interior) return;
+    if (interiorRootGroup) interiorRootGroup.visible = false;
+    for (const k of Object.keys(interiorMeshCache)) {
+      if (interiorMeshCache[k]) interiorMeshCache[k].visible = false;
+    }
+    const ret = interiorReturnState || { x: -10.5, y: 31.0, z: 1422.0, yaw: 0 };
+    activeGta5Interior = null;
+    interiorReturnState = null;
+    interiorDoorState.seqMode = null;
+    interiorDoorState.seqTimer = 0;
+    player.pos.set(ret.x, ret.y + 0.1, ret.z);
+    player.velY = 0;
+    player.yaw = ret.yaw || 0;
+    if (player.mesh) {
+      player.mesh.position.copy(player.pos);
+      player.mesh.rotation.y = player.yaw;
+    }
+    const bar = el('interiorHudBar');
+    if (bar) {
+      bar.classList.add('hidden');
+      bar.style.display = 'none';
+    }
+    AudioFX.coin();
+    showToast('🌆 Você voltou para a rua!', 1800);
+  }
+
+  function updateInteriorDoor(dt) {
+    if (!activeGta5Interior || !interiorDoorPortal) return;
+    const dOff = activeGta5Interior.doorOff || { x: 0, z: activeGta5Interior.spawnOff.z + 2.0 };
+    const doorWx = INT_ORIGIN.x + dOff.x;
+    const doorWz = INT_ORIGIN.z + dOff.z;
+    const dx = player.pos.x - doorWx;
+    const dz = player.pos.z - doorWz;
+    const dist = Math.hypot(dx, dz);
+
+    if (player.doorPushTimer > 0) {
+      player.doorPushTimer = Math.max(0, player.doorPushTimer - dt);
+    }
+
+    if (interiorDoorState.seqMode === 'enter') {
+      interiorDoorState.seqTimer += dt;
+      // Fase 1 (0..0.85s): empurra a porta abrindo para dentro (-Z) e entra andando
+      const t = interiorDoorState.seqTimer;
+      interiorDoorState.targetL = t < 0.95 ? 1.58 : 0;
+      interiorDoorState.targetR = t < 0.95 ? -1.58 : 0;
+      if (t < 0.85) {
+        const targetZ = INT_ORIGIN.z + activeGta5Interior.spawnOff.z;
+        player.pos.z = THREE.MathUtils.lerp(player.pos.z, targetZ, Math.min(1, dt * 4.2));
+        player.yaw = Math.PI;
+        if (player.mesh) {
+          player.mesh.position.copy(player.pos);
+          player.mesh.rotation.y = player.yaw;
+        }
+      }
+      if (t >= 1.25) {
+        interiorDoorState.seqMode = null;
+      }
+    } else if (interiorDoorState.seqMode === 'exit') {
+      interiorDoorState.seqTimer += dt;
+      const t = interiorDoorState.seqTimer;
+      // Abre as folhas para fora (+Z) enquanto o jogador caminha e empurra a porta
+      interiorDoorState.targetL = -1.62;
+      interiorDoorState.targetR = 1.62;
+      player.pos.x = THREE.MathUtils.lerp(player.pos.x, doorWx, Math.min(1, dt * 5.0));
+      player.pos.z = THREE.MathUtils.lerp(player.pos.z, doorWz + 1.0, Math.min(1, dt * 4.5));
+      player.yaw = 0;
+      if (player.mesh) {
+        player.mesh.position.copy(player.pos);
+        player.mesh.rotation.y = player.yaw;
+      }
+      if (t >= 0.78) {
+        finishExitGta5Interior();
+        return;
+      }
+    } else {
+      // Abertura física por proximidade estilo GTA V quando o jogador encosta na porta
+      const isNear = dist < 2.25;
+      if (isNear) {
+        // Abre no sentido em que o jogador está indo
+        const dirSign = dz < 0 ? -1 : 1;
+        interiorDoorState.targetL = 1.52 * dirSign;
+        interiorDoorState.targetR = -1.52 * dirSign;
+        if (!interiorDoorState.wasNear) {
+          player.doorPushTimer = 0.55;
+          playDoorSwingSFX(true);
+        }
+        // Se atravessar para fora da soleira, inicia saída suave
+        if (dz > 0.75) {
+          exitGta5Interior();
+          return;
+        }
+      } else {
+        if (interiorDoorState.wasNear) playDoorSwingSFX(false);
+        interiorDoorState.targetL = 0;
+        interiorDoorState.targetR = 0;
+      }
+      interiorDoorState.wasNear = isNear;
+    }
+
+    // Dinâmica de mola amortecida (igual às portas do GTA V!)
+    const stiff = 42.0, damp = 8.2;
+    const accL = (interiorDoorState.targetL - interiorDoorState.angleL) * stiff - interiorDoorState.velL * damp;
+    const accR = (interiorDoorState.targetR - interiorDoorState.angleR) * stiff - interiorDoorState.velR * damp;
+    interiorDoorState.velL += accL * dt;
+    interiorDoorState.velR += accR * dt;
+    interiorDoorState.angleL += interiorDoorState.velL * dt;
+    interiorDoorState.angleR += interiorDoorState.velR * dt;
+
+    interiorDoorPortal.pivotL.rotation.y = interiorDoorState.angleL;
+    interiorDoorPortal.pivotR.rotation.y = interiorDoorState.angleR;
+  }
 
   function resolveInteriorBoundsCollision(pos, radius) {
     if (!activeGta5Interior || !pos) return false;
@@ -4417,10 +4705,23 @@
       if (l1) l1.color.setHex(spec.lightColor);
       if (l2) l2.color.setHex(spec.accentColor);
 
+      // Porta física 3D animada na entrada estilo GTA V
+      buildInteriorDoorPortal(chamber);
+      applyInteriorDoorStyle(spec);
+      interiorDoorState.angleL = 0;
+      interiorDoorState.angleR = 0;
+      interiorDoorState.velL = 0;
+      interiorDoorState.velR = 0;
+      interiorDoorState.seqMode = 'enter';
+      interiorDoorState.seqTimer = 0;
+      interiorDoorState.wasNear = false;
+
       activeGta5Interior = spec;
-      player.pos.set(INT_ORIGIN.x + spec.spawnOff.x, INT_ORIGIN.y + 0.05, INT_ORIGIN.z + spec.spawnOff.z);
+      const dOff = spec.doorOff || { x: spec.spawnOff.x, z: spec.spawnOff.z + 2.0 };
+      player.pos.set(INT_ORIGIN.x + dOff.x, INT_ORIGIN.y + 0.05, INT_ORIGIN.z + dOff.z + 0.45);
       player.velY = 0;
       player.yaw = spec.spawnOff.yaw;
+      player.doorPushTimer = 0.78;
       if (player.mesh) {
         player.mesh.position.copy(player.pos);
         player.mesh.rotation.y = player.yaw;
@@ -4433,8 +4734,8 @@
       }
       if (el('interiorHudTitle')) el('interiorHudTitle').textContent = spec.title;
       if (el('btnInteriorAction')) el('btnInteriorAction').textContent = spec.actionLabel;
-      AudioFX.coin();
-      showToast(`🚪 Você entrou em ${spec.title}!`, 2400);
+      playDoorSwingSFX(true);
+      showToast(`🚪 Abrindo porta de ${spec.title}...`, 2400);
     } catch (err) {
       console.error('Erro ao carregar interior GTA V:', err);
       showToast('❌ Falha ao carregar interior 3D.', 2600);
@@ -4443,27 +4744,17 @@
 
   function exitGta5Interior() {
     if (!activeGta5Interior) return;
-    if (interiorRootGroup) interiorRootGroup.visible = false;
-    for (const k of Object.keys(interiorMeshCache)) {
-      if (interiorMeshCache[k]) interiorMeshCache[k].visible = false;
+    if (interiorDoorState.seqMode === 'exit') return;
+    // Animação de empurrar a porta abrindo para sair (estilo GTA V)
+    if (interiorDoorPortal) {
+      interiorDoorState.seqMode = 'exit';
+      interiorDoorState.seqTimer = 0;
+      player.doorPushTimer = 0.75;
+      playDoorSwingSFX(true);
+      showToast('🚪 Saindo pela porta...', 1200);
+      return;
     }
-    const ret = interiorReturnState || { x: -10.5, y: 31.0, z: 1422.0, yaw: 0 };
-    activeGta5Interior = null;
-    interiorReturnState = null;
-    player.pos.set(ret.x, ret.y + 0.1, ret.z);
-    player.velY = 0;
-    player.yaw = ret.yaw || 0;
-    if (player.mesh) {
-      player.mesh.position.copy(player.pos);
-      player.mesh.rotation.y = player.yaw;
-    }
-    const bar = el('interiorHudBar');
-    if (bar) {
-      bar.classList.add('hidden');
-      bar.style.display = 'none';
-    }
-    AudioFX.coin();
-    showToast('🌆 Você voltou para a rua!', 1800);
+    finishExitGta5Interior();
   }
 
   function triggerInteriorRpAction() {
@@ -4494,6 +4785,216 @@
       if (ui && ui.hpFill) ui.hpFill.style.width = '100%';
       AudioFX.coin();
       showToast('🍸 Drink VIP servido! Energia restaurada (100% HP)!', 2600);
+    } else if (activeGta5Interior.id === 'lsc') {
+      interiorActionCooldown = now + 18000;
+      for (const v of vehicles) {
+        if (v) v.hp = 100;
+      }
+      AudioFX.coin();
+      showToast('🔧 Todos os seus veículos foram reparados e tunados na Los Santos Customs!', 3000);
+    } else if (activeGta5Interior.id === 'simeon') {
+      interiorActionCooldown = now + 35000;
+      save.cash = (save.cash || 0) + 4500;
+      persistSave(); refreshMoneyUI();
+      AudioFX.coin();
+      showToast('🚘 Comissão da Concessionária Simeon recebida! +R$ 4.500!', 2800);
+    } else if (activeGta5Interior.id === 'lspd') {
+      interiorActionCooldown = now + 20000;
+      player.wanted = 0;
+      player.wantedTimer = 0;
+      player.hp = 100;
+      if (ui && ui.hpFill) ui.hpFill.style.width = '100%';
+      if (typeof updateWantedUI === 'function') updateWantedUI();
+      if (window.BrasilWeapons && typeof window.BrasilWeapons.addAmmo === 'function') {
+        window.BrasilWeapons.addAmmo(20);
+      }
+      AudioFX.coin();
+      showToast('🚔 Ficha limpa na LSPD! Estrelas zeradas + Colete 100% + 20 munições!', 3000);
+    }
+  }
+
+  // =========================================================================
+  // CHOP 3D (ROTTWEILER OFICIAL GTA V) + CAPACETE AUTOMÁTICO NA MOTO
+  // =========================================================================
+  const chopState = {
+    active: false,
+    loading: false,
+    mesh: null,
+    pos: new THREE.Vector3(),
+    yaw: 0,
+    phase: 0,
+    barkTimer: 6
+  };
+
+  function playChopBarkSFX() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!window._doorAudioCtx) window._doorAudioCtx = new AC();
+      const ctx = window._doorAudioCtx;
+      if (ctx.state === 'suspended') ctx.resume();
+      const now = ctx.currentTime;
+      for (let i = 0; i < 2; i++) {
+        const t0 = now + i * 0.19;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(240 + i * 35, t0);
+        osc.frequency.exponentialRampToValueAtTime(110, t0 + 0.12);
+        gain.gain.setValueAtTime(0.14, t0);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.14);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.15);
+      }
+    } catch (_) {}
+  }
+
+  async function toggleChopCompanion() {
+    if (el('phoneModal')) el('phoneModal').classList.add('hidden');
+    if (chopState.active) {
+      chopState.active = false;
+      if (chopState.mesh) chopState.mesh.visible = false;
+      showToast('🐕 Chop voltou para a casa do Franklin!', 2000);
+      return;
+    }
+    if (chopState.loading) return;
+    if (!chopState.mesh) {
+      chopState.loading = true;
+      showToast('🐕 Chamando Chop (Rottweiler GTA V)...', 1800);
+      try {
+        const m = await loadGLB('models/chars/gta5_chop.glb');
+        m.traverse((o) => {
+          if (o.isMesh) {
+            o.castShadow = false;
+            o.receiveShadow = true;
+            o.frustumCulled = false;
+          }
+        });
+        scene.add(m);
+        chopState.mesh = m;
+      } catch (err) {
+        chopState.loading = false;
+        console.error('Erro ao carregar Chop:', err);
+        showToast('❌ Falha ao carregar Chop 3D.', 2200);
+        return;
+      }
+      chopState.loading = false;
+    }
+    chopState.active = true;
+    const fx = Math.sin(player.yaw || 0), fz = Math.cos(player.yaw || 0);
+    chopState.pos.set(player.pos.x + fz * 1.6, player.pos.y, player.pos.z - fx * 1.6);
+    chopState.yaw = player.yaw || 0;
+    chopState.barkTimer = 8 + Math.random() * 8;
+    chopState.mesh.visible = true;
+    chopState.mesh.position.copy(chopState.pos);
+    chopState.mesh.rotation.set(0, chopState.yaw, 0);
+    playChopBarkSFX();
+    showToast('🐕 Chop chegou! Ele vai te seguir por Los Santos!', 2600);
+  }
+
+  function updateChopCompanion(dt) {
+    if (!chopState.active || !chopState.mesh) return;
+    if (player.inCar) {
+      // Espera fora / acompanha invisível se entrou no carro e reaparece ao sair
+      chopState.mesh.visible = false;
+      chopState.pos.set(player.pos.x + 2.2, player.pos.y, player.pos.z + 2.2);
+      return;
+    }
+    chopState.mesh.visible = true;
+    const tx = player.pos.x - Math.sin(player.yaw || 0) * 1.35 + Math.cos(player.yaw || 0) * 1.15;
+    const tz = player.pos.z - Math.cos(player.yaw || 0) * 1.35 - Math.sin(player.yaw || 0) * 1.15;
+    const dx = tx - chopState.pos.x;
+    const dz = tz - chopState.pos.z;
+    const dist = Math.hypot(dx, dz);
+
+    if (dist > 28) {
+      chopState.pos.set(tx, player.pos.y, tz);
+    } else if (dist > 0.75) {
+      const speed = dist > 5.0 ? 8.2 : (dist > 2.2 ? 5.2 : 2.8);
+      const step = Math.min(dist - 0.5, speed * dt);
+      chopState.pos.x += (dx / dist) * step;
+      chopState.pos.z += (dz / dist) * step;
+      const targetYaw = Math.atan2(dx, dz);
+      let dYaw = targetYaw - chopState.yaw;
+      while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+      while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+      chopState.yaw += dYaw * Math.min(1, dt * 8.5);
+      chopState.phase += dt * (speed * 2.4);
+    } else {
+      chopState.phase += dt * 2.2;
+    }
+
+    let groundY = player.pos.y;
+    if (!activeGta5Interior && typeof getWalkableGround === 'function') {
+      const g = getWalkableGround(chopState.pos.x, chopState.pos.z, chopState.pos.y + 0.6, 2.5);
+      if (g !== null) groundY = g;
+    } else if (activeGta5Interior) {
+      groundY = INT_ORIGIN.y;
+    }
+    chopState.pos.y = THREE.MathUtils.lerp(chopState.pos.y, groundY, Math.min(1, dt * 12));
+
+    const moving = dist > 0.85;
+    const bounce = moving ? Math.abs(Math.sin(chopState.phase)) * 0.085 : 0;
+    const pitch = moving ? Math.sin(chopState.phase) * 0.09 : Math.sin(chopState.phase) * 0.015;
+    const roll = moving ? Math.cos(chopState.phase) * 0.045 : 0;
+    chopState.mesh.position.set(chopState.pos.x, chopState.pos.y + bounce, chopState.pos.z);
+    chopState.mesh.rotation.set(pitch, chopState.yaw, roll);
+
+    chopState.barkTimer -= dt;
+    if (chopState.barkTimer <= 0) {
+      chopState.barkTimer = 15 + Math.random() * 14;
+      if (dist < 6.0) playChopBarkSFX();
+    }
+  }
+
+  let playerMotoHelmetMesh = null;
+  let lastHelmetHeadBone = null;
+  let wasWearingMotoHelmet = false;
+
+  function buildMotoHelmetMesh() {
+    const g = new THREE.Group();
+    g.name = 'GTA5MotoHelmet';
+    const shellMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.16, metalness: 0.65 });
+    const stripeMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.25, metalness: 0.45 });
+    const visorMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.08, metalness: 0.92, transparent: true, opacity: 0.86 });
+
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.145, 16, 12), shellMat);
+    shell.scale.set(0.96, 1.04, 1.12);
+    const chin = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.085, 0.12), shellMat);
+    chin.position.set(0, -0.075, 0.095);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.16, 0.26), stripeMat);
+    stripe.position.set(0, 0.072, -0.01);
+    const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.138, 0.138, 0.09, 14, 1, true, -Math.PI * 0.36, Math.PI * 0.72), visorMat);
+    visor.position.set(0, 0.012, 0.025);
+    g.add(shell, chin, stripe, visor);
+    g.position.set(0, 0.055, 0.01);
+    return g;
+  }
+
+  function syncPlayerMotoHelmet() {
+    const onMoto = !!(player && player.inCar && (player.inCar.type === 'gta5_bati' || /moto|bati|bike/i.test(player.inCar.type || '')));
+    if (!onMoto) {
+      if (playerMotoHelmetMesh) playerMotoHelmetMesh.visible = false;
+      wasWearingMotoHelmet = false;
+      return;
+    }
+    const r = player.customRig;
+    const headBone = (r && r.head && player.bones && player.bones[r.head]) ? player.bones[r.head] : null;
+    if (!headBone) return;
+    if (!playerMotoHelmetMesh) {
+      playerMotoHelmetMesh = buildMotoHelmetMesh();
+    }
+    if (lastHelmetHeadBone !== headBone) {
+      if (playerMotoHelmetMesh.parent) playerMotoHelmetMesh.parent.remove(playerMotoHelmetMesh);
+      headBone.add(playerMotoHelmetMesh);
+      lastHelmetHeadBone = headBone;
+    }
+    playerMotoHelmetMesh.visible = true;
+    if (!wasWearingMotoHelmet) {
+      wasWearingMotoHelmet = true;
+      showToast('🪖 Capacete equipado automaticamente!', 1600);
     }
   }
 
@@ -10602,9 +11103,13 @@
   if (el('phCallSaveiroBrasil')) el('phCallSaveiroBrasil').onclick = () => deliverPhoneCar('saveiro_brasil', '🇧🇷 Saveiro Cross Brasil');
   if (el('phCallGol')) el('phCallGol').onclick = () => deliverPhoneCar('car_gol', '🚗 VW Gol Bola GTi G2');
 
+  if (el('phToggleChop')) el('phToggleChop').onclick = () => toggleChopCompanion();
   if (el('phEnterIntBank')) el('phEnterIntBank').onclick = () => enterGta5Interior('bank');
   if (el('phEnterIntAmmu')) el('phEnterIntAmmu').onclick = () => enterGta5Interior('ammu');
   if (el('phEnterIntClub')) el('phEnterIntClub').onclick = () => enterGta5Interior('club');
+  if (el('phEnterIntLsc')) el('phEnterIntLsc').onclick = () => enterGta5Interior('lsc');
+  if (el('phEnterIntSimeon')) el('phEnterIntSimeon').onclick = () => enterGta5Interior('simeon');
+  if (el('phEnterIntLspd')) el('phEnterIntLspd').onclick = () => enterGta5Interior('lspd');
   if (el('btnInteriorExit')) el('btnInteriorExit').onclick = () => exitGta5Interior();
   if (el('btnInteriorAction')) el('btnInteriorAction').onclick = () => triggerInteriorRpAction();
 
@@ -12094,6 +12599,8 @@
     }
 
     try { updateNPCs(dt); } catch (e) {}
+    try { updateChopCompanion(dt); } catch (e) {}
+    try { syncPlayerMotoHelmet(); } catch (e) {}
     try { updateTraffic(dt); } catch (e) {}
     try { updateTrafficLights(dt); } catch (e) {}
     // Atualiza gravidade/suspensão/matrizes dos veículos ANTES de posicionar o motorista no banco (evita personagem sair do carro em quedas altas!)
@@ -12980,8 +13487,9 @@
       }
       updateMixamoFaceAndHairPhysics(player, dt, curHorizSpeed);
     } else {
-      animateJobNpcBones(player, dt * animTimeScale, curHorizSpeed > 0.35);
+      animateJobNpcBones(player, dt * animTimeScale, curHorizSpeed > 0.35 || (interiorDoorState && !!interiorDoorState.seqMode));
     }
+    if (activeGta5Interior) updateInteriorDoor(dt);
 
     nearestCar = null;
     let bestCDist = 6.5;
@@ -15035,13 +15543,21 @@
           const fallArmL = (-1.65 + flailA * 0.52) * fallAmt;
           const fallArmR = (-1.65 - flailA * 0.52) * fallAmt;
           if (r.armL) setBoneWorldDelta(n, r.armL, (-0.06 + g1 * 0.06) * ib + (s * armSwing - 0.14 * sb) + (-0.72) * ab * (1 - fallAmt) + fallArmL, 0, (armClear + g2 * 0.03) * ib + armClear * mb + 0.34 * ab + (0.58 + flailB * 0.28) * fallAmt);
-          if (r.armR) setBoneWorldDelta(n, r.armR, (-0.06 - g2 * 0.06) * ib + (-s * armSwing - 0.14 * sb) + (-0.62) * ab * (1 - fallAmt) + fallArmR, 0, (-armClear - g1 * 0.03) * ib - armClear * mb - 0.34 * ab + (-0.58 + flailB * 0.28) * fallAmt);
+          const doorPushAmt = (n.doorPushTimer > 0) ? Math.min(1, n.doorPushTimer * 2.2) : 0;
+          if (r.armR) {
+            if (doorPushAmt > 0.02) {
+              // Braço direito estendido para frente empurrando a porta estilo GTA V!
+              setBoneWorldDelta(n, r.armR, -1.25 * doorPushAmt, -0.18 * doorPushAmt, -0.12 * doorPushAmt);
+            } else {
+              setBoneWorldDelta(n, r.armR, (-0.06 - g2 * 0.06) * ib + (-s * armSwing - 0.14 * sb) + (-0.62) * ab * (1 - fallAmt) + fallArmR, 0, (-armClear - g1 * 0.03) * ib - armClear * mb - 0.34 * ab + (-0.58 + flailB * 0.28) * fallAmt);
+            }
+          }
           const idleBendL = 0.20 + Math.max(0, g1) * 0.08;
           const idleBendR = 0.20 + Math.max(0, -g2) * 0.08;
           const walkBendL = (0.34 * mb + 0.72 * sb) + Math.max(0, -s) * (0.48 * mb + 0.36 * sb);
           const walkBendR = (0.34 * mb + 0.72 * sb) + Math.max(0, s) * (0.48 * mb + 0.36 * sb);
           if (r.foreL) setBoneWorldDelta(n, r.foreL, -(idleBendL * ib + walkBendL + 0.65 * ab), 0, 0);
-          if (r.foreR) setBoneWorldDelta(n, r.foreR, -(idleBendR * ib + walkBendR + 0.65 * ab), 0, 0);
+          if (r.foreR) setBoneWorldDelta(n, r.foreR, doorPushAmt > 0.02 ? -0.18 * doorPushAmt : -(idleBendR * ib + walkBendR + 0.65 * ab), 0, 0);
           if (r.neck) setBoneWorldDelta(n, r.neck, headNodX * 0.45 * ib + Math.abs(c) * 0.03 * mb, headLookY * (0.45 * ib + 0.35 * mb), headTiltZ * 0.4 * ib);
           if (r.head) setBoneWorldDelta(n, r.head, headNodX * ib + (-0.02 + Math.abs(c) * 0.04) * mb, headLookY * (ib + 0.65 * mb), headTiltZ * (ib + 0.5 * mb));
         }
