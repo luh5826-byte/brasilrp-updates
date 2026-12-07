@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 54,
+  "otaVersion": 55,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/12ae761ea97d49403d2bed56fa3f4060a0123c08/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/12ae761ea97d49403d2bed56fa3f4060a0123c08/ota_manifest.json",
-  "otaChangelog": "Restaurado MSAA nativo no Ultra/Alto (desativado EffectComposer offscreen que causava serrilhado e linhas no WebGL r128)"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/c588b3bfdf8feabb405bd16a8a380fde99e7a21e/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/c588b3bfdf8feabb405bd16a8a380fde99e7a21e/ota_manifest.json",
+  "otaChangelog": "Biblioteca Mixamo v3 expandida para 47 animações oficiais: sprints c/ e s/ arma, mortes variadas (tiro, rifle, explosão), queda/levantar em explosões, combo soco/chute, ferido e animações completas de NPCs"
 }
