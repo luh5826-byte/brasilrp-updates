@@ -1,16 +1,16 @@
 {
-  "otaVersion": 9,
+  "otaVersion": 10,
   "minApkCodeForOta": 54,
-  "changelog": "Física de Colisão & Batidas GTA V: OBB 2D real (SAT) carro × carro, separação raspão lateral vs batida frontal, PIT Maneuver com torque r×J, carros estacionados com física real, ejeção do piloto da moto e amassados profundos na lataria!",
-  "totalBytes": 14541610,
+  "changelog": "Postura natural humana (fim da A-pose aberta nos braços) + Física e Dano Severo Universais aplicados a TODOS os veículos (atuais, futuros e tráfego): dano progressivo real até destruição/fogo do motor em batidas severas!",
+  "totalBytes": 14544348,
   "files": {
     "index.html": {
       "sha256": "b098fd6f9e6ac5d77d23766ab5b0d04f5315351fd7603949d3d20d55dcb6e004",
       "size": 146735
     },
     "js/game.js": {
-      "sha256": "21ca058837f11e22a63c203e86733ce8b5f70c9e857def474787744af9cc35a4",
-      "size": 821397
+      "sha256": "86726ea63acb029516655bcc60adfc1c099a415215c9cced148630ac09096bf8",
+      "size": 824135
     },
     "js/weapons.js": {
       "sha256": "73d95c60a2108072c0d8d277e7275e8e910e170b35efd9a6bcb869e850b5a4fa",

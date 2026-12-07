@@ -3663,9 +3663,79 @@
 
   function getVehicleOBBExtents(v) {
     if (!v) return { hw: 0.92, hl: 2.10 };
-    if (v.type === 'gta5_bati' || /moto|bati|bike/i.test(v.type || '')) return { hw: 0.36, hl: 1.05 };
-    if (v.isTruck || (v.radius && v.radius > 2.0)) return { hw: 1.18, hl: 2.95 };
-    return { hw: 0.94, hl: 2.18 };
+    if (v._obbExtents) return v._obbExtents;
+    if (v.type === 'gta5_bati' || /moto|bati|bike/i.test(v.type || '')) {
+      v._obbExtents = { hw: 0.36, hl: 1.05 };
+      return v._obbExtents;
+    }
+    if (v.parts && v.parts.trackWidth && v.parts.wheelBase) {
+      v._obbExtents = {
+        hw: Math.max(0.65, Math.min(1.45, v.parts.trackWidth * 0.58)),
+        hl: Math.max(1.55, Math.min(3.80, v.parts.wheelBase * 0.80))
+      };
+      return v._obbExtents;
+    }
+    if (v.isTruck || (v.radius && v.radius > 2.0)) {
+      v._obbExtents = { hw: 1.18, hl: 2.95 };
+      return v._obbExtents;
+    }
+    v._obbExtents = { hw: 0.94, hl: 2.18 };
+    return v._obbExtents;
+  }
+
+  // Cálculo universal de dano severo estilo GTA V (aplicado a TODOS os carros atuais e futuros + tráfego)
+  function computeGta5CrashDamage(impactKmh, massRatio) {
+    if (impactKmh < 18) return 0;
+    const mFac = Math.max(0.55, Math.min(1.65, massRatio || 1.0));
+    let dmg = 0;
+    if (impactKmh < 38) {
+      // Toque leve (18..38 km/h): 2 a 8 HP
+      dmg = 2 + ((impactKmh - 18) / 20) * 6;
+    } else if (impactKmh < 75) {
+      // Batida média (38..75 km/h): 8 a 28 HP
+      dmg = 8 + ((impactKmh - 38) / 37) * 20;
+    } else if (impactKmh < 130) {
+      // Batida forte (75..130 km/h): 28 a 62 HP
+      dmg = 28 + ((impactKmh - 75) / 55) * 34;
+    } else {
+      // Batida SEVERA / CATASTRÓFICA (130+ km/h): 62 a 100 HP (destrói motor em pancada seca de alta velocidade!)
+      dmg = 62 + ((impactKmh - 130) / 55) * 38;
+    }
+    return Math.min(100, dmg * mFac);
+  }
+
+  function applyUniversalVehicleDamage(veh, impactKmh, massRatio, isPlayerControlled) {
+    if (!veh || impactKmh < 18 || veh.broken || veh.burning || veh.exploded) return 0;
+    const now = performance.now();
+    if (veh._lastDmgMs && now - veh._lastDmgMs < 260) return 0;
+    veh._lastDmgMs = now;
+    if (typeof veh.hp !== 'number') veh.hp = 100;
+    const dmg = computeGta5CrashDamage(impactKmh, massRatio);
+    if (dmg <= 0) return 0;
+    veh.hp = Math.max(0, veh.hp - dmg);
+
+    if (isPlayerControlled) {
+      // Dano proporcional ao piloto em batidas severas (igual GTA V!)
+      if (impactKmh >= 85 && player) {
+        const pDmg = Math.min(45, Math.round((impactKmh - 75) * 0.34));
+        player.hp = Math.max(5, (player.hp || 100) - pDmg);
+        if (ui && ui.hpFill) ui.hpFill.style.width = `${Math.max(0, player.hp)}%`;
+      }
+      if (veh.hp <= 0) {
+        veh.burning = true;
+        veh.burnTimer = 2.4;
+        veh.nitroActive = false;
+        showToast('🔥 BATIDA SEVERA! Motor pegando fogo — SAIA DO CARRO!', 2600);
+      } else if (dmg >= 28) {
+        showToast(`💥 Batida forte! Lataria e motor danificados (${Math.round(veh.hp)}% HP)`, 1800);
+      }
+    } else {
+      if (veh.hp <= 0 && !veh.burning) {
+        veh.burning = true;
+        veh.burnTimer = 2.8;
+      }
+    }
+    return dmg;
   }
 
   // Amostragem bilinear contínua do terreno/escadarias para eliminar flutuação em rampas e degraus
@@ -8336,16 +8406,16 @@
       alignBoneToDir(calfR,  footR, 0.0, -1.0, 0.0);
       alignFootLevel(footR, toeR);
 
-      // Clavículas eretas e atléticas (evita ombros caídos/encolhidos nos modelos GTA V e customizados)
-      if (clavL && armL) alignBoneToDir(clavL, armL, 0.985, -0.14, 0.0);
-      if (clavR && armR) alignBoneToDir(clavR, armR, -0.985, -0.14, 0.0);
+      // Clavículas naturais (sem ombros levantados de robô nem caídos)
+      if (clavL && armL) alignBoneToDir(clavL, armL, 0.97, -0.22, 0.0);
+      if (clavR && armR) alignBoneToDir(clavR, armR, -0.97, -0.22, 0.0);
 
-      // Braços relaxados e afastados do tronco (~15° de folga natural das costelas, postura confiante estilo GTA V)
-      alignBoneToDir(armL,  foreL,  0.26, -0.962, 0.05);
-      alignBoneToDir(foreL, handL,  0.18, -0.975, 0.12);
+      // Braços caídos naturalmente ao lado do corpo (mãos relaxadas perto das coxas — ZERO A-pose aberta!)
+      alignBoneToDir(armL,  foreL,  0.10, -0.992, 0.04);
+      alignBoneToDir(foreL, handL,  0.02, -0.985, 0.16);
 
-      alignBoneToDir(armR,  foreR, -0.26, -0.962, 0.05);
-      alignBoneToDir(foreR, handR, -0.18, -0.975, 0.12);
+      alignBoneToDir(armR,  foreR, -0.10, -0.992, 0.04);
+      alignBoneToDir(foreR, handR, -0.02, -0.985, 0.16);
 
       wrapper.updateMatrixWorld(true);
     })();
@@ -14174,17 +14244,13 @@
       spawnSmoke(hoodPos, car.vel);
     }
 
-    function applyCarDamage(impactKmh) {
-      if (impactKmh < 32 || car.broken || car.burning || car.dmgCooldown > 0) return;
-      car.dmgCooldown = 0.45;
-      const dmg = Math.min(14, (impactKmh - 28) * 0.14);
-      car.hp = Math.max(0, car.hp - dmg);
-      if (car.hp <= 0 && !car.burning && !car.exploded) {
-        car.burning = true;
-        car.burnTimer = 1.6;
-        car.nitroActive = false;
-        showToast('🔥 Motor pegando fogo! Saia do carro!', 2200);
-      }
+    function applyCarDamage(impactKmh, massRatio) {
+      applyUniversalVehicleDamage(car, impactKmh, massRatio || 1.0, true);
+    }
+    // Redução real de potência do motor quando gravemente danificado (< 35% HP)
+    if (car.hp < 35 && !car.exploded) {
+      const limDrag = car.hp < 15 ? 0.988 : 0.994;
+      car.vel.multiplyScalar(limDrag);
     }
 
     function ejectRiderFromMoto(impactKmh, hitNorm) {
@@ -14318,8 +14384,8 @@
             AudioFX.crash();
             if (impactKmh > 62) vibratePreset('crash_heavy', Math.min(1.2, impactKmh / 100));
             else vibrateRumble(Math.min(0.95, impactKmh / 90), Math.min(0.80, impactKmh / 105), Math.min(100, Math.round(40 + impactKmh * 0.4)));
-            applyCarDamage(impactKmh);
-            other.hp = Math.max(0, other.hp - Math.min(16, (relVn - 4.5) * 0.80));
+            applyCarDamage(impactKmh, (other.mass || 1.35) / carMass);
+            applyUniversalVehicleDamage(other, impactKmh, carMass / (other.mass || 1.35), false);
             spawnCrashSparksAndDebris(cPos, pushCar, impactKmh);
             deformVehicleMesh(car, cPos, pushCar, impactKmh);
             deformVehicleMesh(other, cPos, pushOther, impactKmh);
@@ -14373,8 +14439,12 @@
             const impactKmh = relVn * 3.6;
             const cPos = new THREE.Vector3(obb.cx, car.pos.y + 0.62, obb.cz);
             const pushCar = new THREE.Vector3(-nx, 0.25, -nz).normalize();
+            const pushTc = new THREE.Vector3(nx, 0.25, nz).normalize();
             spawnCrashSparksAndDebris(cPos, pushCar, impactKmh);
             deformVehicleMesh(car, cPos, pushCar, impactKmh);
+            if (tc.mesh) deformVehicleMesh(tc, cPos, pushTc, impactKmh);
+            applyCarDamage(impactKmh, tcMass / carMass);
+            applyUniversalVehicleDamage(tc, impactKmh, carMass / tcMass, false);
             if (impactKmh >= 50) ejectRiderFromMoto(impactKmh, pushCar);
           }
           tc.physVel.x += nx * j * invM2 * 1.32;
@@ -15653,31 +15723,31 @@
           applyClampedBoneDelta(n, r.calfR, 'calf', 0.05 * ib + kneeRWalk + 0.55 * ab + ikKneeR + 0.65 * fallAmt + Math.max(0, fallLegCycle) * 0.85, 0, 0);
           applyClampedBoneDelta(n, r.footL, 'foot', footLWalk * mb + 0.25 * ab - ikKneeL * 0.35 + 0.35 * fallAmt, 0, 0);
           applyClampedBoneDelta(n, r.footR, 'foot', footRWalk * mb + 0.20 * ab - ikKneeR * 0.35 + 0.35 * fallAmt, 0, 0);
-          // Mobilidade real de ombros + braços soltos estilo GTA V (balanço amplo vindo do ombro, sem grudar nas costelas)
-          const armSwing = 0.68 * mb + 0.52 * sb;
-          const armClearIdle = 0.16;
-          const armClearMove = 0.20 + 0.06 * sb;
+          // Mobilidade natural estilo GTA V: postura relaxada ao lado das coxas (ZERO A-pose!) + balanço solto do ombro
+          const armSwing = 0.56 * mb + 0.55 * sb;
+          const armClearIdle = 0.0;
+          const armClearMove = 0.03 + 0.05 * sb;
           const fallArmL = (-1.65 + flailA * 0.52) * fallAmt;
           const fallArmR = (-1.65 - flailA * 0.52) * fallAmt;
-          if (r.clavL) setBoneWorldDelta(n, r.clavL, -0.02 * ib, -s * (0.10 * mb + 0.08 * sb), (0.04 + Math.sin(t * 2.2) * 0.025) * ib + 0.05 * mb + 0.12 * ab);
-          if (r.clavR) setBoneWorldDelta(n, r.clavR, -0.02 * ib, -s * (0.10 * mb + 0.08 * sb), -(0.04 + Math.sin(t * 2.2) * 0.025) * ib - 0.05 * mb - 0.12 * ab);
-          const armYawL = (-0.08 * ib) + (s * 0.14 * mb);
-          const armYawR = (0.08 * ib) + (s * 0.14 * mb);
-          if (r.armL) setBoneWorldDelta(n, r.armL, (-0.05 + g1 * 0.07) * ib + (s * armSwing - 0.16 * sb) + (-0.78) * ab * (1 - fallAmt) + fallArmL, armYawL, (armClearIdle + g2 * 0.03) * ib + armClearMove * mb + 0.38 * ab + (0.58 + flailB * 0.28) * fallAmt);
+          if (r.clavL) setBoneWorldDelta(n, r.clavL, 0, -s * (0.09 * mb + 0.08 * sb), Math.sin(t * 2.2) * 0.014 * ib + 0.08 * ab);
+          if (r.clavR) setBoneWorldDelta(n, r.clavR, 0, -s * (0.09 * mb + 0.08 * sb), -Math.sin(t * 2.2) * 0.014 * ib - 0.08 * ab);
+          const armYawL = (0.06 * ib) + (s * 0.10 * mb);
+          const armYawR = (-0.06 * ib) + (s * 0.10 * mb);
+          if (r.armL) setBoneWorldDelta(n, r.armL, (-0.04 + g1 * 0.035) * ib + (s * armSwing - 0.14 * sb) + (-0.75) * ab * (1 - fallAmt) + fallArmL, armYawL, (armClearIdle + g2 * 0.015) * ib + armClearMove * mb + 0.30 * ab + (0.58 + flailB * 0.28) * fallAmt);
           const doorPushAmt = (n.doorPushTimer > 0) ? Math.min(1, n.doorPushTimer * 2.2) : 0;
           if (r.armR) {
             if (doorPushAmt > 0.02) {
               // Braço direito estendido para frente empurrando a porta estilo GTA V!
-              setBoneWorldDelta(n, r.armR, -1.25 * doorPushAmt, -0.18 * doorPushAmt, -0.18 * doorPushAmt);
+              setBoneWorldDelta(n, r.armR, -1.25 * doorPushAmt, -0.18 * doorPushAmt, -0.06 * doorPushAmt);
             } else {
-              setBoneWorldDelta(n, r.armR, (-0.05 - g2 * 0.07) * ib + (-s * armSwing - 0.16 * sb) + (-0.68) * ab * (1 - fallAmt) + fallArmR, armYawR, (-armClearIdle - g1 * 0.03) * ib - armClearMove * mb - 0.38 * ab + (-0.58 + flailB * 0.28) * fallAmt);
+              setBoneWorldDelta(n, r.armR, (-0.04 - g2 * 0.035) * ib + (-s * armSwing - 0.14 * sb) + (-0.65) * ab * (1 - fallAmt) + fallArmR, armYawR, (-armClearIdle - g1 * 0.015) * ib - armClearMove * mb - 0.30 * ab + (-0.58 + flailB * 0.28) * fallAmt);
             }
           }
-          // Antebraço acompanha o balanço do ombro naturalmente (pouca dobra na caminhada, flexão atlética no sprint!)
-          const idleBendL = 0.12 + Math.max(0, g1) * 0.06;
-          const idleBendR = 0.12 + Math.max(0, -g2) * 0.06;
-          const walkBendL = (0.14 * mb + 0.62 * sb) + Math.max(0, -s) * (0.26 * mb + 0.36 * sb);
-          const walkBendR = (0.14 * mb + 0.62 * sb) + Math.max(0, s) * (0.26 * mb + 0.36 * sb);
+          // Antebraço relaxado perto das coxas no idle e acompanhando o ombro na caminhada/sprint
+          const idleBendL = 0.20 + Math.max(0, g1) * 0.04;
+          const idleBendR = 0.20 + Math.max(0, -g2) * 0.04;
+          const walkBendL = (0.18 * mb + 0.68 * sb) + Math.max(0, -s) * (0.28 * mb + 0.34 * sb);
+          const walkBendR = (0.18 * mb + 0.68 * sb) + Math.max(0, s) * (0.28 * mb + 0.34 * sb);
           if (r.foreL) setBoneWorldDelta(n, r.foreL, -(idleBendL * ib + walkBendL + 0.55 * ab), 0, 0);
           if (r.foreR) setBoneWorldDelta(n, r.foreR, doorPushAmt > 0.02 ? -0.18 * doorPushAmt : -(idleBendR * ib + walkBendR + 0.55 * ab), 0, 0);
           if (r.neck) setBoneWorldDelta(n, r.neck, headNodX * 0.45 * ib + Math.abs(c) * 0.03 * mb, headLookY * (0.45 * ib + 0.35 * mb), headTiltZ * 0.4 * ib);
