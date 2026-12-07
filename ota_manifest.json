@@ -1,0 +1,41 @@
+{
+  "otaVersion": 1,
+  "minApkCodeForOta": 54,
+  "changelog": "Pack de 6 NPCs reais do GTA V (LSPD, SWAT, Ballas, Families, Civis) com esqueleto SKEL_* + animações mocap UAL2 e IA estilo GTA V (pânico, fuga, agachar e reação em grupo)!",
+  "totalBytes": 3769381,
+  "files": {
+    "js/game.js": {
+      "sha256": "de1570d90c7418bfa6e7b0806c1c4ba356c0a3f2958f64d4a3c59d83323eae4d",
+      "size": 790951
+    },
+    "js/weapons.js": {
+      "sha256": "cc2604537dff807d49e9ad8202225e78a479cee27e6dd4579ea18526576fda1c",
+      "size": 25846
+    },
+    "models/chars/gta5_ped_balla.glb": {
+      "sha256": "f8bd08485ab675d9b60fc0c3721e9a0720893af1655dafc4c9869a044426b64e",
+      "size": 482024
+    },
+    "models/chars/gta5_ped_cop.glb": {
+      "sha256": "0f384d776e96ac1934188ce03a29f3659c7713b2e7cd7cf556e667a8d7347421",
+      "size": 528788
+    },
+    "models/chars/gta5_ped_fam.glb": {
+      "sha256": "41743de0dc0032c52fc8a96adf3ba78c7899aeac7bcf7f1f89a3599b5f1e5ab4",
+      "size": 597188
+    },
+    "models/chars/gta5_ped_man.glb": {
+      "sha256": "f3677f2be67650c12cdd18d5e0441b24c7d09f1b1abb119952d5d3513512458f",
+      "size": 367088
+    },
+    "models/chars/gta5_ped_swat.glb": {
+      "sha256": "1714241cafe507e9a2b5954314853bdba016acaeb422812c8146a2df54a0e073",
+      "size": 433148
+    },
+    "models/chars/gta5_ped_woman.glb": {
+      "sha256": "fbe186be08e893798bdf398cb3cc133d82152e74e6005924811e3036d71bb9d2",
+      "size": 544348
+    }
+  },
+  "deleted": []
+}
