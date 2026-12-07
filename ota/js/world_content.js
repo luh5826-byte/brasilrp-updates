@@ -293,11 +293,13 @@
 
     const btnRep = $('btnTunRepair');
     if (btnRep) btnRep.onclick = () => {
-      if (car.hp >= 99 && !car.broken) { b.showToast('✨ Veículo já está 100% intacto!'); return; }
+      const hasPartDmg = Boolean(car.headLightLBroken || car.headLightRBroken || car.tailLightBroken || (car._detachParts && car._detachParts.some((d) => d.state !== 'intact')));
+      if (car.hp >= 99 && !car.broken && !hasPartDmg) { b.showToast('✨ Veículo já está 100% intacto!'); return; }
       if (!b.spendMoney(250)) { b.showToast('💰 Precisa de R$ 250!'); return; }
       car.hp = 100; car.broken = false; car.burning = false; car.exploded = false;
+      if (b.restoreVehiclePartsAndLights) b.restoreVehiclePartsAndLights(car);
       b.AudioFX.coin();
-      b.showToast('🛠️ Veículo reparado na Los Santos Customs!');
+      b.showToast('🛠️ Veículo, lataria, peças e faróis restaurados na LS Customs!');
       renderTuningUI();
     };
 

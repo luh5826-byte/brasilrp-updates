@@ -901,9 +901,10 @@
   sunLight.shadow.camera.top = 42;
   sunLight.shadow.camera.bottom = -42;
   sunLight.shadow.camera.near = 10;
-  sunLight.shadow.camera.far = 190;
-  sunLight.shadow.bias = -0.0008;
-  sunLight.shadow.normalBias = 0.03;
+  sunLight.shadow.camera.far = 210;
+  sunLight.shadow.bias = -0.0004;
+  sunLight.shadow.normalBias = 0.05;
+  sunLight.shadow.radius = 2;
   sunLight.shadow.mapSize.set(1024, 1024);
   scene.add(sunLight);
   scene.add(sunLight.target);
@@ -3596,6 +3597,7 @@
     }
 
     // Se mesmo após sub-stepping o carro entrou em célula sólida/mureta, reverte para posição segura anterior
+    let solidFallbackHit = false;
     if (isSolidMapCell(car.pos.x, car.pos.z, car.pos.y, stepLim)) {
       car.pos.x = prevX;
       car.pos.z = prevZ;
@@ -3605,6 +3607,16 @@
       }
       car.vel.multiplyScalar(-0.22);
       anyHit = true;
+      solidFallbackHit = true;
+      if (!hitSign) {
+        const fwdVel = preVx * forwardDir.x + preVz * forwardDir.z;
+        hitSign = fwdVel >= 0 ? 1 : -1;
+        hitNx = -forwardDir.x * hitSign;
+        hitNz = -forwardDir.z * hitSign;
+        hitX = car.pos.x + forwardDir.x * 1.75 * hitSign;
+        hitY = car.pos.y + 0.62;
+        hitZ = car.pos.z + forwardDir.z * 1.75 * hitSign;
+      }
     } else if (!anyHit) {
       car.lastSafePos.x = car.pos.x;
       car.lastSafePos.z = car.pos.z;
@@ -3616,7 +3628,9 @@
       car._lastWallHitNormal.set(hitNx, 0.25, hitNz).normalize();
       car._lastWallHitSign = hitSign;
       // Velocidade REAL perpendicular ao muro (batida) vs tangencial (raspão lateral) — padrão GTA V!
-      const vnPre = -(preVx * hitNx + preVz * hitNz);
+      const preSpd = Math.hypot(preVx, preVz);
+      let vnPre = -(preVx * hitNx + preVz * hitNz);
+      if (solidFallbackHit && preSpd > 5.0) vnPre = Math.max(vnPre, preSpd * 0.78);
       const vtPre = Math.abs(preVx * (-hitNz) + preVz * hitNx);
       car._lastWallImpactKmh = Math.max(0, vnPre) * 3.6;
       car._lastWallScrapeKmh = vtPre * 3.6;
@@ -4490,17 +4504,92 @@
     } catch (_) {}
   }
 
+  function damageVehicleLightsAtImpact(car, worldHitPos, impactKmh) {
+    if (!car || !car.mesh || !worldHitPos || impactKmh < 32) return;
+    _dpTmpPos.copy(worldHitPos);
+    car.mesh.worldToLocal(_dpTmpPos);
+    const fs = car.forwardSign || 1;
+    const localFwd = _dpTmpPos.z * fs;
+    const localSide = _dpTmpPos.x;
+    let brokeAny = false;
+
+    // Batida FRONTAL quebra farol esquerdo, direito ou ambos!
+    if (localFwd > 0.30) {
+      if (impactKmh >= 68 || Math.abs(localSide) <= 0.38) {
+        if (!car.headLightLBroken) { car.headLightLBroken = true; brokeAny = true; }
+        if (!car.headLightRBroken) { car.headLightRBroken = true; brokeAny = true; }
+      } else if (localSide > 0.0) {
+        if (!car.headLightLBroken) { car.headLightLBroken = true; brokeAny = true; }
+      } else {
+        if (!car.headLightRBroken) { car.headLightRBroken = true; brokeAny = true; }
+      }
+      if (brokeAny) {
+        playGlassShatterSFX();
+        if (car === player.inCar) {
+          const both = car.headLightLBroken && car.headLightRBroken;
+          showToast(both ? '💡 Ambos os faróis quebraram na batida!' : '💡 Farol quebrado na batida!', 2000);
+        }
+      }
+    } else if (localFwd < -0.35 && impactKmh >= 44) {
+      // Batida TRASEIRA quebra lanternas traseiras
+      if (!car.tailLightBroken) {
+        car.tailLightBroken = true;
+        playGlassShatterSFX();
+      }
+    }
+  }
+
+  function restoreVehiclePartsAndLights(car) {
+    if (!car) return;
+    car.headLightLBroken = false;
+    car.headLightRBroken = false;
+    car.tailLightBroken = false;
+    if (car._detachParts) {
+      for (const dp of car._detachParts) {
+        if (dp.node && dp.origParent) {
+          if (dp.node.parent !== dp.origParent) dp.origParent.add(dp.node);
+          dp.node.position.copy(dp.origPos);
+          dp.node.rotation.copy(dp.origRot);
+          dp.node.scale.copy(dp.origScale);
+          dp.node.visible = true;
+        }
+        dp.state = 'intact';
+        dp.hp = 100;
+        dp.angle = 0;
+        dp.angVel = 0;
+      }
+    }
+    if (car._deformMeshes) {
+      for (const entry of car._deformMeshes) {
+        if (entry && entry.mesh && entry.mesh.geometry && entry.mesh.geometry.attributes.position && entry.orig) {
+          entry.mesh.geometry.attributes.position.array.set(entry.orig);
+          entry.mesh.geometry.attributes.position.needsUpdate = true;
+          entry.mesh.geometry.computeVertexNormals();
+        }
+      }
+    }
+  }
+
   function damageVehicleDetachableParts(car, worldHitPos, worldPushDir, impactKmh) {
-    if (!car || !car.mesh || !worldHitPos || impactKmh < 34) return;
+    if (!car || !car.mesh || !worldHitPos || impactKmh < 28) return;
+    damageVehicleLightsAtImpact(car, worldHitPos, impactKmh);
     ensureVehicleDetachableParts(car);
     if (!car._detachParts || !car._detachParts.length) return;
     car.mesh.updateMatrixWorld(true);
+    _dpTmpPos.copy(worldHitPos);
+    car.mesh.worldToLocal(_dpTmpPos);
+    const fs = car.forwardSign || 1;
+    const hitIsFront = (_dpTmpPos.z * fs) > 0.25;
+    const hitIsRear = (_dpTmpPos.z * fs) < -0.25;
+
     for (let i = 0; i < car._detachParts.length; i++) {
       const dp = car._detachParts[i];
       if (dp.state === 'detached') continue;
       dp.node.getWorldPosition(_dpTmpPos);
       const dist = _dpTmpPos.distanceTo(worldHitPos);
-      if (dist > 2.55) continue;
+      const forcedFront = hitIsFront && impactKmh >= 48 && (dp.type === 'bonnet' || dp.type === 'bumper_f');
+      const forcedRear = hitIsRear && impactKmh >= 48 && (dp.type === 'boot' || dp.type === 'bumper_r');
+      if (dist > 3.25 && !forcedFront && !forcedRear) continue;
       if (dp.type === 'glass') {
         if (impactKmh >= 48) {
           dp.state = 'detached';
@@ -4510,26 +4599,26 @@
         }
         continue;
       }
-      const prox = 1.0 - dist / 2.55;
-      const partDmg = (impactKmh - 26) * (0.75 + prox * 1.15);
+      const prox = Math.max(0.25, 1.0 - Math.min(dist, 3.25) / 3.25);
+      const partDmg = (impactKmh - 22) * (0.85 + prox * 1.25);
       dp.hp -= partDmg;
-      if (dp.hp <= 0 || impactKmh >= 92) {
+      if (dp.hp <= 0 || impactKmh >= 88) {
         detachCarPartToWorld(car, dp, worldPushDir, impactKmh);
-      } else if (dp.hp <= 62 && dp.state === 'intact') {
+      } else if (dp.hp <= 68 && dp.state === 'intact') {
         dp.state = 'loose';
         if (dp.type === 'bonnet') {
-          dp.angle = -0.32;
-          dp.angVel = -2.2;
+          dp.angle = -0.38;
+          dp.angVel = -2.6;
         } else if (dp.type === 'boot') {
-          dp.angle = 0.35;
-          dp.angVel = 2.0;
+          dp.angle = 0.38;
+          dp.angVel = 2.2;
         } else if (dp.type === 'bumper_f' || dp.type === 'bumper_r') {
           dp.angle = (Math.random() < 0.5 ? 1 : -1) * 0.24;
           dp.node.position.y = dp.origPos.y - 0.08;
         } else if (dp.type.startsWith('door_')) {
           const isLeft = dp.type.includes('dside');
-          dp.angle = isLeft ? 0.45 : -0.45;
-          dp.angVel = isLeft ? 2.4 : -2.4;
+          dp.angle = isLeft ? 0.52 : -0.52;
+          dp.angVel = isLeft ? 2.6 : -2.6;
         }
       }
     }
@@ -6054,6 +6143,7 @@
     const groups = new Map();
 
     function collect(node) {
+      if (node !== root && node.name && node.name.startsWith('PART_')) return;
       if (node !== root && skipNames && skipNames.has(node.name)) return;
       if (node.isMesh && !node.isSkinnedMesh && node.geometry && node.material && !Array.isArray(node.material)) {
         const g = node.geometry;
@@ -12845,6 +12935,7 @@
         vehicleTemplates,
         paintVehicle,
         applyVehicleTuning,
+        restoreVehiclePartsAndLights,
         spendMoney,
         VEHICLE_PRICES,
         spawnNPC,
@@ -13481,16 +13572,25 @@
     const dt = _smoothDt;
     lastTime = now;
     if (renderer.shadowMap.enabled) {
-      const baseRate = Math.max(2, save.shadowThrottle || 4);
-      shadowFrameSkip = (shadowFrameSkip + 1) % baseRate;
-      if (shadowFrameSkip === 0) {
-        const spF = player.inCar ? player.inCar.pos : player.pos;
-        const movedSq = (spF.x - _lastShadowX) * (spF.x - _lastShadowX) + (spF.z - _lastShadowZ) * (spF.z - _lastShadowZ);
-        if (movedSq > 0.16 || (now - _lastShadowMs) > 280) {
-          renderer.shadowMap.needsUpdate = true;
-          _lastShadowX = spF.x;
-          _lastShadowZ = spF.z;
-          _lastShadowMs = now;
+      const spF = player.inCar ? player.inCar.pos : player.pos;
+      const isMovingNow = player.inCar ? (Math.abs(player.inCar.speed || 0) > 0.25) : (Math.hypot(player.velX || 0, player.velZ || 0) > 0.25);
+      if (isMovingNow) {
+        // Quando carro ou jogador está em movimento, atualiza sombra todo frame (zero travamento/pulos!)
+        renderer.shadowMap.needsUpdate = true;
+        _lastShadowX = spF.x;
+        _lastShadowZ = spF.z;
+        _lastShadowMs = now;
+      } else {
+        const baseRate = Math.max(2, save.shadowThrottle || 3);
+        shadowFrameSkip = (shadowFrameSkip + 1) % baseRate;
+        if (shadowFrameSkip === 0) {
+          const movedSq = (spF.x - _lastShadowX) * (spF.x - _lastShadowX) + (spF.z - _lastShadowZ) * (spF.z - _lastShadowZ);
+          if (movedSq > 0.04 || (now - _lastShadowMs) > 220) {
+            renderer.shadowMap.needsUpdate = true;
+            _lastShadowX = spF.x;
+            _lastShadowZ = spF.z;
+            _lastShadowMs = now;
+          }
         }
       }
     }
@@ -13702,17 +13802,23 @@
 
     // Atualiza sombra solar real acompanhando a posição do Sol (ou Lua à noite) no céu!
     const spFocus = player.inCar ? player.inCar.pos : player.pos;
+    // Texel snapping da câmera de sombra + acompanha altura real Y (elimina cintilação/shimmering em morros e carros!)
+    const shadowTexelWorld = 84.0 / Math.max(512, sunLight.shadow.mapSize.width || 1024);
+    const snapX = Math.round(spFocus.x / shadowTexelWorld) * shadowTexelWorld;
+    const snapY = Math.round((spFocus.y || 0) / shadowTexelWorld) * shadowTexelWorld;
+    const snapZ = Math.round(spFocus.z / shadowTexelWorld) * shadowTexelWorld;
     if (skyVisuals && skyVisuals.sunDir) {
       const sd = skyVisuals.sunDir;
       const isNightLight = sd.y < 0.08;
       const lx = isNightLight ? -sd.x : sd.x;
       const ly = Math.max(0.22, isNightLight ? -sd.y : sd.y);
       const lz = isNightLight ? -sd.z : sd.z;
-      sunLight.position.set(spFocus.x + lx * 95, Math.max(22, ly * 105), spFocus.z + lz * 95);
+      sunLight.position.set(snapX + lx * 95, snapY + Math.max(28, ly * 95), snapZ + lz * 95);
     } else {
-      sunLight.position.set(spFocus.x + 48, 78, spFocus.z + 32);
+      sunLight.position.set(snapX + 48, snapY + 78, snapZ + 32);
     }
-    sunLight.target.position.set(spFocus.x, 0, spFocus.z);
+    sunLight.target.position.set(snapX, snapY, snapZ);
+    sunLight.target.updateMatrixWorld();
 
     const _rndT0 = performance.now();
     _lastFrameCpuMs = _rndT0 - _frameCpuT0;
@@ -15987,12 +16093,22 @@
         v.parts.headLightGroup.visible = Boolean(v.lightsOn);
         if (v.parts.headBeamMat) v.parts.headBeamMat.opacity = 0.02 + streetLampState.nightFactor * 0.075;
       }
+      const bothHeadBroken = Boolean(v.headLightLBroken && v.headLightRBroken);
+      const oneHeadBroken = Boolean(v.headLightLBroken !== v.headLightRBroken);
+      const headWorking = Boolean(v.lightsOn && !bothHeadBroken && !v.exploded);
+      if (v.parts.headLightGroup) {
+        v.parts.headLightGroup.visible = headWorking;
+        if (headWorking && v.parts.headLightGroup.children && v.parts.headLightGroup.children.length >= 2) {
+          v.parts.headLightGroup.children[0].visible = !v.headLightLBroken;
+          v.parts.headLightGroup.children[1].visible = !v.headLightRBroken;
+        }
+      }
       if (v.parts.tailLightGroup) {
-        v.parts.tailLightGroup.visible = Boolean(v.lightsOn || braking);
+        v.parts.tailLightGroup.visible = Boolean((v.lightsOn || braking) && !v.tailLightBroken && !v.exploded);
         if (v.parts.tailMat) v.parts.tailMat.opacity = braking ? 0.98 : 0.58;
       }
 
-      if (v === player.inCar && v.lightsOn && window._sharedCarHeadSpot) {
+      if (v === player.inCar && headWorking && window._sharedCarHeadSpot) {
         activeSpotUsed = true;
         const hs = window._sharedCarHeadSpot;
         const hm = v.parts.headMidLocal || { x: 0, y: 0.68, z: 2.0 * fs };
@@ -16001,7 +16117,8 @@
         hs.position.set(hwx, v.pos.y + hm.y, hwz);
         hs.target.position.set(hwx + sinY * 24 * fs, v.pos.y - 0.15, hwz + cosY * 24 * fs);
         if (hs.color) hs.color.set(v.xenonHex || '#fff4d8');
-        hs.intensity = (v.xenonHex && v.xenonHex !== '#fff4d8' ? 3.4 : 2.6) + streetLampState.nightFactor * 1.4;
+        const baseInt = (v.xenonHex && v.xenonHex !== '#fff4d8' ? 3.4 : 2.6) + streetLampState.nightFactor * 1.4;
+        hs.intensity = oneHeadBroken ? (baseInt * 0.48) : baseInt;
       }
       if (interiorLit && (v === player.inCar || (gameMode === 'lobby' && v === vehicles[0])) && window._sharedCarDomeLight) {
         activeDomeUsed = true;
@@ -16009,8 +16126,8 @@
         dl.position.set(v.pos.x + sinY * 0.15 * fs, v.pos.y + 1.15, v.pos.z + cosY * 0.15 * fs);
         dl.intensity = 1.6;
       }
-      v.parts.headMats.forEach((m) => { if (m.emissiveIntensity !== undefined) m.emissiveIntensity = v.lightsOn ? 2.8 : 0.05; });
-      v.parts.tailMats.forEach((m) => { if (m.emissiveIntensity !== undefined) m.emissiveIntensity = braking ? 4.5 : (v.lightsOn ? 1.8 : 0.1); });
+      v.parts.headMats.forEach((m) => { if (m.emissiveIntensity !== undefined) m.emissiveIntensity = headWorking ? (oneHeadBroken ? 1.1 : 2.8) : 0.0; });
+      v.parts.tailMats.forEach((m) => { if (m.emissiveIntensity !== undefined) m.emissiveIntensity = (!v.tailLightBroken && !v.exploded) ? (braking ? 4.5 : (v.lightsOn ? 1.8 : 0.1)) : 0.0; });
       v.parts.intLightMats.forEach((m) => { if (m.emissiveIntensity !== undefined) m.emissiveIntensity = interiorLit ? 3.0 : 0.2; });
     }
     if (!activeSpotUsed && window._sharedCarHeadSpot) window._sharedCarHeadSpot.intensity = 0.0;

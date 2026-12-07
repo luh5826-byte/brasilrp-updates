@@ -1,8 +1,8 @@
 {
-  "otaVersion": 28,
+  "otaVersion": 29,
   "minApkCodeForOta": 54,
-  "changelog": "Los Santos Customs com dados reais do GTA V (161 cores oficiais carcols.ymt, handling.meta real, Motor EMS 1-4, Transmissão, Turbo, Freios, Suspensão/Rebaixamento, Blindagem, Rodas, Insulfilm, Xenon e Neon)!",
-  "totalBytes": 47327013,
+  "changelog": "Correção do dano de colisão no Entity XF, sombras lisas sem travar/cintilar (texel snapping + Y real), quebra real de faróis/lanternas nas batidas e ativação das peças destacáveis PART_* (capô abrindo, portas/para-choques arrancando)!",
+  "totalBytes": 47332776,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -133,8 +133,8 @@
       "size": 149854
     },
     "js/game.js": {
-      "sha256": "645b1caa72887ad6ecbf6b461126dc071d84a610f1e57057fa4da13c613b1f61",
-      "size": 879678
+      "sha256": "0cc4721bf7c0e4b4aac1732d84cac9f343330b3c8f02eeac6b5fc5f76429dc7e",
+      "size": 885146
     },
     "js/gta5_hud_audio.js": {
       "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",
@@ -153,8 +153,8 @@
       "size": 28569
     },
     "js/world_content.js": {
-      "sha256": "40ce0c98e316dcc7d409652d0e30c539cfae1aedcbffb9669d95a02b81ec1231",
-      "size": 54445
+      "sha256": "06f2c99aaa0660f3b48399b981e8feed3f3c48607bb838480891a997285fd49c",
+      "size": 54740
     },
     "models/chars/gta5_chop.glb": {
       "sha256": "c9771c74f09958ab60b7f098b490fbbfae7367994b10f75970d4720b0a864338",
