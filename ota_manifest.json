@@ -1,8 +1,8 @@
 {
-  "otaVersion": 49,
+  "otaVersion": 50,
   "minApkCodeForOta": 54,
-  "changelog": "Blindagem de dano em câmera lenta: NPCs, polícia e atropelamentos não causam dano durante slow-motion (Roda de Armas, Troca de Personagem, Crash Cam e Se Lascou)",
-  "totalBytes": 53665965,
+  "changelog": "Mobilidade Mixamo v2 reconstruída do zero: 21 animações oficiais calibradas (desarmado, agachado, pistola, rifle, pulo, queda, rolamento, natação, hit reaction e morte)",
+  "totalBytes": 53774117,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -57,8 +57,8 @@
       "size": 33612
     },
     "data/mixamo_locomotion.json": {
-      "sha256": "abb0a579d1c04bb13753c79d63fd9ea59a02a67e5fdb5a3ee3448608ce6d72fa",
-      "size": 185942
+      "sha256": "b04434497c797ce3bd06be93556e8858a08d3cf7d3b2537691129d31dad53b07",
+      "size": 291044
     },
     "fonts/chalet.otf": {
       "sha256": "9aa5674e2e3f234f8dda1a71be9549d3f3f333d4f108e8c6541ffc4cda71810c",
@@ -137,12 +137,12 @@
       "size": 25118
     },
     "index.html": {
-      "sha256": "6e827d6d083d65e23e371d328832accfd4559e3a03118b536da97f443f23b48a",
-      "size": 157576
+      "sha256": "8c961c30909c0987b7cfe819233fb77867629fce079abe309f5dc6d2a24e3930",
+      "size": 158003
     },
     "js/game.js": {
-      "sha256": "72330658ad4fd24b5fb45a6754fc7711a6dad789f65f750e585ddbe8777cffb2",
-      "size": 932809
+      "sha256": "f350acf93b5dc184f659f8487d0346ae6265127e504267a6dada94c5186f03e8",
+      "size": 933044
     },
     "js/gta5_hud_audio.js": {
       "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",
@@ -157,8 +157,8 @@
       "size": 162198
     },
     "js/mixamo_locomotion.js": {
-      "sha256": "1d73dafbc0fac91abf066417d81c4bc19b15cc30ee4bb1fe3ea13226dfdb3089",
-      "size": 13621
+      "sha256": "905c216397fa3758bc6d219c51c8cfc4ddc488c2461bd08819d330514a6a30b9",
+      "size": 16009
     },
     "js/shop.js": {
       "sha256": "2fd085677ea945de49f62edb94c8640ec434a46ca86fb223f5d3bf6bcd1cad08",

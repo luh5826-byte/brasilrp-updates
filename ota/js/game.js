@@ -15507,13 +15507,7 @@
       player.isCustomChar &&
       window.BrasilMixamo &&
       window.BrasilMixamo.isReady() &&
-      !player.ual2Clip &&
-      !inWater &&
-      !(player.knockTimer > 0 || player.dead) &&
-      !((player.rollTimer || 0) > 0) &&
-      !(Boolean(player.crouching) || (player.crouchTimer || 0) > 0) &&
-      !(player.grounded === false || Math.abs(player.velY || 0) > 1.2) &&
-      !((player.fallIntensity || 0) > 0.25)
+      !player.ual2Clip
     ) {
       if ((player.weaponRecoilTimer || 0) > 0) player.weaponRecoilTimer = Math.max(0, player.weaponRecoilTimer - dt);
       if ((player.weaponAimTimer || 0) > 0 && !player.aiming) player.weaponAimTimer = Math.max(0, player.weaponAimTimer - dt);
@@ -15521,6 +15515,8 @@
       const effSpeed = seqWalk ? Math.max(curHorizSpeed, 2.2) : curHorizSpeed;
       const isArmedFoot = Boolean(player.weaponEquippedId && !player.inCar);
       const isFiringNow = isArmedFoot && Boolean((player.weaponRecoilTimer || 0) > 0.02 || player.aiming || (player.weaponAimTimer || 0) > 0.25);
+      const isCrouchNow = Boolean(player.crouching) || (player.crouchTimer || 0) > 0;
+      const isRollNow = ((player.rollTimer || 0) > 0) || Boolean(window.BrasilGTA5Mechanics && window.BrasilGTA5Mechanics.isRolling && window.BrasilGTA5Mechanics.isRolling());
       const needDoorOverride = (player.doorPushTimer || 0) > 0.02;
       if (needDoorOverride) {
         animateJobNpcBones(player, dt * animTimeScale, curHorizSpeed > 0.35 || seqWalk);
@@ -15532,11 +15528,15 @@
           phaseRate,
           armed: isArmedFoot,
           weaponCat: player.weaponCat || '',
-          isFiring: isFiringNow
+          isFiring: isFiringNow,
+          isCrouching: isCrouchNow,
+          inWater: Boolean(inWater),
+          grounded: player.grounded !== false && Math.abs(player.velY || 0) <= 1.2,
+          velY: player.velY || 0,
+          isRolling: isRollNow,
+          isDead: Boolean(player.dead)
         });
       }
-    } else if (player.dead && window.BrasilMixamo && window.BrasilMixamo.isReady()) {
-      window.BrasilMixamo.updatePlayer(player, dt, { isDead: true });
     } else {
       animateJobNpcBones(player, dt * animTimeScale, curHorizSpeed > 0.35 || (interiorDoorState && !!interiorDoorState.seqMode));
     }
@@ -18342,7 +18342,10 @@
               const isHeavy = n.punchCombo === 2;
               const baseDmg = isHeavy ? 12 : 8;
               const dmg = player.rollInvuln ? 0 : (player.inCover ? Math.max(1, Math.round(baseDmg * 0.25)) : baseDmg);
-              if (dmg > 0) player.hp = Math.max(0, player.hp - dmg);
+              if (dmg > 0) {
+                player.hp = Math.max(0, player.hp - dmg);
+                if (window.BrasilMixamo && window.BrasilMixamo.triggerHitReact) window.BrasilMixamo.triggerHitReact(player, 0.38);
+              }
               ui.hpFill.style.width = player.hp + '%';
               spawnPunchImpact(player.pos.x, player.pos.y + 1.2, player.pos.z, isHeavy);
               AudioFX.punchHit(isHeavy);
