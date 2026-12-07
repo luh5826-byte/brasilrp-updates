@@ -313,13 +313,16 @@
       g.gain.exponentialRampToValueAtTime(0.001, now + 0.8);
       o.connect(g); g.connect(ctx.destination);
       o.start(now); o.stop(now + 0.82);
-      // White noise blast
+      // White noise blast (buffer cacheado para evitar stall de CPU na explosão)
       const bufSize = Math.floor(ctx.sampleRate * 0.75);
-      const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
-      const data = buf.getChannelData(0);
-      for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.35));
+      if (!this._explNoiseBuf || this._explNoiseBuf.length !== bufSize || this._explNoiseBuf.sampleRate !== ctx.sampleRate) {
+        const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.35));
+        this._explNoiseBuf = buf;
+      }
       const src = ctx.createBufferSource();
-      src.buffer = buf;
+      src.buffer = this._explNoiseBuf;
       const flt = ctx.createBiquadFilter();
       flt.type = 'lowpass';
       flt.frequency.setValueAtTime(1400, now);
@@ -4024,7 +4027,48 @@
     m.visible = true;
   }
 
-  const activeExplosions = [];
+  // Pool pré-alocado de explosões + PointLight permanente na cena
+  // (CRÍTICO: nunca usar scene.add/scene.remove em PointLight durante gameplay,
+  // pois alterar NUM_POINT_LIGHTS força recompilação de TODOS os shaders WebGL e congela o jogo!)
+  const sharedExplosionLight = new THREE.PointLight(0xff7718, 0.0, 30, 1.4);
+  sharedExplosionLight.position.set(0, -100, 0);
+  scene.add(sharedExplosionLight);
+  let explosionLightTimer = 0;
+  let explosionLightMax = 0.72;
+
+  const _expFireGeo = new THREE.SphereGeometry(1, 14, 10);
+  const _expCoreGeo = new THREE.SphereGeometry(0.65, 12, 8);
+  const _expRingGeo = new THREE.RingGeometry(0.6, 1.3, 24);
+  const _expTmpVec1 = new THREE.Vector3();
+  const _expTmpVec2 = new THREE.Vector3();
+  const _expUpVec = new THREE.Vector3(0, 1, 0);
+
+  const EXPLOSION_POOL_SIZE = 3;
+  const explosionPool = [];
+  for (let i = 0; i < EXPLOSION_POOL_SIZE; i++) {
+    const fireMesh = new THREE.Mesh(
+      _expFireGeo,
+      new THREE.MeshBasicMaterial({ color: 0xff5500, transparent: true, opacity: 0.92, depthWrite: false })
+    );
+    const coreMesh = new THREE.Mesh(
+      _expCoreGeo,
+      new THREE.MeshBasicMaterial({ color: 0xffee55, transparent: true, opacity: 0.95, depthWrite: false })
+    );
+    const ringMesh = new THREE.Mesh(
+      _expRingGeo,
+      new THREE.MeshBasicMaterial({ color: 0xff8800, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
+    );
+    ringMesh.rotation.x = -Math.PI * 0.5;
+    fireMesh.visible = false;
+    coreMesh.visible = false;
+    ringMesh.visible = false;
+    fireMesh.frustumCulled = false;
+    coreMesh.frustumCulled = false;
+    ringMesh.frustumCulled = false;
+    scene.add(fireMesh, coreMesh, ringMesh);
+    explosionPool.push({ fireMesh, coreMesh, ringMesh, active: false, age: 0, maxAge: 0.85 });
+  }
+
   let camShakeTimer = 0;
   let camShakePower = 0;
 
@@ -4035,19 +4079,16 @@
     car.burning = false;
     car.nitroActive = false;
 
-    const exPos = car.pos.clone();
+    const exPos = _expTmpVec1.copy(car.pos);
     exPos.y += 0.85;
 
     AudioFX.explosion();
-    if (window.BrasilGTA5Audio && window.BrasilGTA5Audio.playSfx) {
-      window.BrasilGTA5Audio.playSfx('explosion', 0.95, 0.96);
-    }
     vibratePreset('explosion', 1.0);
     if (typeof notifyGta5PedAlert === 'function') notifyGta5PedAlert(exPos.x, exPos.z, 'explosion', 55);
     camShakeTimer = 0.85;
     camShakePower = 0.80;
 
-    // Salto físico do carro explodido + arranca todas as peças restantes + faíscas + flash luminoso GTA V!
+    // Salto físico do carro explodido + arranca todas as peças restantes + faíscas + flash luminoso sem recompilar shader!
     car.velY = 6.8;
     car.vel.y = 0;
     car.roll = 0.22;
@@ -4058,16 +4099,21 @@
         for (const dp of car._detachParts) {
           if (dp.state !== 'detached') {
             if (dp.type === 'glass') { dp.state = 'detached'; dp.node.visible = false; }
-            else detachCarPartToWorld(car, dp, new THREE.Vector3((Math.random() - 0.5) * 2, 1.4, (Math.random() - 0.5) * 2).normalize(), 160);
+            else {
+              _expTmpVec2.set((Math.random() - 0.5) * 2, 1.4, (Math.random() - 0.5) * 2).normalize();
+              detachCarPartToWorld(car, dp, _expTmpVec2, 160, true);
+            }
           }
         }
       }
     }
-    spawnCrashSparksAndDebris(exPos, new THREE.Vector3(0, 1, 0), 160);
-    const exLight = new THREE.PointLight(0xff7700, 9.0, 32, 1.4);
-    exLight.position.copy(exPos).add(new THREE.Vector3(0, 1.2, 0));
-    scene.add(exLight);
-    setTimeout(() => { try { scene.remove(exLight); } catch (_) {} }, 520);
+    spawnCrashSparksAndDebris(exPos, _expUpVec, 160);
+
+    // Reutiliza a PointLight permanente na cena (zero scene.add/remove -> zero travada WebGL)
+    sharedExplosionLight.position.set(exPos.x, exPos.y + 1.1, exPos.z);
+    sharedExplosionLight.intensity = 9.5;
+    explosionLightTimer = explosionLightMax;
+
     if (car.mesh) {
       car.mesh.traverse((obj) => {
         if (obj.isMesh && obj.material) {
@@ -4079,41 +4125,41 @@
       });
     }
 
-    // Bola de fogo + núcleo + onda de choque estilo GTA
-    const fireMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(1, 14, 10),
-      new THREE.MeshBasicMaterial({ color: 0xff5500, transparent: true, opacity: 0.92 })
-    );
-    fireMesh.position.copy(exPos);
+    // Reutiliza slot do pool de bola de fogo + núcleo + onda de choque (zero alocação de geometria/material)
+    let slot = explosionPool.find((e) => !e.active);
+    if (!slot) {
+      slot = explosionPool[0];
+      for (let i = 1; i < explosionPool.length; i++) {
+        if (explosionPool[i].age > slot.age) slot = explosionPool[i];
+      }
+    }
+    slot.active = true;
+    slot.age = 0;
+    slot.maxAge = 0.85;
+    slot.fireMesh.position.copy(exPos);
+    slot.fireMesh.scale.setScalar(0.8);
+    slot.fireMesh.material.opacity = 0.92;
+    slot.fireMesh.visible = true;
 
-    const coreMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(0.65, 12, 8),
-      new THREE.MeshBasicMaterial({ color: 0xffee55, transparent: true, opacity: 0.95 })
-    );
-    coreMesh.position.copy(exPos);
+    slot.coreMesh.position.copy(exPos);
+    slot.coreMesh.scale.setScalar(0.5);
+    slot.coreMesh.material.opacity = 0.95;
+    slot.coreMesh.visible = true;
 
-    const ringMesh = new THREE.Mesh(
-      new THREE.RingGeometry(0.6, 1.3, 24),
-      new THREE.MeshBasicMaterial({ color: 0xff8800, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
-    );
-    ringMesh.rotation.x = -Math.PI * 0.5;
-    ringMesh.position.set(car.pos.x, car.pos.y + 0.12, car.pos.z);
+    slot.ringMesh.position.set(car.pos.x, car.pos.y + 0.12, car.pos.z);
+    slot.ringMesh.scale.setScalar(1.0);
+    slot.ringMesh.material.opacity = 0.85;
+    slot.ringMesh.visible = true;
 
-    const flashLight = new THREE.PointLight(0xff7722, 6.0, 26);
-    flashLight.position.copy(exPos);
-
-    scene.add(fireMesh, coreMesh, ringMesh, flashLight);
-    activeExplosions.push({ fireMesh, coreMesh, ringMesh, flashLight, age: 0, maxAge: 0.85 });
-
-    // Rajada de fumaça escura ao redor
+    // Rajada de fumaça escura ao redor (reaproveitando vetores temporários)
     for (let i = 0; i < 20; i++) {
-      const sp = new THREE.Vector3(
+      _expTmpVec1.set(
         car.pos.x + (Math.random() - 0.5) * 2.2,
         car.pos.y + 0.5 + Math.random() * 1.4,
         car.pos.z + (Math.random() - 0.5) * 2.2
       );
-      const sv = new THREE.Vector3((Math.random() - 0.5) * 8, 2.5 + Math.random() * 4, (Math.random() - 0.5) * 8);
-      spawnSmoke(sp, sv);
+      _expTmpVec2.set((Math.random() - 0.5) * 8, 2.5 + Math.random() * 4, (Math.random() - 0.5) * 8);
+      spawnSmoke(_expTmpVec1, _expTmpVec2);
     }
 
     if (player.inCar === car) {
@@ -4126,8 +4172,15 @@
 
   function updateExplosions(dt) {
     if (camShakeTimer > 0) camShakeTimer = Math.max(0, camShakeTimer - dt);
-    for (let i = activeExplosions.length - 1; i >= 0; i--) {
-      const ex = activeExplosions[i];
+    if (explosionLightTimer > 0) {
+      explosionLightTimer = Math.max(0, explosionLightTimer - dt);
+      const lt = explosionLightTimer / explosionLightMax;
+      sharedExplosionLight.intensity = lt * lt * 9.5;
+      if (explosionLightTimer <= 0) sharedExplosionLight.intensity = 0;
+    }
+    for (let i = 0; i < explosionPool.length; i++) {
+      const ex = explosionPool[i];
+      if (!ex.active) continue;
       ex.age += dt;
       const t = Math.min(1, ex.age / ex.maxAge);
       const fireScale = 0.8 + Math.sin(t * Math.PI * 0.75) * 6.2;
@@ -4137,13 +4190,11 @@
       ex.coreMesh.material.opacity = Math.max(0, (1 - t * 1.35) * 0.95);
       ex.ringMesh.scale.setScalar(1 + t * 8.5);
       ex.ringMesh.material.opacity = Math.max(0, (1 - t) * 0.8);
-      ex.flashLight.intensity = Math.max(0, (1 - t * 1.6) * 6.5);
       if (ex.age >= ex.maxAge) {
-        scene.remove(ex.fireMesh, ex.coreMesh, ex.ringMesh, ex.flashLight);
-        ex.fireMesh.geometry.dispose(); ex.fireMesh.material.dispose();
-        ex.coreMesh.geometry.dispose(); ex.coreMesh.material.dispose();
-        ex.ringMesh.geometry.dispose(); ex.ringMesh.material.dispose();
-        activeExplosions.splice(i, 1);
+        ex.active = false;
+        ex.fireMesh.visible = false;
+        ex.coreMesh.visible = false;
+        ex.ringMesh.visible = false;
       }
     }
   }
@@ -4371,7 +4422,7 @@
     if (parts.length > 0) car._detachParts = parts;
   }
 
-  function detachCarPartToWorld(car, dp, pushDir, impactKmh) {
+  function detachCarPartToWorld(car, dp, pushDir, impactKmh, skipSparks) {
     if (!dp || dp.state === 'detached' || !dp.node) return;
     dp.state = 'detached';
     dp.node.updateMatrixWorld(true);
@@ -4407,7 +4458,7 @@
       life: 14.0,
       bounces: 0
     });
-    spawnCrashSparksAndDebris(_dpTmpPos, pushDir, impactKmh);
+    if (!skipSparks) spawnCrashSparksAndDebris(_dpTmpPos, pushDir, impactKmh);
   }
 
   function playGlassShatterSFX() {

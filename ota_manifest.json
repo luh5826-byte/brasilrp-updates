@@ -1,8 +1,8 @@
 {
-  "otaVersion": 25,
+  "otaVersion": 26,
   "minApkCodeForOta": 54,
-  "changelog": "Tráfego real nas ruas de Los Santos: detecção de asfalto e meio-fio, mão direita fixa, conversões de 90° em cruzamentos e parada em semáforo vermelho!",
-  "totalBytes": 47267598,
+  "changelog": "Correção do travamento/lag na explosão de veículos: PointLight permanente compartilhada (zero recompilação de shaders WebGL), pool pré-alocado de explosão e cache de áudio!",
+  "totalBytes": 47269581,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -133,8 +133,8 @@
       "size": 149854
     },
     "js/game.js": {
-      "sha256": "2f66c2c52351bdf69d63f5eb5d334924cb087a2551a196bd3f9c90ec37df87e4",
-      "size": 867424
+      "sha256": "4a2350cc298c199db23d29be5c00afe875d7859fa858372388f2fd46bcc50c8e",
+      "size": 869407
     },
     "js/gta5_hud_audio.js": {
       "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",
