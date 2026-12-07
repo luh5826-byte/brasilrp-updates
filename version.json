@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 16,
+  "otaVersion": 17,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/0a58bd3029fcb5e3cec9a1d7f95fbe447a1d771c/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/0a58bd3029fcb5e3cec9a1d7f95fbe447a1d771c/ota_manifest.json",
-  "otaChangelog": "Peças Destacáveis 100% Íntegras + Vidros Estilhaçáveis (PART_glass): carros completos sem buracos com capô, portas, para-choques soltando/voando e vidros quebrando!"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/14e5975c1febc9aa6c5510924ae864e81d11140e/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/14e5975c1febc9aa6c5510924ae864e81d11140e/ota_manifest.json",
+  "otaChangelog": "Animação de Explosão 3D GTA V corrigida (bola de fogo + flash luminoso + peças voando + som oficial) e dano % dos carros reequilibrado!"
 }
