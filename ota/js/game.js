@@ -7612,12 +7612,15 @@
     }
   })();
 
-  // --- Seletor de Personagens Jogáveis no Lobby 3D (Cool Man e Policial PM) ---
+  // --- Seletor de Personagens Jogáveis no Lobby 3D (Protagonistas & NPCs GTA V com Esqueleto SKEL_* Real) ---
   const PLAYABLE_CHARS = {
     cool_man: { label: 'Cool Man', path: 'models/chars/cool_man.glb', kind: 'custom' },
-    gta5_p1: { label: 'Protagonista 1', path: 'models/chars/obj_gta_5_protagonist.glb', kind: 'gta5_pack', minX: -999, maxX: -20 },
-    gta5_p2: { label: 'Protagonista 2', path: 'models/chars/obj_gta_5_protagonist.glb', kind: 'gta5_pack', minX: -20, maxX: 110 },
-    gta5_p3: { label: 'Protagonista 3', path: 'models/chars/obj_gta_5_protagonist.glb', kind: 'gta5_pack', minX: 110, maxX: 999 },
+    gta5_p1: { label: 'Michael', path: 'models/chars/gta5_michael.glb', kind: 'gta5_ped', armDownZ: 0.14 },
+    gta5_p2: { label: 'Franklin', path: 'models/chars/gta5_franklin.glb', kind: 'gta5_ped', armDownZ: 0.14 },
+    gta5_p3: { label: 'Trevor', path: 'models/chars/gta5_trevor.glb', kind: 'gta5_ped', armDownZ: 0.14 },
+    gta5_cop: { label: 'Policial LSPD', path: 'models/chars/gta5_ped_cop.glb', kind: 'gta5_ped', armDownZ: 0.14 },
+    gta5_balla: { label: 'Ballas', path: 'models/chars/gta5_ped_balla.glb', kind: 'gta5_ped', armDownZ: 0.14 },
+    gta5_fam: { label: 'Families', path: 'models/chars/gta5_ped_fam.glb', kind: 'gta5_ped', armDownZ: 0.14 },
     mixamo_hero: { label: 'Lutador Mixamo', path: 'models/chars/mixamo_hero.glb', kind: 'mixamo_anim' }
   };
   const playableCharCache = {};
@@ -8024,7 +8027,7 @@
     player.isDoa = (info.kind === 'npc2');
     player.isMixamoAnim = (info.kind === 'mixamo_anim');
     player.isCustomChar = (info.kind === 'custom' || info.kind === 'gta5_pack');
-    player.isMaleNpc = (charId === 'cool_man' || info.kind === 'gta5_pack' || info.kind === 'mixamo_anim');
+    player.isMaleNpc = (charId === 'cool_man' || info.kind === 'gta5_pack' || info.kind === 'gta5_ped' || info.kind === 'mixamo_anim');
     player.armRestZ = (info.armRestZ !== undefined) ? info.armRestZ : 0.38;
     player.customRoot = meshObj.userData && meshObj.userData.customRoot ? meshObj.userData.customRoot : null;
     player.customBaseY = (meshObj.userData && meshObj.userData.customBaseY !== undefined) ? meshObj.userData.customBaseY : 0;
@@ -8711,6 +8714,11 @@
           built = wrapDoaNpcScene(raw);
         } else if (info.kind === 'mixamo_anim') {
           built = normalizeMixamoAnimChar(raw, 1.48);
+        } else if (info.kind === 'gta5_ped') {
+          raw.rotation.y = Math.PI;
+          built = normalizeCustomCharScene(raw, 1.38);
+          built.userData.isGta5Ped = true;
+          built.userData.customArmDownZ = info.armDownZ !== undefined ? info.armDownZ : 0.14;
         } else {
           built = normalizeCustomCharScene(raw, 1.38);
         }
@@ -10942,7 +10950,7 @@
       npcDoaTemplate = wrapDoaNpcScene(npcDoaScene);
       buildRoadCells();
 
-      // Personagem Principal fixo no Cool Man (proporcional às portas e estabelecimentos do mapa)
+      // Personagem Principal (aplica Franklin GTA V com esqueleto SKEL_* real por padrão, ou escolha salva do jogador!)
       const coolManBuilt = normalizeCustomCharScene(coolManScene, 1.38);
       playableCharCache.cool_man = coolManBuilt;
       const sp = mapManifest.spawn;
@@ -10950,6 +10958,15 @@
       player.pos.set(sp.x, groundY + 0.1, sp.z);
       applyPlayerMeshObject('cool_man', coolManBuilt);
       requestAnimationFrame(() => captureChar3DThumb('cool_man'));
+      if (!save._ota2Gta5Player) {
+        save._ota2Gta5Player = true;
+        save.playerChar = 'gta5_p2';
+        persistSave();
+      }
+      const startCharId = (save.playerChar && PLAYABLE_CHARS[save.playerChar]) ? save.playerChar : 'gta5_p2';
+      if (startCharId !== 'cool_man') {
+        selectPlayableCharacter(startCharId, true);
+      }
 
       ui.loadStatus.textContent = 'Carregando cidade completa (0/' + mapManifest.chunks.length + ')...';
       ui.loadFill.style.width = '55%';

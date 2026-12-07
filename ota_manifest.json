@@ -1,16 +1,28 @@
 {
-  "otaVersion": 1,
+  "otaVersion": 2,
   "minApkCodeForOta": 54,
-  "changelog": "Pack de 6 NPCs reais do GTA V (LSPD, SWAT, Ballas, Families, Civis) com esqueleto SKEL_* + animações mocap UAL2 e IA estilo GTA V (pânico, fuga, agachar e reação em grupo)!",
-  "totalBytes": 3769381,
+  "changelog": "Protagonistas oficiais do GTA V (Michael, Franklin, Trevor) + Policial LSPD, Ballas e Families jogáveis no Personagem com esqueleto SKEL_* real!",
+  "totalBytes": 8587890,
   "files": {
+    "index.html": {
+      "sha256": "d6ed83dcda17871013de9baae0f7044b59c478591400a64184d8992d58a0b956",
+      "size": 145941
+    },
     "js/game.js": {
-      "sha256": "de1570d90c7418bfa6e7b0806c1c4ba356c0a3f2958f64d4a3c59d83323eae4d",
-      "size": 790951
+      "sha256": "9a011d471843d8e597775e3929d2425eae5f17d7cc7d2e4747c5377f216498f8",
+      "size": 791923
     },
     "js/weapons.js": {
       "sha256": "cc2604537dff807d49e9ad8202225e78a479cee27e6dd4579ea18526576fda1c",
       "size": 25846
+    },
+    "models/chars/gta5_franklin.glb": {
+      "sha256": "762d752d9807c8282b6af1c2a02c882d7d179d2db73db11512d98bd81d2abd66",
+      "size": 1377176
+    },
+    "models/chars/gta5_michael.glb": {
+      "sha256": "461b9a7ad7a773a62750487275249d9fd3f64098796e46b3ba80584dcabb21dc",
+      "size": 1813056
     },
     "models/chars/gta5_ped_balla.glb": {
       "sha256": "f8bd08485ab675d9b60fc0c3721e9a0720893af1655dafc4c9869a044426b64e",
@@ -35,6 +47,10 @@
     "models/chars/gta5_ped_woman.glb": {
       "sha256": "fbe186be08e893798bdf398cb3cc133d82152e74e6005924811e3036d71bb9d2",
       "size": 544348
+    },
+    "models/chars/gta5_trevor.glb": {
+      "sha256": "a55d96fae970244e8d10376bdc540e04e1879267c6187149b3ef6a0aeb7c1100",
+      "size": 1481364
     }
   },
   "deleted": []

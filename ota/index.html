@@ -1,0 +1,2147 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Brasil RP: GTA 6</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+  <div id="screen-fx"></div>
+
+  <!-- Splash Screen Estilo Apex -->
+  <div id="splash">
+    <div class="splash-glow"></div>
+    <div class="splash-content">
+      <div class="splash-title">BRASIL RP</div>
+      <div class="splash-sub">GTA 6 EDITION &bull; MUSTANG GTD &bull; VW SAVEIRO</div>
+      <div class="splash-bar"><div class="splash-bar-fill" id="loadFill"></div></div>
+      <div class="splash-status" id="loadStatus">Inicializando mundo 3D...</div>
+    </div>
+    <div class="splash-credit">DESENVOLVIDO POR LUAN FELIPE &bull; @luanf46</div>
+  </div>
+
+  <!-- LOBBY 3D SHOWROOM (ESTILO GTA RP CLEAN — 95% DA TELA LIVRE) -->
+  <div id="lobby3d" class="hidden">
+    <div class="lobby3d-top">
+      <div class="lobby3d-brand">
+        <div class="lobby-gta-title">BRASIL RP</div>
+        <div class="lobby-gta-sub">SHOWROOM 3D</div>
+        <div class="lobby-gta-stars" aria-hidden="true">★★★★★</div>
+      </div>
+      <div class="lobby3d-right-col">
+        <div class="lobby3d-right-row">
+          <div class="lobby-money-pill">
+            <span class="lobby-money-item">
+              <svg class="lobby-ico-cash" viewBox="0 0 28 18" width="24" height="16"><rect x="1" y="1" width="26" height="16" rx="2.5" fill="#4caf50" stroke="#1b4d1e" stroke-width="1.6"/><rect x="4" y="3.5" width="20" height="11" rx="1.2" fill="none" stroke="#c8f7c5" stroke-width="1"/><circle cx="14" cy="9" r="3.4" fill="#c8f7c5"/><text x="14" y="11.4" text-anchor="middle" font-size="6.2" font-weight="900" fill="#1b4d1e">$</text></svg>
+              <span class="lobby-money-val">R$ <span id="lobbyCash">1.500</span></span>
+            </span>
+            <span class="lobby-money-item">
+              <svg class="lobby-ico-bank" viewBox="0 0 24 24" width="20" height="20" fill="#e8eef7"><path d="M12 2L2 7v2h20V7L12 2zm-7 9v7H3v2h18v-2h-2v-7h-2v7h-3v-7h-2v7H9v-7H7v7H5v-7H5z"/></svg>
+              <span class="lobby-money-val">R$ <span id="lobbyBank">5.000</span></span>
+            </span>
+            <span class="lobby-money-item" title="BRP Coins VIP">
+              <span style="font-size:15px">💎</span>
+              <span class="lobby-money-val" style="color:#e9d5ff"><span id="lobbyCoins">0</span></span>
+            </span>
+          </div>
+          <button class="lobby-sq-btn lobby-credits-btn" id="btnLobbyCredits" title="Créditos & Desenvolvedor">DEV</button>
+          <button class="lobby-sq-btn" id="btnLobbySettings" title="Configurações">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="#f1f5fa"><path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.04 7.04 0 0 0-1.63-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.58.23-1.13.55-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.31.6.22l2.39-.96c.5.39 1.05.71 1.63.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.58-.23 1.13-.55 1.63-.94l2.39.96c.22.09.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg>
+          </button>
+        </div>
+        <div class="lobby3d-right-row lobby3d-subrow">
+          <input id="mpNameInput" class="lobby-rp-name" type="text" maxlength="16" placeholder="RP_145" />
+          <button class="lobby-sq-btn lobby-credits-btn" id="btnLobbyShop" title="Loja Oficial &amp; Recompensas" style="background:linear-gradient(135deg,#d97706,#f59e0b);color:#0b111c;font-weight:900;border-color:#fde047;position:relative">🛒 LOJA<span id="lobbyShopDot" style="display:none;position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:#22c55e;border:1.5px solid #0b111c"></span></button>
+          <button class="lobby-sq-btn lobby-credits-btn" id="btnLobbyGarage" title="Garagem &amp; Personagem">🚗 GARAGEM</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Painel recolhível de Personagem / Veículo / Pintura (aberto ao tocar no botão de Mapa/Garagem) -->
+    <div class="lobby-garage-drawer hidden" id="lobbyGarageDrawer">
+      <div class="dock-group">
+        <span class="dock-label">PERSONAGEM</span>
+        <div class="char-grid" id="char-pills">
+          <div class="char-card active" data-char="cool_man">
+            <div class="char-thumb-wrap"><img class="char-thumb" alt="Cool Man" /></div>
+            <div class="char-card-name">Cool Man</div>
+            <div class="char-card-tag">Urbano</div>
+          </div>
+          <div class="char-card" data-char="gta5_p1">
+            <div class="char-thumb-wrap"><img class="char-thumb" alt="Michael" /></div>
+            <div class="char-card-name">Michael</div>
+            <div class="char-card-tag">GTA V</div>
+          </div>
+          <div class="char-card" data-char="gta5_p2">
+            <div class="char-thumb-wrap"><img class="char-thumb" alt="Franklin" /></div>
+            <div class="char-card-name">Franklin</div>
+            <div class="char-card-tag">GTA V</div>
+          </div>
+          <div class="char-card" data-char="gta5_p3">
+            <div class="char-thumb-wrap"><img class="char-thumb" alt="Trevor" /></div>
+            <div class="char-card-name">Trevor</div>
+            <div class="char-card-tag">GTA V</div>
+          </div>
+          <div class="char-card" data-char="gta5_cop">
+            <div class="char-thumb-wrap"><img class="char-thumb" alt="Policial LSPD" /></div>
+            <div class="char-card-name">Policial LSPD</div>
+            <div class="char-card-tag">GTA V</div>
+          </div>
+          <div class="char-card" data-char="gta5_balla">
+            <div class="char-thumb-wrap"><img class="char-thumb" alt="Ballas" /></div>
+            <div class="char-card-name">Ballas</div>
+            <div class="char-card-tag">Gangue</div>
+          </div>
+          <div class="char-card" data-char="gta5_fam">
+            <div class="char-thumb-wrap"><img class="char-thumb" alt="Families" /></div>
+            <div class="char-card-name">Families</div>
+            <div class="char-card-tag">Gangue</div>
+          </div>
+          <div class="char-card" data-char="mixamo_hero">
+            <div class="char-thumb-wrap"><img class="char-thumb" alt="Lutador Mixamo" /></div>
+            <div class="char-card-name">Lutador</div>
+            <div class="char-card-tag">Mixamo</div>
+          </div>
+        </div>
+      </div>
+      <div class="dock-group">
+        <span class="dock-label">VEÍCULO INICIAL</span>
+        <div class="pill-row" id="car-pills">
+          <div class="pill-btn active" data-car="saveiro_brasil">Saveiro Brasil</div>
+          <div class="pill-btn" data-car="gta5_adder">🏎️ Adder (GTA V)</div>
+          <div class="pill-btn" data-car="gta5_police3">🚓 Interceptor LSPD</div>
+          <div class="pill-btn" data-car="gta5_bati">🏍️ Bati 801</div>
+          <div class="pill-btn" data-car="ford_mustang_gtd">Mustang GTD</div>
+          <div class="pill-btn" data-car="lexus_lc_500_wald">Lexus LC 500</div>
+          <div class="pill-btn" data-car="toyota_gr_supra_gt300">Supra GT300</div>
+          <div class="pill-btn" data-car="car_gol">Gol</div>
+        </div>
+      </div>
+      <div class="dock-group">
+        <span class="dock-label">PINTURA PBR</span>
+        <div class="color-swatch-row" id="paint-swatches">
+          <div class="color-swatch active" data-color="#ffffff" style="background:#ffffff"></div>
+          <div class="color-swatch" data-color="#e60026" style="background:#e60026"></div>
+          <div class="color-swatch" data-color="#00d8ff" style="background:#00d8ff"></div>
+          <div class="color-swatch" data-color="#ffb300" style="background:#ffb300"></div>
+          <div class="color-swatch" data-color="#7c00ff" style="background:#7c00ff"></div>
+          <div class="color-swatch" data-color="#181c24" style="background:#181c24"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="lobby3d-bottom">
+      <div class="lobby-city-switcher" id="lobbyCitySwitcher" role="group" aria-label="Escolher Cidade">
+        <button type="button" class="lobby-city-btn active" data-city="lc">🗽 LIBERTY CITY</button>
+        <button type="button" class="lobby-city-btn" data-city="ls">🌴 LOS SANTOS <span class="city-online-tag">ONLINE</span></button>
+      </div>
+      <button class="lobby-play-gta" id="btn-start-game">
+        <span>JOGAR RP</span>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#0b0d12" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL DE CONFIGURAÇÕES (CABEÇALHO FIXO + CATEGORIAS ROLÁVEIS COMPACTAS) -->
+  <div id="modal-overlay" class="hidden">
+    <div class="modal-card settings-card">
+      <div class="modal-header settings-sticky-header">
+        <div class="settings-title-wrap">
+          <div class="game-title">CONFIGURAÇÕES</div>
+          <div class="game-subtitle">BRASIL RP • AJUSTES</div>
+        </div>
+        <div class="settings-top-actions">
+          <button class="btn-secondary cfg-top-btn" id="btn-check-update">ATUALIZAR</button>
+          <button class="btn-secondary cfg-top-btn" id="btn-lobby-respawn">SPAWN</button>
+          <button class="btn-primary cfg-top-btn cfg-top-play" id="btn-cfg-play">IR P/ CIDADE &#10132;</button>
+          <button class="btn-secondary cfg-top-btn cfg-top-close" id="btnCloseSettings">VOLTAR</button>
+        </div>
+      </div>
+
+      <div class="settings-scroll">
+        <!-- CATEGORIA 1: GRÁFICOS & DESEMPENHO -->
+        <div class="config-section">
+          <div class="config-section-label">🎨 GRÁFICOS &amp; DESEMPENHO</div>
+          <div class="config-grid">
+            <div class="config-group">
+              <div class="config-title">QUALIDADE GRÁFICA</div>
+              <div class="pill-row" id="gfx-quality-pills">
+                <div class="pill-btn" data-quality="low">BAIXA</div>
+                <div class="pill-btn active" data-quality="medium">MÉDIA</div>
+                <div class="pill-btn" data-quality="high">ALTA</div>
+                <div class="pill-btn" data-quality="ultra">ULTRA</div>
+              </div>
+            </div>
+            <div class="config-group">
+              <div class="config-title">TAXA DE FPS</div>
+              <div class="pill-row" id="fps-pills">
+                <div class="pill-btn" data-fps="30">30 FPS</div>
+                <div class="pill-btn" data-fps="60">60 FPS</div>
+                <div class="pill-btn active" data-fps="90">90 FPS</div>
+                <div class="pill-btn" data-fps="120">120 FPS</div>
+              </div>
+            </div>
+            <div class="config-group">
+              <div class="config-title">AMBIENTAÇÃO &amp; CLIMA</div>
+              <div class="pill-row" id="env-pills">
+                <div class="pill-btn active" data-env="auto">AUTO 24H</div>
+                <div class="pill-btn" data-env="day">DIA</div>
+                <div class="pill-btn" data-env="sunset">TARDE</div>
+                <div class="pill-btn" data-env="night">NOITE</div>
+              </div>
+            </div>
+            <div class="config-group">
+              <div class="config-title">DISTÂNCIA DE VISÃO</div>
+              <div class="pill-row" id="dist-pills">
+                <div class="pill-btn" data-dist="0">CURTA</div>
+                <div class="pill-btn active" data-dist="1">MÉDIA</div>
+                <div class="pill-btn" data-dist="2">LONGA</div>
+              </div>
+            </div>
+            <div class="config-group config-group-full">
+              <div class="config-title">GRÁFICOS AVANÇADOS (TOQUE P/ ALTERNAR)</div>
+              <div class="pill-row pill-row-adv">
+                <div class="pill-btn active" id="btnCycleAA">ANTI-SERRILHADO: MÉDIO</div>
+                <div class="pill-btn active" id="btnCycleAniso">FILTRO: 8X</div>
+                <div class="pill-btn active" id="btnCycleShadow">SOMBRAS: 1024PX</div>
+                <div class="pill-btn active" id="btnCycleShadowRate">ATUALIZ. SOMBRA: 1/3</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CATEGORIA 2: CONTROLES, ÁUDIO & VEÍCULO -->
+        <div class="config-section">
+          <div class="config-section-label">🎮 CONTROLES, ÁUDIO &amp; VEÍCULO</div>
+          <div class="config-grid">
+            <div class="config-group">
+              <div class="config-title">DIREÇÃO DO VEÍCULO</div>
+              <div class="pill-row" id="steer-mode-pills">
+                <div class="pill-btn active" data-steer="buttons">BOTÕES</div>
+                <div class="pill-btn" data-steer="gyro">GIROSCÓPIO</div>
+              </div>
+            </div>
+            <div class="config-group">
+              <div class="config-title">SISTEMA &amp; VEÍCULO</div>
+              <div class="pill-row">
+                <div class="pill-btn active" id="lobby-audio-btn">ÁUDIO: ON</div>
+                <div class="pill-btn active" id="lobby-burnout-btn">BURNOUT: ON</div>
+                <div class="pill-btn" id="lobby-doors-btn">PORTAS</div>
+                <div class="pill-btn active" id="lobby-lights-btn">LUZES: ON</div>
+                <div class="pill-btn" id="lobby-debug-btn">DEBUG: OFF</div>
+              </div>
+            </div>
+            <div class="config-group config-group-full">
+              <div class="config-title">SENSIBILIDADE (TOQUE &amp; CONTROLE BLUETOOTH)</div>
+              <div class="sens-grid">
+                <label class="sens-item">
+                  <span>Toque / Câmera: <b id="camSensVal">1.0x</b></span>
+                  <input id="camSensSlider" class="gta-slider" type="range" min="0.4" max="2.5" step="0.1" value="1.0" />
+                </label>
+                <label class="sens-item">
+                  <span>Joystick Bluetooth: <b id="padSensVal">1.0x</b></span>
+                  <input id="padSensSlider" class="gta-slider" type="range" min="0.4" max="2.5" step="0.1" value="1.0" />
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CATEGORIA 3: MAPA & ARMAZENAMENTO -->
+        <div class="config-section">
+          <div class="config-section-label">🗺️ MAPA &amp; ARMAZENAMENTO</div>
+          <div class="config-grid">
+            <div class="config-group config-group-full">
+              <div class="config-title">TEXTURAS HD OFFLINE (LOS SANTOS) • <span id="lsHdDiskUsage">0.0 MB em disco</span></div>
+              <div class="pill-row">
+                <div class="pill-btn active" id="btnLsHdDownload">BAIXAR TEXTURAS HD</div>
+                <div class="pill-btn hidden" id="btnLsHdPause">PAUSAR / CANCELAR</div>
+                <div class="pill-btn" id="btnLsHdClear">LIMPAR CACHE HD</div>
+              </div>
+              <div id="lsHdProgressWrap" class="hidden" style="margin-top:6px;">
+                <div style="height:6px;background:rgba(255,255,255,0.12);border-radius:6px;overflow:hidden;">
+                  <div id="lsHdProgressFill" style="height:100%;width:0%;background:linear-gradient(90deg,#22c55e,#38bdf8);transition:width 0.2s;"></div>
+                </div>
+                <div id="lsHdStatusText" style="margin-top:3px;font-size:10px;color:#cbd5e1;">Aguardando...</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CATEGORIA 4: ATUALIZAÇÕES -->
+        <div class="config-section">
+          <div class="config-section-label">📋 HISTÓRICO DE ATUALIZAÇÕES</div>
+          <div class="config-grid">
+            <div class="config-group config-group-full">
+              <div class="changelog-list">
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.48 • OTA #41</span></div>
+              <ul class="changelog-items">
+                <li>Fix escala do Lutador Mixamo (1.48m, 10cm maior que Cool Man de 1.38m, corrigindo fator 0.01 da Armature que deixava ele gigante).</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.48 • OTA #40</span></div>
+              <ul class="changelog-items">
+                <li>Novo personagem jogavel Lutador Mixamo (mixamo_hero.glb 3.8MB com animacoes idle, walk, run e punch integradas via AnimationMixer + crossFadeTo suave, sem remover os personagens atuais).</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.48 • OTA #39</span></div>
+              <ul class="changelog-items">
+                <li>Fix definitivo do blur e do terreno da casa em Los Santos: aplica recorte uHdBox (vertex+fragment discard) tambem no SLOD2 (que antes nunca era recortado e cobria patios/ruas/rodas da Saveiro com lencol borrado 35cm acima do chao HD).</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.48 • OTA #38</span></div>
+              <ul class="changelog-items">
+                <li>Watchdog anti-blur em Los Santos: timeout 12s em downloads, recuperacao de tile preso em loading (&gt;8s) ou gpuReady=false (&gt;3s), fallback automatico a0-&gt;a1 KTX2 e +2 slots de emergencia para tiles sob os pes do jogador.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.48 • OTA #37</span></div>
+              <ul class="changelog-items">
+                <li>Boate Vanilla Unicorn refeita por dentro (interior procedural super leve sem o GLB de 1.279 draw calls e sem PointLights estouradas): palco elevado com barras, bar, lounge VIP, iluminacao suave e NPCs alinhadas.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.48 • OTA #36</span></div>
+              <ul class="changelog-items">
+                <li>Fix blur na parede/rua da Boate Vanilla (discard SLOD1 dentro de uHdBox no fragment shader) + portal neon rosa gigante com feixe de luz e placa visivel de longe ate de carro.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.48 • OTA #35</span></div>
+              <ul class="changelog-items">
+                <li>Fix NPCs da Boate Vanilla: ossos reais com sufixo na DOA (bracos/pernas/cabeca/cabelo), ocultacao real de malhas sem textura (24_KokoBareLegs/SkinFill), conversao de material + A-pose na redhead e alinhamento de piso/rotacao.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.48 • OTA #34</span></div>
+              <ul class="changelog-items">
+                <li>Fix Protagonistas 1, 2 e 3 (obj_gta_5_protagonist): auto-rig A-pose real para bracos/antebracos/maos, DoubleSide para zero pedacos faltando e alinhamento sem torcao.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.48 • OTA #33</span></div>
+              <ul class="changelog-items">
+                <li>Fix trechos em blur perto do spawn: retry automatico de texturas KTX2 em Los Santos, recorte SLOD1 mais amplo (hdBoxUniform &gt;= 1 tile, safeR = hdActiveR - 25) e ajuste de altura do horizonte LC.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.48 • OTA #32</span></div>
+              <ul class="changelog-items">
+                <li>Fix critico tela azul ao descer do helicoptero (seat.x/y/z NaN no checkpoint do helicoptero + blindagem anti-NaN na saida de veiculos e camera + fix outW na animacao de entrar).</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.48 • OTA #31</span></div>
+              <ul class="changelog-items">
+                <li>Fix carros Apex (Camaro/Mustang/Ferrari 488 alinhados +Z com rodas dianteiras e banco corretos), fix personagem saindo do carro em quedas altas, e animacao de queda livre com fisica de cabelo/roupas e dano de queda.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #202</span></div>
+              <ul class="changelog-items">
+                <li>Corrige Piloto Automático do helicóptero: atinge até 400 km/h em cruzeiro, voa acima de 250m com desvio de relevo, carrega HD do heliporto antes da descida e garante pouso suave até tocar o solo.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #201</span></div>
+              <ul class="changelog-items">
+                <li>Encurta a chegada da Ponte Golden Gate em Los Santos (x_ls=-1695) para encaixar na via costeira sem bloquear o viaduto e aumenta streaming HD simultâneo para 3 tiles.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #200</span></div>
+              <ul class="changelog-items">
+                <li>Aplica textura real de asfalto pista dupla (2 vão, 2 voltam) do pack_de_ruas_by_lw3d_mods_e_edits.glb na Ponte Golden Gate e realinha a entrada de Liberty City para z=-560 (corredor livre sem prédio na frente).</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #199</span></div>
+              <ul class="changelog-items">
+                <li>Atualiza o minimapa circular para 60 FPS e adiciona Piloto Automático ao helicóptero com voo até o destino GPS e pouso automático no heliporto mais próximo.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #198</span></div>
+              <ul class="changelog-items">
+                <li>Corrige renderização HD/SLOD1 ao pousar em heliporto/prédio alto (sem tela azul) e salva em cache IndexedDB na primeira abertura os mapas SLOD2, SLOD1 e áreas centrais/heliportos de LS para abertura direta nas próximas vezes.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #197</span></div>
+              <ul class="changelog-items">
+                <li>Usa o mesmo mar azul escuro de Liberty City em Los Santos e remove os planos oceânicos sobrepostos que causavam z-fighting (pisca-pisca) no mar.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #196</span></div>
+              <ul class="changelog-items">
+                <li>Usa a mesma configuração leve de LC ao sobrevoar Los Santos (apenas SLOD2 no ar, pausa warmup de SLOD1 e evita carregar 145 MB de supercarros durante o voo).</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #195</span></div>
+              <ul class="changelog-items">
+                <li>Corrige rotas GPS entre Liberty City e Los Santos passando pela Ponte Golden Gate, evita snap errado de chevrons em LS/ponte, amplia snapNode3D e adiciona recálculo automático ao sair da rota.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #194</span></div>
+              <ul class="changelog-items">
+                <li>Remove o quadrado azul escuro ao redor de Liberty City no minimapa circular e no mapa completo.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #193</span></div>
+              <ul class="changelog-items">
+                <li>Corrige áreas azuis sem carregar em Liberty City: libera streaming sob demanda para todos os aparelhos e amplia raio mínimo visível de chunks para 420m.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #192</span></div>
+              <ul class="changelog-items">
+                <li>Remove retângulo azul escuro do mapa de Los Santos, preenche toda a área visível do mapa completo com LC + Ponte + LS e renderiza a Ponte Golden Gate com visual satélite.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #191</span></div>
+              <ul class="changelog-items">
+                <li>Corrige pouso na Ponte Golden Gate (sem afundar no mar) e conecta os voos aleatórios TAM/GOL de Liberty City direto na pista real de Los Santos.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #190</span></div>
+              <ul class="changelog-items">
+                <li>Importa todos os 9 supercarros restantes do Apex Circuit (LaFerrari, 488 Pista, 296 GT3, F40 LB-Works, McLaren MP4/5, Maserati MC12, Audi R8 LMS, Camaro DCTM e Mustang Drift) nos bairros ricos de Los Santos e garagem com física Apex.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #189</span></div>
+              <ul class="changelog-items">
+                <li>Adiciona física completa de rampas/rodas/guarda-corpos na Ponte Golden Gate e tráfego de carros em mão dupla seguindo as mesmas regras de Liberty City.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #188</span></div>
+              <ul class="changelog-items">
+                <li>Conecta Liberty City e Los Santos por terra com a Ponte Golden Gate (san_francisco__bridge_of_san_francisco.glb), rampas asfaltadas, postes iluminados, transição automática carro/a pé/voo e traçado no minimapa.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #187</span></div>
+              <ul class="changelog-items">
+                <li>Atualiza o minimapa circular e o mapa completo para exibir Liberty City e Los Santos juntas, com POIs, rótulos e GPS unificado.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #186</span></div>
+              <ul class="changelog-items">
+                <li>Mostra Los Santos no horizonte Leste ao sobrevoar Liberty City e permite voar de helicóptero diretamente entre LC e LS com transição aérea contínua.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #185</span></div>
+              <ul class="changelog-items">
+                <li>Pré-carrega gradualmente em segundo plano (no solo) todos os tiles SLOD1 restantes de Los Santos para sobrevoo sem travamentos.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #184</span></div>
+              <ul class="changelog-items">
+                <li>Corrige chamada de setPlayerAnchor no loop principal durante voo (realmente pula rebuildLocalGrid em alta velocidade) e reduz raio SLOD1 aéreo para 620m.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #183</span></div>
+              <ul class="changelog-items">
+                <li>Elimina travamentos ao sobrevoar de helicóptero: pula reconstrução de localGrid em voo, serializa parse/upload de SLOD1/SLOD2 por frame e pausa reciclagem de tráfego em altitude.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #182</span></div>
+              <ul class="changelog-items">
+                <li>Elimina buracos quadrados azuis do SLOD2 e reduz travamentos em voo rápido de helicóptero em Los Santos.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #181</span></div>
+              <ul class="changelog-items">
+                <li>Restaura helicóptero no ar ao reabrir o jogo (com rotor ligado e auto-hover) e evita queda do céu ao sair durante voo.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #180</span></div>
+              <ul class="changelog-items">
+                <li>Corrige renderização e neblina azul ao sobrevoar de helicóptero (far 3600, fog 0.0002, SLOD2/SLOD1 prioritários em LS e LC).</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #179</span></div>
+              <ul class="changelog-items">
+                <li>Remove travamento de 10-20s ao abrir o jogo (fim do preload pesado de Los Santos no boot de LC e hidratação gradual de chunks).</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #178</span></div>
+              <ul class="changelog-items">
+                <li>Velocidade máxima do helicóptero ajustada para 400 km/h.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #177</span></div>
+              <ul class="changelog-items">
+                <li>Helicóptero com teto de 1000m (acima dos arranha-céus), subida rápida e velocidade máxima de 340 km/h.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #176</span></div>
+              <ul class="changelog-items">
+                <li>Helicóptero muito mais rápido e ágil (empuxo 58, subida/giro responsivos) + todos os botões do joystick mapeados.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #175</span></div>
+              <ul class="changelog-items">
+                <li>Restaura escala original da Boate Vanilla Unicorn (4.6m) para proporção correta do personagem.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #174</span></div>
+              <ul class="changelog-items">
+                <li>Frame pacing real com acumulador de fase (30/60/90/120 FPS) e integração nativa Display.Mode.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #173</span></div>
+              <ul class="changelog-items">
+                <li>Corrige detecção de compra de passagem Adios Airlines em LS (a pé ou de carro, altura dinâmica do terreno, terminal LSIA e botão UHD em LS).</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.46 • OTA #172</span></div>
+              <ul class="changelog-items">
+                <li>Botão e zona de compra de passagem Adios Airlines (raio 28m + anel 5m na porta do avião em LS).</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.45 • OTA #171</span></div>
+              <ul class="changelog-items">
+                <li>Adios Airlines amarelo em LS: compra de passagem R$ 1.500, taxi até a pista, voo LS-&gt;LC e câmera livre 360°.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.45 • OTA #170</span></div>
+              <ul class="changelog-items">
+                <li>Sincronização contínua da numeração OTA (#170) + voos LS-&gt;LC, tráfego LS e dança na boate.</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #157</span></div>
+              <ul class="changelog-items">
+                <li>Los Santos: mapa 2048x2880 em 2 passadas + renderização vetorial ao vivo em zoom alto (nitidez total até 90x sem triângulos faltando)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #156</span></div>
+              <ul class="changelog-items">
+                <li>Los Santos: marcadores 3D de teleporte (Entrada ciano / Saída dourado) para entrar direto nos interiores de casas, delegacia, hospital, oficina, boate e lojas</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #155</span></div>
+              <ul class="changelog-items">
+                <li>Protagonistas 1-3: corrigida orientação matrixWorld do Sketchfab_model e pose neutra com braços abaixados idêntica ao Cool Man (regra permanente)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #154</span></div>
+              <ul class="changelog-items">
+                <li>Mapa completo: nomes e ícones diminuem ao dar zoom (fim dos textos gigantes), zoom ampliado até 45x em Los Santos e GPS A* multi-camada distinguindo ruas, pontes, viadutos e túneis</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #153</span></div>
+              <ul class="changelog-items">
+                <li>Protagonistas 1, 2 e 3: auto-rigging SkinnedMesh (fim da T-pose) + física articular estilo Euphoria com ragdoll ativo, Foot IK em rampas e limites anatômicos</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #152</span></div>
+              <ul class="changelog-items">
+                <li>Los Santos: mapa completo HD 1536x2160 com ruas de SLOD1, zoom até 18x e 32 ícones de lojas, oficinas, boates, delegacias, hospitais e casas/interiores</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #151</span></div>
+              <ul class="changelog-items">
+                <li>Los Santos: pré-carga completa da ilha SLOD1/SLOD2 em cache (81+23 tiles) + pipeline anti-stutter com initTexture e micro-etapas por frame</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #150</span></div>
+              <ul class="changelog-items">
+                <li>Corrigido tamanho do personagem e NPCs dentro dos carros (removido encolhimento de 0.76x, mantendo escala adulta 1.0x alinhada ao banco e volante)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #149</span></div>
+              <ul class="changelog-items">
+                <li>Cache persistente garantido no IndexedDB para Los Santos (corrige buffer detached por KTX2 Worker e solicita persistência de armazenamento)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #148</span></div>
+              <ul class="changelog-items">
+                <li>Pré-carregamento automático do mapa Los Santos em segundo plano ao abrir o lobby (entrada instantânea ao clicar em Jogar)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #147</span></div>
+              <ul class="changelog-items">
+                <li>Los Santos: suporte a interiores e entrada em casas (colisão sub-célula 0.625m para portas, 6 camadas verticais sem puxar para o teto e câmera adaptativa interna)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #146</span></div>
+              <ul class="changelog-items">
+                <li>Los Santos: removidos obstáculos invisíveis (rasterização exata de paredes sem AABB) + física real de malha 3D, rampas, calçadas e degraus idêntica a Liberty City</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #145</span></div>
+              <ul class="changelog-items">
+                <li>Correção definitiva de FPS (fim do thrashing do localGrid em Los Santos, minimapa O(1) em offscreen canvas, shader FP16 sem sqrt + Early-Z e tráfego otimizado)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #144</span></div>
+              <ul class="changelog-items">
+                <li>Los Santos: textureLod (otimizacao FPS), interpolacao bilinear (fim trepidacao), minimapa top-down real sem POIs de LC</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #143</span></div>
+              <ul class="changelog-items">
+                <li>Fix chao cinza SLOD1 sobrepondo rua/Saveiro + reducao de Draw Calls (370-&gt;120 DC) + minimapa preenchido</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #142</span></div>
+              <ul class="changelog-items">
+                <li>Los Santos: otimizacao FPS + zero linhas brilhantes/serrilhado + minimapa e rotas GPS reais + loading com cache</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #141</span></div>
+              <ul class="changelog-items">
+                <li>Fix renderizacao GTN1: frustumCulled=false (fim tela azul e muro sumindo) + flat vMatF no shader</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #140</span></div>
+              <ul class="changelog-items">
+                <li>Los Santos: texturas a0.ktx2 nitidas, fisica multi-camada (ruas/viadutos/tuneis), spawn de carro livre e trafego nas ruas</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #139</span></div>
+              <ul class="changelog-items">
+                <li>Implementado decoder GTN1 HD + texturas KTX2 + shader GLSL3 nítido sem linhas brilhantes em Los Santos Online</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #138</span></div>
+              <ul class="changelog-items">
+                <li>Spawn na rua em frente à casa do protagonista e materiais MeshLambert/anisotropy sem linhas brilhantes em Los Santos</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #137</span></div>
+              <ul class="changelog-items">
+                <li>Otimização O(1) de física e renderização em Los Santos Online (zero raycast por frame, streaming leve SLOD1+SLOD2)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #136</span></div>
+              <ul class="changelog-items">
+                <li>Alterado spawn de Los Santos Online para a Casa do Protagonista (Forum Drive - GTA V)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #135</span></div>
+              <ul class="changelog-items">
+                <li>Corrigido spawn no Hospital de Los Santos (Pillbox Hill), limites do mapa online, lobby 3D ao voltar e carregamento GLB SLOD1+SLOD2</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #134</span></div>
+              <ul class="changelog-items">
+                <li>Adicionado seletor de cidade no Lobby (Liberty City + Los Santos Online com streaming e física 3D completa)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #133</span></div>
+              <ul class="changelog-items">
+                <li>Aeroporto UHD de Los Santos (LSIA) com voos comerciais LC &lt;-&gt; LSIA e botao de teletransporte direto no HUD</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #132</span></div>
+              <ul class="changelog-items">
+                <li>Icones no minimapa e mapa completo: Aeroporto (aviao), Delegacia, Banco ($), Boate (salto), McDonald's, Casa, Estadio e avioes em voo</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #131</span></div>
+              <ul class="changelog-items">
+                <li>Cinematica de prisao pela SWAT em 5 estrelas: portas do camburao abrem, jogador e jogado dentro, portas fecham e viatura leva ate a Delegacia da cidade</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #130</span></div>
+              <ul class="changelog-items">
+                <li>Removido policial SWAT parado em T na delegacia e adicionado patrulhamento SWAT em swat_vehicle.glb acionado em 5 estrelas de procurado</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #129</span></div>
+              <ul class="changelog-items">
+                <li>Correcao de altura e gravidade do NPC Claude e pedestres clonados (customRoot preservado em cloneSkinnedObject)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #128</span></div>
+              <ul class="changelog-items">
+                <li>Otimizacao de FPS sem perda visual: luzes da pista em InstancedMesh (59-&gt;5 draw calls), frustum culling traseiro e throttling de ossos para NPCs distantes</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #127</span></div>
+              <ul class="changelog-items">
+                <li>Blindagem do loop de renderizacao no lobby e gameplay para impedir tela preta por excecao em submodulos</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #126</span></div>
+              <ul class="changelog-items">
+                <li>Avioes alinhados na pista principal do aeroporto com luzes acesas, taxiamento fora da rua e passagem liberada nos portoes</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #125</span></div>
+              <ul class="changelog-items">
+                <li>Rota de retorno visivel dos avioes TAM e GOL sobrevoando o ceu da cidade de volta para o aeroporto</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #124</span></div>
+              <ul class="changelog-items">
+                <li>Gangues estilo GTA SA (gta_sa_npc_1.glb) andando em bonde e revidando em grupo, e 3 novos protagonistas jogaveis do GTA 5 (obj_gta_5_protagonist.glb)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #123</span></div>
+              <ul class="changelog-items">
+                <li>Avioes em altitude segura acima dos predios, pedestres mais calmos com interacao ao aproximar e novo NPC homem Claude (gta_iii_-_claude.glb)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #122</span></div>
+              <ul class="changelog-items">
+                <li>Correcao de ombros/claviculas na T-pose e alinhamento das palpebras da NPC fuse_woman_1</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #121</span></div>
+              <ul class="changelog-items">
+                <li>Correcao dos avioes TAM e GOL: removida esfera UV gigante e plano extra, corrigida orientacao horizontal de voo</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #120</span></div>
+              <ul class="changelog-items">
+                <li>Novos NPCs pedestres nas calcadas (fuse_woman_1.glb) com esqueleto, olhos piscando e animacao completa da NPC 1</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #119</span></div>
+              <ul class="changelog-items">
+                <li>Trem de pouso retratil nos avioes TAM e GOL, fumaca nos pneus e som de pneu cantando ao tocar a pista</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #118</span></div>
+              <ul class="changelog-items">
+                <li>Voos comerciais sincronizados da TAM e GOL no Aeroporto Internacional: decolagem, fisica real de voo, sobrevoo no ceu, pouso na pista e som 3D de turbina com efeito Doppler</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #117</span></div>
+              <ul class="changelog-items">
+                <li>Dirigibilidade aprimorada em alta velocidade: maior resposta de esterco, menor subesterco e grip lateral reforcado para curvas fechadas</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #116</span></div>
+              <ul class="changelog-items">
+                <li>Grafo 3D de todas as ruas do mapa (79 chunks, 26.674 nos 3D) para rotas exatas sob pontes e tuneis</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #115</span></div>
+              <ul class="changelog-items">
+                <li>Corrida de Rua Drag Racing (Seu Carro vs Mustang GTD IA com contagem regressiva, waypoints e premio R$ 3.500)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #114</span></div>
+              <ul class="changelog-items">
+                <li>Ajuste de proporcao dos personagens (1.38m-1.42m) em relacao as portas dos predios e lojas do mapa</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #113</span></div>
+              <ul class="changelog-items">
+                <li>Corrigida proporcao 1:1 do Mapa Completo sem esticar na horizontal</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #112</span></div>
+              <ul class="changelog-items">
+                <li>Fase 2 completa: Capitulo 2 (Missoes 7 a 10), 8 Rampas de Saltos Unicos e Perseguicao Policial Real</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #111</span></div>
+              <ul class="changelog-items">
+                <li>Sistema de afinidade progressiva para programa do Job + ponto movido para a periferia (somente as de carro circulam)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #110</span></div>
+              <ul class="changelog-items">
+                <li>Fix NPC desaparecendo ao remover roupa (filtrar apenas por material.name, nao pelo prefixo LaceArms do node)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #109</span></div>
+              <ul class="changelog-items">
+                <li>Suporte a recebimento e resgate de bonus (R$ e XP) enviados pelo painel admin</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #108</span></div>
+              <ul class="changelog-items">
+                <li>Pelve fechada/detalhada no Blender + troca da NPC 1 para NPC 2 na mesma posicao</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #107</span></div>
+              <ul class="changelog-items">
+                <li>Modelagem Blender no doa_npc_fighter (busto fechado com areola e pernas/pes completos ao remover botas e roupas)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #106</span></div>
+              <ul class="changelog-items">
+                <li>Ativar updateMutualJobAnimation no loop principal durante o programa</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #105</span></div>
+              <ul class="changelog-items">
+                <li>Animacao mutua no programa da Garota do Job + remocao de braceletes/colares</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #104</span></div>
+              <ul class="changelog-items">
+                <li>Fix remover roupa da Garota do Job (verificar material.name alem de node.name)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #103</span></div>
+              <ul class="changelog-items">
+                <li>Garotas do Job fazem programa cobrando em R$ e removem roupa externa</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #102</span></div>
+              <ul class="changelog-items">
+                <li>Garotas do Job sentadas dirigindo dentro do Lexus e Mustang no trafego</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #101</span></div>
+              <ul class="changelog-items">
+                <li>Direcao mais natural e fluida (suavizacao de estercamento, pivo equilibrado sem travar traseira e aderencia lateral realista)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #100</span></div>
+              <ul class="changelog-items">
+                <li>Menu Gráficos Avançados compacto (4 botões cíclicos: Anti-serrilhado OFF/Baixo/Médio/Alto/Ultra, Filtro 1x/4x/8x, Sombras até 8192px e Taxa 1/3 ou Full)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #99</span></div>
+              <ul class="changelog-items">
+                <li>Níveis ajustáveis de Anti-serrilhado (Supersampling DPR + MSAA) e Sombras 2048px/4096px/8192px valendo para todo o jogo</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #98</span></div>
+              <ul class="changelog-items">
+                <li>GPS inteligente com verificação de altura em túneis/viadutos e setas 3D obrigatoriamente sobre o asfalto</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #97</span></div>
+              <ul class="changelog-items">
+                <li>Mapa completo com zoom pinça 2 dedos, arrasto, marcação por toque e renderização vetorial nítida das ruas</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #96</span></div>
+              <ul class="changelog-items">
+                <li>Filtro Trilinear + Anisotrópico (4x/8x) e precisão de Z-buffer para eliminar linhas brilhantes à distância</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #95</span></div>
+              <ul class="changelog-items">
+                <li>Antialiasing MSAA restaurado (!isTvOrLowRam) mantendo qualidade visual máxima sem lag</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #94</span></div>
+              <ul class="changelog-items">
+                <li>Otimização de FPS (destravado para 120 FPS, ShadowMap otimizado 1/3 frames e LOD no tráfego VIP)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #93</span></div>
+              <ul class="changelog-items">
+                <li>Correção de erro no paintVehicle ao spawnar tráfego</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #92</span></div>
+              <ul class="changelog-items">
+                <li>Correção do iFruit (fechar com ✕, toque fora ou botão, rolagem/touch responsivos e sem sobrepor o menu)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #91</span></div>
+              <ul class="changelog-items">
+                <li>Entrar sempre como motorista em carro vazio + botão de troca rápida de assento (Motorista/Carona/Trás)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #90</span></div>
+              <ul class="changelog-items">
+                <li>Veículos de terceiros trancados com aviso + Garotas do Job circulando pelas ruas de Lexus LC 500 e Mustang GTD</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #89</span></div>
+              <ul class="changelog-items">
+                <li>Bloqueio de spawn duplicado do mesmo veículo + botão Guardar/Estacionar ao descer</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #88</span></div>
+              <ul class="changelog-items">
+                <li>Sistema de Economia (compra de veículos), Oficina do Bola (tunagem/nitro/reparo/pintura), Equipamentos RP (Kit/Energético/Colete/Taser), 12 Pacotes Secretos, 6 Radares e Contratos Diários</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #87</span></div>
+              <ul class="changelog-items">
+                <li>Rodas da Saveiro Cross Brasil substituídas pelas do Ford Mustang GTD na cor prata metálico</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.44 • OTA #84–86</span></div>
+              <ul class="changelog-items">
+                <li>Compatibilidade Android TV Philco (minSdk 21, assinatura v1+v2+v3, microfone e OpenGL opcionais) e base OTA unificada</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.43 • OTA #82–83</span></div>
+              <ul class="changelog-items">
+                <li>Melhorias de áudio 3D, controles de câmera/helicóptero e ajustes de estabilidade</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #81</span></div>
+              <ul class="changelog-items">
+                <li>Impede tráfego de ser empurrado para calçadas/escadas, reduz escala de caminhões e garante variedade de carros</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #80</span></div>
+              <ul class="changelog-items">
+                <li>Corrigida altura dos pneus dos carros NPCs sobre o asfalto (fim das rodas afundando)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #79</span></div>
+              <ul class="changelog-items">
+                <li>Corrigida inversão de eixo dos semáforos (para no vermelho, anda no verde) e liberados cruzamentos para circulação por toda a cidade</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #78</span></div>
+              <ul class="changelog-items">
+                <li>Tráfego NPC circula por toda a cidade virando em cruzamentos reais e com raio ampliado (170m)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #77</span></div>
+              <ul class="changelog-items">
+                <li>Tráfego NPC buzina se entrar na frente, só para no semáforo vermelho e permanece sempre em movimento</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #76</span></div>
+              <ul class="changelog-items">
+                <li>Sol e Lua no céu, sombras reais seguindo o arco solar, ciclo 24h automático com pôr do sol dourado nas nuvens e visão livre total do céu</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #75</span></div>
+              <ul class="changelog-items">
+                <li>Tráfego NPC respeitando faixas brancas/amarelas, proibido cruzar meio-fio, semáforos em todas direções e sem desaparecer perto do jogador</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #74</span></div>
+              <ul class="changelog-items">
+                <li>Tráfego sempre seguindo em frente sem virar aleatoriamente no meio da avenida</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #73</span></div>
+              <ul class="changelog-items">
+                <li>Domo de céu com nuvens animadas e horizonte diferenciado do mar + colisão sólida nas paredes do McDonald's</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #72</span></div>
+              <ul class="changelog-items">
+                <li>Tráfego respeitando faixa amarela e calçada (road_grid.bin), pintura PBR brilhante e rodas girando no eixo real</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #71</span></div>
+              <ul class="changelog-items">
+                <li>Removidas as ondas/malha de água adicionadas e o som do mar, restaurando o visual limpo do mapa</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #70</span></div>
+              <ul class="changelog-items">
+                <li>Corrigida textura/UV da água (fim do granulado), fechamento de buracos na costa mantendo avenidas baixas secas</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #69</span></div>
+              <ul class="changelog-items">
+                <li>Água realista gerada exclusivamente fora das estradas (colGrid) com shader de ondas 3D na GPU, sem azul chapado e sem carros embaixo d'água</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #68</span></div>
+              <ul class="changelog-items">
+                <li>Removido o heliporto adicionado e seu GLB (mantido helicóptero via iFruit e prédios nativos com H)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #67</span></div>
+              <ul class="changelog-items">
+                <li>Som do mar só audível perto da água com volume progressivo + som realista de pulo na água (splash)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #66</span></div>
+              <ul class="changelog-items">
+                <li>Água transparente com reflexos de luz nas ondas, bordas contínuas sem emendas, visual subaquático ao mergulhar e personagem molhado que seca aos poucos</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #65</span></div>
+              <ul class="changelog-items">
+                <li>Som espacial realista de ondas do mar (ocean_waves.wav) aumentando ao se aproximar da água</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #64</span></div>
+              <ul class="changelog-items">
+                <li>Mar e canais com água 3D animada (water_wave_for_ar.glb) + física real de ondas, natação e empuxo</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #63</span></div>
+              <ul class="changelog-items">
+                <li>Histórico de atualizações atualizado até OTA #63 com registro automático</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #62</span></div>
+              <ul class="changelog-items">
+                <li>Renderização completa do mapa ao voar (chunks visíveis + alcance de câmera 1800m + neblina atmosférica suave)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #61</span></div>
+              <ul class="changelog-items">
+                <li>Impede troca/remoção da NPC do Job enquanto acompanha o jogador no carro ou helicóptero</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #60</span></div>
+              <ul class="changelog-items">
+                <li>Desliga motor e para as hélices do helicóptero corretamente ao descer</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #59</span></div>
+              <ul class="changelog-items">
+                <li>Bloqueio total do rádio dentro do helicóptero</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #57–#58</span></div>
+              <ul class="changelog-items">
+                <li>Corrigido scroll touch na Garagem do iFruit e adicionado Helicóptero ALH Dhruv na lista de entrega</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #55–#56</span></div>
+              <ul class="changelog-items">
+                <li>Heliporto ampliado para 80m com física real de escada por raycast e piloto alinhado no banco do cockpit</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #53–#54</span></div>
+              <ul class="changelog-items">
+                <li>Heliporto no topo do edifício + Helicóptero ALH Dhruv com física real de voo, som de rotor, vidros transparentes, rádios musicais 24h e correção de rodas ao sair</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #52</span></div>
+              <ul class="changelog-items">
+                <li>Corrigido esterçamento dos veículos com pivô natural no eixo traseiro (frente vira primeiro)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #50–#51</span></div>
+              <ul class="changelog-items">
+                <li>Removidas a VW Pickup Azul e a Viatura PM-BR do jogo</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #47–#49</span></div>
+              <ul class="changelog-items">
+                <li>Serviço Policial PM-BR completo com farda tática articulada, colete, algemas, rádio, coldre, SWAT e delegacia</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #43–#46</span></div>
+              <ul class="changelog-items">
+                <li>Caminhada real até a porta, lotação realista (5 lugares sedã / 2 esportivo), abertura de capô do Lexus e acompanhante do Job no carro</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #37–#42</span></div>
+              <ul class="changelog-items">
+                <li>Notificações Push em tempo real, telemetria de aparelho/rede, crash log automático e ID próprio fixo (BRP-XXXXXX)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #30</span></div>
+              <ul class="changelog-items">
+                <li>Adicionado sistema de Burnout (queimar pneu parado): segure FREIO + ACELERAR ao mesmo tempo para travar as rodas dianteiras, girar as traseiras em alta rotação, gerar fumaça densa, marcas pretas de borracha no asfalto, ronco V8 cortando giro com chiado de pneu e arrancada explosiva ao soltar o freio (ativável/desativável em Configurações)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #29</span></div>
+              <ul class="changelog-items">
+                <li>Adicionado sistema de direção por Giroscópio (ativável nas Configurações ou no botão rápido "GIRO" do carro): inclinação do celular vira o volante, pedal de FREIO / RÉ no lado esquerdo e ACELERAR no lado direito</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #28</span></div>
+              <ul class="changelog-items">
+                <li>Corrigido travamento ao alterar gráficos nas Configurações e voltar a jogar (despausa automática ao fechar Configurações e atualização segura de sombras/materiais WebGL)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #27</span></div>
+              <ul class="changelog-items">
+                <li>Com controle Bluetooth conectado, tocar na tela touch agora libera imediatamente os controles na tela (e volta para tela limpa automaticamente se voltar a usar o controle)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #26</span></div>
+              <ul class="changelog-items">
+                <li>Eliminada a trepidação ao dirigir: sincronia exata X/Z da câmera com o veículo (suavização exponencial apenas em Y) + filtro passa-baixa na suspensão sobre juntas do asfalto</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #25</span></div>
+              <ul class="changelog-items">
+                <li>Mobilidade calibrada nos veículos (aceleração progressiva e velocidade realista), freio agora para totalmente o carro antes de engatar a marcha à ré</li>
+                <li>Câmera 360° totalmente livre no veículo (inclusive em movimento e no joystick Bluetooth) + zoom aproximado sem bloqueio para inspecionar detalhes externos + rodas em prata alumínio</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #24</span></div>
+              <ul class="changelog-items">
+                <li>Rodas dianteiras da Saveiro alinhadas usando exatamente a mesma malha/centralização das rodas traseiras (sem oscilação), mantendo esterçamento suave para direita e esquerda</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #23</span></div>
+              <ul class="changelog-items">
+                <li>Saveiro Cross Brasil reconstruída com lataria e capô 100% lisos (sem manchas cinzas), Bandeira do Brasil completa com globo azul nítido contida na fresta do capô, placa Mercosul FRW4A84 corrigida (sem espelho) e rodas diamantadas prata/preto</li>
+                <li>Removidas as 2 bolinhas brancas flutuantes da frente dos faróis de todos os carros</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #22</span></div>
+              <ul class="changelog-items">
+                <li>VW Pickup Azul refeita com acabamento PBR nível Lexus: pintura azul metálica espelhada, vidros transparentes fumê, interior 3D com bancos/painel/volante, aros cromados e faróis/lanternas LED</li>
+                <li>Adicionada Saveiro Cross Brasil (FRW4A84) azul metálica com Bandeira do Brasil no capô, placas Mercosul, interior completo preservado (painel, console e volante), 4 rodas independentes, portas articuladas e motor V8 (270 km/h)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #21</span></div>
+              <ul class="changelog-items">
+                <li>Removida a Saveiro vermelha e adicionada a nova VW Pickup Azul com 4 rodas independentes, portas articuladas e mesma física, motor V8 e velocidade (270 km/h) do Lexus LC 500 Wald</li>
+                <li>Personagem padrão definido como Cool Man (demais personagens ocultos na seleção) e revezamento automático entre NPC 1 e NPC 2 na Central Delivery</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #20</span></div>
+              <ul class="changelog-items">
+                <li>Corrigido bug visual de transparência/Z-sorting do McDonald's 3D (paredes agora 100% sólidas), ajustada escala real para os carros passarem folgados no Drive-Thru (3.9m × 2.53m) e fachada/entrada viradas para a Av. Sul</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #19</span></div>
+              <ul class="changelog-items">
+                <li>Reposicionado o McDonald's 3D + Drive-Thru para o terreno aberto ao lado do meio-fio da Av. Sul (-63, 27), 100% livre de paredes e fora das ruas</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #18</span></div>
+              <ul class="changelog-items">
+                <li>Atualizados os créditos do desenvolvedor (Luan Felipe — Programação, história e design, com link direto para o Instagram @luanf46) na Splash Screen e no modal DEV</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #17</span></div>
+              <ul class="changelog-items">
+                <li>Adicionado McDonald's 3D real com Drive-Thru funcional na praça próxima à Central (combo pelo carro na janela e salão para recuperar vida a pé), integrado ao GPS e à missão "Primeiro Corre"</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #16</span></div>
+              <ul class="changelog-items">
+                <li>Modo História — Capítulo 1 "Ascensão em Liberty BR" com 6 missões encadeadas, legendas/diálogos estilo GTA, checkpoints 3D luminosos, cronômetro e recompensas (+R$, +XP e Lexus LC 500 Wald Dourado no final)</li>
+                <li>Novo App "Missões" no Smartphone iFruit com Nível RP (Lv. 1–50) e 3 missões secundárias infinitas: Motorista App (Uber RP), Time Trial (com recorde) e Patrulha PM-BR</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #15</span></div>
+              <ul class="changelog-items">
+                <li>Suavização completa da suspensão em escadas e meio-fios: eliminado o salto instantâneo para cima com perfil circular de pneu (3 amostras por roda) e mola-amortecedor contínua no chassi, pitch e roll</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #14</span></div>
+              <ul class="changelog-items">
+                <li>Física real de meio-fio e escadas: raycast 3D milimétrico por roda acompanha cada degrau e guia da calçada com mola-amortecedor individual, som de impacto no meio-fio e transferência real de peso na carroceria</li>
+                <li>Física de impacto e empurrão nos carros aleatórios: ao bater ou empurrar veículos do tráfego, eles deslizam com atrito real de pneu, giram (cavalo-de-pau), soltam fumaça e empurram outros carros em efeito dominó</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #13</span></div>
+              <ul class="changelog-items">
+                <li>Suspensão independente nas 4 rodas com física de degraus (mola + amortecedor por roda e balanço unificado da carroceria/portas em escadarias e rampas)</li>
+                <li>Corrigido descolamento de rodas e portas ao inclinar o carro em escadas (Mustang, Lexus, Saveiro, Gol e Viatura PM) e liberada subida contínua sem falsas colisões em degraus</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #12</span></div>
+              <ul class="changelog-items">
+                <li>Reconstruída a malha física de elevação de todo o mapa (-30m a +80m): eliminados carros e personagem andando no ar próximo ao Estádio de Futebol, Aeroporto, Portland, colinas e pontes</li>
+                <li>Removidos pisos invisíveis de fallback e travas antigas de altura (-3m / -15m), garantindo contato 100% real com o asfalto em ladeiras, viadutos e túneis subterrâneos</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #11</span></div>
+              <ul class="changelog-items">
+                <li>Corrigida altura e posição do motorista sentado na cabine (nunca atravessa o teto solar nem o para-brisa)</li>
+                <li>Corrigido enquadramento local dos cones de farol para saírem exclusivamente das lentes dianteiras para frente</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #10</span></div>
+              <ul class="changelog-items">
+                <li>Animação completa estilo GTA V ao entrar e sair dos veículos: caminha até a maçaneta, abre apenas a porta do motorista, abaixa a cabeça ao entrar na cabine, senta ao volante e puxa a porta batendo com som automotivo realista e balanço na suspensão</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #9</span></div>
+              <ul class="changelog-items">
+                <li>Corrigido erro de inicialização na Splash Screen (THREE.OctagonGeometry)</li>
+                <li>Multiplayer 3D em tempo real corrigido e integrado ao servidor unificado (até 64 jogadores visíveis com avatar 3D rigado, veículos 3D ao dirigir, voz por proximidade e posição ao vivo no Minimapa/Mapa)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #8</span></div>
+              <ul class="changelog-items">
+                <li>Semáforos (incluindo amarelo âmbar), postes de energia com luz noturna e feixes reais nos 2 faróis e lanternas dos veículos</li>
+                <li>Todos os 5 veículos agora abrem/fecham as portas, motorista aparece sentado ao volante e colisão retangular impede atravessar o carro</li>
+                <li>Ciclo automático de iluminação 24h (Manhã, Dia, Tarde e Noite), Casa Própria interativa, Caixa 24h/Job reposicionados na calçada</li>
+                <li>Novo Smartphone iFruit moderno, combo de socos com reações reais e Rota GPS rua por rua com setas 3D luminosas na pista</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #7</span></div>
+              <ul class="changelog-items">
+                <li>Minimapa e Mapa Completo 100% reais: vista ortográfica renderizada diretamente dos 79 chunks 3D da cidade, com rotação da câmera e seta do jogador corrigidas</li>
+                <li>Malha viária (road_grid.bin) reconstruída da geometria real das ruas e calçadas (removido borrão antigo que jogava carros em prédios e muretas)</li>
+                <li>IA de tráfego refeita com margem de segurança contra meio-fio/muretas e continuidade de altura em pontes, ladeiras e sob viadutos</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #6</span></div>
+              <ul class="changelog-items">
+                <li>Nova camada de colisão gerada da geometria real do mapa: fim das paredes invisíveis embaixo de viadutos, passarelas, marquises e árvores</li>
+                <li>Personagem e veículos usam o piso real sob viadutos (sem afundar nem subir para o viaduto)</li>
+                <li>Mar ao redor da cidade removido; o limite do mapa agora é a borda da cidade</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #5</span></div>
+              <ul class="changelog-items">
+                <li>Adicionado Log de Atualizações nas Configurações com o histórico de cada versão</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #4</span></div>
+              <ul class="changelog-items">
+                <li>Corrigida colisão sob viadutos e pontes (personagem e veículos não afundam no asfalto)</li>
+                <li>Corrigido cabelo da personagem DOA para balançar apenas para trás, sem atravessar a cintura</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #3</span></div>
+              <ul class="changelog-items">
+                <li>Corrigido cabelo longo da protagonista (HairMid/HairTip) para não atravessar as costas e a cintura</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #2</span></div>
+              <ul class="changelog-items">
+                <li>Movimentação e câmera estilo GTA V: marchas analógicas suaves (andar, correr e sprint)</li>
+                <li>Cadência dos passos sincronizada pela distância percorrida e +8° de FOV no sprint</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 • OTA #1</span></div>
+              <ul class="changelog-items">
+                <li>Ajuste inicial de velocidade realista para caminhada, corrida e NPCs</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.42 (APK)</span></div>
+              <ul class="changelog-items">
+                <li>Otimização massiva de Draw Calls (7.660 → 143 DC) com MSAA religado e -149 MB de VRAM</li>
+                <li>Correção de linhas brilhantes no Texture Atlas e merge por material nos veículos</li>
+                <li>Atualização OTA automática (confirmação apenas para novo APK)</li>
+              </ul>
+            </div>
+            <div class="changelog-entry">
+              <div class="changelog-ver"><span class="changelog-badge">v1.0.41 (APK)</span></div>
+              <ul class="changelog-items">
+                <li>Expiração imediata de cache (0s) no UpdateManager via consulta direta ao SHA do Git</li>
+                <li>Efeito blur no fundo das configurações e telemetria de FPS / Draw Calls</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+      </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HUD Principal (Estilo GTA RP Clean - Idêntico ao Print) -->
+  <div id="hud" class="hidden">
+    <div class="hud-top-left">
+      <div class="radar-col">
+        <div class="minimap-wrap" id="minimapBtn" title="Abrir Mapa Completo">
+          <canvas id="minimapCanvas" width="128" height="128"></canvas>
+          <div class="zone-tag hidden" id="zoneName">MAPA</div>
+        </div>
+        <div class="radar-bars">
+          <div class="gta-bar hp"><div id="hpFill" style="width:100%"></div></div>
+          <div class="gta-bar stam"><div id="stamFill" style="width:100%"></div></div>
+        </div>
+      </div>
+      <div id="speedBox" class="speed-box hidden">
+        <div id="burnoutBadge" class="burnout-badge hidden">BURNOUT</div>
+        <div class="speed-main">
+          <span id="speedVal">0</span>
+          <small class="speed-unit">KM/H</small>
+        </div>
+        <div class="speed-hp-row">
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#22c55e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z"/></svg>
+          <b id="carHpVal" style="color:#22c55e">100%</b>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-top-center">
+      <div id="gpsHudBanner" class="gps-hud-banner hidden">
+        <span id="gpsTurnArrow" class="gps-turn-arrow">⬆</span>
+        <div>
+          <div id="gpsHudLabel" class="gps-hud-label">Destino GPS</div>
+          <div id="gpsHudDist" class="gps-hud-dist">0 m</div>
+        </div>
+      </div>
+      <div id="heliTelemetryBadge" class="heli-gauges hidden">
+        <div class="heli-gauge">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/><path d="M5 19h14"/></svg>
+          <b id="heliAltVal">0</b><small>m</small>
+        </div>
+        <div class="heli-gauge">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4"/><path d="M4.93 19.07a10 10 0 1 1 14.14 0"/></svg>
+          <b id="heliSpdVal">0</b><small>km/h</small>
+        </div>
+        <div class="heli-gauge">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M19.1 4.9l-2.8 2.8M7.7 16.3l-2.8 2.8"/></svg>
+          <b id="heliRpmVal">0</b><small>%</small>
+        </div>
+      </div>
+      <div id="radioBanner" class="radio-banner hidden">
+        <span class="radio-ico">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M7 8l9-4"/><circle cx="8.5" cy="14" r="2"/><path d="M14 12h4M14 16h4"/></svg>
+        </span>
+        <div>
+          <div id="radioStationName" class="radio-name">FUNK BRASIL FM</div>
+          <div id="radioStationGenre" class="radio-genre">BAILE &bull; 130 BPM</div>
+        </div>
+      </div>
+      <div id="missionBanner" class="mission-banner hidden">
+        <span class="dot"></span>
+        <span id="missionText">Entrega em andamento...</span>
+        <span id="missionTimerTag" class="mission-timer hidden">00:00</span>
+        <button id="btnCancelStoryMission" class="mission-cancel-x hidden" title="Cancelar Missão">✕</button>
+      </div>
+    </div>
+
+    <!-- Legendas / Diálogo estilo GTA -->
+    <div id="gtaDialogueBar" class="gta-dialogue hidden" title="Toque para avançar">
+      <div class="dlg-ico" id="dlgIcon">📱</div>
+      <div class="dlg-body">
+        <div class="dlg-name" id="dlgName">Contato</div>
+        <div class="dlg-text" id="dlgText">...</div>
+      </div>
+    </div>
+
+    <!-- Banner Cinematográfico de Missão Concluída / Falhou -->
+    <div id="missionResultBanner" class="mission-result hidden">
+      <div class="mr-title" id="mrTitle">MISSÃO CONCLUÍDA!</div>
+      <div class="mr-sub" id="mrSub">01. Primeiro Corre</div>
+      <div class="mr-reward" id="mrReward">+R$ 1.200 • +150 XP</div>
+    </div>
+
+    <div class="hud-top-right">
+      <div class="hud-mini-tools">
+        <div id="mpStatusPill" class="mp-pill offline" title="Status do Servidor RP">⚪</div>
+        <button id="btnVoice" class="hud-mini-btn voice-btn" title="Microfone Voz">🎙️</button>
+        <button id="btnChatToggle" class="hud-mini-btn" title="Chat RP">💬</button>
+        <button id="btnCamMode" class="hud-mini-btn" title="Câmera">👁️</button>
+        <button id="btnFrontCam" class="hud-mini-btn" title="Frente">👤</button>
+        <button id="btnSpinPlayer" class="hud-mini-btn" title="Girar 360°">🔄</button>
+        <button id="btnTpAirport" class="hud-mini-btn" title="Teleportar ao Aeroporto (Voo LC ↔ LS)">✈️</button>
+        <button id="btnTpLsia" class="hud-mini-btn" title="Aeroporto UHD (LSIA)">🛫</button>
+        <button id="btnMenu" class="hud-mini-btn" title="Lobby 3D">☰</button>
+      </div>
+      <div class="gta-top-right-group">
+        <div class="stats-panel">
+          <div class="money-row">
+            <span class="cash">R$ <b id="uiCash">1.500</b></span>
+            <span class="bank-ico" title="Banco">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="#dbe6f5"><path d="M12 2L2 7v2h20V7L12 2zm-7 9v7H3v2h18v-2h-2v-7h-2v7h-3v-7h-2v7H9v-7H7v7H5v-7z"/></svg>
+              <b id="uiBank" class="hidden">5.000</b>
+            </span>
+          </div>
+          <div class="meta-row">
+            <span id="rpLevelBadge" class="rp-lv-badge">LV 1</span>
+            <span id="wantedStars" class="stars">☆☆☆☆☆</span>
+            <span id="clockText" class="clock">08:30</span>
+            <span id="fpsSep" class="meta-sep hidden">•</span>
+            <span id="fpsText" class="fps hidden">60 FPS</span>
+          </div>
+        </div>
+        <div class="weapon-phone-col">
+          <button id="btnWeaponHud" class="weapon-slot-btn" title="Item / Arma">
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="#e8eef7"><path d="M3 7h15l2 2v2h-4l-1 2h-3l-1 5H7l1.5-6H5L3 10V7zm16 1h2v2h-2V8z"/></svg>
+          </button>
+          <button id="btnPhone" class="phone-circle-btn" title="Celular RP">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#22c55e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><line x1="10" y1="18" x2="14" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Controles A Pé (Idênticos ao Print) -->
+    <div id="footControls" class="controls-layer">
+      <div id="joystickZone" class="joystick-zone">
+        <div id="joystickBase" class="joystick-base">
+          <div id="joystickKnob" class="joystick-knob"></div>
+        </div>
+      </div>
+      <div class="action-pad gta-foot-pad">
+        <button id="btnEnterCar" class="act-btn gta-circle pos-car hidden" title="Entrar no Carro">
+          <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19h14V7l-4-3H5v15z"/><path d="M7 11h10V7.5L14.5 6H7v5z"/><line x1="8" y1="14" x2="11" y2="14"/></svg>
+        </button>
+        <button id="btnParkCar" class="act-btn gta-circle pos-park hidden" title="Estacionar / Guardar Veículo">
+          <span style="font-size:18px;line-height:1">🅿️</span>
+          <span>Guardar</span>
+        </button>
+        <button id="btnInteract" class="act-btn gta-circle pos-talk hidden" title="Falar / RP">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="#ffffff"><path d="M20 11.5c0 4.1-3.6 7.5-8 7.5-1.1 0-2.2-.2-3.2-.6L4 20l1.4-3.4C4.5 15.3 4 13.5 4 11.5 4 7.4 7.6 4 12 4s8 3.4 8 7.5z"/></svg>
+          <span>Falar/RP</span>
+        </button>
+        <button id="btnPunch" class="act-btn gta-circle pos-punch" title="Ação / Soco">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="#ffffff"><path d="M6 11V7a1.5 1.5 0 0 1 3 0v2h.5V6a1.5 1.5 0 0 1 3 0v3h.5V6.5a1.5 1.5 0 0 1 3 0V9h.5V8a1.5 1.5 0 0 1 3 0v5.5c0 3.6-2.8 6.5-6.5 6.5H11c-3 0-5-2.2-5-5.2V11z"/></svg>
+        </button>
+        <button id="btnJump" class="act-btn gta-circle pos-jump" title="Pular / Escalar">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="#ffffff"><circle cx="13.5" cy="4.5" r="2"/><path d="M10.5 8.5l3.5.5 2.5-2 1.2 1.4-3 2.5-1.2 3.2 3 3.4-1.5 1.3-3.2-3.6-1.8 2.2-3.2 1.2-.7-1.7 2.5-1 1.8-2.8.8-2.6-2.4-.5-1.5 2.1-1.5-1 2.2-3.1 2.5.5z"/></svg>
+        </button>
+        <button id="btnCrouch" class="act-btn gta-circle" title="Agachar / Furtivo" style="right:152px;bottom:4px;width:56px;height:56px;">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="#ffffff"><circle cx="13" cy="6.5" r="2"/><path d="M10 10.5l4.2.5 2.3 2.2-1.3 1.4-1.9-1.7-1.3 2.1 2.6 2.8-1.4 1.4-3.1-3.1-2.6 1.7-1-1.6 3.2-2.1 1-2.3-2.2-.3-1.2 1.8-1.5-1 2-2.9 2.2.5z"/></svg>
+        </button>
+        <button id="btnRoll" class="act-btn gta-circle" title="Rolamento / Esquiva" style="right:80px;top:76px;width:58px;height:58px;">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="#ffffff"><path d="M12 4a8 8 0 1 0 7.75 10h-2.1A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35A7.96 7.96 0 0 0 12 4z"/></svg>
+        </button>
+        <button id="btnSprint" class="act-btn gta-circle pos-sprint" title="Correr">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="#ffffff"><circle cx="14.5" cy="4.5" r="2"/><path d="M10 8.5l4.2.4 2.8 2.6-1.3 1.3-2.1-1.9-1.1 2.6 2.8 3-1.4 1.4-3.1-3.3-2 2.4-3.3.5-.3-1.8 2.5-.4 2.1-3 .7-2.2-2.2-.3-1.7 2-1.4-1.1 2.3-2.8 2.4.6z"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Controles Dirigindo (HUD GTA limpo com ícones SVG + FREIO e RÉ separados) -->
+    <div id="carControls" class="controls-layer hidden">
+      <div class="steer-pad">
+        <button id="btnLeft" class="steer-btn" title="Esquerda" aria-label="Esquerda">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <button id="btnRight" class="steer-btn" title="Direita" aria-label="Direita">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+      <div class="car-quick-bar">
+        <button id="btnCarHorn" class="mini-pill icon-btn" title="Buzina" aria-label="Buzina">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v4h4l5 4V6L7 10H3z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6.5a8 8 0 0 1 0 11"/></svg>
+        </button>
+        <button id="btnCarRadio" class="mini-pill icon-btn" title="Rádio" aria-label="Rádio">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M7 8l9-4"/><circle cx="8.5" cy="14" r="2"/><path d="M14 12h4M14 16h4"/></svg>
+        </button>
+        <button id="btnCarDoors" class="mini-pill icon-btn" title="Portas" aria-label="Portas">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19h14V8l-4-4H5v15z"/><path d="M7.5 11h9V8.5L14 6H7.5v5z"/><line x1="8" y1="14.5" x2="11" y2="14.5"/></svg>
+        </button>
+        <button id="btnCarHood" class="mini-pill icon-btn hidden" title="Capô" aria-label="Capô">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16h18v2H3z"/><path d="M4 16l3-5 12-4 1 2-10 3.5-2 3.5"/><path d="M11 16v-3.5"/></svg>
+        </button>
+        <button id="btnCarLights" class="mini-pill icon-btn" title="Luzes" aria-label="Luzes">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.7.5 1 1.2 1 2.1h5c0-.9.3-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>
+        </button>
+        <button id="btnCarGyro" class="mini-pill icon-btn" title="Giroscópio" aria-label="Giroscópio">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="4" width="10" height="16" rx="2"/><path d="M3 9c-1 1.5-1 4.5 0 6"/><path d="M21 9c1 1.5 1 4.5 0 6"/></svg>
+        </button>
+        <button id="btnCarCam" class="mini-pill icon-btn" title="Câmera Interior / Exterior" aria-label="Interior">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="3.5"/></svg>
+        </button>
+        <button id="btnCarSeat" class="mini-pill icon-btn" title="Trocar Assento" aria-label="Assento">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v9a2 2 0 0 0 2 2h8"/><path d="M7 10h6"/><path d="M17 15v5"/><path d="M9 15v5"/></svg>
+        </button>
+      </div>
+      <div class="drive-pad">
+        <button id="btnExitCar" class="act-btn icon-btn exit" title="Sair do Veículo" aria-label="Sair">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        </button>
+        <button id="btnNitro" class="act-btn icon-btn nitro" title="Nitro" aria-label="Nitro">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        </button>
+        <button id="btnDrift" class="act-btn icon-btn drift" title="Drift" aria-label="Drift">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19c4-1 6-4 6-7s-3-4-2-7c.8-2 3.5-3 6-3"/><path d="M10 19c4-1 6-4 6-7s-3-4-2-7c.5-1.4 2-2.4 4-2.8"/></svg>
+        </button>
+        <button id="btnReverse" class="pedal reverse" title="Ré" aria-label="Ré">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><polyline points="6 13 12 19 18 13"/><line x1="7" y1="5" x2="17" y2="5"/></svg>
+        </button>
+        <button id="btnBrake" class="pedal brake" title="Freio" aria-label="Freio">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor" stroke="none"/></svg>
+        </button>
+        <button id="btnGas" class="pedal gas" title="Acelerar" aria-label="Acelerar">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><polyline points="6 11 12 5 18 11"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Controles de Voo do Helicóptero (Botões uniformes SVG + Telemetria em mini medidores no topo) -->
+    <div id="heliControls" class="controls-layer hidden">
+      <div class="heli-cyclic-pad">
+        <button id="btnHeliFwd" class="heli-btn h-up" title="Inclinar Frente" aria-label="Frente">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+        </button>
+        <button id="btnHeliLeft" class="heli-btn h-left" title="Inclinar Esquerda" aria-label="Esquerda">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <button id="btnHeliRight" class="heli-btn h-right" title="Inclinar Direita" aria-label="Direita">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+        <button id="btnHeliBack" class="heli-btn h-down" title="Inclinar Trás" aria-label="Trás">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+      </div>
+      <div class="heli-quick-bar">
+        <button id="btnHeliLights" class="heli-btn" title="Luzes" aria-label="Luzes">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.7.5 1 1.2 1 2.1h5c0-.9.3-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>
+        </button>
+        <button id="btnHeliCam" class="heli-btn" title="Câmera Interior / Exterior" aria-label="Interior">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="3.5"/></svg>
+        </button>
+        <button id="btnHeliHover" class="heli-btn" title="Pairar (Auto-Hover)" aria-label="Pairar">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><polyline points="8 7 12 3 16 7"/><polyline points="8 17 12 21 16 17"/></svg>
+        </button>
+        <button id="btnHeliAutopilot" class="heli-btn" title="Piloto Automático" aria-label="Piloto Automático">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9 16.2 7.8"/></svg>
+        </button>
+        <button id="btnExitHeli" class="heli-btn exit" title="Sair do Helicóptero" aria-label="Sair">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        </button>
+      </div>
+      <div class="heli-drive-pad">
+        <button id="btnHeliYawL" class="heli-btn" title="Girar Esquerda" aria-label="Girar Esquerda">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/></svg>
+        </button>
+        <button id="btnHeliYawR" class="heli-btn" title="Girar Direita" aria-label="Girar Direita">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><polyline points="21 3 21 8 16 8"/></svg>
+        </button>
+        <button id="btnHeliDown" class="heli-btn brake" title="Descer" aria-label="Descer">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><polyline points="6 13 12 19 18 13"/></svg>
+        </button>
+        <button id="btnHeliUp" class="heli-btn gas" title="Subir" aria-label="Subir">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><polyline points="6 11 12 5 18 11"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SMARTPHONE iFRUIT BRASIL RP (DESIGN MODERNO ESTILO iOS / GTA VI) -->
+  <div id="phoneModal" class="modal hidden">
+    <div class="phone-frame">
+      <div class="ifruit-statusbar">
+        <span class="ifruit-carrier">5G • BR</span>
+        <div class="ifruit-island"><span class="island-dot"></span><span id="phoneIslandText">Liberty BR</span></div>
+        <div class="ifruit-right-wrap">
+          <span class="ifruit-right-status"><b id="phoneTime">08:30</b> 🔋</span>
+          <button id="btnClosePhoneTop" class="ifruit-close-x" title="Fechar Celular">✕</button>
+        </div>
+      </div>
+
+      <!-- TELA HOME DO CELULAR -->
+      <div id="phScreenHome" class="ifruit-screen">
+        <div class="ifruit-widget">
+          <div class="ifruit-w-left">
+            <span class="ifruit-w-tag">MAZE BANK • PIX</span>
+            <div class="ifruit-w-bal">R$ <span id="phBankBal">5.000</span></div>
+            <div class="ifruit-w-cash">Carteira: R$ <span id="phCashBal">1.500</span></div>
+          </div>
+          <div class="ifruit-w-right">
+            <div class="ifruit-weather-ico" id="phWeatherIco">☀️</div>
+            <div class="ifruit-weather-lbl" id="phWeatherLbl">Manhã</div>
+          </div>
+        </div>
+
+        <div class="ifruit-grid">
+          <button class="ifruit-app-tile" data-open="phScreenMissions" id="phTileMissions">
+            <div class="ifruit-app-ico g-gold">🎯</div>
+            <span>Missões</span>
+          </button>
+          <button class="ifruit-app-tile" data-open="phScreenCars">
+            <div class="ifruit-app-ico g-red">🏎️</div>
+            <span>Garagem</span>
+          </button>
+          <button class="ifruit-app-tile" data-open="phScreenGps">
+            <div class="ifruit-app-ico g-purple">🧭</div>
+            <span>GPS Rotas</span>
+          </button>
+          <button class="ifruit-app-tile" id="phGoHomeQuick">
+            <div class="ifruit-app-ico g-amber">🏠</div>
+            <span>Minha Casa</span>
+          </button>
+          <button class="ifruit-app-tile" id="phOpenBank">
+            <div class="ifruit-app-ico g-green">🏦</div>
+            <span>Banco 24h</span>
+          </button>
+          <button class="ifruit-app-tile" id="phSummonNpc">
+            <div class="ifruit-app-ico g-pink">💃</div>
+            <span>Contato VIP</span>
+          </button>
+          <button class="ifruit-app-tile" data-open="phScreenTime">
+            <div class="ifruit-app-ico g-blue">🌤️</div>
+            <span>Clima/Hora</span>
+          </button>
+          <button class="ifruit-app-tile" id="phOpenFullMap">
+            <div class="ifruit-app-ico g-indigo">🗺️</div>
+            <span>Satélite</span>
+          </button>
+          <button class="ifruit-app-tile" id="phPoliceDuty">
+            <div class="ifruit-app-ico g-blue">👮</div>
+            <span id="phPoliceDutyLbl">PM-BR</span>
+          </button>
+          <button class="ifruit-app-tile" data-open="phScreenTuning">
+            <div class="ifruit-app-ico g-amber">🔧</div>
+            <span>Oficina Bola</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- SUB-TELA: HISTÓRIA & MISSÕES (CAPÍTULO 1 + SECUNDÁRIAS) -->
+      <div id="phScreenMissions" class="ifruit-screen hidden">
+        <div class="ifruit-subhead">
+          <button class="ifruit-back" data-back="phScreenHome">‹ Início</button>
+          <b>História &amp; Missões</b>
+        </div>
+        <div class="m-xp-box">
+          <div class="m-xp-top">
+            <b id="phMissionLv">Nível RP 1</b>
+            <small id="phMissionXpText">0 / 300 XP • Cap. 1 (0/6)</small>
+          </div>
+          <div class="m-xp-bar"><div id="phMissionXpFill" style="width:0%"></div></div>
+        </div>
+        <div id="phStoryCard" class="m-story-card"></div>
+        <div class="m-sec-title">CONTRATOS DIÁRIOS (BÔNUS)</div>
+        <div id="phDailyList" class="daily-list"></div>
+        <div class="m-sec-title">MISSÕES SECUNDÁRIAS (RP LIVRE)</div>
+        <div class="ifruit-list" style="max-height:26vh">
+          <button class="phone-app" id="phSideUber"><span class="ico">🚕</span><div><b>Motorista App (Uber RP)</b><small>Leve passageiros • +R$ 550–1.300 + Bônus</small></div></button>
+          <button class="phone-app" id="phSideRace"><span class="ico">🏁</span><div><b>Time Trial — Racha Rápido</b><small id="phRaceRecordSub">5 checkpoints contra o relógio • +R$ 1.200</small></div></button>
+          <button class="phone-app" id="phSideDrag"><span class="ico">🔥</span><div><b>Drag Racing — vs Mustang IA</b><small id="phDragRecordSub">Reta de Staunton • Duelo direto • +R$ 3.500</small></div></button>
+          <button class="phone-app" id="phSidePolice"><span class="ico">🚓</span><div><b>Patrulha PM-BR</b><small>Atender ocorrência policial • +R$ 950</small></div></button>
+          <button class="phone-app" id="phOpenJobApp"><span class="ico">📦</span><div><b>Central Delivery</b><small>Entrega expressa aleatória</small></div></button>
+        </div>
+      </div>
+
+      <!-- SUB-TELA: GARAGEM DELIVERY (TODOS OS 5 VEÍCULOS) -->
+      <div id="phScreenCars" class="ifruit-screen hidden">
+        <div class="ifruit-subhead">
+          <button class="ifruit-back" data-back="phScreenHome">‹ Início</button>
+          <b>Entrega de Veículos</b>
+        </div>
+        <div class="ifruit-list">
+          <button class="phone-app" id="phCallGta5Adder"><span class="ico">🏎️</span><div><b>Truffade Adder (GTA V)</b><small>Piloto Grátis • 348 km/h • AWD</small></div></button>
+          <button class="phone-app" id="phCallGta5Police3"><span class="ico">🚓</span><div><b>Interceptor LSPD (GTA V)</b><small>Viatura Policial • 265 km/h</small></div></button>
+          <button class="phone-app" id="phCallGta5Bati"><span class="ico">🏍️</span><div><b>Pegassi Bati 801 (GTA V)</b><small>Moto Esportiva • 295 km/h</small></div></button>
+          <button class="phone-app" id="phCallHeli"><span class="ico">🚁</span><div><b>Helicóptero ALH Dhruv</b><small>Voo Livre • 205 km/h • 2 Lugares</small></div></button>
+          <button class="phone-app" id="phCallGt300"><span class="ico">🏁</span><div><b>Toyota GR Supra GT300</b><small>Apex Circuit • 296 km/h • Drift</small></div></button>
+          <button class="phone-app" id="phCallLaFerrari"><span class="ico">🏎️</span><div><b>Ferrari LaFerrari</b><small>Apex Circuit • 350 km/h • Híbrido V12</small></div></button>
+          <button class="phone-app" id="phCall488Pista"><span class="ico">🏎️</span><div><b>Ferrari 488 Pista Widebody</b><small>Apex Circuit • 332 km/h • V8 Biturbo</small></div></button>
+          <button class="phone-app" id="phCall296Gt3"><span class="ico">🏁</span><div><b>Ferrari 296 GT3</b><small>Apex Circuit • 325 km/h • Pista</small></div></button>
+          <button class="phone-app" id="phCallF40Lb"><span class="ico">🔥</span><div><b>LB-Works Ferrari F40</b><small>Apex Circuit • 322 km/h • Widebody</small></div></button>
+          <button class="phone-app" id="phCallMclarenMp45"><span class="ico">🏎️</span><div><b>McLaren MP4/5 F1</b><small>Apex Circuit • 365 km/h • Fórmula 1</small></div></button>
+          <button class="phone-app" id="phCallMaseratiMc12"><span class="ico">🏁</span><div><b>Maserati MC12 GT1</b><small>Apex Circuit • 342 km/h • RedBull GT1</small></div></button>
+          <button class="phone-app" id="phCallAudiR8"><span class="ico">🏁</span><div><b>Audi R8 LMS 2016</b><small>Apex Circuit • 318 km/h • V10 GT3</small></div></button>
+          <button class="phone-app" id="phCallCamaroDctm"><span class="ico">⚡</span><div><b>Chevrolet Camaro LS-DCTM</b><small>Apex Circuit • 305 km/h • V8</small></div></button>
+          <button class="phone-app" id="phCallMustangDrift"><span class="ico">💨</span><div><b>Mustang GT Drift Spec</b><small>Apex Circuit • 298 km/h • Drift</small></div></button>
+          <button class="phone-app" id="phCallLexus"><span class="ico">🏁</span><div><b>Lexus LC 500 Wald</b><small>V8 477cv • 270 km/h</small></div></button>
+          <button class="phone-app" id="phCallMustang"><span class="ico">🏎️</span><div><b>Ford Mustang GTD</b><small>Supercharged • 296 km/h</small></div></button>
+          <button class="phone-app" id="phCallSaveiroBrasil"><span class="ico">🇧🇷</span><div><b>Saveiro Cross Brasil</b><small>FRW4A84 • Bandeira no Capô</small></div></button>
+          <button class="phone-app" id="phCallGol"><span class="ico">🚗</span><div><b>VW Gol Bola GTi G2</b><small>1999 • 2.0 16V GTi</small></div></button>
+        </div>
+      </div>
+
+      <!-- SUB-TELA: GPS RÁPIDO RUA POR RUA -->
+      <div id="phScreenGps" class="ifruit-screen hidden">
+        <div class="ifruit-subhead">
+          <button class="ifruit-back" data-back="phScreenHome">‹ Início</button>
+          <b>Destinos GPS</b>
+        </div>
+        <div class="ifruit-list">
+          <button class="phone-app" id="phEnterIntBank"><span class="ico">🏦</span><div><b>Banco Pacific Standard (3D)</b><small>Entrar no Interior GTA V • Cofre RP</small></div></button>
+          <button class="phone-app" id="phEnterIntAmmu"><span class="ico">🔫</span><div><b>Ammu-Nation Loja de Armas (3D)</b><small>Entrar no Interior GTA V • Munição</small></div></button>
+          <button class="phone-app" id="phEnterIntClub"><span class="ico">🪩</span><div><b>Boate Club VIP (3D)</b><small>Entrar no Interior GTA V • Bar &amp; Neon</small></div></button>
+          <button class="phone-app" id="phGpsHome"><span class="ico">🏠</span><div><b>Minha Casa (Safehouse)</b><small>Residência &amp; Garagem Privativa</small></div></button>
+          <button class="phone-app" id="phGpsBank"><span class="ico">🏧</span><div><b>Caixa Banco 24h</b><small>Calçada Central</small></div></button>
+          <button class="phone-app" id="phGpsJob"><span class="ico">📦</span><div><b>Central Delivery</b><small>Pegar entregas na cidade</small></div></button>
+          <button class="phone-app" id="phGoMcEnter"><span class="ico">🍔</span><div><b>McDonald's (Salão)</b><small>Recuperar energia (+50% HP)</small></div></button>
+          <button class="phone-app" id="phGoMcDrive"><span class="ico">🚗</span><div><b>McDonald's Drive-Thru</b><small>Atendimento rápido no carro</small></div></button>
+          <button class="phone-app" id="phGpsStadium"><span class="ico">🏟️</span><div><b>Estádio Memorial</b><small>Staunton Island Norte</small></div></button>
+          <button class="phone-app" id="phTpAirport"><span class="ico">🛫</span><div><b>Teleportar ao Aeroporto</b><small>Ir direto para o avião (Voo LC ↔ LS)</small></div></button>
+          <button class="phone-app" id="phGpsAirport"><span class="ico">✈️</span><div><b>Aeroporto Internacional</b><small>Shoreside Vale</small></div></button>
+          <button class="phone-app" id="phGpsPeriferia"><span class="ico">💃</span><div><b>Periferia (Portland Norte)</b><small>Ponto das Garotas do Job</small></div></button>
+        </div>
+      </div>
+
+      <!-- SUB-TELA: CLIMA & HORÁRIO -->
+      <div id="phScreenTime" class="ifruit-screen hidden">
+        <div class="ifruit-subhead">
+          <button class="ifruit-back" data-back="phScreenHome">‹ Início</button>
+          <b>Iluminação &amp; Ciclo</b>
+        </div>
+        <div class="ifruit-list">
+          <button class="phone-app" data-set-env="auto"><span class="ico">🔄</span><div><b>Ciclo Automático 24h</b><small>Manhã → Dia → Tarde → Noite</small></div></button>
+          <button class="phone-app" data-set-env="morning"><span class="ico">🌅</span><div><b>Manhã (07:30)</b><small>Sol nascente suave</small></div></button>
+          <button class="phone-app" data-set-env="day"><span class="ico">☀️</span><div><b>Meio-Dia (12:00)</b><small>Céu azul aberto</small></div></button>
+          <button class="phone-app" data-set-env="sunset"><span class="ico">🌇</span><div><b>Fim de Tarde (17:45)</b><small>Golden Hour alaranjada</small></div></button>
+          <button class="phone-app" data-set-env="night"><span class="ico">🌙</span><div><b>Noite (22:30)</b><small>Postes e faróis acesos</small></div></button>
+        </div>
+      </div>
+
+      <!-- SUB-TELA: OFICINA DO MECÂNICO BOLA -->
+      <div id="phScreenTuning" class="ifruit-screen hidden">
+        <div class="ifruit-subhead">
+          <button class="ifruit-back" data-back="phScreenHome">‹ Início</button>
+          <b>Oficina do Bola</b>
+        </div>
+        <div id="phTuningBody" style="overflow-y:auto;max-height:58vh"></div>
+      </div>
+
+      <button class="phone-close" id="btnClosePhone">
+        <span class="ifruit-home-bar"></span>
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL CASA PRÓPRIA / SAFEHOUSE -->
+  <div id="safehouseModal" class="modal hidden">
+    <div class="modal-card small-modal safehouse-card">
+      <div class="game-title" style="font-size:20px">🏠 MINHA RESIDÊNCIA</div>
+      <div class="game-subtitle" style="margin-bottom:10px">COBERTURA LIBERTY BR • GARAGEM &amp; GUARDA-ROUPA</div>
+      <div class="safehouse-actions">
+        <button id="btnHouseSleep" class="btn-primary" style="width:100%">🛏️ DESCANSAR (+100% VIDA &amp; +6H)</button>
+        <button id="btnHouseWardrobe" class="btn-secondary" style="width:100%">👕 TROCAR PERSONAGEM / ROUPA</button>
+        <button id="btnHouseSpawnCar" class="btn-secondary" style="width:100%">🚗 TRAZER MEU CARRO NA PORTA</button>
+        <button id="btnHouseBank" class="btn-secondary" style="width:100%">🔐 COFRE RESIDENCIAL (BANCO)</button>
+      </div>
+      <button id="btnCloseSafehouse" class="btn-secondary" style="width:100%;margin-top:10px">SAIR DA CASA</button>
+    </div>
+  </div>
+
+  <!-- Modal Banco 24h -->
+  <div id="bankModal" class="modal hidden">
+    <div class="modal-card small-modal">
+      <div class="game-title" style="font-size:20px">BANCO 24 HORAS</div>
+      <p style="margin:8px 0 14px;color:#b7c8db;font-size:13px">Carteira: <b id="mCash">R$ 0</b> &bull; Conta: <b id="mBank">R$ 0</b></p>
+      <div class="pill-row" style="gap:8px;margin-bottom:10px">
+        <button id="btnDep500" class="pill-btn active">Depositar R$ 500</button>
+        <button id="btnWith500" class="pill-btn active">Sacar R$ 500</button>
+        <button id="btnDepAll" class="pill-btn active">Depositar Tudo</button>
+      </div>
+      <button id="btnCloseBank" class="btn-secondary" style="width:100%">FECHAR</button>
+    </div>
+  </div>
+
+  <!-- Modal Emprego / Delivery NPC -->
+  <div id="jobModal" class="modal hidden">
+    <div class="modal-card small-modal">
+      <div class="game-title" style="font-size:20px">CENTRAL BRASIL DELIVERY</div>
+      <p style="margin:8px 0 14px;color:#b7c8db;font-size:13px">NPC do Job: Quer pegar uma rota de entrega pela cidade e faturar R$ 500 - 950?</p>
+      <div class="modal-actions">
+        <button id="btnCancelDelivery" class="btn-secondary">CANCELAR ROTA</button>
+        <button id="btnStartDelivery" class="btn-primary">ACEITAR ENTREGA ▶</button>
+      </div>
+      <button id="btnCloseJob" class="btn-secondary" style="width:100%;margin-top:8px">FECHAR</button>
+    </div>
+  </div>
+
+  <!-- MAPA EM TELA CHEIA ESTILO GTA (TOCAR PARA TRAÇAR ROTA GPS) -->
+  <div id="fullMapModal" class="modal hidden">
+    <div class="fullmap-card">
+      <div class="fullmap-top">
+        <div>
+          <div class="game-title" style="font-size:18px">MAPA DE LIBERTY BR (GPS GTA)</div>
+          <div class="game-subtitle" id="fullMapHint">TOQUE EM QUALQUER RUA PARA MARCAR DESTINO E TRAÇAR ROTA</div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button id="btnMapZoomIn" class="btn-secondary">🔍 +</button>
+          <button id="btnMapZoomOut" class="btn-secondary">🔍 -</button>
+          <button id="btnClearRoute" class="btn-secondary">LIMPAR ROTA</button>
+          <button id="btnCloseFullMap" class="btn-primary" style="padding:8px 16px;font-size:12px">FECHAR ✕</button>
+        </div>
+      </div>
+      <div class="fullmap-canvas-wrap">
+        <canvas id="fullMapCanvas" width="720" height="440"></canvas>
+      </div>
+      <div class="fullmap-legend">
+        <span><b style="color:#ffffff">▲</b> Você</span>
+        <span><b style="color:#ffd43b">🏠</b> Minha Casa</span>
+        <span><b style="color:#00e676">●</b> Saveiro Brasil / Job</span>
+        <span><b style="color:#ff1744">●</b> Mustang / Banco</span>
+        <span><b style="color:#d500f9">━━</b> Rota GPS</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST GLOBAL (VISÍVEL SOBRE QUALQUER TELA OU MODAL) -->
+  <div id="toastBox" class="toast-box hidden"></div>
+
+  <!-- HUD POLICIAL PM-BR (SERVIÇO, OCORRÊNCIA E AÇÕES TÁTICAS) -->
+  <div id="policeStatusBadge" class="police-badge hidden">👮 PM-BR • SOLDADO • 0 PRISÕES</div>
+  <div id="policeActionBar" class="police-action-bar hidden">
+    <button id="btnPolCuff" class="pol-act-btn">🚨 Algemar</button>
+    <button id="btnPolSearch" class="pol-act-btn">🔍 Revistar</button>
+    <button id="btnPolPutCar" class="pol-act-btn">🚔 Viatura</button>
+    <button id="btnPolInterrogate" class="pol-act-btn">🗣️ Interrogar</button>
+    <button id="btnPolArrest" class="pol-act-btn danger">🔒 Prender</button>
+  </div>
+
+  <!-- MODAL GAROTA DO JOB (PROGRAMA, AFINIDADE & ROUPA) -->
+  <div id="jobGirlModal" class="modal hidden" style="z-index:99990">
+    <div class="modal-card small-modal">
+      <div class="game-title" style="font-size:19px">💃 GAROTA DO JOB</div>
+      <div class="game-subtitle" style="margin-bottom:8px">❤️ AFINIDADE: <b id="jobAffinityVal" style="color:#f472b6">0</b> / 100</div>
+      <div style="display:flex;flex-direction:column;gap:7px;margin-bottom:10px">
+        <div style="display:flex;gap:6px">
+          <button id="btnJobTalk" class="btn-secondary" style="flex:1;padding:8px">💬 Conversar (+10)</button>
+          <button id="btnJobGift" class="btn-secondary" style="flex:1;padding:8px">🎁 Presente R$ 150 (+20)</button>
+        </div>
+        <button id="btnJobFollow" class="btn-secondary" style="width:100%">🚗 Passear de Carro (+15 Afinidade)</button>
+        <button id="btnJobQuick" class="btn-primary" style="width:100%">💋 Programa Rápido (+100% HP/Stam) — R$ 500</button>
+        <button id="btnJobStrip" class="btn-secondary" style="width:100%">👙 Remover Roupa (Lingerie) — R$ 800</button>
+        <button id="btnJobVip" class="btn-primary" style="width:100%;background:linear-gradient(135deg,#ec4899,#be185d)">🔥 Programa Completo VIP — R$ 1.500</button>
+      </div>
+      <button id="btnCloseJobGirl" class="btn-secondary" style="width:100%">FECHAR</button>
+    </div>
+  </div>
+
+  <!-- MODAL LOJA OFICIAL BRASIL RP (ESTILO SHOWROOM GTA VI + PRÉ-VISUALIZAÇÃO 3D) -->
+  <style>
+    #brpShopModal { background:radial-gradient(circle at 50% 45%, rgba(12,20,38,0.88), rgba(3,6,14,0.96)); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); padding:8px; box-sizing:border-box; }
+    .shop-modal-card { width:min(97vw, 920px); height:min(94vh, 560px); display:flex; flex-direction:column; padding:10px 14px 12px; background:linear-gradient(165deg, rgba(13,20,36,0.97) 0%, rgba(7,11,22,0.98) 100%); border:1.5px solid rgba(245,196,81,0.42); border-radius:18px; box-shadow:0 24px 70px rgba(0,0,0,0.82), inset 0 1px 0 rgba(255,255,255,0.08); overflow:hidden; box-sizing:border-box; }
+    .shop-top-row { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-shrink:0; padding-bottom:8px; border-bottom:1px solid rgba(255,255,255,0.08); }
+    .shop-brand { display:flex; align-items:center; gap:8px; }
+    .shop-brand-ico { width:30px; height:30px; border-radius:9px; background:linear-gradient(135deg,#f59e0b,#eab308); color:#0b111c; display:flex; align-items:center; justify-content:center; font-size:16px; font-weight:900; box-shadow:0 4px 14px rgba(245,158,11,0.4); }
+    .shop-title-txt { font-size:15px; font-weight:900; letter-spacing:.5px; background:linear-gradient(90deg,#fff,#fde047); -webkit-background-clip:text; -webkit-text-fill-color:transparent; line-height:1.1; }
+    .shop-sub-txt { font-size:9.5px; color:#94a3b8; font-weight:700; letter-spacing:.4px; }
+    .shop-bals { display:flex; gap:5px; align-items:center; flex-wrap:wrap; }
+    .shop-bal-pill { background:rgba(15,23,42,0.85); border:1px solid rgba(255,255,255,0.12); border-radius:99px; padding:4px 10px; font-size:11px; font-weight:800; color:#f8fafc; box-shadow:inset 0 1px 0 rgba(255,255,255,0.05); }
+    .shop-close-x { width:32px; height:32px; border-radius:10px; border:1px solid rgba(248,113,113,0.45); background:rgba(239,68,68,0.18); color:#fecaca; font-size:15px; font-weight:900; cursor:pointer; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .shop-close-x:active { transform:scale(0.92); background:rgba(239,68,68,0.35); }
+    .shop-tabs { display:flex; gap:6px; overflow-x:auto; flex-shrink:0; padding:8px 0 7px; scrollbar-width:none; -webkit-overflow-scrolling:touch; touch-action:pan-x; }
+    .shop-tabs::-webkit-scrollbar { display:none; }
+    .shop-tab-btn { flex-shrink:0; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.04); color:#cbd5e1; border-radius:10px; padding:6px 12px; font-size:11.5px; font-weight:800; cursor:pointer; transition:all .15s; }
+    .shop-tab-btn.active { background:linear-gradient(135deg,#f59e0b,#d97706); color:#090d16; border-color:#fde047; box-shadow:0 4px 14px rgba(245,158,11,0.35); }
+    .shop-split { display:grid; grid-template-columns:minmax(220px, 37%) 1fr; gap:10px; flex:1; min-height:0; overflow:hidden; }
+    .shop-preview-pane { background:radial-gradient(circle at 50% 28%, rgba(245,196,81,0.14), rgba(10,16,30,0.96) 72%); border:1px solid rgba(245,196,81,0.28); border-radius:14px; padding:8px; display:flex; flex-direction:column; gap:5px; overflow-y:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y; min-height:0; }
+    .shop-preview-wrap { position:relative; width:100%; height:148px; flex-shrink:0; border-radius:10px; overflow:hidden; background:radial-gradient(circle at 50% 58%, #1a2944 0%, #070c18 75%); border:1px solid rgba(255,255,255,0.08); touch-action:none; cursor:grab; }
+    #shopPreviewCanvas { width:100%; height:100%; display:block; }
+    .shop-preview-badge { position:absolute; top:6px; left:6px; font-size:9px; font-weight:900; padding:2px 8px; border-radius:99px; background:rgba(6,10,20,0.82); color:#fde047; border:1px solid rgba(250,204,21,0.4); letter-spacing:.4px; }
+    .shop-preview-hint { position:absolute; bottom:5px; right:6px; font-size:9px; color:rgba(226,232,240,0.78); background:rgba(6,10,20,0.68); padding:2px 6px; border-radius:6px; pointer-events:none; }
+    .shop-preview-loading { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:800; color:#fde047; background:rgba(6,10,20,0.58); }
+    .shop-preview-loading.hidden { display:none; }
+    .shop-preview-name { font-size:13px; font-weight:900; color:#f8fafc; line-height:1.15; }
+    .shop-preview-desc { font-size:10.5px; color:#94a3b8; line-height:1.3; }
+    .shop-stat-row { display:flex; flex-direction:column; gap:2px; margin-top:3px; }
+    .shop-stat-lbl { display:flex; justify-content:space-between; font-size:9.5px; color:#cbd5e1; font-weight:700; }
+    .shop-stat-bar { height:5px; background:rgba(255,255,255,0.08); border-radius:99px; overflow:hidden; }
+    .shop-stat-fill { height:100%; border-radius:99px; background:linear-gradient(90deg, #f59e0b, #38bdf8); }
+    .shop-body { overflow-y:scroll; -webkit-overflow-scrolling:touch; touch-action:pan-y; overscroll-behavior:contain; flex:1; min-height:0; padding:2px 6px 18px 2px; }
+    .shop-body::-webkit-scrollbar { width:5px; }
+    .shop-body::-webkit-scrollbar-track { background:rgba(255,255,255,0.04); border-radius:99px; }
+    .shop-body::-webkit-scrollbar-thumb { background:rgba(245,196,81,0.45); border-radius:99px; }
+    .shop-banner-card { background:linear-gradient(135deg, rgba(245,158,11,0.24), rgba(56,189,248,0.14)); border:1px solid rgba(250,204,21,0.5); border-radius:13px; padding:10px 12px; margin-bottom:8px; box-shadow:0 6px 20px rgba(0,0,0,0.3); }
+    .shop-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(168px, 1fr)); gap:8px; }
+    .shop-card { background:linear-gradient(160deg, rgba(22,31,52,0.92), rgba(13,19,34,0.96)); border:1px solid rgba(255,255,255,0.1); border-radius:13px; padding:10px; display:flex; flex-direction:column; gap:5px; cursor:pointer; transition:border-color .15s, transform .12s, box-shadow .15s; }
+    .shop-card:active { transform:scale(0.98); }
+    .shop-card.selected { border-color:#f5c451; box-shadow:0 0 0 1px rgba(245,196,81,0.4), 0 8px 22px rgba(245,158,11,0.18); background:linear-gradient(160deg, rgba(32,45,74,0.96), rgba(16,24,42,0.98)); }
+    .shop-card-top { display:flex; align-items:center; gap:6px; font-size:12px; font-weight:800; color:#f8fafc; }
+    .shop-ico { font-size:17px; }
+    .shop-card-desc { font-size:10.5px; color:#94a3b8; line-height:1.35; }
+    .shop-buy-btn { margin-top:auto; width:100%; }
+    .shop-owned-tag { margin-top:auto; text-align:center; font-size:10.5px; font-weight:800; color:#4ade80; padding:5px; border-radius:8px; background:rgba(34,197,94,0.14); border:1px solid rgba(34,197,94,0.35); }
+    .shop-ad-overlay { position:fixed; inset:0; z-index:100005; background:rgba(4,8,18,0.94); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; color:#f8fafc; }
+    @media (max-width: 560px) {
+      .shop-split { grid-template-columns:1fr; overflow-y:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y; }
+      .shop-preview-wrap { height:130px; }
+      .shop-body { overflow-y:visible; }
+    }
+  </style>
+  <div id="brpShopModal" class="modal hidden" style="z-index:99995">
+    <div class="shop-modal-card">
+      <div class="shop-top-row">
+        <div class="shop-brand">
+          <div class="shop-brand-ico">🛒</div>
+          <div>
+            <div class="shop-title-txt">LOJA BRASIL RP</div>
+            <div class="shop-sub-txt">SHOWROOM 3D • TOQUE PARA PRÉ-VISUALIZAR</div>
+          </div>
+        </div>
+        <div class="shop-bals">
+          <span class="shop-bal-pill" id="shopBalCash" style="color:#4ade80">R$ 0</span>
+          <span class="shop-bal-pill" id="shopBalBank" style="color:#38bdf8">R$ 0</span>
+          <span class="shop-bal-pill" id="shopBalCoins" style="color:#e9d5ff">0 💎</span>
+          <button id="btnCloseShopModal" class="shop-close-x" aria-label="Fechar Loja">✕</button>
+        </div>
+      </div>
+      <div class="shop-tabs" id="shopTabsBar">
+        <button class="shop-tab-btn active" data-shoptab="vehicles">🚗 Carros</button>
+        <button class="shop-tab-btn" data-shoptab="weapons">🔫 Armas 3D</button>
+        <button class="shop-tab-btn" data-shoptab="rewards">🎬 Recompensas</button>
+        <button class="shop-tab-btn" data-shoptab="vip">💎 VIP</button>
+        <button class="shop-tab-btn" data-shoptab="items">🎒 Itens RP</button>
+      </div>
+      <div class="shop-split">
+        <div class="shop-preview-pane">
+          <div class="shop-preview-wrap" id="shopPreviewWrap">
+            <canvas id="shopPreviewCanvas"></canvas>
+            <span class="shop-preview-badge" id="shopPreviewBadge">3D AO VIVO</span>
+            <span class="shop-preview-hint">👆 Arraste 360°</span>
+            <div class="shop-preview-loading hidden" id="shopPreviewLoading">Carregando 3D...</div>
+          </div>
+          <div class="shop-preview-name" id="shopPreviewName">Selecione um item</div>
+          <div class="shop-preview-desc" id="shopPreviewDesc">Toque em qualquer carro, arma ou item para ver em 3D.</div>
+          <div id="shopPreviewStats"></div>
+        </div>
+        <div id="shopModalBody" class="shop-body"></div>
+      </div>
+    </div>
+  </div>
+  <div id="shopAdOverlay" class="shop-ad-overlay hidden">
+    <div style="font-size:36px">🎬</div>
+    <div style="font-size:16px;font-weight:900;color:#fde047">VÍDEO PREMIADO BRASIL RP</div>
+    <div id="shopAdCountdown" style="font-size:13px;color:#cbd5e1">Validando recompensa...</div>
+  </div>
+
+  <!-- MODAL EQUIPAMENTOS & LOJA RÁPIDA RP -->
+  <div id="equipModal" class="modal hidden" style="z-index:99990">
+    <div class="modal-card small-modal">
+      <div class="game-title" style="font-size:19px">🎒 EQUIPAMENTOS RP</div>
+      <div class="game-subtitle" style="margin-bottom:10px">ITENS TÁTICOS, CURA &amp; COLETE</div>
+      <div id="equipModalBody" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px"></div>
+      <button id="btnCloseEquip" class="btn-secondary" style="width:100%">FECHAR</button>
+    </div>
+  </div>
+
+  <!-- MODAL DE REVISTA & INTERROGATÓRIO POLICIAL -->
+  <div id="policeModal" class="modal hidden" style="z-index:99990">
+    <div class="modal-card small-modal">
+      <div class="game-title" id="polModalTitle" style="font-size:18px">🔍 REVISTA POLICIAL</div>
+      <div class="game-subtitle" id="polModalSub">SUSPEITO ABORDADO</div>
+      <div id="polModalBody" style="margin:10px 0;font-size:13px;line-height:1.45;color:#e2e8f0;text-align:left"></div>
+      <div id="polModalBtns" style="display:flex;flex-direction:column;gap:8px;margin-top:8px"></div>
+      <button id="btnClosePolModal" class="btn-secondary" style="width:100%;margin-top:10px">FECHAR</button>
+    </div>
+  </div>
+
+  <!-- NOTIFICAÇÃO PUSH DO PAINEL ADMIN -->
+  <div id="pushNotifyBox" class="push-notify-box hidden" role="alert">
+    <div class="push-notify-icon">🔔</div>
+    <div class="push-notify-body">
+      <div class="push-notify-title" id="pushNotifyTitle">Brasil RP • Novidade</div>
+      <div class="push-notify-text" id="pushNotifyText"></div>
+    </div>
+    <button id="btnClosePushNotify" class="push-notify-close" aria-label="Fechar">✕</button>
+  </div>
+
+  <!-- MODAL DE ATUALIZAÇÃO ONLINE DO APP -->
+  <div id="updateModal" class="modal hidden" style="z-index:99999">
+    <div class="modal-card small-modal">
+      <div id="updModalTitle" class="game-title" style="font-size:20px">🚀 NOVA ATUALIZAÇÃO</div>
+      <div class="game-subtitle" id="updVersionTag" style="margin-top:4px">VERSÃO DISPONÍVEL</div>
+      <p id="updChangelog" class="update-changelog">Melhorias e novidades disponíveis para o Brasil RP.</p>
+      <div id="updProgressWrap" class="update-progress hidden">
+        <div class="update-bar"><div id="updBarFill" class="update-bar-fill"></div></div>
+        <div id="updProgressText" class="update-progress-text">Baixando 0%...</div>
+      </div>
+      <div class="modal-actions" style="justify-content:center;margin-top:12px">
+        <button id="btnCloseUpdate" class="btn-secondary">DEPOIS</button>
+        <button id="btnDoUpdate" class="btn-primary">ATUALIZAR AGORA ⬇</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE PAUSA -->
+  <div id="pauseModal" class="modal hidden">
+    <div class="modal-card small-modal">
+      <div class="game-title" style="font-size:22px">JOGO PAUSADO</div>
+      <div class="game-subtitle" style="margin-bottom:14px">BRASIL RP: GTA 6 EDITION</div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <button id="btnPauseResume" class="btn-primary" style="width:100%">▶ CONTINUAR JOGO</button>
+        <button id="btnPauseSettings" class="btn-secondary" style="width:100%">⚙ CONFIGURAÇÕES</button>
+        <button id="btnPauseLobby" class="btn-secondary" style="width:100%">🏠 VOLTAR AO LOBBY 3D</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE CRÉDITOS & DESENVOLVEDOR -->
+  <div id="creditsModal" class="modal hidden">
+    <div class="modal-card small-modal">
+      <div class="game-title" style="font-size:20px">CRÉDITOS &amp; DESENVOLVEDOR</div>
+      <div class="game-subtitle">BRASIL RP: GTA 6 EDITION</div>
+      <div class="dev-credits-card">
+        <div><b>Desenvolvido por:</b> Luan Felipe</div>
+        <div><b>Créditos:</b> Programação, história e design</div>
+        <div><b>Instagram:</b> <a class="dev-insta-link" href="https://www.instagram.com/luanf46/" target="_blank" rel="noopener noreferrer">@luanf46</a></div>
+        <div><b>Projeto:</b> Brasil RP: GTA 6 — Mundo Aberto 3D Mobile</div>
+        <div class="dev-thanks">Obrigado por jogar!</div>
+      </div>
+      <button id="btnCloseCredits" class="btn-primary" style="width:100%">FECHAR</button>
+    </div>
+  </div>
+
+  <!-- CHAT RP + VOZ MULTIPLAYER -->
+  <div id="rpChatBox" class="rp-chat hidden">
+    <div class="rp-chat-head">
+      <span id="rpChatTitle">💬 CHAT RP • VOZ POR PROXIMIDADE</span>
+      <button id="btnCloseChat" class="rp-chat-close">✕</button>
+    </div>
+    <div id="rpChatLog" class="rp-chat-log"></div>
+    <div class="rp-chat-form">
+      <input id="rpChatInput" type="text" maxlength="140" placeholder="Falar no RP (/me, /do)..." />
+      <button id="btnSendChat" class="rp-chat-send">ENVIAR</button>
+    </div>
+  </div>
+
+  <div id="interiorHudBar" class="hidden" style="position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:1200;display:none;align-items:center;gap:10px;padding:8px 14px;border-radius:14px;background:rgba(10,14,22,0.88);border:1.5px solid rgba(245,197,66,0.75);box-shadow:0 8px 28px rgba(0,0,0,0.55);backdrop-filter:blur(8px);color:#fff;font-family:inherit;">
+    <span id="interiorHudTitle" style="font-weight:800;font-size:13px;color:#ffd85e;letter-spacing:.3px;">🏦 INTERIOR 3D</span>
+    <button id="btnInteriorAction" style="padding:7px 12px;border-radius:10px;border:1px solid rgba(0,230,118,0.65);background:linear-gradient(135deg,#00c853,#009624);color:#fff;font-weight:800;font-size:12px;cursor:pointer;">💰 AÇÃO RP</button>
+    <button id="btnInteriorExit" style="padding:7px 12px;border-radius:10px;border:1px solid rgba(255,82,82,0.75);background:linear-gradient(135deg,#e53935,#b71c1c);color:#fff;font-weight:800;font-size:12px;cursor:pointer;">🚪 SAIR</button>
+  </div>
+
+  <script src="js/three.min.js"></script>
+  <script src="js/DRACOLoader.js"></script>
+  <script src="js/BasisTextureLoader.js"></script>
+  <script src="js/basis/ktx-parse.js"></script>
+  <script src="js/basis/zstddec.js"></script>
+  <script src="js/KTX2Loader.js"></script>
+  <script src="js/GLTFLoader.js"></script>
+  <script src="js/telemetry_crash.js"></script>
+  <script src="js/map_los_santos.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/weapons.js"></script>
+  <script src="js/ual2_anims.js"></script>
+  <script src="js/audio_world.js"></script>
+  <script src="js/multiplayer.js"></script>
+  <script src="js/missions.js"></script>
+  <script src="js/world_content.js"></script>
+  <script src="js/shop.js"></script>
+  <script src="js/police_rp.js"></script>
+  <script src="js/airplanes.js"></script>
+</body>
+</html>
