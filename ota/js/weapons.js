@@ -446,8 +446,14 @@
     if (b.notifyGta5PedAlert && b.player && b.player.pos) {
       b.notifyGta5PedAlert(b.player.pos.x, b.player.pos.z, 'gunshot', def.sound === 'sniper' ? 60 : 44);
     }
-    recoilTimer = 0.14;
+    recoilTimer = 0.16;
     muzzleFlashTimer = 0.055;
+    if (b.player) {
+      b.player.weaponAimTimer = 2.4;
+      b.player.weaponRecoilTimer = 0.16;
+      b.player.weaponEquippedId = def.id;
+      b.player.weaponCat = def.cat;
+    }
     if (muzzleFlashMesh) {
       muzzleFlashMesh.visible = true;
       muzzleFlashMesh.scale.setScalar(0.85 + Math.random() * 0.55);
@@ -460,9 +466,9 @@
     const rightZ = -Math.sin(b.player.yaw);
 
     const origin = new THREE.Vector3(
-      b.player.pos.x + rightX * 0.22 + fwdX * 0.45,
-      b.player.pos.y + 1.12,
-      b.player.pos.z + rightZ * 0.22 + fwdZ * 0.45
+      b.player.pos.x + rightX * 0.18 + fwdX * 0.55,
+      b.player.pos.y + 1.18,
+      b.player.pos.z + rightZ * 0.18 + fwdZ * 0.55
     );
 
     let totalNpcHits = 0;
@@ -504,8 +510,9 @@
         }
       }
 
-      // 2. Checar veículos
-      for (const v of (b.vehicles || [])) {
+      // 2. Checar veículos dirigíveis + tráfego
+      const allVehs = (b.vehicles || []).concat(b.trafficCars || []);
+      for (const v of allVehs) {
         if (!v || !v.pos) continue;
         const dx = v.pos.x - origin.x;
         const dy = (v.pos.y + 0.8) - origin.y;
@@ -515,7 +522,7 @@
         const px = dx - dir.x * proj;
         const py = dy - dir.y * proj;
         const pz = dz - dir.z * proj;
-        if (Math.hypot(px, pz) < 1.55 && Math.abs(py) < 1.35) {
+        if (Math.hypot(px, pz) < 1.65 && Math.abs(py) < 1.35) {
           bestDist = proj;
           hitCar = v;
           hitNpc = null;
@@ -556,7 +563,21 @@
         }
       } else if (hitCar) {
         totalCarHits++;
-        hitCar.hp = Math.max(0, (hitCar.hp || 100) - Math.round(def.dmg * 0.35));
+        if (typeof hitCar.hp !== 'number') hitCar.hp = 100;
+        const carDmg = Math.max(4, Math.round(def.dmg * 0.45));
+        hitCar.hp = Math.max(0, hitCar.hp - carDmg);
+        const hitNorm = dir.clone().negate();
+        if (b.spawnCrashSparksAndDebris) {
+          b.spawnCrashSparksAndDebris(hitPoint, hitNorm, Math.min(75, 28 + def.dmg * 0.5));
+        }
+        if (b.deformVehicleMesh && (def.dmg >= 45 || def.pellets > 1)) {
+          b.deformVehicleMesh(hitCar, hitPoint, dir, Math.min(68, 28 + def.dmg * 0.45));
+        }
+        if (hitCar.hp <= 0 && !hitCar.burning && !hitCar.exploded) {
+          hitCar.burning = true;
+          hitCar.burnTimer = 2.2;
+          b.showToast('🔥 Tanque perfurado! Veículo pegando fogo!', 2000);
+        }
       }
     }
 
@@ -664,7 +685,14 @@
       return;
     }
 
-    // Atualiza holder da arma do jogador
+    // Sincroniza estado da arma no player para animação real das mãos/braços/mira em game.js
+    const eqDef = eqId ? WEAPON_BY_ID[eqId] : null;
+    if (b.player) {
+      b.player.weaponEquippedId = eqId || '';
+      b.player.weaponCat = eqDef ? eqDef.cat : '';
+    }
+
+    // Atualiza holder da arma do jogador acoplado à mão direita real (SKEL_R_Hand) apontando para +Z (frente!)
     if (b.player.mesh) {
       const holder = ensurePlayerWeaponHolder();
       if (eqId && currentMountedId !== eqId) {
@@ -674,10 +702,26 @@
         holder.visible = !!(eqId && !b.player.inCar);
         if (holder.visible) {
           recoilTimer = Math.max(0, recoilTimer - dt);
-          const kick = recoilTimer > 0 ? Math.sin((recoilTimer / 0.14) * Math.PI) : 0;
-          const bob = Math.sin(now * 0.005) * 0.012;
-          holder.position.set(0.22, 1.02 + bob + kick * 0.03, -0.24 + kick * 0.09);
-          holder.rotation.set(kick * 0.24, 0, 0);
+          const kick = recoilTimer > 0 ? Math.sin((recoilTimer / 0.16) * Math.PI) : 0;
+          const aimBlend = Math.min(1, (b.player.weaponAimTimer || 0) * 3.5);
+          const isTwoHand = eqDef && eqDef.cat !== 'Pistola' && eqDef.cat !== 'Revólver';
+          const r = b.player.customRig;
+          const handBone = (r && r.handR && b.player.bones && b.player.bones[r.handR]) ? b.player.bones[r.handR] : null;
+          if (handBone) {
+            if (!window._wHandPos) window._wHandPos = new THREE.Vector3();
+            handBone.getWorldPosition(window._wHandPos);
+            b.player.mesh.worldToLocal(window._wHandPos);
+            holder.position.copy(window._wHandPos);
+            holder.position.y += 0.02 + kick * 0.02;
+            holder.position.z += 0.04 - kick * 0.06;
+          } else {
+            const bob = Math.sin(now * 0.005) * 0.010;
+            holder.position.set(-0.18, 1.06 + aimBlend * 0.14 + bob + kick * 0.03, 0.28 + aimBlend * 0.16 - kick * 0.08);
+          }
+          // rotation.y = Math.PI gira o cano (-Z do GLB) para +Z (FRENTE do protagonista!)
+          const pitchDown = isTwoHand ? (0.18 * (1 - aimBlend)) : (0.32 * (1 - aimBlend));
+          const yawAcross = isTwoHand ? (0.42 * (1 - aimBlend)) : 0;
+          holder.rotation.set(pitchDown - kick * 0.26, Math.PI + yawAcross, 0);
         }
       }
     }

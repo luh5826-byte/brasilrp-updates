@@ -4285,7 +4285,7 @@
   const _deformSkipRe = /wheel|tire|tyre|rim|steering|lightblue|lightred/i;
 
   function ensureVehicleDeformable(car) {
-    if (!car || !car.mesh || car._deformMeshes) return;
+    if (!car || !car.mesh || (car._deformMeshes && car._deformMeshes.length > 0)) return;
     const list = [];
     car.mesh.traverse((o) => {
       if (!o.isMesh || !o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return;
@@ -4295,17 +4295,27 @@
         cur = cur.parent;
       }
       const posAttr = o.geometry.attributes.position;
-      if (posAttr.count < 16 || posAttr.count > 22000) return;
+      if (posAttr.count < 16 || posAttr.count > 120000) return;
       // Clona geometria sob demanda apenas na primeira colisão para não afetar outros carros
       o.geometry = o.geometry.clone();
-      const clonedPos = o.geometry.attributes.position;
+      let clonedPos = o.geometry.attributes.position;
+      if (clonedPos.isInterleavedBufferAttribute || clonedPos.itemSize !== 3) {
+        const flat = new Float32Array(clonedPos.count * 3);
+        for (let k = 0; k < clonedPos.count; k++) {
+          flat[k * 3] = clonedPos.getX(k);
+          flat[k * 3 + 1] = clonedPos.getY(k);
+          flat[k * 3 + 2] = clonedPos.getZ(k);
+        }
+        clonedPos = new THREE.BufferAttribute(flat, 3);
+        o.geometry.setAttribute('position', clonedPos);
+      }
       list.push({
         mesh: o,
         orig: new Float32Array(clonedPos.array),
-        maxDent: 0.36
+        maxDent: 0.44
       });
     });
-    car._deformMeshes = list;
+    if (list.length > 0) car._deformMeshes = list;
   }
 
   function deformVehicleMesh(car, worldHitPos, worldPushDir, impactKmh) {
@@ -11898,6 +11908,8 @@
         vibrateRumble,
         vibratePreset,
         notifyGta5PedAlert,
+        spawnCrashSparksAndDebris,
+        deformVehicleMesh,
         spawnVehicle,
         vehicleTemplates,
         paintVehicle,
@@ -15724,34 +15736,73 @@
           applyClampedBoneDelta(n, r.footL, 'foot', footLWalk * mb + 0.25 * ab - ikKneeL * 0.35 + 0.35 * fallAmt, 0, 0);
           applyClampedBoneDelta(n, r.footR, 'foot', footRWalk * mb + 0.20 * ab - ikKneeR * 0.35 + 0.35 * fallAmt, 0, 0);
           // Mobilidade natural estilo GTA V: postura relaxada ao lado das coxas (ZERO A-pose!) + balanço solto do ombro
-          const armSwing = 0.56 * mb + 0.55 * sb;
-          const armClearIdle = 0.0;
-          const armClearMove = 0.03 + 0.05 * sb;
-          const fallArmL = (-1.65 + flailA * 0.52) * fallAmt;
-          const fallArmR = (-1.65 - flailA * 0.52) * fallAmt;
-          if (r.clavL) setBoneWorldDelta(n, r.clavL, 0, -s * (0.09 * mb + 0.08 * sb), Math.sin(t * 2.2) * 0.014 * ib + 0.08 * ab);
-          if (r.clavR) setBoneWorldDelta(n, r.clavR, 0, -s * (0.09 * mb + 0.08 * sb), -Math.sin(t * 2.2) * 0.014 * ib - 0.08 * ab);
-          const armYawL = (0.06 * ib) + (s * 0.10 * mb);
-          const armYawR = (-0.06 * ib) + (s * 0.10 * mb);
-          if (r.armL) setBoneWorldDelta(n, r.armL, (-0.04 + g1 * 0.035) * ib + (s * armSwing - 0.14 * sb) + (-0.75) * ab * (1 - fallAmt) + fallArmL, armYawL, (armClearIdle + g2 * 0.015) * ib + armClearMove * mb + 0.30 * ab + (0.58 + flailB * 0.28) * fallAmt);
+          const hasWeapon = Boolean(n.weaponEquippedId && !n.inCar);
+          if (n.weaponAimTimer > 0) n.weaponAimTimer = Math.max(0, n.weaponAimTimer - dt);
+          if (n.weaponRecoilTimer > 0) n.weaponRecoilTimer = Math.max(0, n.weaponRecoilTimer - dt);
+          const aimBlend = hasWeapon ? Math.min(1, (n.weaponAimTimer || 0) * 3.5) : 0;
+          const recoilKick = (n.weaponRecoilTimer > 0) ? Math.sin((n.weaponRecoilTimer / 0.16) * Math.PI) : 0;
+          const isTwoHandWeapon = hasWeapon && n.weaponCat !== 'Pistola' && n.weaponCat !== 'Revólver';
           const doorPushAmt = (n.doorPushTimer > 0) ? Math.min(1, n.doorPushTimer * 2.2) : 0;
-          if (r.armR) {
-            if (doorPushAmt > 0.02) {
-              // Braço direito estendido para frente empurrando a porta estilo GTA V!
-              setBoneWorldDelta(n, r.armR, -1.25 * doorPushAmt, -0.18 * doorPushAmt, -0.06 * doorPushAmt);
+
+          if (hasWeapon && doorPushAmt <= 0.02 && fallAmt < 0.25) {
+            // Postura real de segurar arma + mira ao atirar + recuo físico estilo GTA V!
+            const aimSway = Math.sin(t * 2.4) * 0.018;
+            if (isTwoHandWeapon) {
+              // Fuzil / SMG / Escopeta / Sniper: duas mãos (coronha no ombro direito + mão esquerda no guarda-mão)
+              const chestYaw = -(0.16 + 0.16 * aimBlend);
+              if (r.chest) setBoneWorldDelta(n, r.chest, 0.04 + 0.05 * aimBlend - recoilKick * 0.08, chestYaw, 0);
+              if (r.clavR) setBoneWorldDelta(n, r.clavR, 0, -0.10 * aimBlend, 0.04 * aimBlend);
+              if (r.clavL) setBoneWorldDelta(n, r.clavL, 0, 0.18 + 0.14 * aimBlend, 0.04 * aimBlend);
+              if (r.armR) setBoneWorldDelta(n, r.armR, (-0.78 - 0.62 * aimBlend) - recoilKick * 0.28 + aimSway, 0.26 + 0.08 * aimBlend, -0.10 - 0.06 * aimBlend);
+              if (r.foreR) setBoneWorldDelta(n, r.foreR, -(0.96 - 0.22 * aimBlend) - recoilKick * 0.12, 0.12, 0);
+              if (r.armL) setBoneWorldDelta(n, r.armL, (-0.82 - 0.60 * aimBlend) - recoilKick * 0.24 + aimSway, -0.52 - 0.12 * aimBlend, 0.08);
+              if (r.foreL) setBoneWorldDelta(n, r.foreL, -(0.84 - 0.36 * aimBlend) - recoilKick * 0.10, -0.16, 0);
+              if (r.head) setBoneWorldDelta(n, r.head, -0.04 * aimBlend - recoilKick * 0.06, 0.16 + 0.12 * aimBlend, -0.05 * aimBlend);
             } else {
-              setBoneWorldDelta(n, r.armR, (-0.04 - g2 * 0.035) * ib + (-s * armSwing - 0.14 * sb) + (-0.65) * ab * (1 - fallAmt) + fallArmR, armYawR, (-armClearIdle - g1 * 0.015) * ib - armClearMove * mb - 0.30 * ab + (-0.58 + flailB * 0.28) * fallAmt);
+              // Pistola / Revólver: postura pronta (1 mão) -> mira tática de 2 mãos estendidas ao atirar!
+              if (r.chest) setBoneWorldDelta(n, r.chest, 0.03 * aimBlend - recoilKick * 0.06, -0.18 * aimBlend, 0);
+              if (r.clavR) setBoneWorldDelta(n, r.clavR, 0, -0.08 * aimBlend, 0.03 * aimBlend);
+              if (r.clavL) setBoneWorldDelta(n, r.clavL, 0, 0.16 * aimBlend, 0.02 * aimBlend);
+              if (r.armR) setBoneWorldDelta(n, r.armR, (-0.58 - 0.90 * aimBlend) - recoilKick * 0.30 + aimSway, 0.08 + 0.16 * aimBlend, -0.06 - 0.04 * aimBlend);
+              if (r.foreR) setBoneWorldDelta(n, r.foreR, -(0.62 - 0.44 * aimBlend) - recoilKick * 0.14, 0, 0);
+              if (aimBlend > 0.05) {
+                if (r.armL) setBoneWorldDelta(n, r.armL, (-0.30 - 1.08 * aimBlend) - recoilKick * 0.26 + aimSway, -0.56 * aimBlend, 0.06 * aimBlend);
+                if (r.foreL) setBoneWorldDelta(n, r.foreL, -(0.52 * aimBlend), -0.18 * aimBlend, 0);
+              } else {
+                if (r.armL) setBoneWorldDelta(n, r.armL, (-0.04 + g1 * 0.035) * ib + (s * 0.42 * mb), 0.06 * ib, 0.03 * mb);
+                if (r.foreL) setBoneWorldDelta(n, r.foreL, -(0.20 * ib + 0.22 * mb), 0, 0);
+              }
+              if (r.head) setBoneWorldDelta(n, r.head, -0.03 * aimBlend - recoilKick * 0.05, 0.16 * aimBlend, -0.04 * aimBlend);
             }
+          } else {
+            const armSwing = 0.56 * mb + 0.55 * sb;
+            const armClearIdle = 0.0;
+            const armClearMove = 0.03 + 0.05 * sb;
+            const fallArmL = (-1.65 + flailA * 0.52) * fallAmt;
+            const fallArmR = (-1.65 - flailA * 0.52) * fallAmt;
+            if (r.clavL) setBoneWorldDelta(n, r.clavL, 0, -s * (0.09 * mb + 0.08 * sb), Math.sin(t * 2.2) * 0.014 * ib + 0.08 * ab);
+            if (r.clavR) setBoneWorldDelta(n, r.clavR, 0, -s * (0.09 * mb + 0.08 * sb), -Math.sin(t * 2.2) * 0.014 * ib - 0.08 * ab);
+            const armYawL = (0.06 * ib) + (s * 0.10 * mb);
+            const armYawR = (-0.06 * ib) + (s * 0.10 * mb);
+            if (r.armL) setBoneWorldDelta(n, r.armL, (-0.04 + g1 * 0.035) * ib + (s * armSwing - 0.14 * sb) + (-0.75) * ab * (1 - fallAmt) + fallArmL, armYawL, (armClearIdle + g2 * 0.015) * ib + armClearMove * mb + 0.30 * ab + (0.58 + flailB * 0.28) * fallAmt);
+            if (r.armR) {
+              if (doorPushAmt > 0.02) {
+                // Braço direito estendido para frente empurrando a porta estilo GTA V!
+                setBoneWorldDelta(n, r.armR, -1.25 * doorPushAmt, -0.18 * doorPushAmt, -0.06 * doorPushAmt);
+              } else {
+                setBoneWorldDelta(n, r.armR, (-0.04 - g2 * 0.035) * ib + (-s * armSwing - 0.14 * sb) + (-0.65) * ab * (1 - fallAmt) + fallArmR, armYawR, (-armClearIdle - g1 * 0.015) * ib - armClearMove * mb - 0.30 * ab + (-0.58 + flailB * 0.28) * fallAmt);
+              }
+            }
+            // Antebraço relaxado perto das coxas no idle e acompanhando o ombro na caminhada/sprint
+            const idleBendL = 0.20 + Math.max(0, g1) * 0.04;
+            const idleBendR = 0.20 + Math.max(0, -g2) * 0.04;
+            const walkBendL = (0.18 * mb + 0.68 * sb) + Math.max(0, -s) * (0.28 * mb + 0.34 * sb);
+            const walkBendR = (0.18 * mb + 0.68 * sb) + Math.max(0, s) * (0.28 * mb + 0.34 * sb);
+            if (r.foreL) setBoneWorldDelta(n, r.foreL, -(idleBendL * ib + walkBendL + 0.55 * ab), 0, 0);
+            if (r.foreR) setBoneWorldDelta(n, r.foreR, doorPushAmt > 0.02 ? -0.18 * doorPushAmt : -(idleBendR * ib + walkBendR + 0.55 * ab), 0, 0);
+            if (r.neck) setBoneWorldDelta(n, r.neck, headNodX * 0.45 * ib + Math.abs(c) * 0.03 * mb, headLookY * (0.45 * ib + 0.35 * mb), headTiltZ * 0.4 * ib);
+            if (r.head) setBoneWorldDelta(n, r.head, headNodX * ib + (-0.02 + Math.abs(c) * 0.04) * mb, headLookY * (ib + 0.65 * mb), headTiltZ * (ib + 0.5 * mb));
           }
-          // Antebraço relaxado perto das coxas no idle e acompanhando o ombro na caminhada/sprint
-          const idleBendL = 0.20 + Math.max(0, g1) * 0.04;
-          const idleBendR = 0.20 + Math.max(0, -g2) * 0.04;
-          const walkBendL = (0.18 * mb + 0.68 * sb) + Math.max(0, -s) * (0.28 * mb + 0.34 * sb);
-          const walkBendR = (0.18 * mb + 0.68 * sb) + Math.max(0, s) * (0.28 * mb + 0.34 * sb);
-          if (r.foreL) setBoneWorldDelta(n, r.foreL, -(idleBendL * ib + walkBendL + 0.55 * ab), 0, 0);
-          if (r.foreR) setBoneWorldDelta(n, r.foreR, doorPushAmt > 0.02 ? -0.18 * doorPushAmt : -(idleBendR * ib + walkBendR + 0.55 * ab), 0, 0);
-          if (r.neck) setBoneWorldDelta(n, r.neck, headNodX * 0.45 * ib + Math.abs(c) * 0.03 * mb, headLookY * (0.45 * ib + 0.35 * mb), headTiltZ * 0.4 * ib);
-          if (r.head) setBoneWorldDelta(n, r.head, headNodX * ib + (-0.02 + Math.abs(c) * 0.04) * mb, headLookY * (ib + 0.65 * mb), headTiltZ * (ib + 0.5 * mb));
         }
 
         // Olhos realistas + piscar natural igual à NPC 1

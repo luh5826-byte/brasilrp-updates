@@ -1,20 +1,20 @@
 {
-  "otaVersion": 10,
+  "otaVersion": 11,
   "minApkCodeForOta": 54,
-  "changelog": "Postura natural humana (fim da A-pose aberta nos braços) + Física e Dano Severo Universais aplicados a TODOS os veículos (atuais, futuros e tráfego): dano progressivo real até destruição/fogo do motor em batidas severas!",
-  "totalBytes": 14544348,
+  "changelog": "Deformação real liberada para TODOS os carros Apex (até 120k vértices + InterleavedBuffer) + Física real de armas nas mãos (acoplamento na mão direita, postura de mira 1/2 mãos, recuo real e tiros danificando/incendiando carros e tráfego)!",
+  "totalBytes": 14550730,
   "files": {
     "index.html": {
       "sha256": "b098fd6f9e6ac5d77d23766ab5b0d04f5315351fd7603949d3d20d55dcb6e004",
       "size": 146735
     },
     "js/game.js": {
-      "sha256": "86726ea63acb029516655bcc60adfc1c099a415215c9cced148630ac09096bf8",
-      "size": 824135
+      "sha256": "cfb5aa009cb835316adda26d2d4fbb1bb29612278dce60b24f7552426beef199",
+      "size": 828168
     },
     "js/weapons.js": {
-      "sha256": "73d95c60a2108072c0d8d277e7275e8e910e170b35efd9a6bcb869e850b5a4fa",
-      "size": 25834
+      "sha256": "d0c8b1be5ecb853be7af138da9554a2a130e5fcd2d0457754d6754b21d997a90",
+      "size": 28183
     },
     "models/chars/gta5_chop.glb": {
       "sha256": "c9771c74f09958ab60b7f098b490fbbfae7367994b10f75970d4720b0a864338",
