@@ -1,8 +1,8 @@
 {
-  "otaVersion": 56,
+  "otaVersion": 57,
   "minApkCodeForOta": 54,
-  "changelog": "Marcas de bala reais (decals 3D) + faíscas metálicas, poeira e lascas de concreto ao atirar em paredes, cenário, carros e aviões",
-  "totalBytes": 54852053,
+  "changelog": "Mira 100% alinhada com o tiro (raycast de retícula sem erro de paralaxe) + NPCs refeitos com YUKA steering suave e animações sincronizadas com velocidade real",
+  "totalBytes": 54855874,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -141,8 +141,8 @@
       "size": 158844
     },
     "js/game.js": {
-      "sha256": "c79cf446672b81bea271d89a1ceb580ffd38c1349992bf346a94afd6dadfabf1",
-      "size": 940587
+      "sha256": "23dee4226fe60bbdd58d97572b66ac5d929c5c25fad7ede698aa28eb2309d49c",
+      "size": 941917
     },
     "js/gta5_hud_audio.js": {
       "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",
@@ -165,8 +165,8 @@
       "size": 41470
     },
     "js/weapons.js": {
-      "sha256": "a67dfa0106dacf13271d99d7ca576233aaf00e6c6062a31f46d8fffb7658c95c",
-      "size": 47078
+      "sha256": "c04764f199567800b39c080093acc17e5fa58ee620af7756571abef2e68a56a7",
+      "size": 49569
     },
     "js/world_content.js": {
       "sha256": "032065f1c23c9aa8b18761058d378b01a519c43cd95c1a79c59253f17b8d57fc",

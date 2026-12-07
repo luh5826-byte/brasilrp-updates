@@ -17666,16 +17666,27 @@
       return;
     }
     if (n.isCustomChar) {
-      // NPCs com customRig usam a biblioteca completa Mixamo v3 (47 clipes: feminino, celular, conversa, pânico/fuga, polícia, mortes)
+      // NPCs com customRig usam a biblioteca completa Mixamo v3 sincronizada com o estado e velocidade reais!
       if (n !== player && n.customRig && n.boneWorldInitQ && window.BrasilMixamo && window.BrasilMixamo.isReady()) {
-        if (n._npcMood === undefined) {
-          const moods = ['', '', 'talk', 'phone', 'wave', 'angry'];
-          n._npcMood = moods[Math.floor(Math.random() * moods.length)];
+        const realSpd = typeof n._realSpeed === 'number' ? n._realSpeed : (isWalking ? 1.65 : 0);
+        const effWalk = isWalking && realSpd > 0.18;
+        const isPanic = (n.aiState === 'panic_flee' || n.aiState === 'flee' || n.aiState === 'cower' || (n.panicTimer || 0) > 0);
+        let mood = '';
+        if (!effWalk && !isPanic && !n.isPolice && !n.hostileToPlayer) {
+          if (n.aiState === 'chat') {
+            mood = 'talk';
+          } else if (n.aiState === 'idle_look') {
+            if (n._idleLookMood === undefined) {
+              n._idleLookMood = Math.random() < 0.45 ? 'phone' : '';
+            }
+            mood = n._idleLookMood;
+          }
+        } else {
+          n._idleLookMood = undefined;
         }
-        const npcSpd = isWalking ? (n.fleeing || (n.panicTimer || 0) > 0 || n.isPolice ? 4.4 : 1.75) : 0;
         const okMix = window.BrasilMixamo.updatePlayer(n, dt, {
-          speed: npcSpd,
-          isSprinting: Boolean(n.fleeing || (n.panicTimer || 0) > 0),
+          speed: effWalk ? realSpd : 0,
+          isSprinting: effWalk && (realSpd >= 3.3 || n.aiState === 'panic_flee' || n.aiState === 'flee'),
           armed: Boolean(n.isPolice || n.weaponEquipped),
           weaponCat: n.weaponCat || (n.isPolice ? 'Pistola' : ''),
           isFiring: Boolean(n.isPolice && (n.shootTimer || 0) > 0),
@@ -17684,8 +17695,8 @@
           isDead: Boolean(n.dead),
           hp: n.hp,
           isFemale: !n.isMaleNpc,
-          isPanicking: Boolean(n.fleeing || (n.panicTimer || 0) > 0),
-          npcMood: n.isPolice ? '' : n._npcMood
+          isPanicking: isPanic,
+          npcMood: mood
         });
         if (okMix) return;
       }
@@ -18622,26 +18633,38 @@
         n.ual2Clip = null;
         n.sprintBlend = Math.min(1, (n.sprintBlend || 0) + dt * 6);
         curSpeed = 4.1;
+        // Steering YUKA (Mugen87/yuka): fuga orgânica afastando-se do jogador/perigo
+        if (window.BrasilAI && window.BrasilAI.isEnabled()) {
+          const st = window.BrasilAI.steerAgent(n, 'flee', dt, player.pos.x, player.pos.z);
+          if (st) n.yaw = lerpAngleRad(n.yaw, Math.atan2(-st.vx, -st.vz), Math.min(1, dt * 6.0));
+        }
       } else if (n.aiState === 'idle_look') {
         isMoving = false;
+        n.ual2Clip = null;
         n.sprintBlend = Math.max(0, (n.sprintBlend || 0) - dt * 5);
-        if (n.isCustomChar && !n.ual2Clip && n.aiTimer > 1.2 && Math.random() < 0.025) {
-          n.ual2Clip = Math.random() < 0.55 ? 'Idle_TalkingPhone_Loop' : 'Idle_FoldArms_Loop';
-          n.ual2Time = 0;
-        }
-        n.yaw += Math.sin(performance.now() * 0.001 + n.phase) * 0.25 * dt;
+        n.yaw += Math.sin(performance.now() * 0.001 + n.phase) * 0.18 * dt;
       } else if (n.aiState === 'flee') {
         n.ual2Clip = null;
         n.sprintBlend = Math.min(1, (n.sprintBlend || 0) + dt * 5);
         curSpeed = 3.6;
+        if (window.BrasilAI && window.BrasilAI.isEnabled()) {
+          const st = window.BrasilAI.steerAgent(n, 'flee', dt, player.pos.x, player.pos.z);
+          if (st) n.yaw = lerpAngleRad(n.yaw, Math.atan2(-st.vx, -st.vz), Math.min(1, dt * 5.5));
+        }
       } else {
         n.ual2Clip = null;
         n.sprintBlend = Math.max(0, (n.sprintBlend || 0) - dt * 5);
-        n.turnTimer -= dt;
-        if (n.turnTimer <= 0) { n.yaw += (Math.random() - 0.5) * 1.4; n.turnTimer = 2.2 + Math.random() * 4.5; }
-        // Mantém pedestres caminhando estritamente pelas CALÇADAS (tanto em LC quanto em Los Santos!)
-        const nextX = n.pos.x - Math.sin(n.yaw) * 2.2;
-        const nextZ = n.pos.z - Math.cos(n.yaw) * 2.2;
+        // Steering suave via YUKA WanderBehavior (sem giros loucos nem travamento no lugar!)
+        if (window.BrasilAI && window.BrasilAI.isEnabled()) {
+          const st = window.BrasilAI.steerAgent(n, 'wander', dt);
+          if (st) n.yaw = lerpAngleRad(n.yaw, Math.atan2(-st.vx, -st.vz), Math.min(1, dt * 2.2));
+        } else {
+          n.turnTimer -= dt;
+          if (n.turnTimer <= 0) { n.yaw += (Math.random() - 0.5) * 0.85; n.turnTimer = 3.0 + Math.random() * 4.5; }
+        }
+        // Mantém pedestres nas calçadas com curva suave (sem isMoving=false travando igual pião!)
+        const nextX = n.pos.x - Math.sin(n.yaw) * 2.4;
+        const nextZ = n.pos.z - Math.cos(n.yaw) * 2.4;
         if (activeMapMode !== 'ls') {
           const curCell = getRoadCellAt(n.pos.x, n.pos.z);
           const nextCell = getRoadCellAt(nextX, nextZ);
@@ -18651,35 +18674,27 @@
               if (Math.hypot(n.pos.x - cw.x, n.pos.z - cw.z) < 7.5) { nearCrosswalk = true; break; }
             }
             if (!nearCrosswalk) {
-              n.yaw += Math.PI * 0.72;
-              isMoving = false;
+              n.yaw = lerpAngleRad(n.yaw, n.yaw + Math.PI * 0.65, Math.min(1, dt * 5.0));
             }
           } else if (curCell === 1) {
-            // Se o pedestre acabou na pista dos carros, procura imediatamente a calçada mais próxima!
-            let foundSw = false;
             for (let a = 0; a < 8; a++) {
               const ang = a * (Math.PI * 0.25);
               if (getRoadCellAt(n.pos.x - Math.sin(ang) * 3.5, n.pos.z - Math.cos(ang) * 3.5) === 2) {
-                n.yaw = ang;
-                foundSw = true;
+                n.yaw = lerpAngleRad(n.yaw, ang, Math.min(1, dt * 5.0));
                 break;
               }
             }
-            if (!foundSw) n.yaw += 0.65;
           }
         } else if (window.BrasilLosSantos && typeof window.BrasilLosSantos.isSidewalkPos === 'function') {
           const curSw = window.BrasilLosSantos.isSidewalkPos(n.pos.x, n.pos.z, n.pos.y);
           const nextSw = window.BrasilLosSantos.isSidewalkPos(nextX, nextZ, n.pos.y);
           if (curSw && !nextSw) {
-            // Não entra no meio da rua dos carros: vira de volta para a calçada!
-            n.yaw += Math.PI * 0.72;
-            isMoving = false;
+            n.yaw = lerpAngleRad(n.yaw, n.yaw + Math.PI * 0.65, Math.min(1, dt * 5.0));
           } else if (!curSw) {
-            // Se está na rua, guia de volta para a calçada mais próxima
             for (let a = 0; a < 8; a++) {
               const ang = a * (Math.PI * 0.25);
               if (window.BrasilLosSantos.isSidewalkPos(n.pos.x - Math.sin(ang) * 3.5, n.pos.z - Math.cos(ang) * 3.5, n.pos.y)) {
-                n.yaw = ang;
+                n.yaw = lerpAngleRad(n.yaw, ang, Math.min(1, dt * 5.0));
                 break;
               }
             }
@@ -18687,12 +18702,19 @@
         }
       }
 
+      const prevNpcX = n.pos.x, prevNpcZ = n.pos.z;
       if (isMoving) {
-        n.yaw = steerNpcSmart(n, n.yaw, n.pos.y);
+        const smartYaw = steerNpcSmart(n, n.yaw, n.pos.y);
+        n.yaw = lerpAngleRad(n.yaw, smartYaw, Math.min(1, dt * 6.5));
         const dx = -Math.sin(n.yaw), dz = -Math.cos(n.yaw);
         n.pos.x += dx * curSpeed * dt; n.pos.z += dz * curSpeed * dt;
-        if (resolveMapWallCollision(n.pos, 0.65)) n.yaw = steerNpcSmart(n, n.yaw + Math.PI * 0.5, n.pos.y);
+        if (resolveMapWallCollision(n.pos, 0.65)) {
+          n.yaw = lerpAngleRad(n.yaw, n.yaw + Math.PI * 0.6, Math.min(1, dt * 8.0));
+        }
       }
+      const movedDist = Math.hypot(n.pos.x - prevNpcX, n.pos.z - prevNpcZ);
+      const instSpd = dt > 0.001 ? (movedDist / dt) : 0;
+      n._realSpeed = (n._realSpeed || 0) + (instSpd - (n._realSpeed || 0)) * Math.min(1, dt * 10);
 
       // Colisão sólida de NPCs com carros (apenas perto do jogador) e outros NPCs (otimizado com distSq)
       if (distP < 52) {

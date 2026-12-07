@@ -727,6 +727,7 @@
       b.player.pos.z + rightZ * 0.18 + fwdZ * 0.55
     );
 
+    // Calcula o ponto 3D EXATO sob o centro da mira/câmera (elimina erro de paralaxe em 3ª pessoa!)
     const baseDir = new THREE.Vector3(fwdX, 0, fwdZ).normalize();
     const lockedNpc = window._gta5AimTarget;
     if (b.player.aiming && lockedNpc && !lockedNpc.dead && lockedNpc.pos) {
@@ -735,18 +736,72 @@
         (lockedNpc.pos.y + 1.12) - origin.y,
         lockedNpc.pos.z - origin.z
       ).normalize();
-    } else if (b.player.aiming && b.camera) {
+    } else if (b.camera) {
+      const camOrigin = b.camera.position;
       const camDir = new THREE.Vector3();
       b.camera.getWorldDirection(camDir);
-      const aimPt = b.camera.position.clone().addScaledVector(camDir, Math.min(48, def.range));
-      baseDir.copy(aimPt).sub(origin).normalize();
+      // Raycast real a partir da câmera (retícula central) para achar o ponto exato onde a mira está apontando
+      let aimDist = def.range;
+      let aimPt = camOrigin.clone().addScaledVector(camDir, aimDist);
+
+      // A) Paredes, prédios, chão e aviões sob a retícula
+      const camWorldHit = raycastWorldAndAirplanes(camOrigin, camDir, aimDist);
+      if (camWorldHit && camWorldHit.distance > 1.2 && camWorldHit.distance < aimDist) {
+        aimDist = camWorldHit.distance;
+        aimPt.copy(camWorldHit.point);
+      }
+
+      // B) Carros sob a retícula
+      const camVehs = (b.vehicles || []).concat(b.trafficCars || []);
+      if (window._activePoliceChaser && window._activePoliceChaser.pos && !window._activePoliceChaser.exploded) {
+        camVehs.push(window._activePoliceChaser);
+      }
+      for (let vi = 0; vi < camVehs.length; vi++) {
+        const v = camVehs[vi];
+        if (!v || !v.mesh || !v.pos) continue;
+        if (v.pos.distanceTo(camOrigin) > aimDist + 4) continue;
+        _shotRaycaster.near = 1.0;
+        _shotRaycaster.far = aimDist;
+        _shotRaycaster.set(camOrigin, camDir);
+        const vh = _shotRaycaster.intersectObject(v.mesh, true);
+        if (vh && vh.length > 0 && vh[0].distance < aimDist) {
+          aimDist = vh[0].distance;
+          aimPt.copy(vh[0].point);
+        }
+      }
+
+      // C) NPCs sob a retícula (somente se estiverem NA FRENTE da parede!)
+      for (let ni = 0; ni < (b.npcs || []).length; ni++) {
+        const n = b.npcs[ni];
+        if (!n || n.dead || !n.pos) continue;
+        const dx = n.pos.x - camOrigin.x;
+        const dy = (n.pos.y + 1.08) - camOrigin.y;
+        const dz = n.pos.z - camOrigin.z;
+        const proj = dx * camDir.x + dy * camDir.y + dz * camDir.z;
+        if (proj < 1.5 || proj > aimDist) continue;
+        const perp = Math.hypot(dx - camDir.x * proj, dz - camDir.z * proj);
+        const py = dy - camDir.y * proj;
+        if (perp < 0.55 && Math.abs(py) < 0.95) {
+          aimDist = proj;
+          aimPt.set(n.pos.x, n.pos.y + 1.08, n.pos.z);
+        }
+      }
+
+      // Alinha a direção do tiro da arma (origin) exatamente para o ponto sob a retícula!
+      const toAim = aimPt.clone().sub(origin);
+      if (toAim.lengthSq() > 0.64 && toAim.dot(camDir) > 0) {
+        baseDir.copy(toAim).normalize();
+      } else {
+        baseDir.copy(camDir).normalize();
+      }
     }
 
     let totalNpcHits = 0;
     let totalCarHits = 0;
     let lastHitNpc = null;
 
-    const aimSpreadMult = b.player.aiming ? 0.32 : 1.0;
+    // Quando mirando (ou sniper), tiro cirúrgico exatamente no centro da retícula!
+    const aimSpreadMult = b.player.aiming ? (def.cat === 'Shotgun' ? 0.55 : 0.08) : 0.65;
     for (let pIdx = 0; pIdx < def.pellets; pIdx++) {
       const spX = (Math.random() - 0.5) * def.spread * aimSpreadMult;
       const spY = (Math.random() - 0.5) * def.spread * 0.6 * aimSpreadMult;
