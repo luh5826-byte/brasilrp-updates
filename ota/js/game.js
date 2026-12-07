@@ -4919,11 +4919,13 @@
       }
     }
 
-    // Física real na lataria: QUALQUER calibre amassa a lataria no ponto exato + balança a suspensão + faíscas!
-    const hitNorm = worldShotDir ? worldShotDir.clone().negate() : new THREE.Vector3(0, 1, 0);
-    spawnCrashSparksAndDebris(worldHitPos, hitNorm, Math.min(78, 30 + bulletDmg * 0.55));
-    const deformForce = Math.min(62, Math.max(26, 22 + bulletDmg * 0.58));
-    deformVehicleMesh(car, worldHitPos, worldShotDir || new THREE.Vector3(0, 0, 1), deformForce);
+    // Faíscas com throttle (120ms) + balanço físico da suspensão sem recalcular 32k vértices/normais a cada tiro (60 FPS lisos!)
+    const nowSparkMs = performance.now();
+    if (!car._lastBulletSparkMs || (nowSparkMs - car._lastBulletSparkMs) >= 120) {
+      car._lastBulletSparkMs = nowSparkMs;
+      const hitNorm = worldShotDir ? worldShotDir.clone().negate() : new THREE.Vector3(0, 1, 0);
+      spawnCrashSparksAndDebris(worldHitPos, hitNorm, Math.min(52, 24 + bulletDmg * 0.35));
+    }
     // Impulso físico na suspensão do chassi pelo impacto da bala
     const imp = Math.min(1.2, 0.22 + bulletDmg * 0.015);
     car._suspRollVel = (car._suspRollVel || 0) + (localHit.x >= 0 ? -imp : imp);
@@ -5303,7 +5305,7 @@
     if (!car || !car.mesh || !worldHitPos || impactKmh < 12) return;
     damageVehicleDetachableParts(car, worldHitPos, worldPushDir, impactKmh);
     const now = performance.now();
-    if (car._lastDeformMs && now - car._lastDeformMs < 110) return;
+    if (car._lastDeformMs && now - car._lastDeformMs < 350) return;
     car._lastDeformMs = now;
 
     ensureVehicleDeformable(car);
@@ -5372,7 +5374,7 @@
       }
       if (touched) {
         posAttr.needsUpdate = true;
-        if (posAttr.count <= 32000) m.geometry.computeVertexNormals();
+        if (posAttr.count <= 8000) m.geometry.computeVertexNormals();
       }
     }
   }
