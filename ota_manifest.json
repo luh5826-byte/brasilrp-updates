@@ -1,8 +1,8 @@
 {
-  "otaVersion": 22,
+  "otaVersion": 23,
   "minApkCodeForOta": 54,
-  "changelog": "Correção do limbo ao entrar em carros roubados (NaN/hierarquia completa) + restauração das portas articuladas (DoorL/DoorR/DoorLR/DoorRR) e capô (CarHood) em todos os veículos oficiais GTA V!",
-  "totalBytes": 47258012,
+  "changelog": "Polícia LSPD com viaturas e policiais oficiais GTA V (sem perseguir por qualquer coisa) + tráfego fluido real nas avenidas de Los Santos!",
+  "totalBytes": 47262443,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -133,8 +133,8 @@
       "size": 149854
     },
     "js/game.js": {
-      "sha256": "04713d1a5c808ec4cf3cd8351626e4ec46527987672e35c55a07807a90e5f3a9",
-      "size": 862349
+      "sha256": "c970b8ae4ed13c0a475fa3573f9be6bbedc9bafff758dbc0572168171650ec4e",
+      "size": 866235
     },
     "js/gta5_hud_audio.js": {
       "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",
@@ -153,8 +153,8 @@
       "size": 28569
     },
     "js/world_content.js": {
-      "sha256": "56cf44a29432359c252854fe1bdaf9c8a6cf6c16cb2da91532bfdae9c91ac2ef",
-      "size": 41160
+      "sha256": "1057881891b8d14cca4c7af1bf1bd780137192242724ecaeb4da9fe6d143ddde",
+      "size": 41705
     },
     "models/chars/gta5_chop.glb": {
       "sha256": "c9771c74f09958ab60b7f098b490fbbfae7367994b10f75970d4720b0a864338",

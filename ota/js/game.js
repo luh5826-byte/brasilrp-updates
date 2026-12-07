@@ -7752,13 +7752,33 @@
     if (window.BrasilGTA5Audio && window.BrasilGTA5Audio.playSfx) {
       window.BrasilGTA5Audio.playSfx('door', 0.65, 1.0);
     }
-    if (typeof addWantedStars === 'function') {
-      addWantedStars(1);
-    } else {
-      player.wanted = Math.min(5, (player.wanted || 0) + 1);
-      player.wantedTimer = 28;
+    // Roubo de carro só aciona a polícia se houver policial/viatura perto (< 38m) — fim de perseguição por qualquer coisa!
+    let copSawCrime = false;
+    for (const n of npcs) {
+      if (n && !n.dead && n.isCopNpc && Math.hypot(n.pos.x - stolenCar.pos.x, n.pos.z - stolenCar.pos.z) < 38) {
+        copSawCrime = true;
+        break;
+      }
     }
-    showToast(`🚗 Carro roubado: ${label}!`, 2400);
+    if (!copSawCrime) {
+      for (const other of trafficCars) {
+        if (other && /Police/i.test(other.name || '') && Math.hypot(other.pos.x - stolenCar.pos.x, other.pos.z - stolenCar.pos.z) < 42) {
+          copSawCrime = true;
+          break;
+        }
+      }
+    }
+    if (copSawCrime) {
+      if (typeof addWantedStars === 'function') {
+        addWantedStars(1);
+      } else {
+        player.wanted = Math.min(5, (player.wanted || 0) + 1);
+        player.wantedTimer = 18;
+      }
+      showToast(`🚗 Carro roubado: ${label}! (Polícia avistou!)`, 2400);
+    } else {
+      showToast(`🚗 Carro roubado: ${label}!`, 2200);
+    }
     const drvOff = parts.driverSeatOffset || { x: 0.36, y: 0.14, z: -0.05 };
     const drvSide = drvOff.x >= 0 ? 1 : -1;
     const seat = chooseSeatForPlayer(stolenCar) || {
@@ -11261,10 +11281,17 @@
           n.knockTimer = 9.5;
           const loot = 25 + Math.floor(Math.random() * 50);
           save.cash += loot; persistSave(); refreshMoneyUI();
-          player.wanted = Math.min(5, player.wanted + 1);
-          player.wantedTimer = 25;
+          // Só aciona a polícia em briga de rua se agredir policial ou após 3 nocautes seguidos
+          player._streetKoCount = (player._streetKoCount || 0) + 1;
+          if (n.isCopNpc || player._streetKoCount >= 3) {
+            player._streetKoCount = 0;
+            player.wanted = Math.min(5, player.wanted + (n.isCopNpc ? 2 : 1));
+            player.wantedTimer = 20;
+            showToast(`💥 NOCAUTE! +R$ ${loot} | Polícia acionada!`, 2400);
+          } else {
+            showToast(`💥 NOCAUTE! +R$ ${loot}`, 2000);
+          }
           camShakeTimer = 0.22; camShakePower = 0.18;
-          showToast(`💥 NOCAUTE! +R$ ${loot} | Procurado!`, 2400);
         } else {
           // Stagger realista + reação (foge assustado ou parte pra briga!)
           n.vel.set(nx * (comboStep === 2 ? 5.2 : 3.4), 0, nz * (comboStep === 2 ? 5.2 : 3.4));
@@ -12373,6 +12400,49 @@
           }
           window._swatVehicleTemplate = swatBuilt;
         }
+        // Factory oficial GTA V para viaturas de perseguição LSPD/SWAT (usa gta5_police.glb / gta5_police3.glb + gta5_ped_cop.glb / gta5_ped_swat.glb!)
+        window._createGta5PoliceChaser = (useInterceptor) => {
+          const wantName = useInterceptor ? 'GTA5_Police3' : 'GTA5_Police';
+          let baseTpl = trafficTemplates.find((t) => t.name === wantName)
+            || trafficTemplates.find((t) => t.name === 'GTA5_Police' || t.name === 'GTA5_Police3');
+          let mesh = null;
+          if (baseTpl && baseTpl.mesh) {
+            mesh = baseTpl.mesh.clone(true);
+          } else if (window._swatVehicleTemplate) {
+            mesh = cloneSkinnedObject(window._swatVehicleTemplate);
+          }
+          if (!mesh) return null;
+          const wheels = [];
+          mesh.traverse((o) => {
+            if (o.isMesh) o.castShadow = false;
+            if (o.name === 'TrafficWheel' || /^WHEEL_/i.test(o.name || '')) wheels.push(o);
+          });
+          // Giroflex LSPD azul/vermelho no teto
+          let lightB = mesh.getObjectByName('SwatSirenBlue');
+          let lightR = mesh.getObjectByName('SwatSirenRed');
+          if (!lightB || !lightR) {
+            const sirenGeo = new THREE.BoxGeometry(0.42, 0.14, 0.24);
+            lightB = new THREE.Mesh(sirenGeo, new THREE.MeshBasicMaterial({ color: 0x2563eb, fog: false }));
+            lightR = new THREE.Mesh(sirenGeo, new THREE.MeshBasicMaterial({ color: 0xef4444, fog: false }));
+            lightB.name = 'SwatSirenBlue';
+            lightR.name = 'SwatSirenRed';
+            lightB.position.set(0.28, 1.56, 0.08);
+            lightR.position.set(-0.28, 1.56, 0.08);
+            mesh.add(lightB, lightR);
+          }
+          // Motorista policial oficial GTA V (gta5_ped_cop / gta5_ped_swat)
+          const copPool = citizenTemplates.concat(gangTemplates).filter((t) => t && t.userData && t.userData.isCopNpc);
+          if (copPool.length > 0 && !mesh.getObjectByName('Gta5CopDriver')) {
+            try {
+              const drv = cloneSkinnedObject(copPool[useInterceptor ? (copPool.length - 1) : 0]);
+              drv.name = 'Gta5CopDriver';
+              drv.scale.setScalar(0.86);
+              drv.position.set(0.34, 0.22, -0.05);
+              mesh.add(drv);
+            } catch (_) {}
+          }
+          return { grp: mesh, lightB, lightR, wheels };
+        };
         // Kit Tático Policial (set_policia.glb) na base PM-BR (sem boneco estático em T)
         if (policeSetScene) {
           const pBox = new THREE.Box3().setFromObject(policeSetScene);
@@ -15183,9 +15253,14 @@
             n.dead = true;
             const loot = 25 + Math.floor(Math.random() * 55);
             save.cash += loot; persistSave(); refreshMoneyUI();
-            player.wanted = Math.min(5, player.wanted + 1);
-            player.wantedTimer = 25;
-            showToast(`🚨 Pedestre atropelado! +R$ ${loot} | Polícia acionada!`, 2500);
+            // Só aciona a polícia se for atropelamento grave (>32 km/h) ou se atropelar um policial!
+            if (n.isCopNpc || speedKmh >= 32) {
+              player.wanted = Math.min(5, player.wanted + (n.isCopNpc ? 2 : 1));
+              player.wantedTimer = 20;
+              showToast(`🚨 Pedestre atropelado! +R$ ${loot} | Polícia acionada!`, 2500);
+            } else {
+              showToast(`💥 Colisão com pedestre! +R$ ${loot}`, 2000);
+            }
           }
         }
       }
@@ -18101,86 +18176,92 @@
 
       if (activeMapMode === 'ls' && window.BrasilLosSantos) {
         const ls = window.BrasilLosSantos;
-        // Trânsito por Rotas Reais de Vias (navGraph oficial GTA V + Mão Direita Fixa!)
-        if (!tc.lsRoute || tc.lsRoute.length < 2 || (tc.lsWpIdx || 0) >= tc.lsRoute.length) {
-          const newRoute = (typeof ls.pickTrafficRoute === 'function')
-            ? ls.pickTrafficRoute(tc.pos.x, tc.pos.z, tc.pos.y)
-            : null;
-          if (newRoute && newRoute.length >= 2) {
-            tc.lsRoute = newRoute;
-            tc.lsWpIdx = 1;
-            tc.segStartX = tc.pos.x;
-            tc.segStartZ = tc.pos.z;
-            tc.segEndX = newRoute[1].x;
-            tc.segEndZ = newRoute[1].z;
+        const driveCheck = (wx, wz, ry) => {
+          const h1 = ls.isClearDriveable(wx, wz, ry);
+          if (h1 !== null) return h1;
+          return ls.isDriveableRelaxed ? ls.isDriveableRelaxed(wx, wz, ry) : null;
+        };
+        const probeClearDist = (yawRad, maxSteps) => {
+          const sx = Math.sin(yawRad), sz = Math.cos(yawRad);
+          let curH = tc.pos.y;
+          let freeM = 0;
+          for (let step = 1; step <= maxSteps; step++) {
+            const d = step * 3.5;
+            const nh = driveCheck(tc.pos.x + sx * d, tc.pos.z + sz * d, curH);
+            if (nh === null || Math.abs(nh - curH) > 1.8) break;
+            curH = nh;
+            freeM = d;
+          }
+          return freeM;
+        };
+
+        // Navegação fluida real nas avenidas de Los Santos: sonda pista à frente, contorna obstáculos e vira em esquinas sem travar!
+        tc.lsSteerTimer = (tc.lsSteerTimer || 0) - dt;
+        const aheadFree = probeClearDist(tc.yaw, 4);
+        if (aheadFree < 7.0 || tc.lsSteerTimer <= 0) {
+          if (aheadFree < 7.0) {
+            const offsets = [0.35, -0.35, 0.72, -0.72, 1.15, -1.15, Math.PI * 0.5, -Math.PI * 0.5, 2.2, -2.2, Math.PI];
+            let bestYaw = tc.yaw;
+            let bestDist = aheadFree;
+            for (const off of offsets) {
+              const cand = tc.yaw + off;
+              const fd = probeClearDist(cand, 4);
+              if (fd > bestDist + 0.5) {
+                bestDist = fd;
+                bestYaw = cand;
+                if (fd >= 14.0) break;
+              }
+            }
+            tc.lsTargetYaw = bestYaw;
+            tc.lsSteerTimer = 0.45;
           } else {
-            tc.lsRoute = null;
+            // Em cruzamento com rua transversal longa, chance natural de dobrar a esquina
+            tc.lsTargetYaw = tc.yaw;
+            if (Math.random() < 0.14) {
+              const turnDir = Math.random() < 0.5 ? Math.PI * 0.5 : -Math.PI * 0.5;
+              if (probeClearDist(tc.yaw + turnDir, 4) >= 14.0) {
+                tc.lsTargetYaw = tc.yaw + turnDir;
+              }
+            }
+            tc.lsSteerTimer = 1.2 + Math.random() * 1.4;
           }
         }
 
-        if (tc.lsRoute && (tc.lsWpIdx || 0) < tc.lsRoute.length) {
-          const wp = tc.lsRoute[tc.lsWpIdx];
-          const dxW = wp.x - tc.pos.x;
-          const dzW = wp.z - tc.pos.z;
-          const distW = Math.hypot(dxW, dzW);
-          if (distW < 4.2) {
-            tc.lsWpIdx++;
-            if (tc.lsWpIdx < tc.lsRoute.length) {
-              const nw = tc.lsRoute[tc.lsWpIdx];
-              tc.segStartX = tc.pos.x;
-              tc.segStartZ = tc.pos.z;
-              tc.segEndX = nw.x;
-              tc.segEndZ = nw.z;
-              const nextYaw = Math.atan2(nw.x - tc.pos.x, nw.z - tc.pos.z);
-              let angDiff = nextYaw - tc.yaw;
-              while (angDiff > Math.PI) angDiff -= Math.PI * 2;
-              while (angDiff < -Math.PI) angDiff += Math.PI * 2;
-              tc.turning = Math.abs(angDiff) > 0.42;
-            }
-          } else {
-            const targetYaw = Math.atan2(dxW, dzW);
-            let yDiff = targetYaw - tc.yaw;
-            while (yDiff > Math.PI) yDiff -= Math.PI * 2;
-            while (yDiff < -Math.PI) yDiff += Math.PI * 2;
-            tc.yaw += yDiff * Math.min(1, dt * 6.5);
-            tc.segStartX = tc.pos.x;
-            tc.segStartZ = tc.pos.z;
-            tc.segEndX = wp.x;
-            tc.segEndZ = wp.z;
-            const stepM = Math.min(distW, tc.speed * dt);
-            const nextTx = tc.pos.x + Math.sin(tc.yaw) * stepM;
-            const nextTz = tc.pos.z + Math.cos(tc.yaw) * stepM;
-            const lsDriveH = ls.isClearDriveable(nextTx, nextTz, tc.pos.y) ?? (ls.isDriveableRelaxed ? ls.isDriveableRelaxed(nextTx, nextTz, tc.pos.y) : null);
-            if (lsDriveH !== null) {
-              tc.pos.x = nextTx;
-              tc.pos.z = nextTz;
-              tc.stuckTimer = Math.max(0, (tc.stuckTimer || 0) - dt * 2);
-            } else {
-              tc.lsRoute = null;
-              tc.speed *= 0.35;
-              tc.stuckTimer = (tc.stuckTimer || 0) + dt * 1.5;
-            }
-          }
+        if (Number.isFinite(tc.lsTargetYaw)) {
+          let yDiff = tc.lsTargetYaw - tc.yaw;
+          while (yDiff > Math.PI) yDiff -= Math.PI * 2;
+          while (yDiff < -Math.PI) yDiff += Math.PI * 2;
+          tc.turning = Math.abs(yDiff) > 0.35;
+          tc.yaw += yDiff * Math.min(1, dt * 5.2);
+        }
+
+        const fxLs = Math.sin(tc.yaw);
+        const fzLs = Math.cos(tc.yaw);
+        const stepM = Math.max(0, tc.speed) * dt;
+        const nextTx = tc.pos.x + fxLs * stepM;
+        const nextTz = tc.pos.z + fzLs * stepM;
+        const lsDriveH = driveCheck(nextTx, nextTz, tc.pos.y);
+        if (lsDriveH !== null) {
+          tc.pos.x = nextTx;
+          tc.pos.z = nextTz;
+          tc.stuckTimer = Math.max(0, (tc.stuckTimer || 0) - dt * 2.5);
         } else {
-          const stepM = tc.speed * dt;
-          const nextTx = tc.pos.x + Math.sin(tc.yaw) * stepM;
-          const nextTz = tc.pos.z + Math.cos(tc.yaw) * stepM;
-          const lsDriveH = ls.isClearDriveable(nextTx, nextTz, tc.pos.y) ?? (ls.isDriveableRelaxed ? ls.isDriveableRelaxed(nextTx, nextTz, tc.pos.y) : null);
-          if (lsDriveH !== null) {
-            tc.pos.x = nextTx;
-            tc.pos.z = nextTz;
-            tc.stuckTimer = Math.max(0, (tc.stuckTimer || 0) - dt * 2);
-          } else {
-            tc.yaw += Math.PI * 0.5;
-            tc.speed *= 0.3;
-            tc.stuckTimer = (tc.stuckTimer || 0) + dt * 1.5;
-          }
+          // Força virada imediata para direção livre e marca stuckTimer se realmente bloqueado
+          tc.lsSteerTimer = 0;
+          tc.speed *= 0.55;
+          tc.stuckTimer = (tc.stuckTimer || 0) + dt * 1.8;
         }
-        if (distP < 70 && resolveMapWallCollision(tc.pos, tc.radius * 0.78, null, 0.42)) {
-          tc.lsRoute = null;
-          tc.speed *= 0.35;
+        // Mantém segStart/segEnd alinhados com o movimento real para segYaw NÃO puxar o carro de volta para a parede!
+        tc.segStartX = tc.pos.x;
+        tc.segStartZ = tc.pos.z;
+        tc.segEndX = tc.pos.x + fxLs * 12;
+        tc.segEndZ = tc.pos.z + fzLs * 12;
+
+        if (distP < 70 && resolveMapWallCollision(tc.pos, tc.radius * 0.72, null, 0.38)) {
+          tc.lsSteerTimer = 0;
+          tc.speed *= 0.5;
         }
-        const lsGy = ls.getWalkableGround(tc.pos.x, tc.pos.z, tc.pos.y, 1.35);
+        const lsGy = ls.getWalkableGround(tc.pos.x, tc.pos.z, tc.pos.y, 1.5);
         if (Number.isFinite(lsGy)) {
           tc.pos.y += ((lsGy + 0.08) - tc.pos.y) * Math.min(1, dt * 14);
         }

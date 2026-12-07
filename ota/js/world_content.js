@@ -474,32 +474,39 @@
     }
   }
 
-  function spawnChaserPolice(b, p) {
+  function spawnChaserPolice(b, p, wantedLevel) {
     if (chaserPolice || typeof THREE === 'undefined' || !b.scene) return;
-    const grp = new THREE.Group();
-    const body = new THREE.Mesh(
-      new THREE.BoxGeometry(1.95, 0.85, 4.3),
-      new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.5, roughness: 0.35 })
-    );
-    body.position.y = 0.65;
-    const roof = new THREE.Mesh(
-      new THREE.BoxGeometry(1.65, 0.55, 2.0),
-      new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.3, roughness: 0.4 })
-    );
-    roof.position.y = 1.32;
-    const lightB = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.16, 0.25), new THREE.MeshBasicMaterial({ color: 0x3b82f6 }));
-    lightB.position.set(0.35, 1.66, 0);
-    const lightR = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.16, 0.25), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-    lightR.position.set(-0.35, 1.66, 0);
-    grp.add(body, roof, lightB, lightR);
-    const ang = Math.random() * Math.PI * 2;
-    const sx = p.x + Math.cos(ang) * 38;
-    const sz = p.z + Math.sin(ang) * 38;
-    const sy = b.getSafeGroundForSpawn(sx, sz, p.y);
-    grp.position.set(sx, sy, sz);
+    let grp = null, lightB = null, lightR = null, wheels = [];
+    if (typeof window._createGta5PoliceChaser === 'function') {
+      const built = window._createGta5PoliceChaser((wantedLevel || 2) >= 4);
+      if (built && built.grp) {
+        grp = built.grp;
+        lightB = built.lightB;
+        lightR = built.lightR;
+        wheels = built.wheels || [];
+      }
+    }
+    if (!grp) return;
+    let sx = p.x + 42, sz = p.z + 42, sy = p.y;
+    if (window.BrasilLosSantos && window.BrasilLosSantos.pickTrafficSpawn) {
+      const sp = window.BrasilLosSantos.pickTrafficSpawn(p.x, p.z, 30, 68, p.y);
+      if (sp) { sx = sp.x; sz = sp.z; sy = sp.y; }
+      else {
+        const ang = Math.random() * Math.PI * 2;
+        sx = p.x + Math.cos(ang) * 42;
+        sz = p.z + Math.sin(ang) * 42;
+        sy = b.getSafeGroundForSpawn(sx, sz, p.y);
+      }
+    } else {
+      const ang = Math.random() * Math.PI * 2;
+      sx = p.x + Math.cos(ang) * 42;
+      sz = p.z + Math.sin(ang) * 42;
+      sy = b.getSafeGroundForSpawn(sx, sz, p.y);
+    }
+    grp.position.set(sx, sy + 0.08, sz);
     b.scene.add(grp);
-    chaserPolice = { grp, lightB, lightR, pos: grp.position, yaw: 0, bustTimer: 0 };
-    b.showToast('🚨 Viatura PM-BR em perseguição!', 2600);
+    chaserPolice = { grp, lightB, lightR, wheels, pos: grp.position, yaw: Math.atan2(p.x - sx, p.z - sz), bustTimer: 0 };
+    b.showToast('🚨 Viatura LSPD (GTA V) em perseguição!', 2600);
   }
 
   function removeChaserPolice(b) {
@@ -888,10 +895,10 @@
       }
     }
 
-    // Perseguicao Policial Real quando player.wanted >= 1
+    // Perseguicao Policial Real (LSPD GTA V) apenas a partir de 2 estrelas (wanted >= 2)
     const wanted = b.player.wanted || 0;
-    if (wanted >= 1) {
-      if (!chaserPolice) spawnChaserPolice(b, p);
+    if (wanted >= 2) {
+      if (!chaserPolice) spawnChaserPolice(b, p, wanted);
       if (chaserPolice) {
         const dx = p.x - chaserPolice.pos.x;
         const dz = p.z - chaserPolice.pos.z;
@@ -900,26 +907,32 @@
           removeChaserPolice(b);
         } else {
           const flash = Math.floor(now / 160) % 2 === 0;
-          chaserPolice.lightB.visible = flash;
-          chaserPolice.lightR.visible = !flash;
-          if (dist > 5.8) {
-            const spd = Math.min(20, 11 + wanted * 1.8) * dt;
+          if (chaserPolice.lightB) chaserPolice.lightB.visible = flash;
+          if (chaserPolice.lightR) chaserPolice.lightR.visible = !flash;
+          if (dist > 6.5) {
+            const spdMs = Math.min(20, 10.5 + wanted * 1.6);
+            const spd = spdMs * dt;
             chaserPolice.pos.x += (dx / dist) * spd;
             chaserPolice.pos.z += (dz / dist) * spd;
-            chaserPolice.pos.y = b.getSafeGroundForSpawn(chaserPolice.pos.x, chaserPolice.pos.z, p.y);
+            const gyP = b.getSafeGroundForSpawn(chaserPolice.pos.x, chaserPolice.pos.z, chaserPolice.pos.y);
+            if (Number.isFinite(gyP)) chaserPolice.pos.y = gyP + 0.08;
             chaserPolice.yaw = Math.atan2(dx, dz);
             chaserPolice.grp.rotation.y = chaserPolice.yaw;
+            if (chaserPolice.wheels && chaserPolice.wheels.length > 0) {
+              const wSpin = spdMs * dt * 2.5;
+              for (const w of chaserPolice.wheels) w.rotation.x = (w.rotation.x + wSpin) % (Math.PI * 2);
+            }
           }
           const playerKmh = b.player.inCar ? Math.abs(b.player.inCar.speed || 0) * 3.6 : 0;
-          if (dist < 7.5 && playerKmh < 10) {
+          if (dist < 7.5 && playerKmh < 8) {
             chaserPolice.bustTimer += dt;
-            if (chaserPolice.bustTimer >= 3.2) {
+            if (chaserPolice.bustTimer >= 4.0) {
               const fine = 300 * wanted;
               b.spendMoney(Math.min((b.save.cash || 0) + (b.save.bank || 0), fine));
               b.player.wanted = 0;
               b.player.wantedTimer = 0;
               b.AudioFX.beep(220, 0.2);
-              b.showToast(`🚓 Abordado pela PM-BR! Multa de R$ ${fine.toLocaleString('pt-BR')} aplicada.`, 3500);
+              b.showToast(`🚓 Abordado pela LSPD! Multa de R$ ${fine.toLocaleString('pt-BR')} aplicada.`, 3500);
               removeChaserPolice(b);
             }
           } else {
