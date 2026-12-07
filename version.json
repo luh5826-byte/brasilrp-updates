@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 63,
+  "otaVersion": 64,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/ddd15faf36d4aa41b6ad8134e3c09bfeecf60cfd/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/ddd15faf36d4aa41b6ad8134e3c09bfeecf60cfd/ota_manifest.json",
-  "otaChangelog": "Física real de tiros em carros: pneus murcham e rebaixam/inclinam o chassi (puxando direção), lataria amassa em qualquer calibre, portas/capô soltam e arrancam, e suspensão balança no impacto"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/6b74fee363aac9e85664c370152d4fe79bdcf10a/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/6b74fee363aac9e85664c370152d4fe79bdcf10a/ota_manifest.json",
+  "otaChangelog": "Mapeamento completo do Controle/Joystick para todas as novas opções (Mira LT, Tiro contínuo RT, Zoom 1-8x R3, Roda de Armas LB, Cover RB, Rolar B, Agachar L3, Trocar Personagem D-Pad Baixo, Paraquedas A, Ponte Aérea Y) + barra de legenda automática"
 }
