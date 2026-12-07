@@ -721,14 +721,22 @@
     }
     grp.position.set(sx, sy + 0.08, sz);
     b.scene.add(grp);
-    chaserPolice = { grp, lightB, lightR, wheels, pos: grp.position, yaw: Math.atan2(p.x - sx, p.z - sz), bustTimer: 0 };
-    b.showToast('🚨 Viatura LSPD (GTA V) em perseguição!', 2600);
+    chaserPolice = {
+      grp, mesh: grp, lightB, lightR, wheels, pos: grp.position,
+      vel: new THREE.Vector3(), forwardSign: 1,
+      yaw: Math.atan2(p.x - sx, p.z - sz), bustTimer: 0,
+      hp: 100, engineHp: 100, broken: false, burning: false, exploded: false,
+      isPoliceChaser: true, shootCooldown: 1.2
+    };
+    window._activePoliceChaser = chaserPolice;
+    b.showToast('🚨 Viatura POLÍCIA 190 em perseguição!', 2600);
   }
 
   function removeChaserPolice(b) {
     if (!chaserPolice) return;
     if (b && b.scene && chaserPolice.grp) b.scene.remove(chaserPolice.grp);
     chaserPolice = null;
+    window._activePoliceChaser = null;
   }
 
   // =========================================================================
@@ -1116,6 +1124,20 @@
     if (wanted >= 2) {
       if (!chaserPolice) spawnChaserPolice(b, p, wanted);
       if (chaserPolice) {
+        if (chaserPolice.burning && !chaserPolice.exploded) {
+          chaserPolice.burnTimer = (chaserPolice.burnTimer || 2.2) - dt;
+          if (b.spawnCrashSparksAndDebris && Math.random() < dt * 10) {
+            b.spawnCrashSparksAndDebris(new THREE.Vector3(chaserPolice.pos.x, chaserPolice.pos.y + 1.0, chaserPolice.pos.z), new THREE.Vector3(0, 1, 0), 32);
+          }
+          if (chaserPolice.burnTimer <= 0 && b.triggerCarExplosion) {
+            b.triggerCarExplosion(chaserPolice);
+            setTimeout(() => removeChaserPolice(b), 6500);
+          }
+        }
+        if (chaserPolice.exploded || chaserPolice.broken) {
+          if (chaserPolice.lightB) chaserPolice.lightB.visible = false;
+          if (chaserPolice.lightR) chaserPolice.lightR.visible = false;
+        } else {
         const dx = p.x - chaserPolice.pos.x;
         const dz = p.z - chaserPolice.pos.z;
         const dist = Math.hypot(dx, dz);
@@ -1154,6 +1176,7 @@
           } else {
             chaserPolice.bustTimer = Math.max(0, chaserPolice.bustTimer - dt * 0.5);
           }
+        }
         }
       }
     } else if (chaserPolice) {

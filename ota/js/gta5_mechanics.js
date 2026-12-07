@@ -71,6 +71,13 @@
       border: 2px solid rgba(255,255,255,0.32);
       background: rgba(28,34,44,0.58);
     }
+    #btnGta5Zoom {
+      width: 44px; height: 32px; border-radius: 8px;
+      border: 1.5px solid rgba(56,189,248,0.75);
+      background: rgba(14,116,144,0.85);
+      font-size: 12px; font-weight: 900; letter-spacing: 0.5px;
+    }
+    #btnGta5Zoom.hidden { display: none !important; }
 
     /* Retícula Oficial GTA V no centro da tela */
     #gta5Reticle {
@@ -304,6 +311,7 @@
   combatPad.id = 'gta5CombatPad';
   combatPad.className = 'gta5-mech-font hidden';
   combatPad.innerHTML = `
+    <button class="gta5-mini-btn hidden" id="btnGta5Zoom" title="Alternar Zoom da Mira (1x / 2x / 4x / 8x)">1x</button>
     <button class="gta5-mini-btn" id="btnGta5Cover" title="Cobertura atrás de carros/muros (Q)">
       <span>🛡️</span><small>Cover</small>
     </button>
@@ -1175,6 +1183,7 @@
   });
   bindMultiTouchTap('btnGta5Cover', () => toggleCover());
   bindMultiTouchTap('btnGta5Aim', () => setAiming(!aimSt.active));
+  bindMultiTouchTap('btnGta5Zoom', () => cycleAimZoom());
   bindMultiTouchTap('gta5ChuteBtn', () => {
     if (chuteSt.open) {
       resetParachuteState();
@@ -1341,8 +1350,20 @@
   const aimSt = {
     active: false,
     targetNpc: null,
-    hitTimer: 0
+    hitTimer: 0,
+    zoomIdx: 0 // 0=1x, 1=2x, 2=4x, 3=8x
   };
+  const ZOOM_LEVELS = [1, 2, 4, 8];
+
+  function cycleAimZoom() {
+    if (!aimSt.active) return;
+    aimSt.zoomIdx = (aimSt.zoomIdx + 1) % ZOOM_LEVELS.length;
+    const z = ZOOM_LEVELS[aimSt.zoomIdx];
+    window._gta5AimZoom = z;
+    const zBtn = document.getElementById('btnGta5Zoom');
+    if (zBtn) zBtn.textContent = z + 'x';
+    if (A() && A().playSfx) A().playSfx('ui_nav', 0.4, 1.0 + aimSt.zoomIdx * 0.14);
+  }
 
   function findBestAimTarget(maxAngleRad) {
     const b = B();
@@ -1388,7 +1409,16 @@
     }
     const btn = document.getElementById('btnGta5Aim');
     if (btn) btn.classList.toggle('active', aimSt.active);
+    const zBtn = document.getElementById('btnGta5Zoom');
     if (aimSt.active) {
+      const wApi = W();
+      const isSnip = wApi && wApi.getEquippedId && wApi.getEquippedId() === 'sniper_awp';
+      aimSt.zoomIdx = isSnip ? 2 : 0; // Sniper já abre em 4x; demais armas abrem em 1x (toque alterna 2x/4x/8x)
+      window._gta5AimZoom = ZOOM_LEVELS[aimSt.zoomIdx];
+      if (zBtn) {
+        zBtn.textContent = window._gta5AimZoom + 'x';
+        zBtn.classList.remove('hidden');
+      }
       // Lock-on inicial estilo GTA V no NPC mais próximo do centro da tela
       aimSt.targetNpc = findBestAimTarget(0.42);
       window._gta5AimTarget = aimSt.targetNpc;
@@ -1396,6 +1426,8 @@
     } else {
       aimSt.targetNpc = null;
       window._gta5AimTarget = null;
+      window._gta5AimZoom = 1;
+      if (zBtn) zBtn.classList.add('hidden');
       reticleEl.classList.add('hidden');
       sniperScopeEl.classList.add('hidden');
     }
@@ -1464,7 +1496,7 @@
 
     reticleEl.classList.remove('hidden');
     reticleEl.classList.toggle('locked', Boolean(aimSt.targetNpc));
-    sniperScopeEl.classList.toggle('hidden', !isSniper);
+    sniperScopeEl.classList.toggle('hidden', !(isSniper || (window._gta5AimZoom || 1) >= 4));
   }
 
   window.addEventListener('mousedown', (e) => {

@@ -4130,16 +4130,23 @@
     exPos.y += 0.85;
 
     AudioFX.explosion();
+    if (window.BrasilGTA5Audio && window.BrasilGTA5Audio.playSfx) {
+      window.BrasilGTA5Audio.playSfx('explosion', 1.0, 0.96);
+    }
     vibratePreset('explosion', 1.0);
-    if (typeof notifyGta5PedAlert === 'function') notifyGta5PedAlert(exPos.x, exPos.z, 'explosion', 55);
-    camShakeTimer = 0.85;
-    camShakePower = 0.80;
+    if (typeof notifyGta5PedAlert === 'function') notifyGta5PedAlert(exPos.x, exPos.z, 'explosion', 65);
+    camShakeTimer = 1.05;
+    camShakePower = 0.92;
 
     // Salto físico do carro explodido + arranca todas as peças restantes + faíscas + flash luminoso sem recompilar shader!
-    car.velY = 6.8;
-    car.vel.y = 0;
-    car.roll = 0.22;
-    car.angVel = (car.angVel || 0) + (Math.random() < 0.5 ? 2.6 : -2.6);
+    car.velY = 7.4;
+    if (car.vel) car.vel.y = 0;
+    if (car.physVel) car.physVel.set(0, 0, 0);
+    car.speed = 0;
+    car.roll = 0.26;
+    car.rolloverActive = true;
+    car.rolloverVel = (Math.random() < 0.5 ? 1 : -1) * 4.5;
+    car.angVel = (car.angVel || 0) + (Math.random() < 0.5 ? 2.8 : -2.8);
     if (typeof ensureVehicleDetachableParts === 'function') {
       ensureVehicleDetachableParts(car);
       if (car._detachParts) {
@@ -4209,12 +4216,37 @@
       spawnSmoke(_expTmpVec1, _expTmpVec2);
     }
 
+    // Dano em área real da explosão (raio 11m): arremessa e abate NPCs próximos e fere/mata jogador próximo!
+    const blastR = 11.0;
+    for (const n of npcs) {
+      if (!n || n.dead || !n.pos) continue;
+      const dx = n.pos.x - exPos.x, dz = n.pos.z - exPos.z;
+      const d = Math.hypot(dx, dz);
+      if (d < blastR) {
+        const frac = 1.0 - d / blastR;
+        n.hp = Math.max(0, (n.hp || 100) - Math.round(115 * frac));
+        n.knockTimer = 8.0;
+        const inv = 1 / Math.max(0.5, d);
+        if (n.vel) n.vel.set(dx * inv * 10 * frac, 0, dz * inv * 10 * frac);
+        n.velY = 4.5 * frac;
+        if (n.hp <= 0) n.dead = true;
+      }
+    }
     if (player.inCar === car) {
       exitVehicle();
-      player.hp = Math.max(15, player.hp - 35);
-      ui.hpFill.style.width = player.hp + '%';
+      player.hp = Math.max(0, player.hp - 75);
+      if (ui && ui.hpFill) ui.hpFill.style.width = player.hp + '%';
+      if (player.hp <= 0) respawnAtHospital('Explodiu dentro do veículo!');
+    } else if (!player.inCar && player.pos) {
+      const pd = Math.hypot(player.pos.x - exPos.x, player.pos.z - exPos.z);
+      if (pd < blastR) {
+        const pDmg = Math.round(78 * (1 - pd / blastR));
+        player.hp = Math.max(0, player.hp - pDmg);
+        if (ui && ui.hpFill) ui.hpFill.style.width = player.hp + '%';
+        if (player.hp <= 0) respawnAtHospital('Atingido pela explosão do veículo!');
+      }
     }
-    showToast('💥 BOOM! Veículo explodiu! Chame outro no celular!', 3600);
+    showToast('💥 BOOM! Veículo explodiu!', 3200);
   }
 
   function updateExplosions(dt) {
@@ -4954,6 +4986,21 @@
       }
     }
 
+    // Sistema de CAPOTAMENTO físico real em batidas fortes laterais/quina (>= 68 km/h) ou frontais extremas (>= 98 km/h)!
+    if (!car.isHelicopter && !car.rolloverActive && (impactKmh >= 98 || (impactKmh >= 68 && Math.abs(localSide) > halfW * 0.34))) {
+      car.rolloverActive = true;
+      const rollDir = localSide >= 0 ? -1 : 1;
+      car.rolloverVel = rollDir * Math.min(9.5, 5.2 + (impactKmh - 65) * 0.08);
+      car.velY = Math.max(car.velY || 0, Math.min(5.8, 3.2 + (impactKmh - 65) * 0.04));
+      car.grounded = false;
+      if (car === player.inCar) {
+        showToast('🔄 CAPOTAMENTO!', 2200);
+        if (window.BrasilGTA5Mechanics && window.BrasilGTA5Mechanics.triggerCrashCam) {
+          window.BrasilGTA5Mechanics.triggerCrashCam(car, worldHitPos, Math.max(92, impactKmh));
+        }
+      }
+    }
+
     // Dispara Crash Cam cinematográfica em slow-motion girando em volta do carro em batidas fortes!
     if (car === player.inCar && (impactKmh >= 58 || (brokePart && impactKmh >= 44))) {
       if (window.BrasilGTA5Mechanics && typeof window.BrasilGTA5Mechanics.triggerCrashCam === 'function') {
@@ -5014,6 +5061,27 @@
               ? Math.max(0.08, Math.min(1.22, dp.angle + dp.angVel * dt))
               : Math.min(-0.08, Math.max(-1.22, dp.angle + dp.angVel * dt));
             dp.node.rotation.y = dp.origRot.y + dp.angle;
+          }
+        }
+        // Física contínua de CAPOTAMENTO (rotação completa no eixo roll + quique + faíscas + desvirar no GTA V!)
+        if (v.rolloverActive && v.mesh) {
+          v.roll = (v.roll || 0) + (v.rolloverVel || 0) * dt;
+          v.rolloverVel = (v.rolloverVel || 0) * Math.max(0, 1.0 - dt * (v.grounded ? 2.6 : 0.45));
+          v.mesh.rotation.z = v.roll;
+          if (v.grounded && Math.abs(v.rolloverVel) > 1.4 && Math.random() < dt * 10) {
+            spawnCrashSparksAndDebris(new THREE.Vector3(v.pos.x, v.pos.y + 0.35, v.pos.z), new THREE.Vector3(0, 0.8, 0), 42);
+          }
+          if (v.grounded && Math.abs(v.rolloverVel) < 0.45) {
+            let rNorm = ((v.roll % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
+            if (Math.abs(rNorm) < 0.85) {
+              v.roll += (0 - rNorm) * Math.min(1, dt * 6);
+              if (Math.abs(rNorm) < 0.08) { v.roll = 0; v.rolloverActive = false; v.rolloverVel = 0; }
+            } else {
+              v.roll = rNorm;
+              if (v === player.inCar && Math.abs(v.steerAngle || 0) > 0.18) {
+                v.rolloverVel = (v.steerAngle > 0 ? 1 : -1) * 4.4;
+              }
+            }
           }
         }
         if (v.burning && !v.exploded) {
@@ -7108,6 +7176,78 @@
     return wrapper;
   }
 
+  // Adesivos reais de viatura policial (LSPD / POLÍCIA 190) em CanvasTexture acoplados ao chassi
+  let _policeSideTex = null;
+  let _policeHoodTex = null;
+  function getPoliceDecalTextures() {
+    if (!_policeSideTex) {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 128;
+      const g = c.getContext('2d');
+      g.fillStyle = '#0f172a';
+      g.fillRect(0, 0, 512, 128);
+      g.fillStyle = '#ffffff';
+      g.fillRect(0, 12, 512, 104);
+      g.fillStyle = '#1d4ed8';
+      g.fillRect(0, 18, 512, 14);
+      g.fillStyle = '#eab308';
+      g.fillRect(0, 96, 512, 12);
+      g.fillStyle = '#0f172a';
+      g.font = '900 46px sans-serif';
+      g.textAlign = 'center';
+      g.fillText('★ POLÍCIA • 190 ★', 256, 76);
+      _policeSideTex = new THREE.CanvasTexture(c);
+    }
+    if (!_policeHoodTex) {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 128;
+      const g = c.getContext('2d');
+      g.fillStyle = '#0f172a';
+      g.fillRect(0, 0, 256, 128);
+      g.strokeStyle = '#eab308';
+      g.lineWidth = 6;
+      g.strokeRect(8, 8, 240, 112);
+      g.fillStyle = '#ffffff';
+      g.font = '900 40px sans-serif';
+      g.textAlign = 'center';
+      g.fillText('POLÍCIA', 128, 62);
+      g.fillStyle = '#38bdf8';
+      g.font = '800 28px sans-serif';
+      g.fillText('LSPD • 190', 128, 102);
+      _policeHoodTex = new THREE.CanvasTexture(c);
+    }
+    return { sideTex: _policeSideTex, hoodTex: _policeHoodTex };
+  }
+
+  function applyPoliceDecals(mesh) {
+    if (!mesh || mesh.getObjectByName('PoliceDecalGroup')) return;
+    const { sideTex, hoodTex } = getPoliceDecalTextures();
+    const grp = new THREE.Group();
+    grp.name = 'PoliceDecalGroup';
+    const sideMat = new THREE.MeshBasicMaterial({ map: sideTex, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
+    const hoodMat = new THREE.MeshBasicMaterial({ map: hoodTex, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
+
+    const sideGeo = new THREE.PlaneGeometry(1.75, 0.36);
+    const decL = new THREE.Mesh(sideGeo, sideMat);
+    decL.position.set(0.98, 0.72, 0.05);
+    decL.rotation.y = Math.PI * 0.5;
+    const decR = new THREE.Mesh(sideGeo, sideMat);
+    decR.position.set(-0.98, 0.72, 0.05);
+    decR.rotation.y = -Math.PI * 0.5;
+
+    const hoodGeo = new THREE.PlaneGeometry(0.92, 0.44);
+    const decHood = new THREE.Mesh(hoodGeo, hoodMat);
+    decHood.position.set(0, 0.96, 1.48);
+    decHood.rotation.x = -Math.PI * 0.46;
+
+    const trunkDec = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.34), hoodMat);
+    trunkDec.position.set(0, 0.88, -2.18);
+    trunkDec.rotation.y = Math.PI;
+
+    grp.add(decL, decR, decHood, trunkDec);
+    mesh.add(grp);
+  }
+
   function spawnVehicle(typeKey, x, y, z, yaw = 0) {
     const tpl = vehicleTemplates[typeKey];
     if (!tpl) return null;
@@ -7239,6 +7379,7 @@
       soundProfile: isLexusSpec ? 'v8_muscle' : null
     };
     if (isMustang) paintVehicle(v, save.paint);
+    if (typeKey === 'gta5_police' || typeKey === 'gta5_police3') applyPoliceDecals(mesh);
     applyVehicleTuning(v);
     vehicles.push(v);
     return v;
@@ -13323,6 +13464,7 @@
             lightR.position.set(-0.28, 1.56, 0.08);
             mesh.add(lightB, lightR);
           }
+          applyPoliceDecals(mesh);
           // Motorista policial oficial GTA V (gta5_ped_cop / gta5_ped_swat)
           const copPool = citizenTemplates.concat(gangTemplates).filter((t) => t && t.userData && t.userData.isCopNpc);
           if (copPool.length > 0 && !mesh.getObjectByName('Gta5CopDriver')) {
@@ -13535,6 +13677,7 @@
         spawnCrashSparksAndDebris,
         deformVehicleMesh,
         applyBulletDamageToVehicle,
+        triggerCarExplosion,
         spawnVehicle,
         vehicleTemplates,
         paintVehicle,
@@ -14793,23 +14936,38 @@
 
   function respawnAtHospital(reason = 'Atendido no Hospital!') {
     if (player.inCar) exitVehicle();
-    // Reproduz animação Mixamo Death From The Front antes do respawn no hospital!
-    if (!player._deathSequenceActive && window.BrasilMixamo && window.BrasilMixamo.triggerDeathFront) {
+    // Reproduz animação Mixamo Death From The Front + Overlay "SE LASCOU!" em CÂMERA LENTA estilo GTA V!
+    if (!player._deathSequenceActive) {
       player._deathSequenceActive = true;
       player.dead = true;
       player.hp = 0;
       player.velX = 0; player.velZ = 0; player.velY = 0;
       if (ui && ui.hpFill) ui.hpFill.style.width = '0%';
-      window.BrasilMixamo.triggerDeathFront(player);
-      showToast(`💀 ${reason}`, 2200);
+      if (window.BrasilGTA5Mechanics && window.BrasilGTA5Mechanics.setAiming) window.BrasilGTA5Mechanics.setAiming(false);
+      window._gta5TimeScale = 0.22; // Câmera lenta dramática oficial!
+      const wastedOv = document.getElementById('gta5WastedOverlay');
+      if (wastedOv) {
+        const subEl = wastedOv.querySelector('.wasted-sub');
+        if (subEl) subEl.textContent = reason || 'Renascer no Hospital de Los Santos...';
+        wastedOv.classList.add('show');
+      }
+      if (window.BrasilGTA5Audio && window.BrasilGTA5Audio.playSfx) {
+        window.BrasilGTA5Audio.playSfx('playerSwitch', 0.9, 0.58);
+      }
+      if (window.BrasilMixamo && window.BrasilMixamo.triggerDeathFront) {
+        window.BrasilMixamo.triggerDeathFront(player);
+      }
       setTimeout(() => {
+        window._gta5TimeScale = 1.0;
+        if (wastedOv) wastedOv.classList.remove('show');
         player._deathSequenceActive = false;
         player.dead = false;
         if (window.BrasilMixamo && window.BrasilMixamo.resetState) window.BrasilMixamo.resetState(player);
         respawnAtHospital(reason);
-      }, 2200);
+      }, 2800);
       return;
     }
+    window._gta5TimeScale = 1.0;
     player.dead = false;
     player._deathSequenceActive = false;
     if (window.BrasilMixamo && window.BrasilMixamo.resetState) window.BrasilMixamo.resetState(player);
@@ -20001,19 +20159,43 @@
       u.mesh.rotation.y = u.yaw;
 
       if (u.hitCooldown > 0) u.hitCooldown -= dt;
-      if (dist < 5.2 && (!player.inCar || Math.abs(player.inCar.speed || 0) < 1.5)) {
-        anyClose = true;
-        if (!player.inCar && u.hitCooldown <= 0) {
-          u.hitCooldown = 1.25;
-          const copDmg = player.rollInvuln ? 0 : (player.inCover ? 3 : 12);
-          if (copDmg > 0) player.hp = Math.max(0, player.hp - copDmg);
-          ui.hpFill.style.width = player.hp + '%';
-          vibrate(40);
-          if (player.hp <= 22) {
-            startSwatBustSequence(u);
-            return;
+      // Policiais / SWAT ATIRAM de verdade à distância (até 32m) com traçante 3D, som e dano no jogador ou no carro!
+      if (dist < 32.0 && u.hitCooldown <= 0 && (player.wanted || 0) >= 2) {
+        u.hitCooldown = 0.95 + Math.random() * 0.55;
+        const shotOrigin = new THREE.Vector3(u.pos.x, u.pos.y + 1.35, u.pos.z);
+        const shotTarget = new THREE.Vector3(
+          p.x + (Math.random() - 0.5) * 0.9,
+          p.y + (player.inCar ? 0.95 : 1.15),
+          p.z + (Math.random() - 0.5) * 0.9
+        );
+        if (window.BrasilGTA5Audio && window.BrasilGTA5Audio.playSfx) {
+          window.BrasilGTA5Audio.playSfx('gunshot', 0.55, 0.95 + Math.random() * 0.12);
+        }
+        const tGeo = new THREE.BufferGeometry().setFromPoints([shotOrigin, shotTarget]);
+        const tMat = new THREE.LineBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.9 });
+        const tLine = new THREE.Line(tGeo, tMat);
+        scene.add(tLine);
+        setTimeout(() => { scene.remove(tLine); tGeo.dispose(); tMat.dispose(); }, 95);
+
+        if (player.inCar) {
+          const sDir = shotTarget.clone().sub(shotOrigin).normalize();
+          applyBulletDamageToVehicle(player.inCar, shotTarget, sDir, 18, null);
+        } else {
+          const hitChance = player.inCover ? 0.25 : 0.68;
+          if (!player.rollInvuln && Math.random() < hitChance) {
+            const copDmg = player.inCover ? 3 : 10;
+            player.hp = Math.max(0, player.hp - copDmg);
+            ui.hpFill.style.width = player.hp + '%';
+            vibrate(35);
+            if (player.hp <= 0) {
+              respawnAtHospital('Baleado pela Polícia!');
+              return;
+            }
           }
         }
+      }
+      if (dist < 5.2 && (!player.inCar || Math.abs(player.inCar.speed || 0) < 1.5)) {
+        anyClose = true;
         if (swatSurroundTimer >= 3.2) {
           startSwatBustSequence(u);
           return;
@@ -20160,18 +20342,21 @@
       input.camYaw += diff * (1.0 - Math.exp(-followRate * dt));
     }
 
-    // Câmera oficial Over-the-Shoulder (sobre o ombro direito) ao mirar a pé — estilo GTA V!
+    // Câmera oficial Over-the-Shoulder (sobre o ombro direito) + Zoom 2x / 4x / 8x ao mirar a pé — estilo GTA V!
     const isFootAiming = Boolean(!player.inCar && player.aiming);
     const isSniperAim = isFootAiming && window.BrasilWeapons && window.BrasilWeapons.getEquippedId && window.BrasilWeapons.getEquippedId() === 'sniper_awp';
-    const targetFov = isSniperAim ? 22 : (isFootAiming ? 48 : 62);
+    const zoomLvl = isFootAiming ? (window._gta5AimZoom || (isSniperAim ? 4 : 1)) : 1;
+    const fovMap = { 1: 48, 2: 30, 4: 18, 8: 10 };
+    const targetFov = isFootAiming ? (fovMap[zoomLvl] || 48) : 62;
+    const useScopeView = isFootAiming && (isSniperAim || zoomLvl >= 4);
     if (Math.abs(camera.fov - targetFov) > 0.15) {
-      camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 10);
+      camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 11);
       camera.updateProjectionMatrix();
     }
 
     if (isFootAiming) {
-      const aimDist = isSniperAim ? 0.35 : 1.72;
-      const shoulderRight = isSniperAim ? 0.0 : 0.56;
+      const aimDist = useScopeView ? 0.35 : (zoomLvl === 2 ? 1.25 : 1.72);
+      const shoulderRight = useScopeView ? 0.0 : 0.56;
       const rightX = Math.cos(input.camYaw);
       const rightZ = -Math.sin(input.camYaw);
       const lookDirX = -Math.sin(input.camYaw) * Math.cos(input.camPitch);
@@ -20188,7 +20373,7 @@
         camera.position.z += (Math.random() - 0.5) * s;
       }
       camera.lookAt(cx + lookDirX * 45, cy + lookDirY * 45, cz + lookDirZ * 45);
-      if (player.mesh) player.mesh.visible = !isSniperAim;
+      if (player.mesh) player.mesh.visible = !useScopeView;
     } else {
       if (!player.inCar && player.mesh && !player.firstPersonFoot) player.mesh.visible = true;
       let cx = target.x + Math.sin(input.camYaw) * Math.cos(input.camPitch) * dist;

@@ -555,8 +555,11 @@
         }
       }
 
-      // 2. Checar veículos dirigíveis + tráfego (inclui altura das rodas a partir do chão!)
+      // 2. Checar veículos dirigíveis + tráfego + viatura policial em perseguição (inclui altura das rodas a partir do chão!)
       const allVehs = (b.vehicles || []).concat(b.trafficCars || []);
+      if (window._activePoliceChaser && window._activePoliceChaser.pos && !window._activePoliceChaser.exploded) {
+        allVehs.push(window._activePoliceChaser);
+      }
       for (const v of allVehs) {
         if (!v || !v.pos) continue;
         const dx = v.pos.x - origin.x;

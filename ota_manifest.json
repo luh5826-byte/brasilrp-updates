@@ -1,8 +1,8 @@
 {
-  "otaVersion": 47,
+  "otaVersion": 48,
   "minApkCodeForOta": 54,
-  "changelog": "Encaixe exato das 11 armas nas mãos do personagem: alinhamento dinâmico 2-mãos (mão direita -> mão esquerda) para rifles/shotguns/SMGs/snipers e 1-mão (antebraço/palma direita) para pistolas",
-  "totalBytes": 53652977,
+  "changelog": "Explosões reais com dano em área em todos os carros + Capotamento físico em câmera lenta + Policiais atirando e viatura com adesivos POLÍCIA 190 sofrendo danos/explodindo + Mira Zoom 2x/4x/8x + Animação SE LASCOU em câmera lenta",
+  "totalBytes": 53664977,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -137,20 +137,20 @@
       "size": 25118
     },
     "index.html": {
-      "sha256": "fb3130edaba29aafb0d12263a217a5b05fe8bae207d283556a023f7dc5fa7daf",
-      "size": 156665
+      "sha256": "971d8fd0faef36a4c3232086073301e6f0ede0f3be8ec2b7ffeedcb8abc4c397",
+      "size": 157158
     },
     "js/game.js": {
-      "sha256": "4e361d487648914dba8eab050d4d4e1f8dd39289e3c8b60ef1ed61a570ad65e9",
-      "size": 923533
+      "sha256": "0dda498ce47d38e91b1d2d18de3f6d533cf98525ccdce5f3c87f26f53544f057",
+      "size": 932239
     },
     "js/gta5_hud_audio.js": {
       "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",
       "size": 10528
     },
     "js/gta5_mechanics.js": {
-      "sha256": "6b61074e1024bcba1087fb538242bd1d5e657a87c1a9a8f06cd8cf9b89f9b25a",
-      "size": 59783
+      "sha256": "de0246d7ee62a2c38ee312707b39446e83bf85d65d5b32760acc5dc1306640c3",
+      "size": 61281
     },
     "js/map_los_santos.js": {
       "sha256": "71c1369b91aa4544af079e6f3ee28d456ef1c10719bd77c54f6a2530b42c015c",
@@ -165,12 +165,12 @@
       "size": 41470
     },
     "js/weapons.js": {
-      "sha256": "324353a363cac7532e727218e3be8baa749cd833370f59d7ba7547cac8f96aa8",
-      "size": 34332
+      "sha256": "1c21f246bae46c997d3c00a885e5c225d569f47ab49b8255d964877094b44c6a",
+      "size": 34540
     },
     "js/world_content.js": {
-      "sha256": "06f2c99aaa0660f3b48399b981e8feed3f3c48607bb838480891a997285fd49c",
-      "size": 54740
+      "sha256": "032065f1c23c9aa8b18761058d378b01a519c43cd95c1a79c59253f17b8d57fc",
+      "size": 55835
     },
     "models/chars/gta5_chop.glb": {
       "sha256": "c9771c74f09958ab60b7f098b490fbbfae7367994b10f75970d4720b0a864338",
