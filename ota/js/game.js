@@ -3675,11 +3675,11 @@
       };
       return v._obbExtents;
     }
-    if (v.isTruck || (v.radius && v.radius > 2.0)) {
-      v._obbExtents = { hw: 1.18, hl: 2.95 };
+    if (v.isTruck || (v.radius && v.radius > 1.85)) {
+      v._obbExtents = { hw: 0.96, hl: 2.35 };
       return v._obbExtents;
     }
-    v._obbExtents = { hw: 0.94, hl: 2.18 };
+    v._obbExtents = { hw: 0.78, hl: 1.82 };
     return v._obbExtents;
   }
 
@@ -11325,16 +11325,16 @@
   const SAFEHOUSE_POS = { x: -135.0, y: 0.02, z: -182.0, carX: -129.2, carZ: -182.0 };
 
   const APEX_CIRCUIT_CARS = {
-    gta5_adder:    { file: 'gta5_adder.glb',    name: 'Truffade Adder (GTA V)',      topKmh: 348, accel: 34.5, mass: 1.80, scaleLen: 4.35, rotY: 0, price: 0, spot: { x: -124.0, z: -176.0, yaw: 0.4 } },
-    gta5_entityxf: { file: 'gta5_entityxf.glb', name: 'Överflöd Entity XF (GTA V)',  topKmh: 352, accel: 35.5, mass: 1.52, scaleLen: 4.42, rotY: 0, price: 0, spot: { x: 12.0, z: -530.0, yaw: 0.4 } },
-    gta5_cheetah:  { file: 'gta5_cheetah.glb',  name: 'Grotti Cheetah (GTA V)',      topKmh: 344, accel: 34.0, mass: 1.48, scaleLen: 4.48, rotY: 0, price: 0, spot: { x: -804.0, z: -172.0, yaw: 1.1 } },
-    gta5_infernus: { file: 'gta5_infernus.glb', name: 'Pegassi Infernus (GTA V)',    topKmh: 340, accel: 33.8, mass: 1.50, scaleLen: 4.52, rotY: 0, price: 0, spot: { x: -510.0, z: 240.0, yaw: 0.0 } },
-    gta5_vacca:    { file: 'gta5_vacca.glb',    name: 'Pegassi Vacca (GTA V)',       topKmh: 332, accel: 33.0, mass: 1.45, scaleLen: 4.40, rotY: 0, price: 0, spot: { x: -1380.0, z: -420.0, yaw: 0.8 } },
-    gta5_banshee:  { file: 'gta5_banshee.glb',  name: 'Bravado Banshee (GTA V)',     topKmh: 315, accel: 31.0, mass: 1.38, scaleLen: 4.45, rotY: 0, price: 0, spot: { x: 240.0, z: -110.0, yaw: 0.2 } },
-    gta5_buffalo2: { file: 'gta5_buffalo2.glb', name: 'Bravado Buffalo S (Franklin)',topKmh: 285, accel: 29.0, mass: 1.65, scaleLen: 4.82, rotY: 0, price: 0, spot: { x: -110.0, z: 180.0, yaw: 1.2 } },
-    gta5_police3:  { file: 'gta5_police3.glb',  name: 'Viatura Interceptor LSPD',    topKmh: 265, accel: 27.5, mass: 1.75, scaleLen: 5.05, rotY: 0, price: 0, spot: { x: -119.0, z: -176.0, yaw: 0.4 } },
-    gta5_bati:     { file: 'gta5_bati.glb',     name: 'Pegassi Bati 801 (Moto)',     topKmh: 295, accel: 36.0, mass: 0.25, scaleLen: 2.05, rotY: 0, price: 0, spot: { x: -114.0, z: -176.0, yaw: 0.4 } },
-    gta5_sanchez:  { file: 'gta5_sanchez.glb',  name: 'Maibatsu Sanchez (Trilha)',   topKmh: 215, accel: 32.0, mass: 0.20, scaleLen: 2.10, rotY: 0, price: 0, spot: { x: -360.0, z: -260.0, yaw: -0.9 } }
+    gta5_adder:    { file: 'gta5_adder.glb',    name: 'Truffade Adder (GTA V)',      topKmh: 348, accel: 34.5, mass: 1.80, scaleLen: 3.55, rotY: 0, price: 0, spot: { x: -124.0, z: -176.0, yaw: 0.4 } },
+    gta5_entityxf: { file: 'gta5_entityxf.glb', name: 'Överflöd Entity XF (GTA V)',  topKmh: 352, accel: 35.5, mass: 1.52, scaleLen: 3.60, rotY: 0, price: 0, spot: { x: 12.0, z: -530.0, yaw: 0.4 } },
+    gta5_cheetah:  { file: 'gta5_cheetah.glb',  name: 'Grotti Cheetah (GTA V)',      topKmh: 344, accel: 34.0, mass: 1.48, scaleLen: 3.62, rotY: 0, price: 0, spot: { x: -804.0, z: -172.0, yaw: 1.1 } },
+    gta5_infernus: { file: 'gta5_infernus.glb', name: 'Pegassi Infernus (GTA V)',    topKmh: 340, accel: 33.8, mass: 1.50, scaleLen: 3.65, rotY: 0, price: 0, spot: { x: -510.0, z: 240.0, yaw: 0.0 } },
+    gta5_vacca:    { file: 'gta5_vacca.glb',    name: 'Pegassi Vacca (GTA V)',       topKmh: 332, accel: 33.0, mass: 1.45, scaleLen: 3.58, rotY: 0, price: 0, spot: { x: -1380.0, z: -420.0, yaw: 0.8 } },
+    gta5_banshee:  { file: 'gta5_banshee.glb',  name: 'Bravado Banshee (GTA V)',     topKmh: 315, accel: 31.0, mass: 1.38, scaleLen: 3.60, rotY: 0, price: 0, spot: { x: 240.0, z: -110.0, yaw: 0.2 } },
+    gta5_buffalo2: { file: 'gta5_buffalo2.glb', name: 'Bravado Buffalo S (Franklin)',topKmh: 285, accel: 29.0, mass: 1.65, scaleLen: 3.88, rotY: 0, price: 0, spot: { x: -110.0, z: 180.0, yaw: 1.2 } },
+    gta5_police3:  { file: 'gta5_police3.glb',  name: 'Viatura Interceptor LSPD',    topKmh: 265, accel: 27.5, mass: 1.75, scaleLen: 4.02, rotY: 0, price: 0, spot: { x: -119.0, z: -176.0, yaw: 0.4 } },
+    gta5_bati:     { file: 'gta5_bati.glb',     name: 'Pegassi Bati 801 (Moto)',     topKmh: 295, accel: 36.0, mass: 0.25, scaleLen: 1.68, rotY: 0, price: 0, spot: { x: -114.0, z: -176.0, yaw: 0.4 } },
+    gta5_sanchez:  { file: 'gta5_sanchez.glb',  name: 'Maibatsu Sanchez (Trilha)',   topKmh: 215, accel: 32.0, mass: 0.20, scaleLen: 1.72, rotY: 0, price: 0, spot: { x: -360.0, z: -260.0, yaw: -0.9 } }
   };
   const _apexLoadingMap = new Map();
   async function ensureApexVehicleTemplate(typeKey) {
@@ -11360,10 +11360,10 @@
   }
 
   const BASE_VEHICLE_FILES = {
-    lexus_lc_500_wald: { file: 'lexus_lc_500_wald.glb', mode: 'apex', len: 4.55 },
-    toyota_gr_supra_gt300: { file: 'toyota_gr_supra_gt300.glb', mode: 'apex', len: 4.62 },
-    car_gol: { file: 'gol_gti_g2.glb', mode: 'apex', len: 4.05 },
-    helicopter: { file: 'helicopter.glb', mode: 'heli', len: 11.5 }
+    lexus_lc_500_wald: { file: 'lexus_lc_500_wald.glb', mode: 'apex', len: 3.65 },
+    toyota_gr_supra_gt300: { file: 'toyota_gr_supra_gt300.glb', mode: 'apex', len: 3.70 },
+    car_gol: { file: 'gol_gti_g2.glb', mode: 'apex', len: 3.30 },
+    helicopter: { file: 'helicopter.glb', mode: 'heli', len: 9.6 }
   };
   const _vehLoadingMap = new Map();
   async function ensureVehicleTemplate(typeKey) {
@@ -11907,13 +11907,13 @@
         }
       });
 
-      // Carrega os 5 carros OFICIAIS de tráfego NPC do GTA V (substituindo o antigo traffic_rider_npc_vehicles.glb!)
+      // Carrega os 5 carros OFICIAIS de tráfego NPC do GTA V em escala proporcional (~0.80x) ao personagem de 1.38m!
       const gta5TrafficSpecs = [
-        { name: 'GTA5_Taxi',     file: 'models/vehicles/gta5_taxi.glb',     len: 4.85, isHeavy: false },
-        { name: 'GTA5_Premier',  file: 'models/vehicles/gta5_premier.glb',  len: 4.65, isHeavy: false },
-        { name: 'GTA5_Baller',   file: 'models/vehicles/gta5_baller.glb',   len: 4.85, isHeavy: false },
-        { name: 'GTA5_Futo',     file: 'models/vehicles/gta5_futo.glb',     len: 4.30, isHeavy: false },
-        { name: 'GTA5_Burrito3', file: 'models/vehicles/gta5_burrito3.glb', len: 5.25, isHeavy: true }
+        { name: 'GTA5_Taxi',     file: 'models/vehicles/gta5_taxi.glb',     len: 3.90, isHeavy: false },
+        { name: 'GTA5_Premier',  file: 'models/vehicles/gta5_premier.glb',  len: 3.75, isHeavy: false },
+        { name: 'GTA5_Baller',   file: 'models/vehicles/gta5_baller.glb',   len: 3.92, isHeavy: false },
+        { name: 'GTA5_Futo',     file: 'models/vehicles/gta5_futo.glb',     len: 3.48, isHeavy: false },
+        { name: 'GTA5_Burrito3', file: 'models/vehicles/gta5_burrito3.glb', len: 4.20, isHeavy: true }
       ];
       const gta5TrafficScenes = await Promise.all(
         gta5TrafficSpecs.map((sp) => loadGLB(sp.file).catch(() => null))
@@ -11928,8 +11928,8 @@
           name: sp.name,
           mesh: built,
           length: sp.len,
-          width: sp.isHeavy ? 2.15 : 1.88,
-          radius: Math.max(1.45, sp.len * 0.42),
+          width: sp.isHeavy ? 1.74 : 1.52,
+          radius: Math.max(1.22, sp.len * 0.40),
           isHeavy: sp.isHeavy
         });
       });

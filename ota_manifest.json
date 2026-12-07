@@ -1,7 +1,7 @@
 {
-  "otaVersion": 19,
+  "otaVersion": 20,
   "minApkCodeForOta": 54,
-  "changelog": "Trânsito por Rotas Reais de Los Santos (navGraph oficial GTA V + mão direita fixa + desaceleração em curvas + desvio limitado ao asfalto)!",
+  "changelog": "Escala proporcional real GTA V (~0.80x) aplicada em todos os veículos jogáveis, motos, helicóptero e carros NPC do tráfego para combinar perfeitamente com os personagens de 1.38m e as faixas das ruas!",
   "totalBytes": 31502649,
   "files": {
     "audio/gta5/ambience_city.mp3": {
@@ -133,7 +133,7 @@
       "size": 149854
     },
     "js/game.js": {
-      "sha256": "68530ec7babb6f753e58e4ce3c47e7aeb6c2b1d3d922ae202676db0dcc4d6879",
+      "sha256": "a58f265fb0d43508cd8d389cd2815d7f796ec93d616a8a8d4a0af3bee59ec1c6",
       "size": 845292
     },
     "js/gta5_hud_audio.js": {
