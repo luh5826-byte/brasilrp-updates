@@ -1,8 +1,8 @@
 {
-  "otaVersion": 29,
+  "otaVersion": 30,
   "minApkCodeForOta": 54,
-  "changelog": "Correção do dano de colisão no Entity XF, sombras lisas sem travar/cintilar (texel snapping + Y real), quebra real de faróis/lanternas nas batidas e ativação das peças destacáveis PART_* (capô abrindo, portas/para-choques arrancando)!",
-  "totalBytes": 47332776,
+  "changelog": "Interior 3D oficial completo da Casa do Franklin (Forum Dr) extraído do GTA V (v_int_57.rpf) com sala, cozinha, quartos, móveis e ação de descansar/salvar, além dos portais de LSPD, LS Customs e Loja de Armas conectados aos interiores 3D!",
+  "totalBytes": 53342718,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -133,16 +133,16 @@
       "size": 149854
     },
     "js/game.js": {
-      "sha256": "0cc4721bf7c0e4b4aac1732d84cac9f343330b3c8f02eeac6b5fc5f76429dc7e",
-      "size": 885146
+      "sha256": "11777a6646f71b9a08db0e6586f35095802bc87b794867dee003545cf09d15df",
+      "size": 886216
     },
     "js/gta5_hud_audio.js": {
       "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",
       "size": 10528
     },
     "js/map_los_santos.js": {
-      "sha256": "d99148343f2a053d899fd7ec98d5a4347fc4ec29ba821f2fc1761399132820fb",
-      "size": 161084
+      "sha256": "87acace1608595be08a50910c0319d1abd8d34362cf3756a9a09b327e1d21189",
+      "size": 161176
     },
     "js/shop.js": {
       "sha256": "2fd085677ea945de49f62edb94c8640ec434a46ca86fb223f5d3bf6bcd1cad08",
@@ -411,6 +411,10 @@
     "data/gta5_lscustoms.json": {
       "sha256": "9500c64272197dbabf6cd36fe5e3986323ff5132c8db9e36ce7789926a692d2f",
       "size": 33612
+    },
+    "models/interiors/ls_int_franklin.glb": {
+      "sha256": "c23a8ddaa033cf093d5a8087ffeb18b6e5336d05e473fdb61485db6af4d095bc",
+      "size": 6008780
     }
   },
   "deleted": [

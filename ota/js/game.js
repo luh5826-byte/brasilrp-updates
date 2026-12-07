@@ -4898,6 +4898,19 @@
       doorStyle: 'glass',
       lightColor: 0xe6f0ff,
       accentColor: 0x3b82f6
+    },
+    franklin: {
+      id: 'franklin',
+      file: 'ls_int_franklin.glb',
+      title: '🏠 CASA DO FRANKLIN (FORUM DR)',
+      actionLabel: '🛏️ DESCANSAR & SALVAR (+100% HP)',
+      halfX: 5.2,
+      halfZ: 7.2,
+      spawnOff: { x: 0, z: 5.2, yaw: Math.PI },
+      doorOff: { x: 0, z: 6.8 },
+      doorStyle: 'iron',
+      lightColor: 0xffeacc,
+      accentColor: 0xf59e0b
     }
   };
   let activeGta5Interior = null;
@@ -5331,6 +5344,7 @@
           v.burning = false;
           v.exploded = false;
           repairVehicleDeformation(v);
+          restoreVehiclePartsAndLights(v);
         }
       }
       AudioFX.coin();
@@ -5353,6 +5367,17 @@
       }
       AudioFX.coin();
       showToast('🚔 Ficha limpa na LSPD! Estrelas zeradas + Colete 100% + 20 munições!', 3000);
+    } else if (activeGta5Interior.id === 'franklin') {
+      interiorActionCooldown = now + 10000;
+      player.hp = 100;
+      player.stamina = 100;
+      player.wanted = 0;
+      player.wantedTimer = 0;
+      if (ui && ui.hpFill) ui.hpFill.style.width = '100%';
+      if (typeof updateWantedUI === 'function') updateWantedUI();
+      persistSave();
+      AudioFX.coin();
+      showToast('🛏️ Descansou na Casa do Franklin! HP 100% + Jogo Salvo!', 3000);
     }
   }
 
@@ -13631,7 +13656,11 @@
       } catch (e) {}
       if (window.BrasilLosSantos.tickPortals) {
         try {
-          window.BrasilLosSantos.tickPortals(dt, anchorP, async (dest, name, isEnter) => {
+          window.BrasilLosSantos.tickPortals(dt, anchorP, async (dest, name, isEnter, customInterior) => {
+            if (isEnter && customInterior && GTAV_INTERIORS[customInterior]) {
+              enterGta5Interior(customInterior);
+              return;
+            }
             player.pos.set(dest.x, dest.y + 0.08, dest.z);
             player.velX = 0; player.velZ = 0; player.velY = 0;
             camFollowInit = false;

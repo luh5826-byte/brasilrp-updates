@@ -3592,14 +3592,14 @@ self.onmessage = async function(ev) {
   }
 
   const LS_INTERIOR_PORTALS = [
-    { name: 'Casa Franklin', out: { x: -14, y: 29.65, z: 1446 }, in: { x: -15, y: 30.10, z: 1442 } },
+    { name: 'Casa Franklin', out: { x: -14, y: 29.65, z: 1446 }, in: { x: -15, y: 30.10, z: 1442 }, customInterior: 'franklin' },
     { name: 'Casa Michael', out: { x: -820, y: 70.63, z: -178 }, in: { x: -816, y: 71.23, z: -178 } },
     { name: 'Trailer Trevor', out: { x: 1972, y: 31.91, z: -3820 }, in: { x: 1972, y: 31.40, z: -3816 } },
-    { name: 'Delegacia LSPD', out: { x: 420, y: 28.61, z: 981 }, in: { x: 424, y: 30.15, z: 981 } },
+    { name: 'Delegacia LSPD', out: { x: 420, y: 28.61, z: 981 }, in: { x: 424, y: 30.15, z: 981 }, customInterior: 'lspd' },
     { name: 'Hospital Pillbox', out: { x: 305, y: 56.72, z: 589 }, in: { x: 309, y: 58.04, z: 591 } },
-    { name: 'LS Customs Centro', out: { x: -360, y: 37.68, z: 131 }, in: { x: -356, y: 38.43, z: 132 } },
+    { name: 'LS Customs Centro', out: { x: -360, y: 37.68, z: 131 }, in: { x: -356, y: 38.43, z: 132 }, customInterior: 'lsc' },
     { name: 'Loja 24/7 Strawberry', out: { x: 28, y: 28.34, z: 1353 }, in: { x: 27, y: 29.23, z: 1349 } },
-    { name: 'Loja de Armas', out: { x: 22, y: 37.15, z: 1100 }, in: { x: 22, y: 37.15, z: 1104 } },
+    { name: 'Loja de Armas', out: { x: 22, y: 37.15, z: 1100 }, in: { x: 22, y: 37.15, z: 1104 }, customInterior: 'ammu' },
     { name: 'Barbearia', out: { x: -32, y: 62.33, z: 147 }, in: { x: -32, y: 61.31, z: 151 } }
   ];
   let portalMeshes = [];
@@ -3677,7 +3677,7 @@ self.onmessage = async function(ev) {
           if (onTeleport) onTeleport(p.in, p.name, true, p.customInterior || null);
           return;
         }
-        if (dInSq < enterRadSq && Math.abs(playerPos.y - p.in.y) < yTol) {
+        if (dInSq < 2.25 && Math.abs(playerPos.y - p.in.y) < 2.5) {
           portalCooldown = 2.4;
           setPlayerAnchor(p.out.x, p.out.z, true);
           updateStreaming(p.out.x, p.out.z, true);
