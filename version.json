@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 38,
+  "otaVersion": 39,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/78e7453755ef7ba5aab3b37b2eda36d20c550bd1/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/78e7453755ef7ba5aab3b37b2eda36d20c550bd1/ota_manifest.json",
-  "otaChangelog": "Silêncio total ao minimizar (todos os AudioContext e <audio>) + Crash Cam cinemática em slow-motion girando ao redor do carro + pneus estourando e rodas se soltando nas batidas"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/5da100993a2ad913e0db61f21eee169ded3ca340/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/5da100993a2ad913e0db61f21eee169ded3ca340/ota_manifest.json",
+  "otaChangelog": "Física realista de imobilização: motor fundido em batida frontal forte ou roda arrancada/2+ pneus estourados impedem o carro de continuar rodando"
 }
