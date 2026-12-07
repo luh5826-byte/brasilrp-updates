@@ -1,7 +1,7 @@
 {
-  "otaVersion": 3,
+  "otaVersion": 4,
   "minApkCodeForOta": 54,
-  "changelog": "Correção completa dos Personagens e NPCs GTA V: esqueleto compactado para 25 ossos SKEL_* (fim de bug WebGL), roupas limpas sem sobreposição, frente +Z nativa e animação/mobilidade ativada no Player!",
+  "changelog": "Correção definitiva do skinning de Franklin, Michael, Trevor e NPCs GTA V: sub-esqueleto local (.ydd) mapeado 100% por nome para os 25 ossos SKEL_* (fim total do esticamento da cabeça/cabelo/braços)!",
   "totalBytes": 8167563,
   "files": {
     "index.html": {
@@ -17,39 +17,39 @@
       "size": 25846
     },
     "models/chars/gta5_franklin.glb": {
-      "sha256": "b1cd655f30082f463de7af4e51a928d612dbfcbe476e084d2ddf79b45e7cd63d",
+      "sha256": "1ad205439b767abebbaac60925e700f6fbd680528f0c6151238c2128c3787e9d",
       "size": 1255740
     },
     "models/chars/gta5_michael.glb": {
-      "sha256": "4331a3383ec919d861c6babe23d1d2e94f785728e7c632b4bfd38954b5eeed44",
+      "sha256": "25f2d6b9730acd49064367c8e3830ddf0ac274536576d307644f0cea4744eb5d",
       "size": 1724352
     },
     "models/chars/gta5_ped_balla.glb": {
-      "sha256": "faa94be07aec4c4163743b332c5854b935b15ab39c31211483d8f0725dbd384b",
+      "sha256": "b76757ac103e37797d65857bf275726edfab2605aca2beaec4d967688d704620",
       "size": 464852
     },
     "models/chars/gta5_ped_cop.glb": {
-      "sha256": "fe63b72fb9bbd16f1a30c591217aae18a5f0ac428aa0f8f84f70840a661e566a",
+      "sha256": "6649a8590cad4b001b4a440c86aaaa7712033e557b7686a6165ac8a04a6a8b1c",
       "size": 511604
     },
     "models/chars/gta5_ped_fam.glb": {
-      "sha256": "70ba6e428a8473647baabea76e3f443e8565f117711d7f57f7aa33dfd9c09488",
+      "sha256": "63b6f2e07b7878a16a212f9dbd36a1203b89a697fdbb8ce2d1e050cf68195fa3",
       "size": 578232
     },
     "models/chars/gta5_ped_man.glb": {
-      "sha256": "32f6f2ee9d6188218e096ab1eda1a49ad7b78f376313e5ffdee9a8b809a92e76",
+      "sha256": "db33e9a78fb13a641d6f511ad29f70c4d8b3ed76f8b6fdc3d9340bff75082fa6",
       "size": 349996
     },
     "models/chars/gta5_ped_swat.glb": {
-      "sha256": "1e03768873ef63a62d44d2683eccbb1122901161a38de7044579237350021292",
+      "sha256": "001fcc11ca377c20dad4d15a540ad8e7bb3c955f4ebaf20fef0de26da42f4bed",
       "size": 416020
     },
     "models/chars/gta5_ped_woman.glb": {
-      "sha256": "ae44af820cb2d0c48e08193a4cd09f7d08ef3db508dc16365cee042e35e1d3c6",
+      "sha256": "ea98aae6ce7967b501d9895e3fb0a5b6fa9473e102ba230c5363ea47aa15d1e4",
       "size": 524204
     },
     "models/chars/gta5_trevor.glb": {
-      "sha256": "7de89637a6ade1fa7020ba4a51a94e3beaa705beab0948d663f0fac272736b48",
+      "sha256": "143024f20ae569cbe732ae56d002113c0744ae4ca96c41614248b16351ab52a4",
       "size": 1378884
     }
   },
