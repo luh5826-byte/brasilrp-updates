@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 19,
+  "otaVersion": 20,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/84a4c219c5803e8cfbb2623f4ae679f9ae4662f0/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/84a4c219c5803e8cfbb2623f4ae679f9ae4662f0/ota_manifest.json",
-  "otaChangelog": "Trânsito por Rotas Reais de Los Santos (navGraph oficial GTA V + mão direita fixa + curvas controladas + desvios restritos ao asfalto)!"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/e76f0ab690376bb7bdbad1b4b5fd591a6d64d510/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/e76f0ab690376bb7bdbad1b4b5fd591a6d64d510/ota_manifest.json",
+  "otaChangelog": "Escala proporcional real GTA V (~0.80x) aplicada em todos os veículos e tráfego NPC para alinhar com a altura dos personagens e faixas!"
 }
