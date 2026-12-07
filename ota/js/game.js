@@ -8026,7 +8026,7 @@
     player.charId = charId;
     player.isDoa = (info.kind === 'npc2');
     player.isMixamoAnim = (info.kind === 'mixamo_anim');
-    player.isCustomChar = (info.kind === 'custom' || info.kind === 'gta5_pack');
+    player.isCustomChar = (info.kind === 'custom' || info.kind === 'gta5_pack' || info.kind === 'gta5_ped');
     player.isMaleNpc = (charId === 'cool_man' || info.kind === 'gta5_pack' || info.kind === 'gta5_ped' || info.kind === 'mixamo_anim');
     player.armRestZ = (info.armRestZ !== undefined) ? info.armRestZ : 0.38;
     player.customRoot = meshObj.userData && meshObj.userData.customRoot ? meshObj.userData.customRoot : null;
@@ -8715,7 +8715,6 @@
         } else if (info.kind === 'mixamo_anim') {
           built = normalizeMixamoAnimChar(raw, 1.48);
         } else if (info.kind === 'gta5_ped') {
-          raw.rotation.y = Math.PI;
           built = normalizeCustomCharScene(raw, 1.38);
           built.userData.isGta5Ped = true;
           built.userData.customArmDownZ = info.armDownZ !== undefined ? info.armDownZ : 0.14;
@@ -10903,8 +10902,7 @@
       gta5PedScenes.forEach((sc, idx) => {
         if (!sc) return;
         const spec = gta5PedSpecs[idx];
-        // Peds GTA V têm frente original em -Z -> gira 180° para +Z (padrão oficial BrasilRP)
-        sc.rotation.y = Math.PI;
+        // Peds GTA V já vêm com frente nativa +Z e 25 ossos SKEL_* (100% compatível com WebGL Android!)
         const built = normalizeCustomCharScene(sc, 1.38);
         built.traverse((o) => { if (o.isMesh) o.castShadow = false; });
         built.userData.isSkinnedCitizen = true;
