@@ -9516,6 +9516,9 @@
     player.mixamoActions = null;
     player.mixamoState = null;
     player.mixamoPunchTimer = 0;
+    if (window.BrasilMixamo && typeof window.BrasilMixamo.resetState === 'function') {
+      window.BrasilMixamo.resetState(player);
+    }
     if (player.mixer) {
       try { player.mixer.stopAllAction(); } catch (_) {}
       player.mixer = null;
@@ -11555,6 +11558,8 @@
         player.mixamoState = 'punch';
         const dur = pAct.getClip() ? (pAct.getClip().duration / 1.35) : 0.75;
         player.mixamoPunchTimer = Math.min(0.95, Math.max(0.45, dur * 0.85));
+      } else if (player.isCustomChar && window.BrasilMixamo && window.BrasilMixamo.isReady()) {
+        window.BrasilMixamo.triggerPunch(player);
       }
       lastPunchMs = now;
 
@@ -13726,8 +13731,11 @@
         if (player.isMixamoAnim && player.mixer) {
           player.mixer.update(dt);
           updateMixamoFaceAndHairPhysics(player, dt, 0);
+        } else if (player.isCustomChar && !player.ual2Clip && window.BrasilMixamo && window.BrasilMixamo.isReady()) {
+          window.BrasilMixamo.updatePlayer(player, dt, { forceIdle: true });
+        } else {
+          animateJobNpcBones(player, dt, false);
         }
-        animateJobNpcBones(player, dt, false);
       }
       try { updateNPCs(dt); } catch (e) { console.error('lobby updateNPCs:', e); }
       try { updateTraffic(dt); } catch (e) { console.error('lobby updateTraffic:', e); }
@@ -13997,7 +14005,11 @@
             player.mesh.rotation.set(0, lerpAngleRad(ca.startYaw, faceDoorYaw, w), 0);
             const distMove = Math.hypot(standWX - ca.startX, standWZ - ca.startZ);
             if (distMove > 0.25 && u < 0.20) {
-              animateJobNpcBones(player, dt * 1.4, true);
+              if (player.isCustomChar && window.BrasilMixamo && window.BrasilMixamo.isReady()) {
+                window.BrasilMixamo.updatePlayer(player, dt, { speed: 2.6, isSprinting: false });
+              } else {
+                animateJobNpcBones(player, dt * 1.4, true);
+              }
             } else {
               applyDriverPoseBlend(0, 0, smoothStep01(0.08, 0.26, u), 0, sideSign, 0);
             }
@@ -14692,6 +14704,27 @@
         player.mixer.update(dt);
       }
       updateMixamoFaceAndHairPhysics(player, dt, curHorizSpeed);
+    } else if (
+      player.isCustomChar &&
+      window.BrasilMixamo &&
+      window.BrasilMixamo.isReady() &&
+      !player.ual2Clip &&
+      !inWater &&
+      !(player.knockTimer > 0 || player.dead) &&
+      !((player.rollTimer || 0) > 0) &&
+      !(Boolean(player.crouching) || (player.crouchTimer || 0) > 0) &&
+      !(player.grounded === false || Math.abs(player.velY || 0) > 1.2) &&
+      !((player.fallIntensity || 0) > 0.25)
+    ) {
+      const seqWalk = Boolean(interiorDoorState && interiorDoorState.seqMode);
+      const effSpeed = seqWalk ? Math.max(curHorizSpeed, 2.2) : curHorizSpeed;
+      const needUpperOverride = Boolean(player.weaponEquippedId && !player.inCar) || ((player.doorPushTimer || 0) > 0.02);
+      if (needUpperOverride) {
+        animateJobNpcBones(player, dt * animTimeScale, curHorizSpeed > 0.35 || seqWalk);
+        window.BrasilMixamo.updatePlayer(player, dt, { speed: effSpeed, isSprinting, phaseRate, lowerBodyOnly: true });
+      } else {
+        window.BrasilMixamo.updatePlayer(player, dt, { speed: effSpeed, isSprinting, phaseRate });
+      }
     } else {
       animateJobNpcBones(player, dt * animTimeScale, curHorizSpeed > 0.35 || (interiorDoorState && !!interiorDoorState.seqMode));
     }

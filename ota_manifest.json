@@ -1,8 +1,8 @@
 {
-  "otaVersion": 31,
+  "otaVersion": 32,
   "minApkCodeForOta": 54,
-  "changelog": "Correção do erro 'Limite do mapa' ao entrar em interiores 3D (Casa do Franklin e demais interiores em INT_ORIGIN)!",
-  "totalBytes": 53342892,
+  "changelog": "Mobilidade real do Mixamo (idle, caminhada, corrida e soco com crossfade SLERP) aplicada ao protagonista GTA V",
+  "totalBytes": 53393005,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -51,6 +51,14 @@
     "audio/gta5/weather_wind.mp3": {
       "sha256": "0aa37b428c21db3918da9f657704cea195ae775932ed11cc8f747832022263c1",
       "size": 12791
+    },
+    "data/gta5_lscustoms.json": {
+      "sha256": "9500c64272197dbabf6cd36fe5e3986323ff5132c8db9e36ce7789926a692d2f",
+      "size": 33612
+    },
+    "data/mixamo_locomotion.json": {
+      "sha256": "934e98299cf488dd35d5470c90545a22cf7db8d24bcb95d8eae8b67c8f83ffd5",
+      "size": 37706
     },
     "fonts/chalet.otf": {
       "sha256": "9aa5674e2e3f234f8dda1a71be9549d3f3f333d4f108e8c6541ffc4cda71810c",
@@ -129,12 +137,12 @@
       "size": 25118
     },
     "index.html": {
-      "sha256": "f276562ed7671de622fb74c1fab2d0d73666178d8539777e98ed2ee4ca13c01b",
-      "size": 149854
+      "sha256": "9a909558c0c54cd7ed312736af184fdc11e2c6fd9d093c5e3f02e7c632dc2a74",
+      "size": 149904
     },
     "js/game.js": {
-      "sha256": "8451dabe79825f747e0a041f7142d167194f0ad69b2c45e21ba0f08f9a57561d",
-      "size": 886390
+      "sha256": "2f43972ba7c39d3de2ba5152c62a52b4745550ea51c14537213d286db9e60587",
+      "size": 888211
     },
     "js/gta5_hud_audio.js": {
       "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",
@@ -143,6 +151,10 @@
     "js/map_los_santos.js": {
       "sha256": "87acace1608595be08a50910c0319d1abd8d34362cf3756a9a09b327e1d21189",
       "size": 161176
+    },
+    "js/mixamo_locomotion.js": {
+      "sha256": "2588b73e6c5d23d1effb72dfedbf7274c9f65a6ba94ab2f78459696ed733877f",
+      "size": 10536
     },
     "js/shop.js": {
       "sha256": "2fd085677ea945de49f62edb94c8640ec434a46ca86fb223f5d3bf6bcd1cad08",
@@ -259,6 +271,10 @@
     "models/chars/gta5_trevor.glb": {
       "sha256": "f149e50cc5f1518cbd21d350f725c08645ef22220b9e9bace3bf76355a24b688",
       "size": 1378884
+    },
+    "models/interiors/ls_int_franklin.glb": {
+      "sha256": "c23a8ddaa033cf093d5a8087ffeb18b6e5336d05e473fdb61485db6af4d095bc",
+      "size": 6008780
     },
     "models/interiors/ls_int_lsc.glb": {
       "sha256": "c5aa488393d89f10e3de9ada7e349e247a62d0e50d280d4471fa4c171c6084c5",
@@ -407,14 +423,6 @@
     "models/weapons/sniper_awp.glb": {
       "sha256": "b0f0acd8c6db2e5cbaf9f139a47d24e0b5e6f46115f7f3e99937c69f22cc7e85",
       "size": 126948
-    },
-    "data/gta5_lscustoms.json": {
-      "sha256": "9500c64272197dbabf6cd36fe5e3986323ff5132c8db9e36ce7789926a692d2f",
-      "size": 33612
-    },
-    "models/interiors/ls_int_franklin.glb": {
-      "sha256": "c23a8ddaa033cf093d5a8087ffeb18b6e5336d05e473fdb61485db6af4d095bc",
-      "size": 6008780
     }
   },
   "deleted": [
