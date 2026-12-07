@@ -33,6 +33,7 @@
       backdrop-filter: blur(6px);
       box-shadow: 0 4px 14px rgba(0,0,0,0.45);
       cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent;
+      touch-action: none;
       transition: transform 0.12s, border-color 0.15s, background 0.15s;
     }
     .gta5-mini-btn:active { transform: scale(0.92); }
@@ -1150,9 +1151,39 @@
   // =========================================================================
   // EVENTOS DE BOTÕES E TECLADO
   // =========================================================================
-  document.getElementById('btnGta5Switch').addEventListener('click', (e) => {
-    e.stopPropagation();
-    toggleCharWheel();
+  function bindMultiTouchTap(elId, fn) {
+    const node = document.getElementById(elId);
+    if (!node) return;
+    let lastTouchMs = 0;
+    node.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      lastTouchMs = performance.now();
+      fn();
+    }, { passive: false });
+    node.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (performance.now() - lastTouchMs < 450) return;
+      fn();
+    });
+  }
+
+  bindMultiTouchTap('btnGta5Switch', () => toggleCharWheel());
+  bindMultiTouchTap('btnGta5Wheel', () => {
+    if (wwOverlay.classList.contains('hidden')) openWeaponWheel();
+    else closeWeaponWheel(true);
+  });
+  bindMultiTouchTap('btnGta5Cover', () => toggleCover());
+  bindMultiTouchTap('btnGta5Aim', () => setAiming(!aimSt.active));
+  bindMultiTouchTap('gta5ChuteBtn', () => {
+    if (chuteSt.open) {
+      resetParachuteState();
+      chuteSt.skydive = true;
+      chuteHud.classList.remove('hidden');
+      if (B() && B().showToast) B().showToast('✂️ Paraquedas solto!');
+    } else {
+      openParachute();
+    }
   });
   document.getElementById('gta5CwClose').addEventListener('click', (e) => {
     e.stopPropagation();
@@ -1165,11 +1196,6 @@
     });
   });
 
-  document.getElementById('btnGta5Wheel').addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (wwOverlay.classList.contains('hidden')) openWeaponWheel();
-    else closeWeaponWheel(true);
-  });
   wwOverlay.addEventListener('click', () => closeWeaponWheel(true));
   document.getElementById('gta5WeaponWheel').addEventListener('click', (e) => e.stopPropagation());
   document.getElementById('gta5WwPrev').addEventListener('click', () => {
@@ -1190,29 +1216,16 @@
   });
   document.getElementById('gta5WwEquipBtn').addEventListener('click', () => closeWeaponWheel(true));
 
-  document.getElementById('btnGta5Cover').addEventListener('click', (e) => {
-    e.stopPropagation();
-    toggleCover();
-  });
   // Conecta o botão nativo btnRoll do HUD a pé (evita botão duplicado!)
   const nativeRollBtn = document.getElementById('btnRoll');
   if (nativeRollBtn) {
+    nativeRollBtn.addEventListener('touchstart', () => {
+      if (coverSt.active || aimSt.active) triggerTacticalRoll();
+    }, { passive: true });
     nativeRollBtn.addEventListener('click', () => {
       if (coverSt.active || aimSt.active) triggerTacticalRoll();
     });
   }
-
-  document.getElementById('gta5ChuteBtn').addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (chuteSt.open) {
-      resetParachuteState();
-      chuteSt.skydive = true;
-      chuteHud.classList.remove('hidden');
-      if (B() && B().showToast) B().showToast('✂️ Paraquedas solto!');
-    } else {
-      openParachute();
-    }
-  });
 
   window.addEventListener('keydown', (e) => {
     const b = B();
@@ -1454,10 +1467,6 @@
     sniperScopeEl.classList.toggle('hidden', !isSniper);
   }
 
-  document.getElementById('btnGta5Aim').addEventListener('click', (e) => {
-    e.stopPropagation();
-    setAiming(!aimSt.active);
-  });
   window.addEventListener('mousedown', (e) => {
     if (e.button === 2) setAiming(true);
   });

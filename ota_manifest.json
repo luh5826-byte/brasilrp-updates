@@ -1,8 +1,8 @@
 {
-  "otaVersion": 45,
+  "otaVersion": 46,
   "minApkCodeForOta": 54,
-  "changelog": "4 novos FBX Mixamo armados (Idle, Rifle Idle, Firing Rifle e Death From The Front) calibrados e integrados na mobilidade por camadas do personagem",
-  "totalBytes": 53641403,
+  "changelog": "Multitouch instantâneo nos novos botões GTA V + Dano oficial GTA V a tiros em carros (fura pneus, estilhaça vidros, quebra faróis, funde motor/tanque, amassa lataria e explode)",
+  "totalBytes": 53648624,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -137,20 +137,20 @@
       "size": 25118
     },
     "index.html": {
-      "sha256": "2cdbceea75d5fff8362429131320bdc41fd16c247ac710dc83e80a60066ce21b",
-      "size": 155777
+      "sha256": "d7d503a6a85e2f0e72c19125b09a7ddf2ed920e6fa3d5a8b350b196491298f06",
+      "size": 156211
     },
     "js/game.js": {
-      "sha256": "eb848d84c535488893e97a4ef92f5318d7c0230426a4405bb4aaf0779a4cecfe",
-      "size": 917456
+      "sha256": "4e361d487648914dba8eab050d4d4e1f8dd39289e3c8b60ef1ed61a570ad65e9",
+      "size": 923533
     },
     "js/gta5_hud_audio.js": {
       "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",
       "size": 10528
     },
     "js/gta5_mechanics.js": {
-      "sha256": "64cbc771ad6e185e2f75b6e24ae5fe12cc7b4f0d34e76de029a676a8f7f5e5f6",
-      "size": 59461
+      "sha256": "6b61074e1024bcba1087fb538242bd1d5e657a87c1a9a8f06cd8cf9b89f9b25a",
+      "size": 59783
     },
     "js/map_los_santos.js": {
       "sha256": "71c1369b91aa4544af079e6f3ee28d456ef1c10719bd77c54f6a2530b42c015c",
@@ -165,8 +165,8 @@
       "size": 41470
     },
     "js/weapons.js": {
-      "sha256": "99294abd2bd09cfe308e49884010cf45f45e2a79237e3254bf8bdff4af5c670c",
-      "size": 30045
+      "sha256": "598267be0973b9ad64b28702b9b79a1dc3b45df3e10c91d8142bfcfc7bef95af",
+      "size": 30433
     },
     "js/world_content.js": {
       "sha256": "06f2c99aaa0660f3b48399b981e8feed3f3c48607bb838480891a997285fd49c",

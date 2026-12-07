@@ -4658,6 +4658,134 @@
     } catch (_) {}
   }
 
+  // Dano oficial estilo GTA V a tiros em veículos: fura pneus, estilhaça vidros, quebra faróis,
+  // funde motor/tanque de combustível, amassa lataria e explode o veículo!
+  function applyBulletDamageToVehicle(car, worldHitPos, worldShotDir, bulletDmg, weaponDef) {
+    if (!car || !car.mesh || !worldHitPos || car.exploded) return { zone: 'body', blownTire: false, exploded: false };
+    ensureVehicleDetachableParts(car);
+    car.mesh.updateMatrixWorld(true);
+
+    const localHit = worldHitPos.clone();
+    car.mesh.worldToLocal(localHit);
+    const fs = car.forwardSign || 1;
+    const localFwd = localHit.z * fs;
+    const localY = localHit.y;
+    const ext = getVehicleOBBExtents(car);
+    const halfL = Math.max(1.8, ext.hl || 2.3);
+
+    const wMult = (car.gta5Handling && Number.isFinite(car.gta5Handling.weaponDamageMult))
+      ? Math.max(0.5, Math.min(2.0, car.gta5Handling.weaponDamageMult))
+      : 1.0;
+
+    let zone = 'body';
+    let blownTire = false;
+
+    // 1. Checa tiro direto em PNEU / RODA ou VIDRO ou PEÇAS
+    if (car._detachParts && car._detachParts.length) {
+      let bestWheel = null;
+      let bestWheelDist = 0.88;
+      let bestGlass = null;
+      let bestGlassDist = 1.45;
+      for (let i = 0; i < car._detachParts.length; i++) {
+        const dp = car._detachParts[i];
+        if (!dp.node || dp.state === 'detached') continue;
+        dp.node.getWorldPosition(_dpTmpPos);
+        const d = _dpTmpPos.distanceTo(worldHitPos);
+        if (dp.type.startsWith('wheel_') && d < bestWheelDist) {
+          bestWheelDist = d;
+          bestWheel = dp;
+        } else if (dp.type === 'glass' && d < bestGlassDist) {
+          bestGlassDist = d;
+          bestGlass = dp;
+        }
+      }
+
+      if (bestWheel) {
+        zone = 'tire';
+        if (bestWheel.state === 'intact') {
+          bestWheel.state = 'blown';
+          bestWheel.hp = Math.min(bestWheel.hp, (bestWheel.initHp || 115) * 0.45);
+          bestWheel.node.scale.set(bestWheel.origScale.x, bestWheel.origScale.y * 0.76, bestWheel.origScale.z);
+          bestWheel.node.position.y = bestWheel.origPos.y - 0.08;
+          playTirePopSFX();
+          blownTire = true;
+          let blownCnt = 0;
+          for (const p of car._detachParts) {
+            if (p.type.startsWith('wheel_') && (p.state === 'blown' || p.state === 'detached')) blownCnt++;
+          }
+          if (blownCnt >= 2) {
+            car.wheelsDisabled = true;
+            car.broken = true;
+          }
+        } else if (bestWheel.state === 'blown' && (bulletDmg >= 55 || (weaponDef && weaponDef.pellets > 1))) {
+          bestWheel.hp -= bulletDmg * 0.85;
+          if (bestWheel.hp <= 0) {
+            playTirePopSFX();
+            car.wheelsDisabled = true;
+            car.broken = true;
+            detachCarPartToWorld(car, bestWheel, worldShotDir, 52);
+          }
+        }
+      } else if (bestGlass && localY > 0.72) {
+        zone = 'glass';
+        bestGlass.state = 'detached';
+        bestGlass.node.visible = false;
+        playGlassShatterSFX();
+      }
+    }
+
+    // 2. Quebra faróis/lanternas se atingir a frente ou traseira
+    if (Math.abs(localFwd) > halfL * 0.55) {
+      damageVehicleLightsAtImpact(car, worldHitPos, 45);
+    }
+
+    // 3. Zona de MOTOR (capô/frente) ou TANQUE DE COMBUSTÍVEL (lateral traseira)
+    const hitEngine = localFwd > halfL * 0.32 && localY > 0.35;
+    const hitFuelTank = localFwd < -halfL * 0.28 && localFwd > -halfL * 0.82 && Math.abs(localHit.x) > 0.55;
+    if (hitEngine && zone === 'body') zone = 'engine';
+    else if (hitFuelTank && zone === 'body') zone = 'fuel';
+
+    if (typeof car.hp !== 'number') car.hp = 100;
+    if (typeof car.engineHp !== 'number') car.engineHp = 100;
+
+    const dmgScale = (zone === 'fuel' ? 1.85 : (zone === 'engine' ? 1.35 : 0.65)) * wMult;
+    const finalDmg = Math.max(3, Math.round(bulletDmg * 0.38 * dmgScale));
+    car.hp = Math.max(0, car.hp - finalDmg);
+    if (hitEngine || hitFuelTank) {
+      car.engineHp = Math.max(0, car.engineHp - Math.round(finalDmg * 1.15));
+      if (car.engineHp <= 0) {
+        car.engineDead = true;
+        car.broken = true;
+      }
+    }
+
+    // Faíscas metálicas + leve amassado na lataria
+    const hitNorm = worldShotDir ? worldShotDir.clone().negate() : new THREE.Vector3(0, 1, 0);
+    spawnCrashSparksAndDebris(worldHitPos, hitNorm, Math.min(72, 26 + bulletDmg * 0.45));
+    if (bulletDmg >= 22 || (weaponDef && weaponDef.pellets > 1)) {
+      deformVehicleMesh(car, worldHitPos, worldShotDir || new THREE.Vector3(0, 0, 1), Math.min(44, 18 + bulletDmg * 0.32));
+    }
+
+    // Motorista de tráfego NPC entra em pânico se ainda puder dirigir
+    if (car.isTraffic && !car.broken && !car.burning) {
+      car.maxSpeed = Math.min(22, (car.maxSpeed || 10) * 1.45);
+      car.speed = Math.max(car.speed || 0, 11);
+    }
+
+    // Incêndio -> Explosão oficial GTA V quando zera HP ou tanque/motor estoura
+    if ((car.hp <= 0 || (hitFuelTank && car.hp <= 22)) && !car.burning && !car.exploded) {
+      car.burning = true;
+      car.burnTimer = 2.4;
+      car.engineDead = true;
+      car.broken = true;
+      if (typeof showToast === 'function') {
+        showToast(zone === 'fuel' ? '🔥 Tanque perfurado! Carro vai explodir!' : '🔥 Motor em chamas! Afaste-se!', 2200);
+      }
+    }
+
+    return { zone, blownTire, hp: car.hp, engineHp: car.engineHp, burning: Boolean(car.burning) };
+  }
+
   function damageVehicleDetachableParts(car, worldHitPos, worldPushDir, impactKmh) {
     if (!car || !car.mesh || !worldHitPos || impactKmh < 24) return;
     damageVehicleLightsAtImpact(car, worldHitPos, impactKmh);
@@ -4886,6 +5014,19 @@
               ? Math.max(0.08, Math.min(1.22, dp.angle + dp.angVel * dt))
               : Math.min(-0.08, Math.max(-1.22, dp.angle + dp.angVel * dt));
             dp.node.rotation.y = dp.origRot.y + dp.angle;
+          }
+        }
+        if (v.burning && !v.exploded) {
+          v.burnTimer = (v.burnTimer || 2.0) - dt;
+          if (Math.random() < dt * 14.0) {
+            const fSignB = v.forwardSign || -1;
+            const bx = v.pos.x + Math.sin(v.yaw) * fSignB * 1.4;
+            const bz = v.pos.z + Math.cos(v.yaw) * fSignB * 1.4;
+            spawnSmoke(new THREE.Vector3(bx, v.pos.y + 1.0, bz), v.vel, { spread: 0.65, upVel: 2.2, life: 0.95 });
+            spawnCrashSparksAndDebris(new THREE.Vector3(bx, v.pos.y + 0.95, bz), new THREE.Vector3(0, 1, 0), 34);
+          }
+          if (v.burnTimer <= 0) {
+            triggerCarExplosion(v);
           }
         }
         if (v.engineDead || (v.engineHp !== undefined && v.engineHp <= 45)) {
@@ -13393,6 +13534,7 @@
         notifyGta5PedAlert,
         spawnCrashSparksAndDebris,
         deformVehicleMesh,
+        applyBulletDamageToVehicle,
         spawnVehicle,
         vehicleTemplates,
         paintVehicle,

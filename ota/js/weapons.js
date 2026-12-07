@@ -536,19 +536,19 @@
         }
       }
 
-      // 2. Checar veículos dirigíveis + tráfego
+      // 2. Checar veículos dirigíveis + tráfego (inclui altura das rodas a partir do chão!)
       const allVehs = (b.vehicles || []).concat(b.trafficCars || []);
       for (const v of allVehs) {
         if (!v || !v.pos) continue;
         const dx = v.pos.x - origin.x;
-        const dy = (v.pos.y + 0.8) - origin.y;
+        const dy = (v.pos.y + 0.72) - origin.y;
         const dz = v.pos.z - origin.z;
         const proj = dx * dir.x + dy * dir.y + dz * dir.z;
         if (proj < 0.5 || proj > bestDist) continue;
         const px = dx - dir.x * proj;
         const py = dy - dir.y * proj;
         const pz = dz - dir.z * proj;
-        if (Math.hypot(px, pz) < 1.65 && Math.abs(py) < 1.35) {
+        if (Math.hypot(px, pz) < 1.95 && Math.abs(py) < 1.35) {
           bestDist = proj;
           hitCar = v;
           hitNpc = null;
@@ -589,20 +589,26 @@
         }
       } else if (hitCar) {
         totalCarHits++;
-        if (typeof hitCar.hp !== 'number') hitCar.hp = 100;
-        const carDmg = Math.max(4, Math.round(def.dmg * 0.45));
-        hitCar.hp = Math.max(0, hitCar.hp - carDmg);
-        const hitNorm = dir.clone().negate();
-        if (b.spawnCrashSparksAndDebris) {
-          b.spawnCrashSparksAndDebris(hitPoint, hitNorm, Math.min(75, 28 + def.dmg * 0.5));
+        if (b.applyBulletDamageToVehicle) {
+          const res = b.applyBulletDamageToVehicle(hitCar, hitPoint, dir, def.dmg, def);
+          if (res && res.blownTire) b.showToast('💥 Pneu furado a tiro!', 1400);
+          else if (res && res.zone === 'glass') b.showToast('💥 Vidro estilhaçado!', 1100);
+        } else {
+          if (typeof hitCar.hp !== 'number') hitCar.hp = 100;
+          const carDmg = Math.max(4, Math.round(def.dmg * 0.45));
+          hitCar.hp = Math.max(0, hitCar.hp - carDmg);
+          const hitNorm = dir.clone().negate();
+          if (b.spawnCrashSparksAndDebris) {
+            b.spawnCrashSparksAndDebris(hitPoint, hitNorm, Math.min(75, 28 + def.dmg * 0.5));
+          }
+          if (hitCar.hp <= 0 && !hitCar.burning && !hitCar.exploded) {
+            hitCar.burning = true;
+            hitCar.burnTimer = 2.2;
+            b.showToast('🔥 Tanque perfurado! Veículo pegando fogo!', 2000);
+          }
         }
-        if (b.deformVehicleMesh && (def.dmg >= 45 || def.pellets > 1)) {
-          b.deformVehicleMesh(hitCar, hitPoint, dir, Math.min(68, 28 + def.dmg * 0.45));
-        }
-        if (hitCar.hp <= 0 && !hitCar.burning && !hitCar.exploded) {
-          hitCar.burning = true;
-          hitCar.burnTimer = 2.2;
-          b.showToast('🔥 Tanque perfurado! Veículo pegando fogo!', 2000);
+        if (window.BrasilGTA5Mechanics && window.BrasilGTA5Mechanics.flashHitmarker) {
+          window.BrasilGTA5Mechanics.flashHitmarker();
         }
       }
     }
