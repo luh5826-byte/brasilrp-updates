@@ -3537,6 +3537,8 @@
     if (!car.lastSafePos) car.lastSafePos = car.pos.clone();
     const prevX = car.pos.x;
     const prevZ = car.pos.z;
+    const preVx = car.vel.x;
+    const preVz = car.vel.z;
     const moveDist = Math.hypot(car.vel.x * dt, car.vel.z * dt);
     const steps = Math.min(6, Math.max(1, Math.ceil(moveDist / 0.65)));
     const subDt = dt / steps;
@@ -3610,8 +3612,60 @@
       car._lastWallHitPos.set(hitX, hitY, hitZ);
       car._lastWallHitNormal.set(hitNx, 0.25, hitNz).normalize();
       car._lastWallHitSign = hitSign;
+      // Velocidade REAL perpendicular ao muro (batida) vs tangencial (raspão lateral) — padrão GTA V!
+      const vnPre = -(preVx * hitNx + preVz * hitNz);
+      const vtPre = Math.abs(preVx * (-hitNz) + preVz * hitNx);
+      car._lastWallImpactKmh = Math.max(0, vnPre) * 3.6;
+      car._lastWallScrapeKmh = vtPre * 3.6;
+    } else {
+      car._lastWallImpactKmh = 0;
+      car._lastWallScrapeKmh = 0;
     }
     return anyHit;
+  }
+
+  // Colisão OBB 2D real (SAT - Separating Axis Theorem) para colisões milimétricas carro x carro estilo GTA V
+  function resolveVehicleOBB(ax, az, yawA, halfWA, halfLA, bx, bz, yawB, halfWB, halfLB) {
+    const sA = Math.sin(yawA), cA = Math.cos(yawA);
+    const sB = Math.sin(yawB), cB = Math.cos(yawB);
+    // Eixos locais de A e B: fwd=(sin, cos), right=(cos, -sin)
+    const axes = [
+      [cA, -sA], [sA, cA],
+      [cB, -sB], [sB, cB]
+    ];
+    const dx = bx - ax, dz = bz - az;
+    let minPen = Infinity;
+    let bestNx = 1, bestNz = 0;
+    for (let i = 0; i < 4; i++) {
+      const ux = axes[i][0], uz = axes[i][1];
+      const rA = halfWA * Math.abs(cA * ux - sA * uz) + halfLA * Math.abs(sA * ux + cA * uz);
+      const rB = halfWB * Math.abs(cB * ux - sB * uz) + halfLB * Math.abs(sB * ux + cB * uz);
+      const dist = Math.abs(dx * ux + dz * uz);
+      const pen = (rA + rB) - dist;
+      if (pen <= 0) return null;
+      if (pen < minPen) {
+        minPen = pen;
+        const sign = (dx * ux + dz * uz) >= 0 ? 1 : -1;
+        bestNx = ux * sign;
+        bestNz = uz * sign;
+      }
+    }
+    // Ponto de contato aproximado na borda de A na direção da normal
+    const projA = halfWA * Math.abs(cA * bestNx - sA * bestNz) + halfLA * Math.abs(sA * bestNx + cA * bestNz);
+    return {
+      nx: bestNx,
+      nz: bestNz,
+      pen: minPen,
+      cx: ax + bestNx * Math.max(0.4, projA - minPen * 0.5),
+      cz: az + bestNz * Math.max(0.4, projA - minPen * 0.5)
+    };
+  }
+
+  function getVehicleOBBExtents(v) {
+    if (!v) return { hw: 0.92, hl: 2.10 };
+    if (v.type === 'gta5_bati' || /moto|bati|bike/i.test(v.type || '')) return { hw: 0.36, hl: 1.05 };
+    if (v.isTruck || (v.radius && v.radius > 2.0)) return { hw: 1.18, hl: 2.95 };
+    return { hw: 0.94, hl: 2.18 };
   }
 
   // Amostragem bilinear contínua do terreno/escadarias para eliminar flutuação em rampas e degraus
@@ -4194,10 +4248,10 @@
     if (!car._deformMeshes || !car._deformMeshes.length) return;
 
     car.mesh.updateMatrixWorld(true);
-    const power = Math.min(1.0, (impactKmh - 20) / 135);
-    const radius = 0.78 + power * 0.72;
+    const power = Math.min(1.0, (impactKmh - 18) / 115);
+    const radius = 0.85 + power * 0.80;
     const radiusSq = radius * radius;
-    const dentDepth = 0.08 + power * 0.28;
+    const dentDepth = 0.11 + power * 0.34;
 
     for (let mIdx = 0; mIdx < car._deformMeshes.length; mIdx++) {
       const entry = car._deformMeshes[mIdx];
@@ -4256,7 +4310,7 @@
       }
       if (touched) {
         posAttr.needsUpdate = true;
-        if (posAttr.count <= 4000) m.geometry.computeVertexNormals();
+        if (posAttr.count <= 12000) m.geometry.computeVertexNormals();
       }
     }
   }
@@ -14133,32 +14187,67 @@
       }
     }
 
+    function ejectRiderFromMoto(impactKmh, hitNorm) {
+      if (!player || player.inCar !== car) return;
+      const isMotoNow = (car.type === 'gta5_bati' || /moto|bati|bike/i.test(car.type || ''));
+      if (!isMotoNow || impactKmh < 50) return;
+      const launchSpd = Math.min(14.5, Math.max(6.0, impactKmh * 0.14));
+      const fwdX = forwardDir.x, fwdZ = forwardDir.z;
+      if (typeof exitCar === 'function') {
+        try { exitCar(); } catch (_) {}
+      }
+      player.pos.y += 0.55;
+      player.velX = fwdX * launchSpd + (hitNorm ? hitNorm.x * 2.5 : 0);
+      player.velZ = fwdZ * launchSpd + (hitNorm ? hitNorm.z * 2.5 : 0);
+      player.velY = Math.min(6.2, 2.8 + impactKmh * 0.032);
+      player.grounded = false;
+      player.knockTimer = 1.85;
+      player.hp = Math.max(12, (player.hp || 100) - Math.min(35, Math.round(impactKmh * 0.28)));
+      if (ui && ui.hpFill) ui.hpFill.style.width = `${Math.max(0, player.hp)}%`;
+      car.roll = (Math.random() < 0.5 ? 1 : -1) * 1.18;
+      car.angVel = (car.angVel || 0) + (Math.random() < 0.5 ? 4.5 : -4.5);
+      showToast('💥 Você foi arremessado da moto!', 2200);
+    }
+
     if (hitMapWall) {
       const hitPos = car._lastWallHitPos || car.pos;
       const hitNorm = car._lastWallHitNormal || new THREE.Vector3(-forwardDir.x, 0.25, -forwardDir.z).normalize();
-      if (speedKmh > 18) {
-        spawnCrashSparksAndDebris(hitPos, hitNorm, speedKmh);
-      }
-      if (speedKmh > 24) {
-        AudioFX.crash();
-        if (speedKmh > 65) vibratePreset('crash_heavy', Math.min(1.25, speedKmh / 105));
-        else vibrateRumble(Math.min(1.0, speedKmh / 95), Math.min(0.85, speedKmh / 110), Math.min(110, Math.round(35 + speedKmh * 0.45)));
-        applyCarDamage(speedKmh);
-        deformVehicleMesh(car, hitPos, hitNorm, speedKmh);
-        // Torque de quina + balanço de suspensão + salto de impacto forte estilo GTA V
-        const sideCross = hitNorm.x * forwardDir.z - hitNorm.z * forwardDir.x;
-        const cornerSign = car._lastWallHitSign || 1;
-        car.angVel = (car.angVel || 0) + sideCross * cornerSign * Math.min(3.8, speedKmh * 0.028);
-        car.rollVel = (car.rollVel || 0) - sideCross * Math.min(2.6, speedKmh * 0.022);
-        car.pitchVel = (car.pitchVel || 0) + Math.min(2.2, speedKmh * 0.018);
-        if (speedKmh > 80 && car.grounded) {
-          car.velY = Math.max(car.velY || 0, Math.min(3.4, (speedKmh - 70) * 0.032));
-          car.grounded = false;
+      const impactKmh = car._lastWallImpactKmh || 0;
+      const scrapeKmh = car._lastWallScrapeKmh || 0;
+
+      if (impactKmh < 18 && scrapeKmh > 18) {
+        // Raspão lateral na parede estilo GTA V: faíscas metálicas + leve atrito sem travar/pular o carro!
+        if (Math.random() < 0.55) spawnCrashSparksAndDebris(hitPos, hitNorm, Math.min(48, scrapeKmh * 0.45));
+        vibrateRumble(0.28, 0.22, 28);
+        car.vel.multiplyScalar(0.965);
+      } else if (impactKmh >= 18) {
+        spawnCrashSparksAndDebris(hitPos, hitNorm, impactKmh);
+        if (impactKmh >= 22) {
+          AudioFX.crash();
+          if (impactKmh > 62) vibratePreset('crash_heavy', Math.min(1.25, impactKmh / 98));
+          else vibrateRumble(Math.min(1.0, impactKmh / 90), Math.min(0.85, impactKmh / 105), Math.min(115, Math.round(35 + impactKmh * 0.48)));
+          applyCarDamage(impactKmh);
+          deformVehicleMesh(car, hitPos, hitNorm, impactKmh);
+          // Repique elástico-plástico + torque de quina + mergulho de suspensão estilo GTA V
+          const sideCross = hitNorm.x * forwardDir.z - hitNorm.z * forwardDir.x;
+          const cornerSign = car._lastWallHitSign || 1;
+          car.angVel = (car.angVel || 0) + sideCross * cornerSign * Math.min(4.2, impactKmh * 0.032);
+          car.rollVel = (car.rollVel || 0) - sideCross * Math.min(2.8, impactKmh * 0.024);
+          car.pitchVel = (car.pitchVel || 0) + Math.min(2.6, impactKmh * 0.022);
+          car.suspHeaveVel = (car.suspHeaveVel || 0) - Math.min(1.1, impactKmh * 0.010);
+          if (impactKmh > 92 && car.grounded) {
+            car.velY = Math.max(car.velY || 0, Math.min(2.8, (impactKmh - 82) * 0.028));
+            car.grounded = false;
+          }
+          camShakeTimer = Math.max(camShakeTimer, Math.min(0.48, 0.18 + impactKmh * 0.0024));
+          camShakePower = Math.max(camShakePower, Math.min(0.58, impactKmh * 0.0048));
+          // Ejeção do piloto em batida forte de moto
+          if (impactKmh >= 50) ejectRiderFromMoto(impactKmh, hitNorm);
         }
-        camShakeTimer = Math.max(camShakeTimer, Math.min(0.45, 0.20 + speedKmh * 0.002));
-        camShakePower = Math.max(camShakePower, Math.min(0.55, speedKmh * 0.0045));
+        // Amortecimento proporcional à força da batida (preserva embalo em toques leves, trava em pancada frontal)
+        const damp = Math.max(0.45, 0.92 - impactKmh * 0.0038);
+        car.vel.multiplyScalar(damp);
       }
-      car.vel.multiplyScalar(0.74);
     }
     clampOceanBounds(car.pos, car.vel);
 
@@ -14180,20 +14269,21 @@
       }
     }
 
-    // Física real de colisão entre veículos dirigíveis (conservação de momento + empurrão + torque + deformação GTA V)
+    // Física real de colisão OBB 2D entre veículos dirigíveis (SAT + conservação de momento + torque r×J + deformação GTA V)
     const carMass = car.mass || 1.35;
     const invM1 = 1.0 / carMass;
+    const carExt = getVehicleOBBExtents(car);
     const carRad = getVehicleCollisionRadius(car);
     for (const other of vehicles) {
       if (other === car) continue;
       if (Math.abs(car.pos.y - other.pos.y) > 2.6) continue;
-      const dx = other.pos.x - car.pos.x;
-      const dz = other.pos.z - car.pos.z;
-      const d = Math.hypot(dx, dz);
-      const otherRad = getVehicleCollisionRadius(other);
-      const minD = carRad + otherRad;
-      if (d > 0.01 && d < minD) {
-        const nx = dx / d, nz = dz / d, pen = minD - d;
+      const dx0 = other.pos.x - car.pos.x;
+      const dz0 = other.pos.z - car.pos.z;
+      if (dx0 * dx0 + dz0 * dz0 > 30.0) continue;
+      const oExt = getVehicleOBBExtents(other);
+      const obb = resolveVehicleOBB(car.pos.x, car.pos.z, car.yaw || 0, carExt.hw, carExt.hl, other.pos.x, other.pos.z, other.yaw || 0, oExt.hw, oExt.hl);
+      if (obb) {
+        const nx = obb.nx, nz = obb.nz, pen = obb.pen;
         const invM2 = 1.0 / (other.mass || 1.35);
         const invSum = invM1 + invM2;
         // Separação proporcional às massas
@@ -14204,32 +14294,38 @@
 
         const relVn = (car.vel.x - other.vel.x) * nx + (car.vel.z - other.vel.z) * nz;
         if (relVn > 0) {
-          const j = (1.22 * relVn) / invSum;
-          car.vel.x -= nx * j * invM1 * 0.80;
-          car.vel.z -= nz * j * invM1 * 0.80;
-          other.vel.x += nx * j * invM2 * 1.15;
-          other.vel.z += nz * j * invM2 * 1.15;
-          // Torque rotacional ao acertar fora do centro do outro carro (PIT Maneuver)
+          const j = (1.28 * relVn) / invSum;
+          car.vel.x -= nx * j * invM1 * 0.82;
+          car.vel.z -= nz * j * invM1 * 0.82;
+          other.vel.x += nx * j * invM2 * 1.18;
+          other.vel.z += nz * j * invM2 * 1.18;
+          // Torque rotacional real (r × J) no ponto de contato exato (PIT Maneuver fiel ao GTA V!)
+          const rOx = obb.cx - other.pos.x, rOz = obb.cz - other.pos.z;
+          const torqueO = (rOx * (nz * j) - rOz * (nx * j)) * 0.14 * invM2;
+          const rCx = obb.cx - car.pos.x, rCz = obb.cz - car.pos.z;
+          const torqueC = -(rCx * (nz * j) - rCz * (nx * j)) * 0.10 * invM1;
+          other.angVel = Math.max(-5.5, Math.min(5.5, (other.angVel || 0) + torqueO));
+          car.angVel = Math.max(-4.2, Math.min(4.2, (car.angVel || 0) + torqueC));
           const ofX = Math.sin(other.yaw), ofZ = Math.cos(other.yaw);
           const sideHit = nx * ofZ - nz * ofX;
-          other.angVel = (other.angVel || 0) + sideHit * Math.min(4.2, relVn * 0.18);
-          other.rollVel = (other.rollVel || 0) - sideHit * Math.min(2.6, relVn * 0.14);
-          car.pitchVel = (car.pitchVel || 0) + Math.min(1.8, relVn * 0.10);
-          if (relVn > 5.5) {
+          other.rollVel = (other.rollVel || 0) - sideHit * Math.min(2.8, relVn * 0.15);
+          car.pitchVel = (car.pitchVel || 0) + Math.min(2.0, relVn * 0.11);
+          if (relVn > 5.0) {
             const impactKmh = relVn * 3.6;
-            const cPos = new THREE.Vector3(car.pos.x + nx * carRad, car.pos.y + 0.65, car.pos.z + nz * carRad);
+            const cPos = new THREE.Vector3(obb.cx, car.pos.y + 0.65, obb.cz);
             const pushCar = new THREE.Vector3(-nx, 0.2, -nz).normalize();
             const pushOther = new THREE.Vector3(nx, 0.2, nz).normalize();
             AudioFX.crash();
             if (impactKmh > 62) vibratePreset('crash_heavy', Math.min(1.2, impactKmh / 100));
             else vibrateRumble(Math.min(0.95, impactKmh / 90), Math.min(0.80, impactKmh / 105), Math.min(100, Math.round(40 + impactKmh * 0.4)));
             applyCarDamage(impactKmh);
-            other.hp = Math.max(0, other.hp - Math.min(14, (relVn - 5.0) * 0.75));
+            other.hp = Math.max(0, other.hp - Math.min(16, (relVn - 4.5) * 0.80));
             spawnCrashSparksAndDebris(cPos, pushCar, impactKmh);
             deformVehicleMesh(car, cPos, pushCar, impactKmh);
             deformVehicleMesh(other, cPos, pushOther, impactKmh);
             camShakeTimer = Math.max(camShakeTimer, 0.30);
             camShakePower = Math.max(camShakePower, Math.min(0.50, impactKmh * 0.004));
+            if (impactKmh >= 50) ejectRiderFromMoto(impactKmh, pushCar);
           }
         }
         // Empurrão contínuo quando o jogador acelera encostado no outro carro
@@ -14240,15 +14336,16 @@
       }
     }
 
-    // Física real de impacto e empurrão em carros aleatórios do tráfego (impulso, derrapagem, spin e dominó!)
+    // Física real OBB 2D de impacto e empurrão em carros aleatórios do tráfego (impulso, derrapagem, spin e dominó!)
     for (const tc of trafficCars) {
       if (Math.abs(car.pos.y - tc.pos.y) > 2.8) continue;
-      const dx = tc.pos.x - car.pos.x;
-      const dz = tc.pos.z - car.pos.z;
-      const d = Math.hypot(dx, dz);
-      const minD = tc.radius + carRad;
-      if (d > 0.01 && d < minD) {
-        const nx = dx / d, nz = dz / d, pen = minD - d;
+      const dx0 = tc.pos.x - car.pos.x;
+      const dz0 = tc.pos.z - car.pos.z;
+      if (dx0 * dx0 + dz0 * dz0 > 32.0) continue;
+      const tcExt = getVehicleOBBExtents(tc);
+      const obb = resolveVehicleOBB(car.pos.x, car.pos.z, car.yaw || 0, carExt.hw, carExt.hl, tc.pos.x, tc.pos.z, tc.yaw || 0, tcExt.hw, tcExt.hl);
+      if (obb) {
+        const nx = obb.nx, nz = obb.nz, pen = obb.pen;
         const tcMass = tc.mass || 1.15;
         const invM2 = 1.0 / tcMass;
         const invSum = invM1 + invM2;
@@ -14268,29 +14365,30 @@
         }
 
         if (relVn > 0.15) {
-          const j = (1.26 * relVn) / invSum;
+          const j = (1.28 * relVn) / invSum;
           // Carro do jogador retém boa parte do embalo ao empurrar tráfego leve; carros pesados (caminhões) oferecem mais resistência
           car.vel.x -= nx * j * invM1 * 0.68;
           car.vel.z -= nz * j * invM1 * 0.68;
-          if (relVn > 5.5) {
+          if (relVn > 5.0) {
             const impactKmh = relVn * 3.6;
-            const cPos = new THREE.Vector3(car.pos.x + nx * carRad, car.pos.y + 0.62, car.pos.z + nz * carRad);
+            const cPos = new THREE.Vector3(obb.cx, car.pos.y + 0.62, obb.cz);
             const pushCar = new THREE.Vector3(-nx, 0.25, -nz).normalize();
             spawnCrashSparksAndDebris(cPos, pushCar, impactKmh);
             deformVehicleMesh(car, cPos, pushCar, impactKmh);
+            if (impactKmh >= 50) ejectRiderFromMoto(impactKmh, pushCar);
           }
           tc.physVel.x += nx * j * invM2 * 1.32;
           tc.physVel.z += nz * j * invM2 * 1.32;
           // Leve impulso vertical em pancadas fortes
           if (relVn > 11.0) tc.physVelY = Math.min(3.8, (relVn - 9.0) * 0.18);
 
-          // Torque real (manobra PIT / cavalo-de-pau ao atingir a lateral ou quina do carro aleatório!)
+          // Torque real (r × J) no ponto exato do OBB (manobra PIT / cavalo-de-pau fiel ao GTA V!)
           const tcFwdX = Math.sin(tc.yaw), tcFwdZ = Math.cos(tc.yaw);
-          const hitOffX = (car.pos.x + nx * 1.3) - tc.pos.x;
-          const hitOffZ = (car.pos.z + nz * 1.3) - tc.pos.z;
-          const torqueCross = hitOffX * (nx * j) - hitOffZ * (nz * j);
+          const hitOffX = obb.cx - tc.pos.x;
+          const hitOffZ = obb.cz - tc.pos.z;
+          const torqueCross = hitOffX * (nz * j) - hitOffZ * (nx * j);
           const sideFactor = (car.vel.x * tcFwdZ - car.vel.z * tcFwdX);
-          tc.angVel = Math.max(-6.5, Math.min(6.5, (tc.angVel || 0) + (torqueCross * 0.11 + sideFactor * 0.08) * invM2));
+          tc.angVel = Math.max(-6.8, Math.min(6.8, (tc.angVel || 0) + (torqueCross * 0.16 + sideFactor * 0.08) * invM2));
 
           // Balanço físico de impacto na carroceria dos dois veículos
           const sideImpact = nx * tcFwdZ - nz * tcFwdX;
@@ -14455,9 +14553,24 @@
       }
       if (!isPlayerCar && !v.burning && !v.exploded) {
         if (distFocusSq > (95 * 95)) continue;
-        const spdNow = Math.abs(v.speed || 0);
-        if (v.grounded && spdNow < 0.08 && Math.abs(v.vel.y || 0) < 0.08 && ((_vehVisTick + vi) & 7) !== 0) {
-          continue;
+        // Integrador físico real para veículos desocupados atingidos por batida (deslizam, giram e colidem com muros!)
+        const horizSpd = Math.hypot(v.vel.x || 0, v.vel.z || 0);
+        const absAng = Math.abs(v.angVel || 0);
+        if (horizSpd > 0.08 || absAng > 0.04) {
+          const fsIdle = v.forwardSign || 1;
+          const fwdIdle = new THREE.Vector3(Math.sin(v.yaw) * fsIdle, 0, Math.cos(v.yaw) * fsIdle);
+          resolveVehicleMapCollision(v, dt, fwdIdle);
+          v.yaw = (v.yaw || 0) + (v.angVel || 0) * dt;
+          v.angVel = (v.angVel || 0) * Math.exp(-4.2 * dt);
+          const drag = Math.exp(-3.4 * dt);
+          v.vel.x *= drag;
+          v.vel.z *= drag;
+          v.speed = v.vel.dot(fwdIdle);
+        } else {
+          v.vel.x = 0; v.vel.z = 0; v.angVel = 0; v.speed = 0;
+          if (v.grounded && Math.abs(v.vel.y || 0) < 0.08 && ((_vehVisTick + vi) & 7) !== 0) {
+            continue;
+          }
         }
       }
       if (v.burning && !v.exploded) {

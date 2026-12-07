@@ -1,16 +1,16 @@
 {
-  "otaVersion": 8,
+  "otaVersion": 9,
   "minApkCodeForOta": 54,
-  "changelog": "Postura e mobilidade dos braços GTA V corrigidas: ombros/clavículas abertos e animados, braços livres das costelas e balanço completo desde o ombro (sem dobrar só do cotovelo para baixo)!",
-  "totalBytes": 14535771,
+  "changelog": "Física de Colisão & Batidas GTA V: OBB 2D real (SAT) carro × carro, separação raspão lateral vs batida frontal, PIT Maneuver com torque r×J, carros estacionados com física real, ejeção do piloto da moto e amassados profundos na lataria!",
+  "totalBytes": 14541610,
   "files": {
     "index.html": {
       "sha256": "b098fd6f9e6ac5d77d23766ab5b0d04f5315351fd7603949d3d20d55dcb6e004",
       "size": 146735
     },
     "js/game.js": {
-      "sha256": "bf1d143ee4c8a801d898134ea3d9ce3b7f309c14084366d3e16bba92255ab930",
-      "size": 815558
+      "sha256": "21ca058837f11e22a63c203e86733ce8b5f70c9e857def474787744af9cc35a4",
+      "size": 821397
     },
     "js/weapons.js": {
       "sha256": "73d95c60a2108072c0d8d277e7275e8e910e170b35efd9a6bcb869e850b5a4fa",
