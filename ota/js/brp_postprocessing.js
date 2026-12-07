@@ -62,11 +62,12 @@
   }
 
   function setQuality(level) {
+    // Mantém renderização direta com MSAA nativo de hardware no Ultra/Alto (zero serrilhado/linhas no WebGL r128!).
+    // O EffectComposer offscreen em r128 desativa o MSAA do canvas; só ativa se habilitado manualmente.
+    enabled = false;
     const q = String(level || 'high').toLowerCase();
-    // Ativo em high/ultra; desligado em low/medium para preservar 60 FPS em celulares básicos
-    enabled = initialized && Boolean(composer) && (q === 'high' || q === 'ultra');
     if (bloomEffect) {
-      bloomEffect.intensity = (q === 'ultra') ? 0.62 : 0.44;
+      bloomEffect.intensity = (q === 'ultra') ? 0.45 : 0.35;
     }
   }
 

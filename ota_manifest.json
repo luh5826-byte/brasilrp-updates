@@ -1,8 +1,8 @@
 {
-  "otaVersion": 53,
+  "otaVersion": 54,
   "minApkCodeForOta": 54,
-  "changelog": "Correção dos aviões TAM/GOL sobrevoando o dia todo e remoção do avião caído em (0,0,0) no meio de Liberty City",
-  "totalBytes": 54579832,
+  "changelog": "Restaurado MSAA nativo no Ultra/Alto (desativado EffectComposer offscreen que causava serrilhado e linhas no WebGL r128)",
+  "totalBytes": 54579900,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -449,8 +449,8 @@
       "size": 4356
     },
     "js/brp_postprocessing.js": {
-      "sha256": "9cbad0f149a1a11c5f0aae7433d26ba93d73b0f49dbe39f48ce828e5c166dde2",
-      "size": 2994
+      "sha256": "cd9f666901978b7db7bb8c5c91e5b6f1511c5761b3b1aa44858a169eac87832c",
+      "size": 3062
     },
     "js/brp_ai_navigation.js": {
       "sha256": "eda91c7ec802ac262f82d1c16888abd78f54c18e6ee2b4a43082236025168abb",
