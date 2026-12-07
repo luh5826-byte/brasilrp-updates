@@ -121,8 +121,35 @@
       this.beep(720, 0.12, 'sine', 0.12);
       setTimeout(() => this.beep(920, 0.14, 'sine', 0.12), 140);
     },
-    crash() {
-      this.beep(110, 0.16, 'square', 0.11);
+    _lastCrashMs: 0,
+    crash(kind = 'car', intensity = 0.85) {
+      if (!soundEnabled) return;
+      const nowMs = performance.now();
+      const minGap = kind === 'ped' ? 160 : 210;
+      if (nowMs - this._lastCrashMs < minGap) return;
+      this._lastCrashMs = nowMs;
+      const k = Math.max(0.25, Math.min(1.0, Number(intensity) || 0.8));
+      const jitter = 0.94 + Math.random() * 0.12;
+      if (window.BrasilGTA5Audio && typeof window.BrasilGTA5Audio.playSfx === 'function') {
+        if (kind === 'ped') {
+          // Impacto corporal original do GTA V (melee_hit.mp3) + leve batida surda no para-choque
+          window.BrasilGTA5Audio.playSfx('melee', Math.min(0.95, 0.55 + k * 0.4), (0.78 + Math.random() * 0.14));
+          window.BrasilGTA5Audio.playSfx('crash', Math.min(0.35, 0.14 + k * 0.18), 0.78 * jitter);
+          return;
+        }
+        if (kind === 'pole') {
+          // Batida metálica em poste/hidrante/cone usando crash_heavy.mp3 original do GTA V (pitch mais metálico)
+          window.BrasilGTA5Audio.playSfx('crash', Math.min(0.82, 0.36 + k * 0.44), (1.16 + Math.random() * 0.18));
+          return;
+        }
+        // Carro × carro ou carro × parede: som original crash_heavy.mp3 do GTA V com volume e pitch escalados pela velocidade
+        const vol = Math.min(0.96, 0.34 + k * 0.62);
+        const pitch = (1.12 - k * 0.24) * jitter;
+        window.BrasilGTA5Audio.playSfx('crash', vol, pitch);
+        return;
+      }
+      // Fallback grave suave caso GTA5Audio ainda esteja decodificando (nunca onda quadrada!)
+      this.curbThump(k);
     },
     horn() {
       this.beep(340, 0.22, 'sawtooth', 0.12);
@@ -2515,7 +2542,7 @@
             p.fallSpeed = Math.min(9.5, 3.2 + spd * 0.35);
             c.vel.multiplyScalar(p.massFactor);
             if (player.inCar && c.pos === player.inCar.pos) {
-              AudioFX.crash();
+              AudioFX.crash('pole', Math.min(1.0, spd / 22));
               vibrate(35);
             }
             break;
@@ -15460,7 +15487,7 @@
           }
           if (ui.hpFill) ui.hpFill.style.width = player.hp + '%';
           vibratePreset('crash_heavy', Math.min(1.2, 0.65 + tc.speed * 0.04));
-          if (AudioFX && AudioFX.crash) AudioFX.crash();
+          if (AudioFX && AudioFX.crash) AudioFX.crash('ped', Math.min(1.0, (tc.speed || 10) / 18));
           if (window.BrasilUAL2 && typeof window.BrasilUAL2.playOnce === 'function') {
             try { window.BrasilUAL2.playOnce('LayToIdle'); } catch (e) {}
           }
@@ -16405,7 +16432,7 @@
       } else if (impactKmh >= 18) {
         spawnCrashSparksAndDebris(hitPos, hitNorm, impactKmh);
         if (impactKmh >= 22) {
-          AudioFX.crash();
+          AudioFX.crash('wall', Math.min(1.0, impactKmh / 95));
           if (impactKmh > 62) vibratePreset('crash_heavy', Math.min(1.25, impactKmh / 98));
           else vibrateRumble(Math.min(1.0, impactKmh / 90), Math.min(0.85, impactKmh / 105), Math.min(115, Math.round(35 + impactKmh * 0.48)));
           applyCarDamage(impactKmh);
@@ -16497,7 +16524,7 @@
             const cPos = new THREE.Vector3(obb.cx, car.pos.y + 0.65, obb.cz);
             const pushCar = new THREE.Vector3(-nx, 0.2, -nz).normalize();
             const pushOther = new THREE.Vector3(nx, 0.2, nz).normalize();
-            AudioFX.crash();
+            AudioFX.crash('car', Math.min(1.0, impactKmh / 90));
             if (impactKmh > 62) vibratePreset('crash_heavy', Math.min(1.2, impactKmh / 100));
             else vibrateRumble(Math.min(0.95, impactKmh / 90), Math.min(0.80, impactKmh / 105), Math.min(100, Math.round(40 + impactKmh * 0.4)));
             applyCarDamage(impactKmh, (other.mass || 1.35) / carMass);
@@ -16587,7 +16614,7 @@
           tc.waitTimer = 0;
 
           if (relVn > 4.5) {
-            AudioFX.crash();
+            AudioFX.crash('car', Math.min(1.0, (relVn * 3.6) / 85));
             vibrate(Math.min(75, Math.round(22 + relVn * 2.4)));
             camShakeTimer = Math.max(camShakeTimer, 0.25);
             camShakePower = Math.max(camShakePower, Math.min(0.42, relVn * 0.018));
@@ -16623,7 +16650,7 @@
           n.knockTimer = n.hp <= 0 ? 10.0 : 3.2;
           n.vel.set(nx * 10 + car.vel.x * 0.55, 0, nz * 10 + car.vel.z * 0.55);
           n.velY = Math.min(6.5, 2.5 + speedKmh * 0.06);
-          vibrate(60); AudioFX.crash();
+          vibrate(60); AudioFX.crash('ped', Math.min(1.0, speedKmh / 65));
           applyCarDamage(speedKmh * 0.5);
           if (n.hp <= 0 && !n.dead) {
             n.dead = true;
