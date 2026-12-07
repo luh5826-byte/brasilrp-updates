@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 57,
+  "otaVersion": 58,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/a1a6f0483dd79c39bb86d4a7446ec0e25da5fe6f/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/a1a6f0483dd79c39bb86d4a7446ec0e25da5fe6f/ota_manifest.json",
-  "otaChangelog": "Mira 100% alinhada com o tiro (raycast de retícula sem erro de paralaxe) + NPCs refeitos com YUKA steering suave e animações sincronizadas com velocidade real"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/0e1c89541107a3f8f9f727af7806431ed1dbb853/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/0e1c89541107a3f8f9f727af7806431ed1dbb853/ota_manifest.json",
+  "otaChangelog": "Correção de disparo na mira 4x/8x (luneta abaixo do HUD de controles + tiro saindo direto do centro exato da luneta)"
 }
