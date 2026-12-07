@@ -4945,7 +4945,11 @@
   }
 
   function damageVehicleDetachableParts(car, worldHitPos, worldPushDir, impactKmh) {
-    if (!car || !car.mesh || !worldHitPos || impactKmh < 24) return;
+    if (!car || !car.mesh || !worldHitPos || impactKmh < 42) return;
+    // Cooldown anti-multi-hit (evita uma única batida que quica na parede aplicar dano 3x seguidas no mesmo segundo)
+    const nowPartMs = performance.now();
+    if (car._lastPartDmgMs && (nowPartMs - car._lastPartDmgMs) < 450) return;
+    car._lastPartDmgMs = nowPartMs;
     damageVehicleLightsAtImpact(car, worldHitPos, impactKmh);
     ensureVehicleDetachableParts(car);
     if (!car._detachParts || !car._detachParts.length) return;
@@ -4968,17 +4972,17 @@
     const isPureSideHit = !isPredominantlyLongitudinal && Math.abs(localFwd) <= halfL * 0.58 && Math.abs(localSide) > halfW * 0.42;
 
     let brokePart = false;
-    // Dano realista ao MOTOR em batidas frontais fortes (>= 48 km/h)
-    if (isFrontHit && impactKmh >= 48 && !car.engineDead) {
+    // Dano realista ao MOTOR apenas em batidas frontais muito fortes (>= 85 km/h, estilo GTA V)
+    if (isFrontHit && impactKmh >= 85 && !car.engineDead) {
       if (car.engineHp === undefined) car.engineHp = 100;
-      const engDmg = (impactKmh - 30) * 1.15;
+      const engDmg = Math.min(34, (impactKmh - 75) * 0.55);
       car.engineHp = Math.max(0, car.engineHp - engDmg);
       if (car.engineHp <= 0) {
         car.engineDead = true;
         car.broken = true;
         brokePart = true;
-        if (car === player.inCar) showToast('💥 Motor fundido na batida! O carro não roda mais.');
-      } else if (car.engineHp <= 45 && car === player.inCar && !car._warnedEngLow) {
+        if (car === player.inCar) showToast('💥 Motor fundido após pancadas violentas! O carro não liga mais.');
+      } else if (car.engineHp <= 40 && car === player.inCar && !car._warnedEngLow) {
         car._warnedEngLow = true;
         showToast('⚠️ Motor avariado! Saindo fumaça do capô.');
       }
@@ -4992,11 +4996,11 @@
       // Filtro estrito de zona: só danifica a peça que REALMENTE recebeu o impacto!
       let zoneMatch = false;
       if (t === 'bumper_f' || t === 'bonnet') {
-        zoneMatch = isFrontHit;
+        zoneMatch = isFrontHit && impactKmh >= 50;
       } else if (t === 'bumper_r' || t === 'boot') {
-        zoneMatch = isRearHit;
+        zoneMatch = isRearHit && impactKmh >= 50;
       } else if (t.startsWith('door_')) {
-        if (isPureSideHit && impactKmh >= 40) {
+        if (isPureSideHit && impactKmh >= 68) {
           dp.node.getWorldPosition(_dpTmpPos);
           car.mesh.worldToLocal(_dpTmpPos);
           // Só danifica a porta do MESMO lado do impacto lateral
@@ -5008,17 +5012,17 @@
           }
         }
       } else if (t.startsWith('wheel_')) {
-        // Pneus/rodas só estouram/soltam quando o impacto atinge perto daquela roda específica!
-        if (impactKmh >= 36) {
+        // Pneus/rodas só sofrem dano em pancadas muito fortes (>= 78 km/h) bem perto daquela roda específica!
+        if (impactKmh >= 78) {
           dp.node.getWorldPosition(_dpTmpPos);
           const wheelDist = _dpTmpPos.distanceTo(worldHitPos);
-          zoneMatch = wheelDist < 2.25;
+          zoneMatch = wheelDist < 1.35;
         }
       } else if (t === 'glass') {
-        // Vidros só estilhaçam em pancada muito forte (>= 85 km/h) e próxima do impacto
-        if (impactKmh >= 85) {
+        // Vidros só estilhaçam em pancada muito forte (>= 95 km/h) e próxima do impacto
+        if (impactKmh >= 95) {
           dp.node.getWorldPosition(_dpTmpPos);
-          zoneMatch = _dpTmpPos.distanceTo(worldHitPos) < 2.4;
+          zoneMatch = _dpTmpPos.distanceTo(worldHitPos) < 2.2;
         }
       }
       if (!zoneMatch) continue;
@@ -5032,40 +5036,42 @@
         continue;
       }
 
-      // Dano proporcional à força real da batida naquela peça
-      const mult = (t === 'bumper_f' || t === 'bumper_r') ? 1.15
-        : (t.startsWith('wheel_') ? 0.96
-        : (t.startsWith('door_') ? 0.72 : 0.92));
-      const partDmg = Math.max(8, (impactKmh - 18) * mult);
+      // Dano calibrado estilo GTA V: aguenta batidas comuns sem desmontar nem imobilizar à toa
+      const mult = (t === 'bumper_f' || t === 'bumper_r') ? 0.55
+        : (t.startsWith('wheel_') ? 0.42
+        : (t.startsWith('door_') ? 0.38 : 0.42));
+      const partDmg = Math.min(48, Math.max(4, (impactKmh - 38) * mult));
       dp.hp -= partDmg;
-      const looseThreshold = (dp.initHp || 100) * 0.58;
+      const looseThreshold = (dp.initHp || 100) * (t.startsWith('wheel_') ? 0.35 : 0.42);
       if (dp.hp <= 0) {
         brokePart = true;
         if (t.startsWith('wheel_')) {
           playTirePopSFX();
-          car.wheelsDisabled = true;
-          car.broken = true;
-          if (car === player.inCar) showToast('🛞 Roda arrancada! Impossível continuar rodando.');
+          detachCarPartToWorld(car, dp, worldPushDir, impactKmh);
+          let detachedWheels = 0;
+          for (let k = 0; k < car._detachParts.length; k++) {
+            if (car._detachParts[k].type.startsWith('wheel_') && car._detachParts[k].state === 'detached') detachedWheels++;
+          }
+          if (detachedWheels >= 2) {
+            car.wheelsDisabled = true;
+            car.broken = true;
+            if (car === player.inCar) showToast('🛞 Rodas arrancadas! Carro imobilizado.');
+          } else if (car === player.inCar) {
+            showToast('🛞 Roda arrancada! Dirija com cuidado.');
+          }
+        } else {
+          detachCarPartToWorld(car, dp, worldPushDir, impactKmh);
         }
-        detachCarPartToWorld(car, dp, worldPushDir, impactKmh);
       } else if (t.startsWith('wheel_') && dp.hp <= looseThreshold && dp.state === 'intact') {
         dp.state = 'blown';
         brokePart = true;
-        dp.node.scale.set(dp.origScale.x, dp.origScale.y * 0.76, dp.origScale.z);
-        dp.node.position.y = dp.origPos.y - 0.08;
+        dp.node.scale.set(dp.origScale.x, dp.origScale.y * 0.78, dp.origScale.z);
+        dp.node.position.y = dp.origPos.y - 0.06;
         playTirePopSFX();
         dp.node.getWorldPosition(_dpTmpPos);
         spawnCrashSparksAndDebris(_dpTmpPos, worldPushDir, Math.min(75, impactKmh));
-        let blownCount = 0;
-        for (let k = 0; k < car._detachParts.length; k++) {
-          if (car._detachParts[k].type.startsWith('wheel_') && (car._detachParts[k].state === 'blown' || car._detachParts[k].state === 'detached')) blownCount++;
-        }
-        if (blownCount >= 2) {
-          car.wheelsDisabled = true;
-          car.broken = true;
-          if (car === player.inCar) showToast('💥 Rodas destruídas! O carro não consegue mais rodar.');
-        } else if (car === player.inCar) {
-          showToast('💥 Pneu estourado! Direção comprometida.');
+        if (car === player.inCar) {
+          showToast('💥 Pneu estourado! Ainda dá para rodar com cuidado.');
         }
       } else if (dp.hp <= looseThreshold && dp.state === 'intact') {
         dp.state = 'loose';

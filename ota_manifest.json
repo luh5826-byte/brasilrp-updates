@@ -1,8 +1,8 @@
 {
-  "otaVersion": 69,
+  "otaVersion": 70,
   "minApkCodeForOta": 54,
-  "changelog": "Respawn no Hospital blindado contra queda no mar (pré-carregamento do chunk do Hospital durante SE FODEU + trava de gravidade até o chão sólido carregar) + Zoom óptico exato 1x/2x/4x/8x",
-  "totalBytes": 54942593,
+  "changelog": "Dano veicular calibrado estilo GTA V (batidas comuns não imobilizam nem desmontam o carro fácil; cooldown anti-multi-hit; pneu furado continua rodando; motor/rodas só quebram em pancadas violentas >= 85 km/h)",
+  "totalBytes": 54943067,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -141,8 +141,8 @@
       "size": 158844
     },
     "js/game.js": {
-      "sha256": "823d7b5e6ad87f46346a0f3595baa7bc97d1dbe0fe78f9298b65267ba5b488b0",
-      "size": 966418
+      "sha256": "fffda0c2985b9f20a2faf476c425a30834337951a94b89d571fdcde22954b763",
+      "size": 966892
     },
     "js/gta5_hud_audio.js": {
       "sha256": "d59cf6a3c199e19404ac4709370155a79d861b85d6a792f31b74026dee8025fc",
