@@ -8402,8 +8402,10 @@
     if (!car || carAccessAnim.active) return;
     if (car.isHelicopter) {
       const groundUnder = getGroundHeight(car.pos.x, car.pos.z, car.pos.y) ?? 0;
-      if (!car.grounded && (car.pos.y - groundUnder) > 3.2) {
-        showToast('🚁 Pouse o helicóptero antes de sair!');
+      const heliAlt = car.pos.y - groundUnder;
+      const isSkyJump = !car.grounded && heliAlt > 12.0;
+      if (!car.grounded && heliAlt > 3.2 && !isSkyJump) {
+        showToast('🚁 Pouse o helicóptero ou suba acima de 12m para saltar de paraquedas!');
         return;
       }
       car.engineOn = false;
@@ -8422,7 +8424,7 @@
       ui.screenFx.classList.remove('nitro-active');
       AudioFX.updateEngine(false, 0);
 
-      // Saída imediata e blindada do helicóptero (evita travar em carAccessAnim ou localGrid congelado após sobrevoo!)
+      // Saída imediata e blindada do helicóptero (pousado OU salto de paraquedas em voo > 12m!)
       carAccessAnim.active = false;
       carAccessAnim.car = null;
       player.inCar = null;
@@ -8437,16 +8439,26 @@
         } catch (e) {}
       }
       const sinY = Math.sin(car.yaw || 0), cosY = Math.cos(car.yaw || 0);
-      const sx = hx + 2.25 * cosY;
-      const sz = hz - 2.25 * sinY;
-      const syRaw = getWalkableGround(sx, sz, hy, 2.5);
-      const sy = Number.isFinite(syRaw) ? syRaw : hy;
-      player.pos.set(sx, sy + 0.08, sz);
-      player.velX = 0; player.velZ = 0; player.velY = 0;
-      player.grounded = true;
-      player.airTime = 0;
-      player.fallIntensity = 0;
-      player.fallStartY = player.pos.y;
+      const sx = hx + (isSkyJump ? 3.2 : 2.25) * cosY;
+      const sz = hz - (isSkyJump ? 3.2 : 2.25) * sinY;
+      if (isSkyJump) {
+        player.pos.set(sx, hy, sz);
+        player.velX = 0; player.velZ = 0; player.velY = -6.2;
+        player.grounded = false;
+        player.airTime = 0.2;
+        player.fallIntensity = 0;
+        player.fallStartY = hy;
+        showToast('🪂 Salto livre! Toque em ABRIR PARAQUEDAS!');
+      } else {
+        const syRaw = getWalkableGround(sx, sz, hy, 2.5);
+        const sy = Number.isFinite(syRaw) ? syRaw : hy;
+        player.pos.set(sx, sy + 0.08, sz);
+        player.velX = 0; player.velZ = 0; player.velY = 0;
+        player.grounded = true;
+        player.airTime = 0;
+        player.fallIntensity = 0;
+        player.fallStartY = player.pos.y;
+      }
       player.yaw = (car.yaw || 0) + Math.PI;
       if (player.mesh) {
         player.mesh.visible = true;
@@ -13196,10 +13208,15 @@
       refreshMoneyUI();
       window.BrasilRPBridge = {
         scene,
+        camera,
+        input,
         player,
         npcs,
         vehicles,
         trafficCars,
+        getGroundHeight,
+        resolveMapWallCollision,
+        exitCar: exitVehicle,
         save,
         persistSave,
         refreshMoneyUI,
@@ -13848,7 +13865,8 @@
     const rawDt = Math.min(0.045, Math.max(0.002, rawElapsed / 1000));
     // Suavização leve de dt absorve micro-spikes de GC/shadow sem criar atraso nem trepidação
     _smoothDt = (Math.abs(rawDt - _smoothDt) > 0.022) ? rawDt : (_smoothDt * 0.72 + rawDt * 0.28);
-    const dt = _smoothDt;
+    const _gtaTimeScale = (typeof window._gta5TimeScale === 'number' && window._gta5TimeScale > 0.05 && window._gta5TimeScale <= 2.0) ? window._gta5TimeScale : 1.0;
+    const dt = _smoothDt * _gtaTimeScale;
     lastTime = now;
     if (renderer.shadowMap.enabled) {
       const spF = player.inCar ? player.inCar.pos : player.pos;
@@ -14068,7 +14086,12 @@
     if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.tickWater) {
       try { window.BrasilLosSantos.tickWater(now * 0.001); } catch (e) {}
     }
-    try { updateCamera(dt); } catch (e) { console.error('updateCamera error:', e); }
+    if (!window._gta5CameraOverride) {
+      try { updateCamera(dt); } catch (e) { console.error('updateCamera error:', e); }
+    }
+    if (window.BrasilGTA5Mechanics && window.BrasilGTA5Mechanics.tick) {
+      try { window.BrasilGTA5Mechanics.tick(dt, _smoothDt); } catch (e) {}
+    }
     try { updateDelivery(dt); } catch (e) {}
     if (window.BrasilMissions && window.BrasilMissions.tick) try { window.BrasilMissions.tick(dt); } catch (e) {}
     try { updateMissionGivers(dt); } catch (e) {}
@@ -14865,7 +14888,8 @@
         if (gy !== null && player.pos.y <= gy + 0.08 && player.velY <= 0) {
           const fallHeight = Math.max(0, (player.fallStartY !== undefined ? player.fallStartY : player.pos.y) - gy);
           const impactVel = Math.abs(player.velY);
-          if (fallHeight > 4.0 || impactVel > 13.5) {
+          const isChute = Boolean(window.BrasilGTA5Mechanics && window.BrasilGTA5Mechanics.isParachuting && window.BrasilGTA5Mechanics.isParachuting());
+          if (!isChute && (fallHeight > 4.0 || impactVel > 13.5)) {
             const dmgFromHeight = Math.max(0, (fallHeight - 3.8) * 6.5);
             const dmgFromVel = Math.max(0, (impactVel - 13.0) * 5.2);
             const fallDmg = Math.min(95, Math.max(6, Math.round(Math.max(dmgFromHeight, dmgFromVel))));
@@ -17785,8 +17809,9 @@
             n.punchHitPending = false;
             if (hd <= 1.85 && !player.inCar) {
               const isHeavy = n.punchCombo === 2;
-              const dmg = isHeavy ? 12 : 8;
-              player.hp = Math.max(0, player.hp - dmg);
+              const baseDmg = isHeavy ? 12 : 8;
+              const dmg = player.rollInvuln ? 0 : (player.inCover ? Math.max(1, Math.round(baseDmg * 0.25)) : baseDmg);
+              if (dmg > 0) player.hp = Math.max(0, player.hp - dmg);
               ui.hpFill.style.width = player.hp + '%';
               spawnPunchImpact(player.pos.x, player.pos.y + 1.2, player.pos.z, isHeavy);
               AudioFX.punchHit(isHeavy);
@@ -19592,7 +19617,8 @@
         anyClose = true;
         if (!player.inCar && u.hitCooldown <= 0) {
           u.hitCooldown = 1.25;
-          player.hp = Math.max(0, player.hp - 12);
+          const copDmg = player.rollInvuln ? 0 : (player.inCover ? 3 : 12);
+          if (copDmg > 0) player.hp = Math.max(0, player.hp - copDmg);
           ui.hpFill.style.width = player.hp + '%';
           vibrate(40);
           if (player.hp <= 22) {

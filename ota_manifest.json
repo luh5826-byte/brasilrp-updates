@@ -1,8 +1,8 @@
 {
-  "otaVersion": 36,
+  "otaVersion": 37,
   "minApkCodeForOta": 54,
-  "changelog": "GPS em aeronaves: desativa traçado rodoviário no minimapa/mapa e chevrons no asfalto, exibindo apenas marcador e distância direta",
-  "totalBytes": 53407596,
+  "changelog": "GTA V Pack: Troca de Protagonista com zoom aéreo (Michael/Franklin/Trevor) + Roda de Armas radial em slow-motion + Cobertura e Rolamento tático + Paraquedas 3D com salto de helicóptero/prédios",
+  "totalBytes": 53454391,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -137,16 +137,20 @@
       "size": 25118
     },
     "index.html": {
-      "sha256": "8d87c2a434fa7b2ff456d9865e2032372f6fcddc557d70fb074460c0962d4cf2",
-      "size": 150091
+      "sha256": "1b54ed290140ed09c7a096affb8edecc23ce7ab2b7d0eb267d1560dd4dab716d",
+      "size": 150138
     },
     "js/game.js": {
-      "sha256": "203e0e45c8f445a74c56075d4f1b7f7b1d93d82bf845d7b9d4a53eb828293911",
-      "size": 902615
+      "sha256": "6e29331e4ebd8d0387f7fabd78df438be6e53df1774265097b91065ec5df62b3",
+      "size": 904021
     },
     "js/gta5_hud_audio.js": {
       "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",
       "size": 10528
+    },
+    "js/gta5_mechanics.js": {
+      "sha256": "448b72b426927305cf461586d98cadda99735dc4623c905d4b340b18008cfb55",
+      "size": 45342
     },
     "js/map_los_santos.js": {
       "sha256": "87acace1608595be08a50910c0319d1abd8d34362cf3756a9a09b327e1d21189",
