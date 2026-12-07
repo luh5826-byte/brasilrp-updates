@@ -4,6 +4,107 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Brasil RP: GTA 6</title>
+  <script>
+    // Guardião global de áudio: garante silêncio 100% ao minimizar o app (todos AudioContexts + elementos <audio>)
+    (function () {
+      const ctxList = window.__allAudioContexts = [];
+      const audioEls = window.__allAudioEls = [];
+      let isBg = false;
+
+      function wrapCtx(Orig) {
+        if (!Orig || Orig.__brpWrapped) return Orig;
+        function WrappedAudioContext() {
+          const inst = Reflect.construct(Orig, arguments, new.target || WrappedAudioContext);
+          ctxList.push(inst);
+          if (isBg && inst.state === 'running' && inst.suspend) {
+            try { inst.suspend(); } catch (_) {}
+          }
+          return inst;
+        }
+        WrappedAudioContext.prototype = Orig.prototype;
+        Object.setPrototypeOf(WrappedAudioContext, Orig);
+        WrappedAudioContext.__brpWrapped = true;
+        return WrappedAudioContext;
+      }
+      if (window.AudioContext) window.AudioContext = wrapCtx(window.AudioContext);
+      if (window.webkitAudioContext) window.webkitAudioContext = wrapCtx(window.webkitAudioContext);
+
+      if (window.Audio && !window.Audio.__brpWrapped) {
+        const OrigAudio = window.Audio;
+        function WrappedAudio() {
+          const el = Reflect.construct(OrigAudio, arguments, new.target || WrappedAudio);
+          audioEls.push(el);
+          return el;
+        }
+        WrappedAudio.prototype = OrigAudio.prototype;
+        Object.setPrototypeOf(WrappedAudio, OrigAudio);
+        WrappedAudio.__brpWrapped = true;
+        window.Audio = WrappedAudio;
+      }
+
+      function suspendAllAudio() {
+        isBg = true;
+        for (let i = 0; i < ctxList.length; i++) {
+          const c = ctxList[i];
+          if (c && c.state === 'running' && typeof c.suspend === 'function') {
+            try { c.suspend(); } catch (_) {}
+          }
+        }
+        const domAudios = document.querySelectorAll('audio, video');
+        const all = new Set(audioEls);
+        domAudios.forEach((a) => all.add(a));
+        all.forEach((a) => {
+          try {
+            if (!a.paused) {
+              a._brpWasPlaying = true;
+              a.pause();
+            }
+            a._brpPrevMuted = a.muted;
+            a.muted = true;
+          } catch (_) {}
+        });
+        if (window.BrasilRPBridge && window.BrasilRPBridge.AudioFX && window.BrasilRPBridge.AudioFX.updateEngine) {
+          try { window.BrasilRPBridge.AudioFX.updateEngine(false, 0); } catch (_) {}
+        }
+      }
+
+      function resumeAllAudio() {
+        isBg = false;
+        const sndOn = !(window.BrasilRPBridge && window.BrasilRPBridge.getSoundEnabled) || window.BrasilRPBridge.getSoundEnabled();
+        if (!sndOn) return;
+        for (let i = 0; i < ctxList.length; i++) {
+          const c = ctxList[i];
+          if (c && c.state === 'suspended' && typeof c.resume === 'function') {
+            try { c.resume(); } catch (_) {}
+          }
+        }
+        const domAudios = document.querySelectorAll('audio, video');
+        const all = new Set(audioEls);
+        domAudios.forEach((a) => all.add(a));
+        all.forEach((a) => {
+          try {
+            a.muted = Boolean(a._brpPrevMuted);
+            if (a._brpWasPlaying) {
+              a._brpWasPlaying = false;
+              const p = a.play();
+              if (p && p.catch) p.catch(() => {});
+            }
+          } catch (_) {}
+        });
+      }
+
+      window.onAppBackground = suspendAllAudio;
+      window.onAppForeground = resumeAllAudio;
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) suspendAllAudio();
+        else resumeAllAudio();
+      });
+      window.addEventListener('pagehide', suspendAllAudio);
+      window.addEventListener('blur', suspendAllAudio);
+      window.addEventListener('pageshow', () => { if (!document.hidden) resumeAllAudio(); });
+      window.addEventListener('focus', () => { if (!document.hidden) resumeAllAudio(); });
+    })();
+  </script>
   <link rel="stylesheet" href="style.css" />
   <style id="gtavHudTheme">
     @font-face {

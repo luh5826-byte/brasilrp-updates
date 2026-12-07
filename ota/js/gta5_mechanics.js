@@ -126,6 +126,29 @@
       opacity: 0; transition: opacity 0.14s ease-out;
     }
 
+    /* Crash Cam cinematográfica (barras letterbox + botão sutil de pular) */
+    #gta5CrashBars {
+      position: fixed; inset: 0; z-index: 72; pointer-events: none;
+    }
+    #gta5CrashBars.hidden { display: none !important; }
+    #gta5CrashBars .bar-top, #gta5CrashBars .bar-bot {
+      position: absolute; left: 0; right: 0; height: 42px;
+      background: linear-gradient(180deg, rgba(0,0,0,0.86), rgba(0,0,0,0.25));
+    }
+    #gta5CrashBars .bar-top { top: 0; }
+    #gta5CrashBars .bar-bot {
+      bottom: 0;
+      background: linear-gradient(0deg, rgba(0,0,0,0.88), rgba(0,0,0,0.25));
+      display: flex; align-items: center; justify-content: center;
+    }
+    #gta5CrashSkip {
+      pointer-events: auto; cursor: pointer;
+      color: rgba(255,255,255,0.82); font-size: 11px; font-weight: 800;
+      letter-spacing: 1.4px; text-transform: uppercase;
+      background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.22);
+      padding: 4px 14px; border-radius: 12px;
+    }
+
     /* =====================================================================
        RODA DE ARMAS RADIAL (WEAPON WHEEL — ESTILO GTA V EM SLOW-MO)
        ===================================================================== */
@@ -236,6 +259,12 @@
   const switchFlash = document.createElement('div');
   switchFlash.id = 'gta5SwitchFlash';
   document.body.appendChild(switchFlash);
+
+  const crashBars = document.createElement('div');
+  crashBars.id = 'gta5CrashBars';
+  crashBars.className = 'gta5-mech-font hidden';
+  crashBars.innerHTML = `<div class="bar-top"></div><div class="bar-bot"><button id="gta5CrashSkip">💥 IMPACTO • TOQUE PARA PULAR</button></div>`;
+  document.body.appendChild(crashBars);
 
   const wwOverlay = document.createElement('div');
   wwOverlay.id = 'gta5WeaponWheelOverlay';
@@ -1109,6 +1138,100 @@
   });
 
   // =========================================================================
+  // CRASH CAM CINEMÁTICA EM SLOW-MOTION GIRANDO EM VOLTA DO CARRO QUEBRANDO
+  // =========================================================================
+  const crashCam = {
+    active: false,
+    car: null,
+    t: 0,
+    dur: 1.85,
+    baseAngle: 0,
+    orbitDir: 1,
+    hitOffset: { x: 0, y: 0.7, z: 0 },
+    lastTriggerMs: 0
+  };
+
+  function stopCrashCam() {
+    if (!crashCam.active) return;
+    crashCam.active = false;
+    crashCam.car = null;
+    crashBars.classList.add('hidden');
+    if (!switchSt.active) window._gta5CameraOverride = false;
+    if (charWheel.classList.contains('hidden') && wwOverlay.classList.contains('hidden')) {
+      window._gta5TimeScale = 1.0;
+    }
+  }
+
+  function triggerCrashCam(car, worldHitPos, impactKmh) {
+    const b = B();
+    if (!b || !b.camera || !car || !car.pos || switchSt.active || crashCam.active) return;
+    const now = performance.now();
+    if (now - crashCam.lastTriggerMs < 5500) return;
+    crashCam.lastTriggerMs = now;
+    crashCam.active = true;
+    crashCam.car = car;
+    crashCam.t = 0;
+    crashCam.dur = impactKmh >= 85 ? 2.1 : 1.75;
+    crashCam.orbitDir = Math.random() < 0.5 ? 1 : -1;
+    // Começa do lado do impacto para mostrar peças/pneus quebrando logo de cara!
+    if (worldHitPos) {
+      const dx = worldHitPos.x - car.pos.x;
+      const dz = worldHitPos.z - car.pos.z;
+      crashCam.baseAngle = Math.atan2(dx, dz) - crashCam.orbitDir * 0.42;
+      crashCam.hitOffset = {
+        x: Math.max(-1.6, Math.min(1.6, dx * 0.45)),
+        y: 0.75,
+        z: Math.max(-2.2, Math.min(2.2, dz * 0.45))
+      };
+    } else {
+      crashCam.baseAngle = (car.yaw || 0) + 0.8;
+      crashCam.hitOffset = { x: 0, y: 0.8, z: 0 };
+    }
+    window._gta5CameraOverride = true;
+    window._gta5TimeScale = 0.24;
+    crashBars.classList.remove('hidden');
+    flashScreen('rgba(255,255,255,0.22)', 130);
+  }
+
+  function tickCrashCam(rawDt) {
+    if (!crashCam.active) return;
+    const b = B();
+    if (!b || !b.camera || !crashCam.car || !crashCam.car.pos) {
+      stopCrashCam();
+      return;
+    }
+    crashCam.t += rawDt;
+    const u = Math.min(1, crashCam.t / crashCam.dur);
+    // Slow-motion forte nos primeiros 72% da cena, depois acelera suavemente de volta ao normal
+    if (u < 0.72) {
+      window._gta5TimeScale = 0.24;
+    } else {
+      const ramp = (u - 0.72) / 0.28;
+      window._gta5TimeScale = 0.24 + (1.0 - 0.24) * ramp;
+    }
+
+    const car = crashCam.car;
+    const angle = crashCam.baseAngle + crashCam.orbitDir * (u * 2.45); // gira ~140° ao redor do carro
+    const dist = 5.4 + Math.sin(u * Math.PI) * 0.9;
+    const camY = car.pos.y + 1.85 + Math.sin(u * Math.PI) * 0.85;
+    const camX = car.pos.x + Math.sin(angle) * dist;
+    const camZ = car.pos.z + Math.cos(angle) * dist;
+    b.camera.position.set(camX, camY, camZ);
+    b.camera.lookAt(
+      car.pos.x + crashCam.hitOffset.x * (1 - u * 0.5),
+      car.pos.y + crashCam.hitOffset.y,
+      car.pos.z + crashCam.hitOffset.z * (1 - u * 0.5)
+    );
+
+    if (u >= 1) stopCrashCam();
+  }
+
+  document.getElementById('gta5CrashSkip').addEventListener('click', (e) => {
+    e.stopPropagation();
+    stopCrashCam();
+  });
+
+  // =========================================================================
   // TICK PRINCIPAL CHAMADO PELO GAME LOOP
   // =========================================================================
   function tick(dt, rawDt) {
@@ -1118,7 +1241,7 @@
     const inCar = Boolean(b.player.inCar);
 
     // Mostra dock tático apenas jogando; em veículos deixa só o botão de trocar protagonista
-    dock.classList.toggle('hidden', !playing || switchSt.active);
+    dock.classList.toggle('hidden', !playing || switchSt.active || crashCam.active);
     const btnWheel = document.getElementById('btnGta5Wheel');
     const btnCover = document.getElementById('btnGta5Cover');
     const btnRoll = document.getElementById('btnGta5Roll');
@@ -1127,6 +1250,7 @@
     if (btnRoll) btnRoll.style.display = (inCar || chuteSt.skydive || chuteSt.open) ? 'none' : 'flex';
 
     tickCharacterSwitch(rawDt || dt);
+    tickCrashCam(rawDt || dt);
     if (!switchSt.active) {
       tickCoverAndRoll(dt);
       tickParachute(dt);
@@ -1144,11 +1268,14 @@
     triggerTacticalRoll,
     openParachute,
     resetParachuteState,
+    triggerCrashCam,
+    stopCrashCam,
     isInCover: () => coverSt.active,
     isRolling: () => rollSt.active,
     isRollInvuln: () => rollSt.invuln,
     isParachuting: () => chuteSt.open,
     isSkydiving: () => chuteSt.skydive,
-    isSwitchingCharacter: () => switchSt.active
+    isSwitchingCharacter: () => switchSt.active,
+    isCrashCamActive: () => crashCam.active
   };
 })();

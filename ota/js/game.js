@@ -4450,7 +4450,12 @@
     if (!car || !car.mesh || car._detachParts) return;
     const parts = [];
     const seen = new Set();
-    const aliasMap = { DoorL: 'door_dside_f', DoorR: 'door_pside_f', DoorLR: 'door_dside_r', DoorRR: 'door_pside_r', CarHood: 'bonnet' };
+    const aliasMap = {
+      DoorL: 'door_dside_f', DoorR: 'door_pside_f', DoorLR: 'door_dside_r', DoorRR: 'door_pside_r',
+      CarHood: 'bonnet',
+      WheelFL: 'wheel_lf', WheelFR: 'wheel_rf', WheelRL: 'wheel_lr', WheelRR: 'wheel_rr',
+      WHEEL_LF: 'wheel_lf', WHEEL_RF: 'wheel_rf', WHEEL_LR: 'wheel_lr', WHEEL_RR: 'wheel_rr'
+    };
     car.mesh.traverse((o) => {
       let pType = null;
       if (o.name && o.name.startsWith('PART_')) {
@@ -4463,7 +4468,9 @@
       }
       if (pType && !seen.has(o)) {
         seen.add(o);
-        const initHp = pType.startsWith('bumper') ? 70 : (pType.startsWith('door_') ? 135 : 95);
+        const initHp = pType.startsWith('bumper') ? 70
+          : (pType.startsWith('door_') ? 135
+          : (pType.startsWith('wheel_') ? 115 : 95));
         parts.push({
           node: o,
           type: pType,
@@ -4616,6 +4623,36 @@
     }
   }
 
+  function playTirePopSFX() {
+    if (!soundEnabled) return;
+    try {
+      const ctx = (AudioFX && AudioFX.ctx) ? AudioFX.ctx : null;
+      if (!ctx || ctx.state !== 'running') return;
+      const now = ctx.currentTime;
+      const dur = 0.24;
+      const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) {
+        const t = i / data.length;
+        // Estouro seco inicial + chiado curto de ar vazando
+        const env = t < 0.14 ? Math.exp(-t * 28) : (0.28 * Math.exp(-(t - 0.14) * 9));
+        data[i] = (Math.random() * 2 - 1) * env;
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const flt = ctx.createBiquadFilter();
+      flt.type = 'bandpass';
+      flt.frequency.setValueAtTime(1100, now);
+      flt.Q.setValueAtTime(1.1, now);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.45, now);
+      src.connect(flt);
+      flt.connect(g);
+      g.connect(ctx.destination);
+      src.start(now);
+    } catch (_) {}
+  }
+
   function damageVehicleDetachableParts(car, worldHitPos, worldPushDir, impactKmh) {
     if (!car || !car.mesh || !worldHitPos || impactKmh < 24) return;
     damageVehicleLightsAtImpact(car, worldHitPos, impactKmh);
@@ -4639,6 +4676,7 @@
     const isRearHit = localFwd < -halfL * 0.34 && (isPredominantlyLongitudinal || localFwd < -halfL * 0.58);
     const isPureSideHit = !isPredominantlyLongitudinal && Math.abs(localFwd) <= halfL * 0.58 && Math.abs(localSide) > halfW * 0.42;
 
+    let brokePart = false;
     for (let i = 0; i < car._detachParts.length; i++) {
       const dp = car._detachParts[i];
       if (dp.state === 'detached') continue;
@@ -4662,6 +4700,13 @@
             zoneMatch = isLeftDoor ? (localSide > 0) : (localSide < 0);
           }
         }
+      } else if (t.startsWith('wheel_')) {
+        // Pneus/rodas só estouram/soltam quando o impacto atinge perto daquela roda específica!
+        if (impactKmh >= 36) {
+          dp.node.getWorldPosition(_dpTmpPos);
+          const wheelDist = _dpTmpPos.distanceTo(worldHitPos);
+          zoneMatch = wheelDist < 2.25;
+        }
       } else if (t === 'glass') {
         // Vidros só estilhaçam em pancada muito forte (>= 85 km/h) e próxima do impacto
         if (impactKmh >= 85) {
@@ -4674,20 +4719,38 @@
       if (t === 'glass') {
         dp.state = 'detached';
         dp.node.visible = false;
+        brokePart = true;
         playGlassShatterSFX();
         spawnCrashSparksAndDebris(worldHitPos, worldPushDir, Math.min(90, impactKmh));
         continue;
       }
 
       // Dano proporcional à força real da batida naquela peça
-      const mult = (t === 'bumper_f' || t === 'bumper_r') ? 1.15 : (t.startsWith('door_') ? 0.72 : 0.92);
+      const mult = (t === 'bumper_f' || t === 'bumper_r') ? 1.15
+        : (t.startsWith('wheel_') ? 0.96
+        : (t.startsWith('door_') ? 0.72 : 0.92));
       const partDmg = Math.max(8, (impactKmh - 18) * mult);
       dp.hp -= partDmg;
       const looseThreshold = (dp.initHp || 100) * 0.58;
       if (dp.hp <= 0) {
+        brokePart = true;
+        if (t.startsWith('wheel_')) {
+          playTirePopSFX();
+          if (car === player.inCar) showToast('🛞 Roda arrancada na batida!');
+        }
         detachCarPartToWorld(car, dp, worldPushDir, impactKmh);
+      } else if (t.startsWith('wheel_') && dp.hp <= looseThreshold && dp.state === 'intact') {
+        dp.state = 'blown';
+        brokePart = true;
+        dp.node.scale.set(dp.origScale.x, dp.origScale.y * 0.76, dp.origScale.z);
+        dp.node.position.y = dp.origPos.y - 0.08;
+        playTirePopSFX();
+        dp.node.getWorldPosition(_dpTmpPos);
+        spawnCrashSparksAndDebris(_dpTmpPos, worldPushDir, Math.min(75, impactKmh));
+        if (car === player.inCar) showToast('💥 Pneu estourado!');
       } else if (dp.hp <= looseThreshold && dp.state === 'intact') {
         dp.state = 'loose';
+        brokePart = true;
         if (t === 'bonnet') {
           dp.angle = -0.34;
           dp.angVel = -2.4;
@@ -4704,6 +4767,13 @@
         }
       }
     }
+
+    // Dispara Crash Cam cinematográfica em slow-motion girando em volta do carro em batidas fortes!
+    if (car === player.inCar && (impactKmh >= 58 || (brokePart && impactKmh >= 44))) {
+      if (window.BrasilGTA5Mechanics && typeof window.BrasilGTA5Mechanics.triggerCrashCam === 'function') {
+        window.BrasilGTA5Mechanics.triggerCrashCam(car, worldHitPos, impactKmh);
+      }
+    }
   }
 
   function updateDetachablePartsPhysics(dt) {
@@ -4716,8 +4786,23 @@
         const v = arr[vi];
         if (!v || !v._detachParts) continue;
         const spd = v.physVel ? Math.max(Math.abs(v.speed || 0), v.physVel.length()) : Math.abs(v.speed || 0);
+        let wheelDrag = 0;
+        let wheelPull = 0;
         for (let i = 0; i < v._detachParts.length; i++) {
           const dp = v._detachParts[i];
+          if (dp.type.startsWith('wheel_') && (dp.state === 'blown' || dp.state === 'detached')) {
+            const isMissing = dp.state === 'detached';
+            wheelDrag += isMissing ? 0.14 : 0.06;
+            const sideSign = dp.type.endsWith('_lf') || dp.type.endsWith('_lr') ? 1 : -1;
+            wheelPull += sideSign * (isMissing ? 0.16 : 0.07);
+            // Faíscas do aro/cubo raspando no asfalto quando anda com pneu estourado ou sem roda
+            if (spd > 6 && Math.random() < dt * (isMissing ? 7.5 : 3.2)) {
+              if (!isMissing && dp.node) dp.node.getWorldPosition(_dpTmpPos);
+              else _dpTmpPos.set(v.pos.x, v.pos.y + 0.18, v.pos.z);
+              spawnCrashSparksAndDebris(_dpTmpPos, new THREE.Vector3(0, 0.5, 0), 28);
+            }
+            continue;
+          }
           if (dp.state !== 'loose') continue;
           if (dp.type === 'bonnet') {
             const target = -Math.min(1.15, 0.22 + spd * 0.024);
@@ -4744,6 +4829,12 @@
               : Math.min(-0.08, Math.max(-1.22, dp.angle + dp.angVel * dt));
             dp.node.rotation.y = dp.origRot.y + dp.angle;
           }
+        }
+        if (wheelDrag > 0 && spd > 2.5) {
+          // Arrasto e puxada lateral realistas ao dirigir com pneu estourado ou roda faltando
+          v.speed *= Math.max(0.85, 1.0 - wheelDrag * dt * 1.6);
+          if (v.physVel) v.physVel.multiplyScalar(Math.max(0.85, 1.0 - wheelDrag * dt * 1.4));
+          v.yaw += wheelPull * Math.min(1.0, spd / 22) * dt;
         }
       }
     }
