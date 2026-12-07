@@ -7555,10 +7555,109 @@
     }
   }
 
+  function hijackTrafficCar(tc) {
+    if (!tc || !tc.mesh) return;
+    const idx = trafficCars.indexOf(tc);
+    if (idx >= 0) trafficCars.splice(idx, 1);
+
+    // Remove motorista antigo do assento e joga NPC motorista assustado para fora do carro (estilo GTA V!)
+    if (tc.driverMesh && tc.driverMesh.parent) {
+      tc.driverMesh.parent.remove(tc.driverMesh);
+      tc.driverMesh = null;
+    }
+    const leftX = Math.cos(tc.yaw || 0);
+    const leftZ = -Math.sin(tc.yaw || 0);
+    const exX = tc.pos.x + leftX * 1.65;
+    const exZ = tc.pos.z + leftZ * 1.65;
+    if (typeof spawnNPC === 'function' && citizenTemplates && citizenTemplates.length > 0) {
+      try {
+        const drvNpc = spawnNPC(exX, tc.pos.y, exZ, false);
+        if (drvNpc) {
+          drvNpc.knockTimer = 1.05;
+          drvNpc.aiState = 'flee';
+          drvNpc.aiTimer = 10.0;
+          if (drvNpc.vel) drvNpc.vel.set(leftX * 3.4, 0, leftZ * 3.4);
+        }
+      } catch (_) {}
+    }
+
+    // Mapeia rodas e nome amigável do carro oficial GTA V roubado
+    const rawName = (tc.name || 'Carro Urbano').replace(/^GTA5_/i, '');
+    const niceNames = {
+      Taxi: 'Táxi Los Santos (GTA V)',
+      Premier: 'Declasse Premier (GTA V)',
+      Baller: 'Gallivanter Baller SUV (GTA V)',
+      Futo: 'Karin Futo Street (GTA V)',
+      Burrito3: 'Declasse Burrito Van (GTA V)'
+    };
+    const label = niceNames[rawName] || `${rawName} (GTA V)`;
+    const parts = {
+      wheels: [],
+      frontWheels: [],
+      wheelBase: tc.isHeavy ? 3.1 : 2.68,
+      trackWidth: tc.isHeavy ? 1.75 : 1.56
+    };
+    tc.mesh.traverse((o) => {
+      if (o.name === 'WheelFL' || o.name === 'WheelFR' || o.name === 'WheelRL' || o.name === 'WheelRR' || /^WHEEL_/i.test(o.name)) {
+        parts.wheels.push(o);
+        if (/FL|FR|LF|RF/i.test(o.name)) parts.frontWheels.push(o);
+      }
+    });
+    if (parts.wheels.length === 0 && Array.isArray(tc.wheels)) {
+      parts.wheels = tc.wheels.slice();
+    }
+
+    const stolenCar = {
+      type: 'gta5_stolen_' + rawName.toLowerCase(),
+      name: label,
+      isStolenTraffic: true,
+      isTraffic: false,
+      apexPhysics: false,
+      forwardSign: 1,
+      mesh: tc.mesh,
+      parts,
+      pos: tc.pos.clone(),
+      vel: new THREE.Vector3(0, 0, 0),
+      velY: 0,
+      yaw: tc.yaw || 0,
+      speed: 0,
+      steerAngle: 0,
+      grounded: true,
+      hp: typeof tc.hp === 'number' ? tc.hp : 100,
+      mass: tc.mass || (tc.isHeavy ? 2.1 : 1.4),
+      topKmh: tc.isHeavy ? 185 : (rawName === 'Futo' ? 245 : 215),
+      accelPower: tc.isHeavy ? 19.5 : (rawName === 'Futo' ? 27.0 : 23.5),
+      radius: tc.radius || 1.6,
+      burning: Boolean(tc.burning),
+      exploded: Boolean(tc.exploded),
+      _deformMeshes: tc._deformMeshes || null,
+      _detachParts: tc._detachParts || null
+    };
+    vehicles.push(stolenCar);
+
+    if (window.BrasilGTA5Audio && window.BrasilGTA5Audio.playSfx) {
+      window.BrasilGTA5Audio.playSfx('door', 0.65, 1.0);
+    }
+    if (typeof addWantedStars === 'function') {
+      addWantedStars(1);
+    } else {
+      player.wanted = Math.min(5, (player.wanted || 0) + 1);
+      player.wantedTimer = 28;
+    }
+    showToast(`🚗 Carro roubado: ${label}!`, 2400);
+    const seat = chooseSeatForPlayer(stolenCar) || { id: 'driver', label: 'Motorista', standX: 1.3, standZ: 0.1 };
+    beginCarEnterAnimation(stolenCar, seat);
+  }
+
   function enterVehicle(car) {
     if (!car || carAccessAnim.active || player.inCar) return;
-    const owned = Array.isArray(save.ownedVehicles) ? save.ownedVehicles : ['saveiro_brasil', 'car_gol'];
-    if (car.isTraffic || car.isJobNpcCar || !owned.includes(car.type)) {
+    // Carjacking estilo GTA V: qualquer carro NPC do tráfego pode ser roubado!
+    if (car.isTraffic) {
+      hijackTrafficCar(car);
+      return;
+    }
+    const owned = Array.isArray(save.ownedVehicles) ? save.ownedVehicles : ['gta5_adder', 'car_gol'];
+    if (car.isJobNpcCar || (!car.isStolenTraffic && !owned.includes(car.type))) {
       AudioFX.beep(200, 0.12);
       vibrate(30);
       showToast('🔒 Veículo trancado! Este carro não pertence a você.', 2800);
@@ -13897,7 +13996,9 @@
     if (nearestCar) {
       const span = ui.btnEnterCar.querySelector('span');
       const owned = Array.isArray(save.ownedVehicles) ? save.ownedVehicles : ['saveiro_brasil', 'car_gol'];
-      if (nearestCar.isTraffic || nearestCar.isJobNpcCar || !owned.includes(nearestCar.type)) {
+      if (nearestCar.isTraffic) {
+        if (span) span.textContent = 'ROUBAR';
+      } else if (nearestCar.isJobNpcCar || (!nearestCar.isStolenTraffic && !owned.includes(nearestCar.type))) {
         if (span) span.textContent = 'TRANCADO';
       } else {
         const previewSeat = chooseSeatForPlayer(nearestCar);
@@ -17582,8 +17683,53 @@
         }
       }
 
-      const cruiseSpeed = tc.turning ? Math.min(tc.maxSpeed, 4.8) : tc.maxSpeed;
-      const targetSpd = shouldBrake ? 0 : cruiseSpeed;
+      // 4. CEDER PASSAGEM PARA VIATURA LSPD COM SIRENE (gta5_police3 em velocidade!)
+      let yieldingForPolice = false;
+      if (player.inCar && player.inCar.type === 'gta5_police3' && Math.abs(player.inCar.speed || 0) > 4.5 && distP < 44) {
+        const pCar = player.inCar;
+        const pFwdX = Math.sin(pCar.yaw) * (pCar.forwardSign || 1);
+        const pFwdZ = Math.cos(pCar.yaw) * (pCar.forwardSign || 1);
+        const toTcX = tc.pos.x - pCar.pos.x;
+        const toTcZ = tc.pos.z - pCar.pos.z;
+        const ahead = toTcX * pFwdX + toTcZ * pFwdZ;
+        const sideD = Math.abs(-toTcX * pFwdZ + toTcZ * pFwdX);
+        if (ahead > -2 && ahead < 42 && sideD < 8.5) {
+          yieldingForPolice = true;
+          tc.yieldOffset = THREE.MathUtils.lerp(tc.yieldOffset || 0, 2.5, Math.min(1, dt * 3.5));
+          shouldBrake = true;
+        }
+      }
+      if (!yieldingForPolice && tc.yieldOffset) {
+        tc.yieldOffset = THREE.MathUtils.lerp(tc.yieldOffset, 0, Math.min(1, dt * 2.2));
+        if (Math.abs(tc.yieldOffset) < 0.05) tc.yieldOffset = 0;
+      }
+
+      // 3. DESVIO / ULTRAPASSAGEM REAL DE OBSTÁCULOS PARADOS (fim dos engarrafamentos travados!)
+      if (!stoppedByLight && !yieldingForPolice && (shouldBrake || hardStop) && tc.speed < 0.85) {
+        tc.blockedTimer = (tc.blockedTimer || 0) + dt;
+        if (tc.blockedTimer > 1.65 && !(tc.overtakeTimer > 0)) {
+          tc.overtakeTimer = 3.2;
+          tc.overtakeSide = (Math.random() < 0.5 ? 1 : -1);
+          tc.blockedTimer = 0;
+        }
+      } else if (!shouldBrake) {
+        tc.blockedTimer = Math.max(0, (tc.blockedTimer || 0) - dt * 2);
+      }
+      if ((tc.overtakeTimer || 0) > 0) {
+        tc.overtakeTimer = Math.max(0, tc.overtakeTimer - dt);
+        const wantOff = tc.overtakeTimer > 0.7 ? (tc.overtakeSide || 1) * 2.85 : 0;
+        tc.overtakeOffset = THREE.MathUtils.lerp(tc.overtakeOffset || 0, wantOff, Math.min(1, dt * 3.2));
+        if (!stoppedByLight && !yieldingForPolice) {
+          shouldBrake = false;
+          hardStop = false;
+        }
+      } else if (tc.overtakeOffset) {
+        tc.overtakeOffset = THREE.MathUtils.lerp(tc.overtakeOffset, 0, Math.min(1, dt * 2.5));
+        if (Math.abs(tc.overtakeOffset) < 0.04) tc.overtakeOffset = 0;
+      }
+
+      const cruiseSpeed = yieldingForPolice ? 2.2 : (tc.turning ? Math.min(tc.maxSpeed, 4.8) : tc.maxSpeed);
+      const targetSpd = shouldBrake ? (yieldingForPolice ? 1.5 : 0) : cruiseSpeed;
       if (hardStop) {
         tc.speed = Math.max(0, tc.speed - 28 * dt);
       } else {
@@ -17876,19 +18022,63 @@
         tc.stuckTimer = 0;
       }
 
-      // Inclinação suave de rampa também nos carros de tráfego normal
+      // Inclinação suave de rampa + esterço real das rodas dianteiras + luz de freio dinâmica + desvio lateral!
       const fX0 = Math.sin(tc.yaw), fZ0 = Math.cos(tc.yaw);
+      const rX0 = fZ0, rZ0 = -fX0;
+      const latShift = (tc.overtakeOffset || 0) + (tc.yieldOffset || 0);
+      const prevLat = tc._appliedLat || 0;
+      const dLat = latShift - prevLat;
+      if (Math.abs(dLat) > 0.001) {
+        tc.pos.x += rX0 * dLat;
+        tc.pos.z += rZ0 * dLat;
+        tc._appliedLat = latShift;
+      }
+
+      const prevYaw0 = tc._prevYaw !== undefined ? tc._prevYaw : tc.yaw;
+      let yawDelta0 = tc.yaw - prevYaw0;
+      while (yawDelta0 > Math.PI) yawDelta0 -= Math.PI * 2;
+      while (yawDelta0 < -Math.PI) yawDelta0 += Math.PI * 2;
+      tc._prevYaw = tc.yaw;
+      const wantSteer = Math.max(-0.46, Math.min(0.46, (yawDelta0 / Math.max(0.01, dt)) * 0.35 + dLat * 2.2));
+      tc.steerAngle = (tc.steerAngle || 0) + (wantSteer - (tc.steerAngle || 0)) * Math.min(1, dt * 10);
+      const curveRoll = -tc.steerAngle * Math.min(1, tc.speed / 12) * 0.085;
+
       const fh0 = getWalkableGround(tc.pos.x + fX0 * 1.35, tc.pos.z + fZ0 * 1.35, tc.pos.y, 1.2) ?? tc.pos.y;
       const rh0 = getWalkableGround(tc.pos.x - fX0 * 1.35, tc.pos.z - fZ0 * 1.35, tc.pos.y, 1.2) ?? tc.pos.y;
       const tSlope0 = Math.max(-0.4, Math.min(0.4, -Math.atan2(fh0 - rh0, 2.7)));
       tc.slopePitch = (tc.slopePitch || 0) + (tSlope0 - (tc.slopePitch || 0)) * Math.min(1, dt * 8);
       tc.impactPitch = (tc.impactPitch || 0) * Math.max(0, 1 - dt * 6);
       tc.impactRoll = (tc.impactRoll || 0) * Math.max(0, 1 - dt * 6);
+      tc.mesh.position.copy(tc.pos);
       tc.mesh.rotation.order = 'YXZ';
-      tc.mesh.rotation.set(tc.slopePitch + tc.impactPitch, tc.yaw, tc.impactRoll);
-      if (tc.mesh.visible && tc.speed > 0.15) {
-        const wSpin = tc.speed * dt * 2.95;
-        for (const w of tc.wheels) w.rotation.x = (w.rotation.x + wSpin) % (Math.PI * 2);
+      tc.mesh.rotation.set(tc.slopePitch + tc.impactPitch, tc.yaw, tc.impactRoll + curveRoll);
+
+      // Luz de freio vermelha dinâmica na traseira do carro NPC
+      if (!tc._brakeLights && tc.mesh) {
+        const bMat = new THREE.MeshBasicMaterial({ color: 0xff1111 });
+        const bGeo = new THREE.BoxGeometry(0.32, 0.14, 0.08);
+        const bL = new THREE.Mesh(bGeo, bMat);
+        bL.position.set(0.62, 0.68, -(tc.length || 4.5) * 0.47);
+        const bR = new THREE.Mesh(bGeo, bMat);
+        bR.position.set(-0.62, 0.68, -(tc.length || 4.5) * 0.47);
+        const bGrp = new THREE.Group();
+        bGrp.add(bL, bR);
+        bGrp.visible = false;
+        tc.mesh.add(bGrp);
+        tc._brakeLights = bGrp;
+      }
+      if (tc._brakeLights) {
+        tc._brakeLights.visible = Boolean(tc.mesh.visible && (shouldBrake || hardStop));
+      }
+
+      if (tc.mesh.visible) {
+        const wSpin = tc.speed > 0.15 ? (tc.speed * dt * 2.95) : 0;
+        for (const w of tc.wheels) {
+          if (wSpin) w.rotation.x = (w.rotation.x + wSpin) % (Math.PI * 2);
+          if (/FL|FR|LF|RF/i.test(w.name || '')) {
+            w.rotation.y = tc.steerAngle;
+          }
+        }
       }
     }
   }
