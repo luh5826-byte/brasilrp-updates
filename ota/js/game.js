@@ -4157,6 +4157,7 @@
     }
     if (dirty) smokeGeo.attributes.position.needsUpdate = true;
     updateCrashParticles(dt);
+    updateDetachablePartsPhysics(dt);
   }
 
   // =========================================================================
@@ -4318,8 +4319,189 @@
     if (list.length > 0) car._deformMeshes = list;
   }
 
+  // =========================================================================
+  // PEÇAS DESTACÁVEIS REAIS GTA V (bonnet, boot, bumper_f/r, door_*)
+  // Capô levanta/voa, para-choque pendura/cai e portas abrem/arrancam na batida!
+  // =========================================================================
+  const detachedVehicleParts = [];
+  const _dpTmpPos = new THREE.Vector3();
+  const _dpTmpQuat = new THREE.Quaternion();
+  const _dpTmpScale = new THREE.Vector3();
+
+  function ensureVehicleDetachableParts(car) {
+    if (!car || !car.mesh || car._detachParts) return;
+    const parts = [];
+    car.mesh.traverse((o) => {
+      if (o.name && o.name.startsWith('PART_')) {
+        const pType = o.name.slice(5).toLowerCase();
+        parts.push({
+          node: o,
+          type: pType,
+          origParent: o.parent,
+          origPos: o.position.clone(),
+          origRot: o.rotation.clone(),
+          origScale: o.scale.clone(),
+          hp: 100,
+          state: 'intact', // 'intact' | 'loose' | 'detached'
+          angle: 0,
+          angVel: 0
+        });
+      }
+    });
+    if (parts.length > 0) car._detachParts = parts;
+  }
+
+  function detachCarPartToWorld(car, dp, pushDir, impactKmh) {
+    if (!dp || dp.state === 'detached' || !dp.node) return;
+    dp.state = 'detached';
+    dp.node.updateMatrixWorld(true);
+    dp.node.getWorldPosition(_dpTmpPos);
+    dp.node.getWorldQuaternion(_dpTmpQuat);
+    dp.node.getWorldScale(_dpTmpScale);
+    if (dp.node.parent) dp.node.parent.remove(dp.node);
+    dp.node.position.copy(_dpTmpPos);
+    dp.node.quaternion.copy(_dpTmpQuat);
+    dp.node.scale.copy(_dpTmpScale);
+    dp.node.visible = true;
+    scene.add(dp.node);
+
+    const baseVx = (car.vel ? car.vel.x : 0) * 0.65;
+    const baseVz = (car.vel ? car.vel.z : 0) * 0.65;
+    const kick = Math.min(11.0, Math.max(3.5, impactKmh * 0.085));
+    const px = pushDir ? pushDir.x : (Math.random() - 0.5);
+    const pz = pushDir ? pushDir.z : (Math.random() - 0.5);
+    detachedVehicleParts.push({
+      car,
+      dp,
+      node: dp.node,
+      vel: new THREE.Vector3(
+        baseVx + px * kick + (Math.random() - 0.5) * 3.2,
+        Math.min(7.5, 2.8 + impactKmh * 0.042),
+        baseVz + pz * kick + (Math.random() - 0.5) * 3.2
+      ),
+      rotVel: new THREE.Vector3(
+        (Math.random() - 0.5) * 9.5,
+        (Math.random() - 0.5) * 9.5,
+        (Math.random() - 0.5) * 9.5
+      ),
+      life: 14.0,
+      bounces: 0
+    });
+    spawnCrashSparksAndDebris(_dpTmpPos, pushDir, impactKmh);
+  }
+
+  function damageVehicleDetachableParts(car, worldHitPos, worldPushDir, impactKmh) {
+    if (!car || !car.mesh || !worldHitPos || impactKmh < 34) return;
+    ensureVehicleDetachableParts(car);
+    if (!car._detachParts || !car._detachParts.length) return;
+    car.mesh.updateMatrixWorld(true);
+    for (let i = 0; i < car._detachParts.length; i++) {
+      const dp = car._detachParts[i];
+      if (dp.state === 'detached') continue;
+      dp.node.getWorldPosition(_dpTmpPos);
+      const dist = _dpTmpPos.distanceTo(worldHitPos);
+      if (dist > 2.35) continue;
+      const prox = 1.0 - dist / 2.35;
+      const partDmg = (impactKmh - 26) * (0.75 + prox * 1.15);
+      dp.hp -= partDmg;
+      if (dp.hp <= 0 || impactKmh >= 92) {
+        detachCarPartToWorld(car, dp, worldPushDir, impactKmh);
+      } else if (dp.hp <= 62 && dp.state === 'intact') {
+        dp.state = 'loose';
+        if (dp.type === 'bonnet') {
+          dp.angle = -0.32;
+          dp.angVel = -2.2;
+        } else if (dp.type === 'boot') {
+          dp.angle = 0.35;
+          dp.angVel = 2.0;
+        } else if (dp.type === 'bumper_f' || dp.type === 'bumper_r') {
+          dp.angle = (Math.random() < 0.5 ? 1 : -1) * 0.24;
+          dp.node.position.y = dp.origPos.y - 0.08;
+        } else if (dp.type.startsWith('door_')) {
+          const isLeft = dp.type.includes('dside');
+          dp.angle = isLeft ? 0.45 : -0.45;
+          dp.angVel = isLeft ? 2.4 : -2.4;
+        }
+      }
+    }
+  }
+
+  function updateDetachablePartsPhysics(dt) {
+    // 1. Peças soltas (loose) balançando com o vento e curvas (capô batendo, portas abrindo!)
+    for (let vi = 0; vi < vehicles.length; vi++) {
+      const v = vehicles[vi];
+      if (!v || !v._detachParts) continue;
+      const spd = Math.abs(v.speed || 0);
+      for (let i = 0; i < v._detachParts.length; i++) {
+        const dp = v._detachParts[i];
+        if (dp.state !== 'loose') continue;
+        if (dp.type === 'bonnet') {
+          // Vento levanta o capô conforme acelera — acima de 130 km/h ele arranca e voa!
+          const target = -Math.min(1.15, 0.22 + spd * 0.024);
+          dp.angVel += ((target - dp.angle) * 24 - dp.angVel * 4.5) * dt;
+          dp.angle = Math.max(-1.25, Math.min(-0.08, dp.angle + dp.angVel * dt));
+          dp.node.rotation.x = dp.origRot.x + dp.angle;
+          if (spd > 36 && Math.random() < dt * 1.4) {
+            detachCarPartToWorld(v, dp, new THREE.Vector3(0, 1, 0), spd * 3.6);
+          }
+        } else if (dp.type === 'boot') {
+          const target = Math.min(0.95, 0.24 + spd * 0.015);
+          dp.angVel += ((target - dp.angle) * 20 - dp.angVel * 4.5) * dt;
+          dp.angle = Math.max(0.06, Math.min(1.05, dp.angle + dp.angVel * dt));
+          dp.node.rotation.x = dp.origRot.x + dp.angle;
+        } else if (dp.type === 'bumper_f' || dp.type === 'bumper_r') {
+          dp.node.rotation.z = dp.origRot.z + dp.angle + Math.sin(performance.now() * 0.018) * Math.min(0.06, spd * 0.002);
+        } else if (dp.type.startsWith('door_')) {
+          const isLeft = dp.type.includes('dside');
+          const steerKick = (v.steerAngle || 0) * spd * 0.14;
+          const target = (isLeft ? 0.55 : -0.55) + steerKick;
+          dp.angVel += ((target - dp.angle) * 16 - dp.angVel * 3.8) * dt;
+          dp.angle = isLeft
+            ? Math.max(0.08, Math.min(1.22, dp.angle + dp.angVel * dt))
+            : Math.min(-0.08, Math.max(-1.22, dp.angle + dp.angVel * dt));
+          dp.node.rotation.y = dp.origRot.y + dp.angle;
+        }
+      }
+    }
+
+    // 2. Peças arrancadas voando pelo cenário com gravidade e quique no asfalto!
+    for (let i = detachedVehicleParts.length - 1; i >= 0; i--) {
+      const it = detachedVehicleParts[i];
+      it.life -= dt;
+      if (it.life <= 0) {
+        if (it.node && it.node.parent === scene) scene.remove(it.node);
+        detachedVehicleParts.splice(i, 1);
+        continue;
+      }
+      it.vel.y -= 19.6 * dt;
+      it.node.position.addScaledVector(it.vel, dt);
+      it.node.rotation.x += it.rotVel.x * dt;
+      it.node.rotation.y += it.rotVel.y * dt;
+      it.node.rotation.z += it.rotVel.z * dt;
+      let gy = (it.car && it.car.pos ? it.car.pos.y : 0) + 0.10;
+      if (typeof getWalkableGround === 'function') {
+        const g = getWalkableGround(it.node.position.x, it.node.position.z, it.node.position.y + 0.5, 2.0);
+        if (g !== null) gy = g + 0.08;
+      }
+      if (it.node.position.y < gy) {
+        it.node.position.y = gy;
+        if (Math.abs(it.vel.y) > 2.0 && it.bounces < 3) {
+          it.vel.y = -it.vel.y * 0.42;
+          it.vel.x *= 0.72;
+          it.vel.z *= 0.72;
+          it.rotVel.multiplyScalar(0.65);
+          it.bounces++;
+        } else {
+          it.vel.set(0, 0, 0);
+          it.rotVel.multiplyScalar(0.82);
+        }
+      }
+    }
+  }
+
   function deformVehicleMesh(car, worldHitPos, worldPushDir, impactKmh) {
     if (!car || !car.mesh || !worldHitPos || impactKmh < 24) return;
+    damageVehicleDetachableParts(car, worldHitPos, worldPushDir, impactKmh);
     const now = performance.now();
     if (car._lastDeformMs && now - car._lastDeformMs < 140) return;
     car._lastDeformMs = now;
@@ -4396,12 +4578,36 @@
   }
 
   function repairVehicleDeformation(car) {
-    if (!car || !car._deformMeshes) return;
-    for (const entry of car._deformMeshes) {
-      const posAttr = entry.mesh.geometry.attributes.position;
-      posAttr.array.set(entry.orig);
-      posAttr.needsUpdate = true;
-      entry.mesh.geometry.computeVertexNormals();
+    if (!car) return;
+    if (car._deformMeshes) {
+      for (const entry of car._deformMeshes) {
+        const posAttr = entry.mesh.geometry.attributes.position;
+        posAttr.array.set(entry.orig);
+        posAttr.needsUpdate = true;
+        entry.mesh.geometry.computeVertexNormals();
+      }
+    }
+    // Restaura capô, portas, porta-malas e para-choques soltos ou arrancados!
+    if (car._detachParts) {
+      for (const dp of car._detachParts) {
+        for (let i = detachedVehicleParts.length - 1; i >= 0; i--) {
+          if (detachedVehicleParts[i].dp === dp) detachedVehicleParts.splice(i, 1);
+        }
+        if (dp.node && dp.origParent) {
+          if (dp.node.parent !== dp.origParent) {
+            if (dp.node.parent) dp.node.parent.remove(dp.node);
+            dp.origParent.add(dp.node);
+          }
+          dp.node.position.copy(dp.origPos);
+          dp.node.rotation.copy(dp.origRot);
+          dp.node.scale.copy(dp.origScale);
+          dp.node.visible = true;
+        }
+        dp.hp = 100;
+        dp.state = 'intact';
+        dp.angle = 0;
+        dp.angVel = 0;
+      }
     }
   }
 
@@ -4922,7 +5128,12 @@
     } else if (activeGta5Interior.id === 'lsc') {
       interiorActionCooldown = now + 18000;
       for (const v of vehicles) {
-        if (v) v.hp = 100;
+        if (v) {
+          v.hp = 100;
+          v.burning = false;
+          v.exploded = false;
+          repairVehicleDeformation(v);
+        }
       }
       AudioFX.coin();
       showToast('🔧 Todos os seus veículos foram reparados e tunados na Los Santos Customs!', 3000);
