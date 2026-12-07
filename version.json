@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 23,
+  "otaVersion": 24,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/d3afbc831e9de89a2743920e46ed2c0e5d9d75f1/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/d3afbc831e9de89a2743920e46ed2c0e5d9d75f1/ota_manifest.json",
-  "otaChangelog": "Polícia LSPD com viaturas e policiais oficiais GTA V (sem perseguir por qualquer coisa) + tráfego fluido real nas avenidas de Los Santos!"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/a0ea3c7d2bf2fffa3b3889f444bca563ea29aeac/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/a0ea3c7d2bf2fffa3b3889f444bca563ea29aeac/ota_manifest.json",
+  "otaChangelog": "Correção imediata de exitVehicle() (ReferenceError em seat) — sair do carro funcionando normalmente!"
 }
