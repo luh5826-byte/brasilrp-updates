@@ -4801,6 +4801,31 @@
       }
     }
 
+    // Dano equivalente ao protagonista dentro do veículo em batidas médias/fortes (>= 42 km/h)
+    if (car === player.inCar && impactKmh >= 42) {
+      const nowDmg = performance.now();
+      if (!car._lastDriverDmgMs || nowDmg - car._lastDriverDmgMs > 450) {
+        car._lastDriverDmgMs = nowDmg;
+        const motoMult = car.isMoto ? 1.55 : 1.0;
+        const baseDriverDmg = Math.pow((impactKmh - 34) / 14.5, 1.45) * 6.2 * motoMult;
+        const traumaBonus = (car.engineDead || car.wheelsDisabled) ? 8 : 0;
+        const driverDmg = Math.min(92, Math.max(4, Math.round(baseDriverDmg + traumaBonus)));
+        player.hp = Math.max(0, (player.hp || 100) - driverDmg);
+        if (ui && ui.hpFill) ui.hpFill.style.width = player.hp + '%';
+        vibrate(Math.min(180, 40 + driverDmg * 1.8));
+        camShakeTimer = Math.max(camShakeTimer, Math.min(0.45, 0.14 + driverDmg * 0.005));
+        camShakePower = Math.max(camShakePower, Math.min(0.42, 0.08 + driverDmg * 0.005));
+        showToast(`💥 Batida a ${Math.round(impactKmh)} km/h! -${driverDmg} HP`, 2000);
+        if (player.hp <= 0) {
+          if (window.BrasilGTA5Mechanics && window.BrasilGTA5Mechanics.stopCrashCam) {
+            window.BrasilGTA5Mechanics.stopCrashCam();
+          }
+          respawnAtHospital('Gravemente ferido em acidente de trânsito!');
+          return;
+        }
+      }
+    }
+
     // Dispara Crash Cam cinematográfica em slow-motion girando em volta do carro em batidas fortes!
     if (car === player.inCar && (impactKmh >= 58 || (brokePart && impactKmh >= 44))) {
       if (window.BrasilGTA5Mechanics && typeof window.BrasilGTA5Mechanics.triggerCrashCam === 'function') {

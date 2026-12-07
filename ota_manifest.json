@@ -1,8 +1,8 @@
 {
-  "otaVersion": 39,
+  "otaVersion": 40,
   "minApkCodeForOta": 54,
-  "changelog": "Física realista de imobilização: motor fundido em batida frontal forte ou roda arrancada/2+ pneus estourados impedem o carro de continuar rodando",
-  "totalBytes": 53470468,
+  "changelog": "Dano proporcional ao protagonista em batidas de carro/moto (com Wasted/hospital em acidentes fatais)",
+  "totalBytes": 53471842,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -141,8 +141,8 @@
       "size": 154092
     },
     "js/game.js": {
-      "sha256": "e40d1cb53c983f6d237e292390efb820b9a5f5488910bd15ea312f3ffea4c6ea",
-      "size": 911442
+      "sha256": "7438b958bd378c30893850b7b08f589c30c0aeda6aff6f2425a652f4d28e97e4",
+      "size": 912816
     },
     "js/gta5_hud_audio.js": {
       "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",
