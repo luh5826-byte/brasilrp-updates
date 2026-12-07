@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 47,
+  "otaVersion": 48,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/ae3cc888d58d656a0b9364f3de3f03f465cc9757/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/ae3cc888d58d656a0b9364f3de3f03f465cc9757/ota_manifest.json",
-  "otaChangelog": "Encaixe exato das 11 armas nas mãos do personagem: alinhamento dinâmico 2-mãos (mão direita -> mão esquerda) para rifles/shotguns/SMGs/snipers e 1-mão (antebraço/palma direita) para pistolas"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/65c540c01a174e9fdce6c46625d7d631de8171ce/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/65c540c01a174e9fdce6c46625d7d631de8171ce/ota_manifest.json",
+  "otaChangelog": "Explosões reais com dano em área em todos os carros + Capotamento físico em câmera lenta + Policiais atirando e viatura com adesivos POLÍCIA 190 sofrendo danos/explodindo + Mira Zoom 2x/4x/8x + Animação SE LASCOU em câmera lenta"
 }
