@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 72,
+  "otaVersion": 73,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/92220fb596dca0e445f329ebc1bf9ca3497ccf24/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/92220fb596dca0e445f329ebc1bf9ca3497ccf24/ota_manifest.json",
-  "otaChangelog": "Natação livre no mar sem morrer: ao cair na água o personagem flutua e nada normalmente usando as animações reais Mixamo (swim / tread_water) sem sobrescrever ossos"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/a8c5f235d3adab18ebe6ed41bfb66d8896c9c0cf/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/a8c5f235d3adab18ebe6ed41bfb66d8896c9c0cf/ota_manifest.json",
+  "otaChangelog": "Otimização pesada de FPS na água do GTA V (de 57.790 para ~3.800 triângulos, FrontSide opaco com Early-Z, shader FP16 sem pow() caro — 60 FPS lisos!)"
 }
