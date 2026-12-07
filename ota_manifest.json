@@ -1,8 +1,8 @@
 {
-  "otaVersion": 59,
+  "otaVersion": 60,
   "minApkCodeForOta": 54,
-  "changelog": "Recarga automática de munições com animação oficial Mixamo (rifle_reload) e som de recarga",
-  "totalBytes": 54858259,
+  "changelog": "Anti-cheat liberado na ponte aérea LC<->LS + Texturas HD do Aeroporto LSIA + Pistas reais mapeadas (12L/30R, 12R/30L e LC 09/27) com pousos e decolagens 100% no asfalto",
+  "totalBytes": 54860497,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -141,8 +141,8 @@
       "size": 158844
     },
     "js/game.js": {
-      "sha256": "23dee4226fe60bbdd58d97572b66ac5d929c5c25fad7ede698aa28eb2309d49c",
-      "size": 941917
+      "sha256": "211b443adc5af6e5ee19ccd16a97e67011970c85437022621a0414c8d4a997da",
+      "size": 942463
     },
     "js/gta5_hud_audio.js": {
       "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",
@@ -153,8 +153,8 @@
       "size": 67575
     },
     "js/map_los_santos.js": {
-      "sha256": "71c1369b91aa4544af079e6f3ee28d456ef1c10719bd77c54f6a2530b42c015c",
-      "size": 162198
+      "sha256": "42def827b21559adb049d4b4c935a66ceafc1eed9a933d28b226865061892a8c",
+      "size": 162245
     },
     "js/mixamo_locomotion.js": {
       "sha256": "3aefb03b9d72e98568d7fd627ba2d820d07d0ee9238327a0feacb560e82699df",
@@ -429,8 +429,8 @@
       "size": 126948
     },
     "js/multiplayer.js": {
-      "sha256": "1b9539288c33d0788fbde7020ae9888c0bbe6707a0dc42d3e7e87124a8870314",
-      "size": 63931
+      "sha256": "c1a7eba193cd926db36f572da72c4cf5c01cb408da6756144f2191336d58d9b9",
+      "size": 64296
     },
     "js/brp_bvh_controller.js": {
       "sha256": "cb9fb72294d5e20b0064e81bc1cb96944744b580540adb43cc388da1415eed7e",
@@ -481,8 +481,8 @@
       "size": 29360
     },
     "js/airplanes.js": {
-      "sha256": "88b8aac10a5683fe38b0f2cfd1605135aecb904feeba7d4a18b143e7d49aefd3",
-      "size": 57739
+      "sha256": "ba65929e17fd27f5345607112decfbbbaf590f6fbd044a7338a9225f5c987abf",
+      "size": 59019
     }
   },
   "deleted": [

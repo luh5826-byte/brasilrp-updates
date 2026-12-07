@@ -32,14 +32,26 @@
     yaw: Math.atan2(2905.0 - 2290.0, 70.0 - (-285.0)) // ~60° (Leste-Sudeste)
   };
 
-  // Pista 3: Aeroporto Internacional de Los Santos (LS Online)
+  // Pistas Oficiais Mapeadas do Aeroporto Internacional de Los Santos (LSIA — coordenadas exatas GTA V)
+  // Pista Principal Norte 12L / 30R (704m de asfalto reto)
   const LS_REAL_RUNWAY = {
+    name: 'LSIA 12L/30R',
     y: 13.94,
-    xStart: -1560.0,
-    zStart: 2668.0,
-    xEnd: -1060.0,
-    zEnd: 2943.0,
-    yaw: Math.atan2(-1060.0 - (-1560.0), 2943.0 - 2668.0) // ~1.068 rad rumo ao horizonte Leste (LC)
+    xStart: -1660.0,
+    zStart: 2965.0,
+    xEnd: -1050.0,
+    zEnd: 3318.0,
+    yaw: Math.atan2(-1050.0 - (-1660.0), 3318.0 - 2965.0) // ~1.0462 rad (eixo exato do asfalto!)
+  };
+  // Pista Paralela Sul 12R / 30L (704m de asfalto reto junto à costa)
+  const LS_RUNWAY_SOUTH = {
+    name: 'LSIA 12R/30L',
+    y: 13.94,
+    xStart: -1730.0,
+    zStart: 3085.0,
+    xEnd: -1120.0,
+    zEnd: 3438.0,
+    yaw: Math.atan2(-1120.0 - (-1730.0), 3438.0 - 3085.0)
   };
   const LS_AIR_OFFSET_X = 4395;
   const LS_AIR_OFFSET_Z = -1280;
@@ -1082,9 +1094,9 @@
     return out;
   }
 
-  // --- Ponte Aérea Embarcável (Liberty City <-> Los Santos) ---
+  // --- Ponte Aérea Embarcável (Liberty City <-> Los Santos) — 100% sobre o asfalto das pistas! ---
   const SHUTTLE_LC_PARK = { x: -775.0, y: -7.56, z: -317.5, yaw: Math.PI / 2 };
-  const SHUTTLE_LS_PARK = { x: -1120.0, y: 13.94, z: 2910.0, yaw: 0.45 };
+  const SHUTTLE_LS_PARK = { x: -1150.0, y: 13.94, z: 3260.0, yaw: LS_REAL_RUNWAY.yaw };
   const LSIA_TERMINAL_KIOSK = { x: -1037.0, z: 2738.0 };
   let shuttle = null;
   let shuttleRing = null;
@@ -1194,7 +1206,7 @@
   function getShuttleBoardPos() {
     if (!shuttle) return { x: SHUTTLE_LC_PARK.x + 4.0, y: SHUTTLE_LC_PARK.y, z: SHUTTLE_LC_PARK.z + 7.5 };
     if (shuttle.city === 'ls') {
-      return { x: -1112.0, y: SHUTTLE_LS_PARK.y, z: 2920.0 };
+      return { x: SHUTTLE_LS_PARK.x + 8.0, y: SHUTTLE_LS_PARK.y, z: SHUTTLE_LS_PARK.z - 12.0 };
     }
     return { x: SHUTTLE_LC_PARK.x + 4.0, y: SHUTTLE_LC_PARK.y, z: SHUTTLE_LC_PARK.z + 7.5 };
   }
@@ -1331,9 +1343,12 @@
         shuttle.state = 'LS_APPROACH_LAND';
         shuttle.city = 'ls';
         shuttle.stateTime = 0;
-        shuttle.pos.set(-1820.0, 84.0, 2520.0);
-        shuttle.yaw = SHUTTLE_LS_PARK.yaw;
-        shuttle.pitch = -0.07;
+        // Entra alinhado 520m antes da cabeceira 12L da Pista Principal do LSIA (eixo exato do asfalto!)
+        const appBackX = Math.sin(LS_REAL_RUNWAY.yaw) * 520.0;
+        const appBackZ = Math.cos(LS_REAL_RUNWAY.yaw) * 520.0;
+        shuttle.pos.set(LS_REAL_RUNWAY.xStart - appBackX, LS_REAL_RUNWAY.y + WHEEL_OFFSET_Y + 52.0, LS_REAL_RUNWAY.zStart - appBackZ);
+        shuttle.yaw = LS_REAL_RUNWAY.yaw;
+        shuttle.pitch = -0.08;
         shuttle.speed = 64.0;
         shuttle.targetGear = 1.0;
         if (callbacks && callbacks.onSwitchCity) {
@@ -1344,22 +1359,26 @@
       }
     } else if (shuttle.state === 'LS_APPROACH_LAND') {
       if (shuttleSwitching) return;
+      // Rampa ILS estrita ao longo do eixo central da Pista 12L/30R até parar no asfalto em SHUTTLE_LS_PARK!
       const dx = SHUTTLE_LS_PARK.x - shuttle.pos.x;
       const dz = SHUTTLE_LS_PARK.z - shuttle.pos.z;
       const distHoriz = Math.hypot(dx, dz);
-      shuttle.yaw = Math.atan2(dx, dz);
+      shuttle.yaw = lerpAngle(shuttle.yaw, LS_REAL_RUNWAY.yaw, clampedDt * 5.0);
       const groundTargetY = SHUTTLE_LS_PARK.y + WHEEL_OFFSET_Y;
-      if (distHoriz > 120) {
-        shuttle.speed = Math.max(46.0, shuttle.speed - 6.0 * clampedDt);
-        const targetY = groundTargetY + Math.max(0, (distHoriz - 100) * 0.11);
-        shuttle.pos.y += (targetY - shuttle.pos.y) * Math.min(1, clampedDt * 2.2);
-        shuttle.pitch = Math.max(-0.08, Math.min(0.05, (targetY - shuttle.pos.y) * 0.015));
+      // Toca as rodas na cabeceira 12L (~580m antes do ponto final) e rola sobre todo o asfalto da pista!
+      const distToTouchdown = Math.max(0, distHoriz - 480.0);
+      if (distToTouchdown > 15.0) {
+        shuttle.speed = Math.max(50.0, shuttle.speed - 4.0 * clampedDt);
+        const targetY = groundTargetY + Math.min(55.0, distToTouchdown * 0.105);
+        shuttle.pos.y += (targetY - shuttle.pos.y) * Math.min(1, clampedDt * 2.8);
+        shuttle.pitch = Math.max(-0.09, Math.min(0.03, (targetY - shuttle.pos.y) * 0.015));
       } else {
-        // Flare e desaceleração até parar na pista do aeroporto de Los Santos
-        shuttle.pos.y += (groundTargetY - shuttle.pos.y) * Math.min(1, clampedDt * 5.0);
-        shuttle.pitch += (0 - shuttle.pitch) * Math.min(1, clampedDt * 4.0);
-        shuttle.speed = Math.max(18.0, shuttle.speed - 22.0 * clampedDt);
-        if (_spawnSmoke && shuttle.pos.y <= groundTargetY + 0.6 && Math.random() < 0.45) {
+        // Toque suave das rodas no asfalto da cabeceira 12L + frenagem com fumaça ao longo da pista!
+        shuttle.pos.y += (groundTargetY - shuttle.pos.y) * Math.min(1, clampedDt * 6.0);
+        shuttle.pitch += (0 - shuttle.pitch) * Math.min(1, clampedDt * 4.5);
+        const wantRollSpd = distHoriz > 160 ? 38.0 : Math.max(12.0, distHoriz * 0.22);
+        shuttle.speed += (wantRollSpd - shuttle.speed) * Math.min(1, clampedDt * 2.2);
+        if (_spawnSmoke && shuttle.pos.y <= groundTargetY + 0.6 && distHoriz > 280 && Math.random() < 0.45) {
           _spawnSmoke(shuttle.pos.x, SHUTTLE_LS_PARK.y + 0.25, shuttle.pos.z, 1.4);
         }
       }

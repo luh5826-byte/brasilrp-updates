@@ -1636,13 +1636,15 @@
     const isHighCam = Boolean(isAirplane || (player.inCar && player.inCar.isHelicopter && py > 22) || py > 26);
     const heliGroundNow = isHeliAir ? (getGroundHeight(px, pz) ?? 0) : 0;
     const heliAgl = isHeliAir ? Math.max(0, py - heliGroundNow) : 0;
-    // Até 500m acima do solo real (incluindo montanhas!) o mapa permanece em HD nítido; acima disso ativa modo aéreo leve
-    if (!isHeliAir && !isAirplane) {
+    // Até 500m acima do solo real em helicóptero, ou abaixo de 145m em avião (decolagem/aproximação/pouso no aeroporto!),
+    // o mapa permanece em HD nítido com TODAS as texturas do Aeroporto LSIA carregadas!
+    const isHighAirplane = isAirplane && py > 145;
+    if (!isHeliAir && !isHighAirplane) {
       _lsFastFlyingLatch = false;
     } else if (_lsFastFlyingLatch) {
-      if (!isAirplane && heliAgl < 470) _lsFastFlyingLatch = false;
+      if (!isHighAirplane && heliAgl < 470) _lsFastFlyingLatch = false;
     } else {
-      if (isAirplane || heliAgl > 520) _lsFastFlyingLatch = true;
+      if (isHighAirplane || heliAgl > 520) _lsFastFlyingLatch = true;
     }
     const isFastFlying = _lsFastFlyingLatch;
 
@@ -14254,14 +14256,21 @@
       },
       onSwitchCity: async (toCity) => {
         selectedLobbyCity = toCity;
+        _lsFastFlyingLatch = false;
         lobbyCityButtons.forEach((b) => b.classList.toggle('active', b.dataset.city === toCity));
         if (toCity === 'ls') {
           await activateLosSantosMode({ skipTeleport: true });
+          // Pré-carrega imediatamente as texturas HD da Pista 12L/30R e terminais do Aeroporto LSIA!
+          if (window.BrasilLosSantos) {
+            window.BrasilLosSantos.setPlayerAnchor(-1355.0, 3140.0, true);
+            window.BrasilLosSantos.updateStreaming(-1355.0, 3140.0, true, false);
+          }
         } else {
           activateLibertyCityMode({ skipTeleport: true });
         }
       },
       onDisembark: (exitPos, toCity) => {
+        _lsFastFlyingLatch = false;
         player.pos.set(exitPos.x, exitPos.y + 0.15, exitPos.z);
         player.velX = 0; player.velZ = 0; player.velY = 0;
         if (player.mesh) {
@@ -14270,7 +14279,7 @@
         }
         if (toCity === 'ls' && window.BrasilLosSantos) {
           window.BrasilLosSantos.setPlayerAnchor(exitPos.x, exitPos.z, true);
-          window.BrasilLosSantos.updateStreaming(exitPos.x, exitPos.z, true);
+          window.BrasilLosSantos.updateStreaming(exitPos.x, exitPos.z, true, false);
           reseedLosSantosTraffic(exitPos.x, exitPos.z);
         } else {
           updateChunkStreaming(exitPos.x, exitPos.z);

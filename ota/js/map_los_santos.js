@@ -2154,7 +2154,7 @@ self.onmessage = async function(ev) {
         { x: -10.5, z: 1422.0, rSq: 280 * 280 },   // Spawn / Centro Sul
         { x: -75.0, z: 818.0, rSq: 320 * 320 },     // Downtown / Maze Bank / Heliportos
         { x: -1540.0, z: 720.0, rSq: 320 * 320 },   // Del Perro / Chegada da Ponte
-        { x: -1200.0, z: 2780.0, rSq: 320 * 320 }   // Aeroporto LSIA
+        { x: -1355.0, z: 3140.0, rSq: 560 * 560 }   // Aeroporto LSIA completo (Pistas 12L/30R, 12R/30L e Terminais)
       ];
       const hdFocus = state.levels.hd.filter((t) =>
         focalCenters.some((c) => distToTileSq(t, c.x, c.z) <= c.rSq)

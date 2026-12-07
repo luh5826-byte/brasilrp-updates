@@ -1052,9 +1052,11 @@
     const py = p.inCar ? p.inCar.pos.y : p.pos.y;
     const pz = p.inCar ? p.inCar.pos.z : p.pos.z;
     const rotY = p.inCar ? (p.inCar.yaw || 0) : ((p.yaw || 0) + Math.PI);
-    const speed = p.inCar ? Math.abs(p.inCar.speed || 0) : Math.hypot(p.velX || 0, p.velZ || 0);
+    const shuttleStNow = (window.BrasilAirplanes && window.BrasilAirplanes.getShuttleState) ? window.BrasilAirplanes.getShuttleState() : null;
+    const isAboardAirplane = !!(shuttleStNow && shuttleStNow.aboard);
+    const speed = isAboardAirplane ? Math.abs(shuttleStNow.speed || 0) : (p.inCar ? Math.abs(p.inCar.speed || 0) : Math.hypot(p.velX || 0, p.velZ || 0));
     const activeCar = bridge.getActivePlayerCar ? bridge.getActivePlayerCar() : null;
-    const carType = activeCar ? activeCar.type : (p.inCar ? (p.inCar.templateKey || p.inCar.type || p.inCar.key || '') : '');
+    const carType = isAboardAirplane ? 'airplane' : (activeCar ? activeCar.type : (p.inCar ? (p.inCar.templateKey || p.inCar.type || p.inCar.key || '') : ''));
     const carColor = activeCar ? (activeCar.color || '') : '';
     const hasCar = !!(activeCar || p.inCar);
 
@@ -1070,12 +1072,13 @@
         carType,
         carColor,
         hasCar,
+        aboardShuttle: isAboardAirplane,
         x: Math.round(px * 100) / 100,
         y: Math.round(py * 100) / 100,
         z: Math.round(pz * 100) / 100,
         rotY: Math.round(rotY * 1000) / 1000,
         speed: Math.round(speed * 10) / 10,
-        inCar: !!(p.inCar || ridingPeerId),
+        inCar: !!(p.inCar || ridingPeerId || isAboardAirplane),
         seatId: ridingPeerId ? 'passenger' : ((p.seat && p.seat.id) ? p.seat.id : 'driver'),
         speaking: isSpeaking
       };
