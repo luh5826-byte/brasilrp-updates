@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 2,
+  "otaVersion": 3,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/c5810ef80e909cd9ce039ae191ebd51f200650a3/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/c5810ef80e909cd9ce039ae191ebd51f200650a3/ota_manifest.json",
-  "otaChangelog": "Protagonistas oficiais do GTA V (Michael, Franklin, Trevor) + Policial LSPD, Ballas e Families jogáveis no Personagem com esqueleto SKEL_* real!"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/314c16bc4ee786cfda41d986acd51166498f4d3a/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/314c16bc4ee786cfda41d986acd51166498f4d3a/ota_manifest.json",
+  "otaChangelog": "Correção completa dos Personagens e NPCs GTA V: esqueleto compactado para 25 ossos SKEL_* (fim de bug WebGL), roupas limpas sem sobreposição, frente +Z nativa e animação/mobilidade ativada no Player!"
 }
