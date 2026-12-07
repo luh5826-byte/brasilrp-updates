@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 45,
+  "otaVersion": 46,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/2f70e62426fe34ec61e052dab4b973153abd79fd/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/2f70e62426fe34ec61e052dab4b973153abd79fd/ota_manifest.json",
-  "otaChangelog": "4 novos FBX Mixamo armados (Idle, Rifle Idle, Firing Rifle e Death From The Front) calibrados e integrados na mobilidade por camadas do personagem"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/26adef86a0fc44c74774b866a3a330be50e4c035/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/26adef86a0fc44c74774b866a3a330be50e4c035/ota_manifest.json",
+  "otaChangelog": "Multitouch instantâneo nos novos botões GTA V + Dano oficial GTA V a tiros em carros (fura pneus, estilhaça vidros, quebra faróis, funde motor/tanque, amassa lataria e explode)"
 }
