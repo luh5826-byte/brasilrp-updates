@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 35,
+  "otaVersion": 36,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/016a2dce42c4c93f3a4c0177657efa902781c942/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/016a2dce42c4c93f3a4c0177657efa902781c942/ota_manifest.json",
-  "otaChangelog": "Física de destruição realista por zona de impacto (frente/traseira/laterais independentes) + encaixe dinâmico universal do personagem na cabine + Saveiro Brasil com bandeira no capô restaurada"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/c7bc7fed92b75b5e496427cf4b4a711ca722da32/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/c7bc7fed92b75b5e496427cf4b4a711ca722da32/ota_manifest.json",
+  "otaChangelog": "GPS em aeronaves: desativa traçado rodoviário no minimapa/mapa e chevrons no asfalto, exibindo apenas marcador e distância direta"
 }
