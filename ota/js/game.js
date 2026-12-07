@@ -13795,7 +13795,9 @@
         applyPvpDamage: (dmg, attackerName, attackerId) => {
           if (gameMode !== 'playing') return false;
           const d = Math.max(1, Math.min(50, Number(dmg) || 18));
-          player.hp = Math.max(0, (player.hp != null ? player.hp : 100) - d);
+          if (!isPlayerSlowMoProtected()) {
+            player.hp = Math.max(0, (player.hp != null ? player.hp : 100) - d);
+          }
           if (ui && ui.hpFill) ui.hpFill.style.width = player.hp + '%';
           try { if (window.BrasilNative && window.BrasilNative.vibrate) window.BrasilNative.vibrate(70); } catch (_) {}
           try { AudioFX.beep(130, 0.09); } catch (_) {}
@@ -15096,6 +15098,19 @@
     });
   }
 
+  function isPlayerSlowMoProtected() {
+    const ts = (typeof window._gta5TimeScale === 'number') ? window._gta5TimeScale : 1.0;
+    return Boolean(
+      ts < 0.85 ||
+      player.dead ||
+      player._deathSequenceActive ||
+      (window.BrasilGTA5Mechanics && (
+        window.BrasilGTA5Mechanics.isSwitchingCharacter() ||
+        window.BrasilGTA5Mechanics.isCrashCamActive()
+      ))
+    );
+  }
+
   function updatePlayer(dt, jx, jy) {
     const mag = Math.min(1, Math.hypot(jx, jy));
     const isRolling = (player.rollTimer || 0) > 0;
@@ -15271,7 +15286,9 @@
           player.velY = 4.2;
           player.grounded = false;
           const hitDmg = Math.min(28, Math.round(tc.speed * 1.6));
-          player.hp = Math.max(0, player.hp - hitDmg);
+          if (!isPlayerSlowMoProtected()) {
+            player.hp = Math.max(0, player.hp - hitDmg);
+          }
           if (ui.hpFill) ui.hpFill.style.width = player.hp + '%';
           vibratePreset('crash_heavy', Math.min(1.2, 0.65 + tc.speed * 0.04));
           if (AudioFX && AudioFX.crash) AudioFX.crash();
@@ -18321,7 +18338,7 @@
           n.punchHitDelay = (n.punchHitDelay || 0) - dt;
           if (n.punchHitDelay <= 0) {
             n.punchHitPending = false;
-            if (hd <= 1.85 && !player.inCar) {
+            if (hd <= 1.85 && !player.inCar && !isPlayerSlowMoProtected()) {
               const isHeavy = n.punchCombo === 2;
               const baseDmg = isHeavy ? 12 : 8;
               const dmg = player.rollInvuln ? 0 : (player.inCover ? Math.max(1, Math.round(baseDmg * 0.25)) : baseDmg);
@@ -20159,8 +20176,8 @@
       u.mesh.rotation.y = u.yaw;
 
       if (u.hitCooldown > 0) u.hitCooldown -= dt;
-      // Policiais / SWAT ATIRAM de verdade à distância (até 32m) com traçante 3D, som e dano no jogador ou no carro!
-      if (dist < 32.0 && u.hitCooldown <= 0 && (player.wanted || 0) >= 2) {
+      // Policiais / SWAT ATIRAM de verdade à distância (até 32m), pausados durante câmera lenta/cinemáticas!
+      if (dist < 32.0 && u.hitCooldown <= 0 && (player.wanted || 0) >= 2 && !isPlayerSlowMoProtected()) {
         u.hitCooldown = 0.95 + Math.random() * 0.55;
         const shotOrigin = new THREE.Vector3(u.pos.x, u.pos.y + 1.35, u.pos.z);
         const shotTarget = new THREE.Vector3(

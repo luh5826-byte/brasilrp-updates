@@ -1,8 +1,8 @@
 {
-  "otaVersion": 48,
+  "otaVersion": 49,
   "minApkCodeForOta": 54,
-  "changelog": "Explosões reais com dano em área em todos os carros + Capotamento físico em câmera lenta + Policiais atirando e viatura com adesivos POLÍCIA 190 sofrendo danos/explodindo + Mira Zoom 2x/4x/8x + Animação SE LASCOU em câmera lenta",
-  "totalBytes": 53664977,
+  "changelog": "Blindagem de dano em câmera lenta: NPCs, polícia e atropelamentos não causam dano durante slow-motion (Roda de Armas, Troca de Personagem, Crash Cam e Se Lascou)",
+  "totalBytes": 53665965,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -137,12 +137,12 @@
       "size": 25118
     },
     "index.html": {
-      "sha256": "971d8fd0faef36a4c3232086073301e6f0ede0f3be8ec2b7ffeedcb8abc4c397",
-      "size": 157158
+      "sha256": "6e827d6d083d65e23e371d328832accfd4559e3a03118b536da97f443f23b48a",
+      "size": 157576
     },
     "js/game.js": {
-      "sha256": "0dda498ce47d38e91b1d2d18de3f6d533cf98525ccdce5f3c87f26f53544f057",
-      "size": 932239
+      "sha256": "72330658ad4fd24b5fb45a6754fc7711a6dad789f65f750e585ddbe8777cffb2",
+      "size": 932809
     },
     "js/gta5_hud_audio.js": {
       "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",
