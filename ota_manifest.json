@@ -1,8 +1,8 @@
 {
-  "otaVersion": 52,
+  "otaVersion": 53,
   "minApkCodeForOta": 54,
-  "changelog": "Mega Pacote GitHub (BVH, Yuka IA, Postprocessing, Snapshot Interpolation, PeerJS, Meshopt, InstancedMesh2, Ragdoll/Suspensão, IK) + Mira assistida com Line-of-Sight + Saída fácil da mira 2x/4x/8x + Slow-mo 4s -> SE FODEU sem faixa preta -> Hospital LS + Crash Cam limpa sem obstáculos",
-  "totalBytes": 54522420,
+  "changelog": "Correção dos aviões TAM/GOL sobrevoando o dia todo e remoção do avião caído em (0,0,0) no meio de Liberty City",
+  "totalBytes": 54579832,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -479,6 +479,10 @@
     "js/vendor/meshopt_decoder.js": {
       "sha256": "fabafaaa29cbb1cfa367f20e896d7f6e95b86e575e2ea86ddb6f8cca1a87152d",
       "size": 29360
+    },
+    "js/airplanes.js": {
+      "sha256": "fedacbd8e60a0bb5bc1c873f5b0cf4951f04af0d2d9153c5ba52c6e14d30b474",
+      "size": 57412
     }
   },
   "deleted": [
