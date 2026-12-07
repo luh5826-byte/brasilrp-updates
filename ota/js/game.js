@@ -152,6 +152,11 @@
       this.curbThump(k);
     },
     horn() {
+      if (!soundEnabled) return;
+      if (window.BrasilGTA5Audio && typeof window.BrasilGTA5Audio.playSfx === 'function') {
+        window.BrasilGTA5Audio.playSfx('veh_horn', 0.68, 0.98 + Math.random() * 0.04);
+        return;
+      }
       this.beep(340, 0.22, 'sawtooth', 0.12);
       this.beep(425, 0.22, 'sawtooth', 0.10);
     },
@@ -11399,6 +11404,8 @@
       const m = el(id);
       return m && !m.classList.contains('hidden');
     };
+    if (isOpen('gta5WeaponWheelOverlay')) return { el: el('gta5WeaponWheelOverlay'), closeBtn: el('gta5WwEquipBtn') };
+    if (isOpen('gta5CharWheel')) return { el: el('gta5CharWheel'), closeBtn: null };
     if (isOpen('updateModal')) return { el: el('updateModal'), closeBtn: el('btnCloseUpdate') };
     if (isOpen('pauseModal')) return { el: el('pauseModal'), closeBtn: el('btnPauseResume') };
     if (isOpen('creditsModal')) return { el: el('creditsModal'), closeBtn: el('btnCloseCredits') };
@@ -11626,10 +11633,10 @@
             el('btnInteract').click();
           }
         }
-        // LB (4) = Roda de Armas GTA V (abrir/fechar)
+        // LB (4) = Roda de Armas GTA V (abrir/fechar usando o ID correto gta5WeaponWheelOverlay!)
         if (justPressed(4) && g5m) {
-          const ww = document.getElementById('gta5WeaponWheel');
-          if (ww && !ww.classList.contains('hidden')) g5m.closeWeaponWheel(true);
+          const wwOv = document.getElementById('gta5WeaponWheelOverlay');
+          if (wwOv && !wwOv.classList.contains('hidden')) g5m.closeWeaponWheel(true);
           else if (g5m.openWeaponWheel) g5m.openWeaponWheel();
         }
         // RB (5) = Cobertura (Cover) atrás de carros/muros
@@ -18711,10 +18718,13 @@
           if (sp && !isNpcBlockedAt(sp.x, sp.z, sp.y, n)) {
             n.pos.set(sp.x, sp.y, sp.z);
             n.yaw = sp.yaw;
-            n.hp = 100; n.dead = false; n.knockTimer = 0; n.velY = 0;
+            n.hp = 100; n.dead = false; n.knockTimer = 0; n.velY = 0; n.fallTilt = 0;
+            if (window.BrasilMixamo && window.BrasilMixamo.resetState) window.BrasilMixamo.resetState(n);
+            if (window.BrasilPhysics && window.BrasilPhysics.stopRagdoll) window.BrasilPhysics.stopRagdoll(n);
             n.aiState = 'walk';
             n.aiTimer = 3.0 + Math.random() * 5.0;
             n.mesh.rotation.x = 0;
+            n.mesh.rotation.z = 0;
             n.mesh.position.copy(n.pos);
             n.mesh.visible = true;
           }
@@ -18729,8 +18739,11 @@
             const rgy = getSafeGroundForSpawn(rx, rz, player.pos.y);
             if (rgy !== null && Math.abs(rgy - player.pos.y) <= 14.0 && !isNpcBlockedAt(rx, rz, rgy, n)) {
               n.pos.set(rx, rgy, rz);
-              n.hp = 100; n.dead = false; n.knockTimer = 0; n.velY = 0;
+              n.hp = 100; n.dead = false; n.knockTimer = 0; n.velY = 0; n.fallTilt = 0;
+              if (window.BrasilMixamo && window.BrasilMixamo.resetState) window.BrasilMixamo.resetState(n);
+              if (window.BrasilPhysics && window.BrasilPhysics.stopRagdoll) window.BrasilPhysics.stopRagdoll(n);
               n.mesh.rotation.x = 0;
+              n.mesh.rotation.z = 0;
               break;
             }
           }
@@ -18810,6 +18823,8 @@
         const cgy = getWalkableGround(n.pos.x, n.pos.z, n.pos.y);
         if (cgy !== null) n.pos.y = cgy;
         n.mesh.position.copy(n.pos);
+        n.mesh.rotation.x = 0;
+        n.mesh.rotation.z = 0;
         n.mesh.rotation.y = n.isCustomChar ? (n.yaw + Math.PI) : n.yaw;
         animateJobNpcBones(n, dt, copMoving);
         continue;

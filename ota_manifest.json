@@ -1,8 +1,8 @@
 {
-  "otaVersion": 65,
+  "otaVersion": 66,
   "minApkCodeForOta": 54,
-  "changelog": "Correção definitiva do renascimento no Hospital (LS Pillbox/Central e LC Geral com âncora/streaming/câmera) + Policiais 100% Mixamo v3 armado com perseguição tática YUKA",
-  "totalBytes": 54878651,
+  "changelog": "Roda de Armas (LB) e menus no controle corrigidos + Policiais não se arrastam mais (reset Mixamo/Ragdoll ao reciclar) + Corpo sempre vira para o alvo ao atirar + 8 sons originais de armas e veículos extraídos do RESIDENT.rpf do GTA V",
+  "totalBytes": 54932770,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -141,12 +141,12 @@
       "size": 158844
     },
     "js/game.js": {
-      "sha256": "a37599f30b0fc1bc95e934053eb9e5df58f3b55b7e69e268f4f75f4752429d5d",
-      "size": 958920
+      "sha256": "3d7f236005d57c20b100aa9401faca0d999638af4bc1e4503b42824ff5955ffd",
+      "size": 960021
     },
     "js/gta5_hud_audio.js": {
-      "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",
-      "size": 10528
+      "sha256": "d59cf6a3c199e19404ac4709370155a79d861b85d6a792f31b74026dee8025fc",
+      "size": 10939
     },
     "js/gta5_mechanics.js": {
       "sha256": "606f6dd7adb4b4a4a88be811dc8b54ef7caaa4c6376e45c6a8ca136e5d07ec68",
@@ -165,8 +165,8 @@
       "size": 41470
     },
     "js/weapons.js": {
-      "sha256": "321c1592ce5a30b5eab04e667c2b8f8849fbf32169e693cac0f09d5971667c35",
-      "size": 52171
+      "sha256": "2e3f3529107318e9106090ae7ed08b8e0ee71b74040804d02aeb91a29929e9f2",
+      "size": 52850
     },
     "js/world_content.js": {
       "sha256": "032065f1c23c9aa8b18761058d378b01a519c43cd95c1a79c59253f17b8d57fc",
@@ -483,6 +483,38 @@
     "js/airplanes.js": {
       "sha256": "ba65929e17fd27f5345607112decfbbbaf590f6fbd044a7338a9225f5c987abf",
       "size": 59019
+    },
+    "audio/gta5/weapon_pistol.mp3": {
+      "sha256": "10ace1641e239db47ab205d6d762164b6f9dd17b43a03aac3a3f74e2ec53d9ba",
+      "size": 3213
+    },
+    "audio/gta5/weapon_smg.mp3": {
+      "sha256": "1913d8c0d281ef5c6b3e98923d06eb4deb9600e9ca1a138cd73aab95795f2124",
+      "size": 2061
+    },
+    "audio/gta5/weapon_shotgun.mp3": {
+      "sha256": "0e500478a8fb84c1df25b97ee86d227407f7f6c5331a3e192e7b8d46d6c3e847",
+      "size": 5477
+    },
+    "audio/gta5/weapon_rifle.mp3": {
+      "sha256": "4a896c88faa507ff979ae5bd66cb0016d6e0cf063288dfe84067b08edf465adc",
+      "size": 4014
+    },
+    "audio/gta5/weapon_sniper.mp3": {
+      "sha256": "2929c640266daa0ce305ca7b4f889fe5053347c16de25dd77a02b230b1867d08",
+      "size": 10701
+    },
+    "audio/gta5/veh_horn.mp3": {
+      "sha256": "30aad3a81422377c2df63121e8396b94eb3ca32d36a53fc2737f3c089512ec55",
+      "size": 4641
+    },
+    "audio/gta5/veh_engine.mp3": {
+      "sha256": "38d98727b59986aa3e75eca86d329a2f4064dca6c7bb9777eea7821edbd8dc5f",
+      "size": 7985
+    },
+    "audio/gta5/veh_skid.mp3": {
+      "sha256": "8984a287924385e552b72811435de2f2928e5c79277411d69de13df1b17696a9",
+      "size": 13836
     }
   },
   "deleted": [

@@ -8,17 +8,25 @@
   const B = () => window.BrasilRPBridge;
 
   const GTA5_SFX_URLS = {
-    ambience:      'audio/gta5/ambience_city.mp3',
-    wind:          'audio/gta5/weather_wind.mp3',
-    crash:         'audio/gta5/crash_heavy.mp3',
-    explosion:     'audio/gta5/explosion.mp3',
-    door:          'audio/gta5/door_open.mp3',
-    melee:         'audio/gta5/melee_hit.mp3',
-    gunshot:       'audio/gta5/gun_shot.mp3',
-    playerSwitch:  'audio/gta5/player_switch.mp3',
-    uiNav:         'audio/gta5/ui_nav.mp3',
-    uiAccept:      'audio/gta5/ui_accept.mp3',
-    uiBack:        'audio/gta5/ui_back.mp3'
+    ambience:       'audio/gta5/ambience_city.mp3',
+    wind:           'audio/gta5/weather_wind.mp3',
+    crash:          'audio/gta5/crash_heavy.mp3',
+    explosion:      'audio/gta5/explosion.mp3',
+    door:           'audio/gta5/door_open.mp3',
+    melee:          'audio/gta5/melee_hit.mp3',
+    gunshot:        'audio/gta5/gun_shot.mp3',
+    weapon_pistol:  'audio/gta5/weapon_pistol.mp3',
+    weapon_smg:     'audio/gta5/weapon_smg.mp3',
+    weapon_shotgun: 'audio/gta5/weapon_shotgun.mp3',
+    weapon_rifle:   'audio/gta5/weapon_rifle.mp3',
+    weapon_sniper:  'audio/gta5/weapon_sniper.mp3',
+    veh_horn:       'audio/gta5/veh_horn.mp3',
+    veh_engine:     'audio/gta5/veh_engine.mp3',
+    veh_skid:       'audio/gta5/veh_skid.mp3',
+    playerSwitch:   'audio/gta5/player_switch.mp3',
+    uiNav:          'audio/gta5/ui_nav.mp3',
+    uiAccept:       'audio/gta5/ui_accept.mp3',
+    uiBack:         'audio/gta5/ui_back.mp3'
   };
 
   const VEH_CLASSES = {

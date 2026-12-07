@@ -712,10 +712,20 @@
       startAutoReload(def);
     }
 
-    playGunSound(def.sound);
+    // Usa 100% os sons originais extraídos de RESIDENT.rpf/weapons.awc do GTA V!
     if (window.BrasilGTA5Audio && window.BrasilGTA5Audio.playSfx) {
-      const pitch = def.sound === 'sniper' ? 0.76 : (def.sound === 'shotgun' ? 0.84 : (def.sound === 'smg' ? 1.24 : 1.0));
-      window.BrasilGTA5Audio.playSfx('gunshot', 0.72, pitch);
+      const keyMap = {
+        pistol: 'weapon_pistol',
+        smg: 'weapon_smg',
+        shotgun: 'weapon_shotgun',
+        rifle: 'weapon_rifle',
+        sniper: 'weapon_sniper'
+      };
+      const sfxKey = keyMap[def.sound] || 'weapon_pistol';
+      const jitter = 0.96 + Math.random() * 0.08;
+      window.BrasilGTA5Audio.playSfx(sfxKey, def.sound === 'sniper' || def.sound === 'shotgun' ? 0.92 : 0.78, jitter);
+    } else {
+      playGunSound(def.sound);
     }
     if (b.vibratePreset) {
       b.vibratePreset(def.sound === 'shotgun' || def.sound === 'sniper' ? 'shotgun' : 'gunshot', 1.0);
@@ -829,6 +839,15 @@
         baseDir.copy(toAim).normalize();
       } else {
         baseDir.copy(camDir).normalize();
+      }
+    }
+
+    // Vira SEMPRE o corpo do jogador no sentido exato do tiro/alvo (nunca atira de costas!)
+    if (b.player && !b.player.inCar) {
+      const shotYaw = Math.atan2(-baseDir.x, -baseDir.z);
+      if (Number.isFinite(shotYaw)) {
+        b.player.yaw = shotYaw;
+        if (b.player.mesh) b.player.mesh.rotation.y = shotYaw + Math.PI;
       }
     }
 
