@@ -12503,7 +12503,32 @@
   if (el('btnPunch')) {
     let lastPunchMs = 0;
     let comboStep = 0;
-    el('btnPunch').onclick = () => {
+    let holdFiredOnDown = false;
+    const punchBtn = el('btnPunch');
+    const startHoldFire = (e) => {
+      if (player.inCar || gameMode !== 'playing') return;
+      if (window.BrasilWeapons && window.BrasilWeapons.getEquippedId && window.BrasilWeapons.getEquippedId()) {
+        if (e && e.cancelable) e.preventDefault();
+        window._fireHoldActive = true;
+        holdFiredOnDown = true;
+        window.BrasilWeapons.fireEquippedWeapon();
+      }
+    };
+    const stopHoldFire = () => {
+      window._fireHoldActive = false;
+    };
+    punchBtn.addEventListener('touchstart', startHoldFire, { passive: false });
+    punchBtn.addEventListener('touchend', stopHoldFire, { passive: true });
+    punchBtn.addEventListener('touchcancel', stopHoldFire, { passive: true });
+    punchBtn.addEventListener('mousedown', startHoldFire);
+    punchBtn.addEventListener('mouseup', stopHoldFire);
+    punchBtn.addEventListener('mouseleave', stopHoldFire);
+    window.addEventListener('blur', stopHoldFire);
+    punchBtn.onclick = () => {
+      if (holdFiredOnDown) {
+        holdFiredOnDown = false;
+        return;
+      }
       if (player.inCar || gameMode !== 'playing') return;
       if (window.BrasilWeapons && window.BrasilWeapons.fireEquippedWeapon()) return;
       const now = performance.now();
@@ -15566,7 +15591,9 @@
     if ((player.vaultTimer || 0) > 0) player.vaultTimer = Math.max(0, player.vaultTimer - dt);
 
     const isCrouching = Boolean(player.crouching) && !isRolling && !isKnocked && !player.inWater;
-    const isSprinting = !isCrouching && !isRolling && !isKnocked && (input.sprint || keys['ShiftLeft']) && player.stamina > 5 && mag > 0.2;
+    if (player.stamina <= 2) player._staminaExhausted = true;
+    else if (player.stamina >= 22) player._staminaExhausted = false;
+    const isSprinting = !isCrouching && !isRolling && !isKnocked && (input.sprint || keys['ShiftLeft']) && !player._staminaExhausted && player.stamina > 2 && mag > 0.2;
     let speed;
     if (isKnocked) speed = 0;
     else if (isRolling) speed = GTA.rollSpeed;
@@ -15869,7 +15896,8 @@
         player.velY -= 22 * dt;
         player.pos.y += player.velY * dt;
 
-        if (gy !== null && player.pos.y <= gy + 0.08 && player.velY <= 0) {
+        const groundSnapTol = (wasGrounded && player.velY <= 0.1) ? 0.44 : 0.08;
+        if (gy !== null && player.pos.y <= gy + groundSnapTol && player.velY <= 0) {
           const fallHeight = Math.max(0, (player.fallStartY !== undefined ? player.fallStartY : player.pos.y) - gy);
           const impactVel = Math.abs(player.velY);
           const isChute = Boolean(window.BrasilGTA5Mechanics && window.BrasilGTA5Mechanics.isParachuting && window.BrasilGTA5Mechanics.isParachuting());
@@ -15898,12 +15926,17 @@
             player.crouchTimer = Math.max(player.crouchTimer || 0, 0.18);
             player.springVel = (player.springVel || 0) - 5.5;
           }
-          player.pos.y = gy;
+          // Suaviza micro-degraus ao correr/andar (evita trepidação vertical em calçadas e descidas!)
+          if (wasGrounded && Math.abs(gy - player.pos.y) <= 0.44) {
+            player.pos.y += (gy - player.pos.y) * expFactor(28.0, dt);
+          } else {
+            player.pos.y = gy;
+          }
           player.velY = 0;
           player.grounded = true;
           player.airTime = 0;
           player.fallIntensity = 0;
-          player.fallStartY = gy;
+          player.fallStartY = player.pos.y;
         } else {
           player.grounded = false;
           player.airTime = (player.airTime || 0) + dt;
@@ -19247,19 +19280,9 @@
 
       n.mesh.rotation.y = n.isCustomChar ? (n.yaw + Math.PI) : n.yaw;
       if (n.mesh.visible && (n.isCustomChar || (n.isCitizen && n.bones && n.bones.Hips))) {
-        // Throttling de ossos a 30Hz para NPCs distantes (>24m) mantendo 100% de fluidez perto do jogador
-        if (distP > 24) {
-          n._animSkip = (n._animSkip || 0) + 1;
-          n._animDt = (n._animDt || 0) + dt;
-          if (n._animSkip % 2 === 0) {
-            const speedScale = isMoving ? Math.max(0.65, Math.min(1.15, curSpeed / 1.1)) : 1.0;
-            animateJobNpcBones(n, n._animDt * speedScale, isMoving);
-            n._animDt = 0;
-          }
-        } else {
-          const speedScale = isMoving ? Math.max(0.65, Math.min(1.15, curSpeed / 1.1)) : 1.0;
-          animateJobNpcBones(n, dt * speedScale, isMoving);
-        }
+        // Atualização de animação em 100% dos frames (60 FPS nativo sem frame-skip!)
+        const speedScale = isMoving ? Math.max(0.65, Math.min(1.15, curSpeed / 1.1)) : 1.0;
+        animateJobNpcBones(n, dt * speedScale, isMoving);
       } else if (n.mesh.visible && n.isCitizen && n.animRoot) {
         if (isMoving) {
           n.phase += dt * (curSpeed * 4.2);

@@ -304,7 +304,7 @@
     } else if (isRolling && getClip('roll')) {
       wantState = 'roll';
       tScale = 2.6;
-    } else if (!grounded) {
+    } else if (!grounded && (velY > 1.2 || velY < -2.4 || (n.airTime || 0) > 0.16)) {
       if (velY > 1.2 && getClip('jump')) {
         wantState = 'jump';
         tScale = 1.25;
@@ -337,8 +337,13 @@
       n._mixPunchTimer = Math.max(0, n._mixPunchTimer - dt);
     } else {
       const cyclesPerSec = phaseRate > 0 ? (phaseRate / (Math.PI * 2)) : (speed * 0.42);
-      const isFastSprint = isSprinting && speed >= 4.5;
-      const isRunning = isSprinting || speed >= 3.9;
+      // Histerese suave de corrida/sprint (evita oscilar entre walk <-> run <-> sprint e trepidar o boneco!)
+      const wasSprint = Boolean(n._mixWasSprint);
+      const wasRun = Boolean(n._mixWasRun);
+      const isFastSprint = isSprinting && (wasSprint ? speed >= 4.0 : speed >= 4.5);
+      const isRunning = isSprinting || (wasRun ? speed >= 3.35 : speed >= 3.9);
+      n._mixWasSprint = isFastSprint;
+      n._mixWasRun = isRunning;
       const isWalking = speed >= 0.28;
 
       if (isInjured && isWalking && getClip('npc_injured_walk')) {

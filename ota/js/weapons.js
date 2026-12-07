@@ -759,9 +759,10 @@
     const rightX = Math.cos(b.player.yaw);
     const rightZ = -Math.sin(b.player.yaw);
 
+    const coverCar = window._gta5CoverCar || null;
     const origin = new THREE.Vector3(
       b.player.pos.x + rightX * 0.18 + fwdX * 0.55,
-      b.player.pos.y + (b.player.crouching ? 0.92 : 1.18),
+      b.player.pos.y + (coverCar ? 1.58 : (b.player.crouching ? 0.92 : 1.18)),
       b.player.pos.z + rightZ * 0.18 + fwdZ * 0.55
     );
 
@@ -807,6 +808,7 @@
       for (let vi = 0; vi < camVehs.length; vi++) {
         const v = camVehs[vi];
         if (!v || !v.mesh || !v.pos || !v.mesh.visible) continue;
+        if (coverCar && v === coverCar) continue; // Em cover atrás deste carro: tiro sai por cima sem acertar o próprio cover!
         const vdx = v.pos.x - camOrigin.x;
         const vdy = (v.pos.y + 0.8) - camOrigin.y;
         const vdz = v.pos.z - camOrigin.z;
@@ -920,6 +922,7 @@
       }
       for (const v of allVehs) {
         if (!v || !v.pos) continue;
+        if (coverCar && v === coverCar) continue; // Em cover atrás deste carro: balas passam por cima dele!
         const dx = v.pos.x - origin.x;
         const dy = (v.pos.y + 0.72) - origin.y;
         const dz = v.pos.z - origin.z;
@@ -1308,6 +1311,16 @@
           }
           b.showToast(`✅ ${curDef.name} recarregada! (${refill} munições)`, 1400);
         }
+      }
+    }
+
+    // Disparo contínuo ao segurar o botão de atirar (rajada tipo metralhadora / tiros seguidos respeitando cooldownMs da arma)
+    if (window._fireHoldActive) {
+      const playing = !b.getGameMode || b.getGameMode() === 'playing';
+      if (!playing || (b.player && b.player.inCar) || !getEquippedDef()) {
+        window._fireHoldActive = false;
+      } else {
+        fireEquippedWeapon();
       }
     }
 

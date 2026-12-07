@@ -822,6 +822,7 @@
     coverSt.normalX = found.normalX;
     coverSt.normalZ = found.normalZ;
     coverSt.coverCar = found.coverCar;
+    window._gta5CoverCar = found.coverCar || null;
     b.player.crouching = true;
     b.player.inCover = true;
     coverBadge.classList.remove('hidden');
@@ -836,6 +837,7 @@
     coverSt.active = false;
     coverSt.peeking = false;
     coverSt.coverCar = null;
+    window._gta5CoverCar = null;
     if (b && b.player) {
       b.player.inCover = false;
       b.player.crouching = false;
