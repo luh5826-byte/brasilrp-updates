@@ -45,7 +45,7 @@
   } catch (e) {}
   if (!Array.isArray(save.ownedVehicles)) save.ownedVehicles = ['saveiro_brasil', 'car_gol'];
   if (!save.ownedVehicles.includes('saveiro_brasil')) save.ownedVehicles.push('saveiro_brasil');
-  for (const _pk of ['gta5_adder', 'gta5_police3', 'gta5_bati']) {
+  for (const _pk of ['gta5_adder', 'gta5_entityxf', 'gta5_cheetah', 'gta5_infernus', 'gta5_vacca', 'gta5_banshee', 'gta5_buffalo2', 'gta5_police3', 'gta5_bati', 'gta5_sanchez', 'car_gol']) {
     if (!save.ownedVehicles.includes(_pk)) save.ownedVehicles.push(_pk);
   }
   if (!save.ownedVehicles.includes('car_gol')) save.ownedVehicles.push('car_gol');
@@ -53,7 +53,7 @@
   if (!save.items || typeof save.items !== 'object') save.items = { medkit: 1, energy: 1, armor: 0, taser: 0 };
   if (!Array.isArray(save.collectedPackages)) save.collectedPackages = [];
   if (!save.radarRecords || typeof save.radarRecords !== 'object') save.radarRecords = {};
-  if (!['cool_man', 'gta5_p1', 'gta5_p2', 'gta5_p3'].includes(save.playerChar)) save.playerChar = 'cool_man';
+  if (!['gta5_p1', 'gta5_p2', 'gta5_p3', 'gta5_cop', 'gta5_swat', 'gta5_balla', 'gta5_fam', 'gta5_woman', 'gta5_beach_f', 'gta5_business_m'].includes(save.playerChar)) save.playerChar = 'gta5_p2';
   if (!save.starterCar || save.starterCar === 'volkswagen_saveiro' || save.starterCar === 'car_pm') save.starterCar = 'saveiro_brasil';
   function persistSave() {
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
@@ -8247,16 +8247,18 @@
     }
   })();
 
-  // --- Seletor de Personagens Jogáveis no Lobby 3D (Protagonistas & NPCs GTA V com Esqueleto SKEL_* Real) ---
+  // --- Seletor de Personagens Jogáveis no Lobby 3D (100% Oficiais GTA V com Esqueleto SKEL_* Real) ---
   const PLAYABLE_CHARS = {
-    cool_man: { label: 'Cool Man', path: 'models/chars/cool_man.glb', kind: 'custom' },
-    gta5_p1: { label: 'Michael', path: 'models/chars/gta5_michael.glb', kind: 'gta5_ped', armDownZ: 0.14 },
     gta5_p2: { label: 'Franklin', path: 'models/chars/gta5_franklin.glb', kind: 'gta5_ped', armDownZ: 0.14 },
+    gta5_p1: { label: 'Michael', path: 'models/chars/gta5_michael.glb', kind: 'gta5_ped', armDownZ: 0.14 },
     gta5_p3: { label: 'Trevor', path: 'models/chars/gta5_trevor.glb', kind: 'gta5_ped', armDownZ: 0.14 },
     gta5_cop: { label: 'Policial LSPD', path: 'models/chars/gta5_ped_cop.glb', kind: 'gta5_ped', armDownZ: 0.14 },
+    gta5_swat: { label: 'SWAT Tático', path: 'models/chars/gta5_ped_swat.glb', kind: 'gta5_ped', armDownZ: 0.14 },
     gta5_balla: { label: 'Ballas', path: 'models/chars/gta5_ped_balla.glb', kind: 'gta5_ped', armDownZ: 0.14 },
     gta5_fam: { label: 'Families', path: 'models/chars/gta5_ped_fam.glb', kind: 'gta5_ped', armDownZ: 0.14 },
-    mixamo_hero: { label: 'Lutador Mixamo', path: 'models/chars/mixamo_hero.glb', kind: 'mixamo_anim' }
+    gta5_woman: { label: 'Beverly Hills', path: 'models/chars/gta5_ped_woman.glb', kind: 'gta5_ped', armDownZ: 0.14 },
+    gta5_beach_f: { label: 'Praia LS', path: 'models/chars/gta5_ped_beach_f.glb', kind: 'gta5_ped', armDownZ: 0.14 },
+    gta5_business_m: { label: 'Executivo LS', path: 'models/chars/gta5_ped_business_m.glb', kind: 'gta5_ped', armDownZ: 0.14 }
   };
   const playableCharCache = {};
   let gta5PackRawCache = null;
@@ -10952,18 +10954,16 @@
   const SAFEHOUSE_POS = { x: -135.0, y: 0.02, z: -182.0, carX: -129.2, carZ: -182.0 };
 
   const APEX_CIRCUIT_CARS = {
-    ferrari_laferrari: { file: 'ferrari_laferrari_new.glb', name: 'Ferrari LaFerrari', topKmh: 350, accel: 34.0, mass: 1.25, scaleLen: 4.65, rotY: 0, price: 85000, spot: { x: 12.0, z: -530.0, yaw: 0.4 } },
-    ferrari_488_pista: { file: 'ferrari_488_pista_widebody.glb', name: 'Ferrari 488 Pista Widebody', topKmh: 340, accel: 32.5, mass: 1.26, scaleLen: 4.60, rotY: -Math.PI / 2, price: 78000, spot: { x: -804.0, z: -172.0, yaw: 1.1 } },
-    ferrari_296_gt3: { file: 'ferrari_296_gt3.glb', name: 'Ferrari 296 GT3', topKmh: 285, accel: 31.0, mass: 1.24, scaleLen: 4.60, rotY: 0, price: 74000, spot: { x: -510.0, z: 240.0, yaw: 0.0 } },
-    ferrari_f40_lb: { file: 'lb_works_ferrari_f40.glb', name: 'LB-Works Ferrari F40', topKmh: 324, accel: 30.5, mass: 1.20, scaleLen: 4.55, rotY: 0, price: 72000, spot: { x: -1380.0, z: -420.0, yaw: 0.8 } },
-    mclaren_mp45: { file: 'mclaren_mp45.glb', name: 'McLaren MP4/5 F1', topKmh: 333, accel: 38.0, mass: 0.98, scaleLen: 4.50, rotY: 0, price: 98000, spot: { x: -1580.0, z: 690.0, yaw: 1.57 } },
-    maserati_mc12: { file: 'maserati_mc12_gt1_redbull.glb', name: 'Maserati MC12 GT1', topKmh: 330, accel: 31.5, mass: 1.22, scaleLen: 4.75, rotY: 0, price: 82000, spot: { x: -740.0, z: 165.0, yaw: -0.6 } },
-    audi_r8_lms: { file: 'audi_r8_lms_2016.glb', name: 'Audi R8 LMS 2016', topKmh: 278, accel: 30.0, mass: 1.28, scaleLen: 4.58, rotY: 0, price: 68000, spot: { x: 240.0, z: -110.0, yaw: 0.2 } },
-    camaro_dctm: { file: 'camaro_ls-dctm.glb', name: 'Chevrolet Camaro LS-DCTM', topKmh: 290, accel: 25.5, mass: 1.38, scaleLen: 4.68, rotY: Math.PI, price: 62000, spot: { x: -110.0, z: 180.0, yaw: 1.2 } },
-    mustang_drift: { file: 'ford_mustang_gt_drift_spec.glb', name: 'Mustang GT Drift Spec', topKmh: 250, accel: 27.0, mass: 1.30, scaleLen: 4.65, rotY: Math.PI, price: 60000, spot: { x: -360.0, z: -260.0, yaw: -0.9 } },
-    gta5_adder: { file: 'gta5_adder.glb', name: 'Truffade Adder (GTA V)', topKmh: 348, accel: 34.5, mass: 1.80, scaleLen: 4.35, rotY: 0, price: 0, spot: { x: -124.0, z: -176.0, yaw: 0.4 } },
-    gta5_police3: { file: 'gta5_police3.glb', name: 'Viatura Interceptor LSPD', topKmh: 265, accel: 27.5, mass: 1.75, scaleLen: 5.05, rotY: 0, price: 0, spot: { x: -119.0, z: -176.0, yaw: 0.4 } },
-    gta5_bati: { file: 'gta5_bati.glb', name: 'Pegassi Bati 801 (Moto)', topKmh: 295, accel: 36.0, mass: 0.25, scaleLen: 2.05, rotY: 0, price: 0, spot: { x: -114.0, z: -176.0, yaw: 0.4 } }
+    gta5_adder:    { file: 'gta5_adder.glb',    name: 'Truffade Adder (GTA V)',      topKmh: 348, accel: 34.5, mass: 1.80, scaleLen: 4.35, rotY: 0, price: 0, spot: { x: -124.0, z: -176.0, yaw: 0.4 } },
+    gta5_entityxf: { file: 'gta5_entityxf.glb', name: 'Överflöd Entity XF (GTA V)',  topKmh: 352, accel: 35.5, mass: 1.52, scaleLen: 4.42, rotY: 0, price: 0, spot: { x: 12.0, z: -530.0, yaw: 0.4 } },
+    gta5_cheetah:  { file: 'gta5_cheetah.glb',  name: 'Grotti Cheetah (GTA V)',      topKmh: 344, accel: 34.0, mass: 1.48, scaleLen: 4.48, rotY: 0, price: 0, spot: { x: -804.0, z: -172.0, yaw: 1.1 } },
+    gta5_infernus: { file: 'gta5_infernus.glb', name: 'Pegassi Infernus (GTA V)',    topKmh: 340, accel: 33.8, mass: 1.50, scaleLen: 4.52, rotY: 0, price: 0, spot: { x: -510.0, z: 240.0, yaw: 0.0 } },
+    gta5_vacca:    { file: 'gta5_vacca.glb',    name: 'Pegassi Vacca (GTA V)',       topKmh: 332, accel: 33.0, mass: 1.45, scaleLen: 4.40, rotY: 0, price: 0, spot: { x: -1380.0, z: -420.0, yaw: 0.8 } },
+    gta5_banshee:  { file: 'gta5_banshee.glb',  name: 'Bravado Banshee (GTA V)',     topKmh: 315, accel: 31.0, mass: 1.38, scaleLen: 4.45, rotY: 0, price: 0, spot: { x: 240.0, z: -110.0, yaw: 0.2 } },
+    gta5_buffalo2: { file: 'gta5_buffalo2.glb', name: 'Bravado Buffalo S (Franklin)',topKmh: 285, accel: 29.0, mass: 1.65, scaleLen: 4.82, rotY: 0, price: 0, spot: { x: -110.0, z: 180.0, yaw: 1.2 } },
+    gta5_police3:  { file: 'gta5_police3.glb',  name: 'Viatura Interceptor LSPD',    topKmh: 265, accel: 27.5, mass: 1.75, scaleLen: 5.05, rotY: 0, price: 0, spot: { x: -119.0, z: -176.0, yaw: 0.4 } },
+    gta5_bati:     { file: 'gta5_bati.glb',     name: 'Pegassi Bati 801 (Moto)',     topKmh: 295, accel: 36.0, mass: 0.25, scaleLen: 2.05, rotY: 0, price: 0, spot: { x: -114.0, z: -176.0, yaw: 0.4 } },
+    gta5_sanchez:  { file: 'gta5_sanchez.glb',  name: 'Maibatsu Sanchez (Trilha)',   topKmh: 215, accel: 32.0, mass: 0.20, scaleLen: 2.10, rotY: 0, price: 0, spot: { x: -360.0, z: -260.0, yaw: -0.9 } }
   };
   const _apexLoadingMap = new Map();
   async function ensureApexVehicleTemplate(typeKey) {
@@ -10989,8 +10989,6 @@
   }
 
   const BASE_VEHICLE_FILES = {
-    saveiro_brasil: { file: 'saveiro_brasil.glb', mode: 'merge' },
-    ford_mustang_gtd: { file: 'ford_mustang_gtd.glb', mode: 'doors_merge' },
     lexus_lc_500_wald: { file: 'lexus_lc_500_wald.glb', mode: 'apex', len: 4.55 },
     toyota_gr_supra_gt300: { file: 'toyota_gr_supra_gt300.glb', mode: 'apex', len: 4.62 },
     car_gol: { file: 'gol_gti_g2.glb', mode: 'apex', len: 4.05 },
@@ -11078,23 +11076,19 @@
   }
 
   const VEHICLE_PRICES = {
-    saveiro_brasil: 0,
     car_gol: 0,
-    ford_mustang_gtd: 18000,
     lexus_lc_500_wald: 32000,
     toyota_gr_supra_gt300: 55000,
-    ferrari_laferrari: 85000,
-    ferrari_488_pista: 78000,
-    ferrari_296_gt3: 74000,
-    ferrari_f40_lb: 72000,
-    mclaren_mp45: 98000,
-    maserati_mc12: 82000,
-    audi_r8_lms: 68000,
-    camaro_dctm: 62000,
-    mustang_drift: 60000,
     gta5_adder: 0,
+    gta5_entityxf: 0,
+    gta5_cheetah: 0,
+    gta5_infernus: 0,
+    gta5_vacca: 0,
+    gta5_banshee: 0,
+    gta5_buffalo2: 0,
     gta5_police3: 0,
     gta5_bati: 0,
+    gta5_sanchez: 0,
     helicopter: 95000
   };
 
@@ -11221,22 +11215,18 @@
   });
 
   if (el('phCallGta5Adder')) el('phCallGta5Adder').onclick = () => deliverPhoneCar('gta5_adder', '🏎️ Truffade Adder (GTA V)');
+  if (el('phCallGta5EntityXf')) el('phCallGta5EntityXf').onclick = () => deliverPhoneCar('gta5_entityxf', '🏎️ Överflöd Entity XF (GTA V)');
+  if (el('phCallGta5Cheetah')) el('phCallGta5Cheetah').onclick = () => deliverPhoneCar('gta5_cheetah', '🏎️ Grotti Cheetah (GTA V)');
+  if (el('phCallGta5Infernus')) el('phCallGta5Infernus').onclick = () => deliverPhoneCar('gta5_infernus', '🏎️ Pegassi Infernus (GTA V)');
+  if (el('phCallGta5Vacca')) el('phCallGta5Vacca').onclick = () => deliverPhoneCar('gta5_vacca', '🏎️ Pegassi Vacca (GTA V)');
+  if (el('phCallGta5Banshee')) el('phCallGta5Banshee').onclick = () => deliverPhoneCar('gta5_banshee', '🏎️ Bravado Banshee (GTA V)');
+  if (el('phCallGta5Buffalo2')) el('phCallGta5Buffalo2').onclick = () => deliverPhoneCar('gta5_buffalo2', '🚗 Bravado Buffalo S (Franklin)');
   if (el('phCallGta5Police3')) el('phCallGta5Police3').onclick = () => deliverPhoneCar('gta5_police3', '🚓 Interceptor LSPD (GTA V)');
   if (el('phCallGta5Bati')) el('phCallGta5Bati').onclick = () => deliverPhoneCar('gta5_bati', '🏍️ Pegassi Bati 801 (GTA V)');
+  if (el('phCallGta5Sanchez')) el('phCallGta5Sanchez').onclick = () => deliverPhoneCar('gta5_sanchez', '🏍️ Maibatsu Sanchez (Trilha)');
   if (el('phCallHeli')) el('phCallHeli').onclick = () => deliverPhoneCar('helicopter', '🚁 Helicóptero ALH Dhruv');
-  if (el('phCallMustang')) el('phCallMustang').onclick = () => deliverPhoneCar('ford_mustang_gtd', '🏎️ Ford Mustang GTD');
   if (el('phCallGt300')) el('phCallGt300').onclick = () => deliverPhoneCar('toyota_gr_supra_gt300', '🏁 Toyota GR Supra GT300');
-  if (el('phCallLaFerrari')) el('phCallLaFerrari').onclick = () => deliverPhoneCar('ferrari_laferrari', '🏎️ Ferrari LaFerrari');
-  if (el('phCall488Pista')) el('phCall488Pista').onclick = () => deliverPhoneCar('ferrari_488_pista', '🏎️ Ferrari 488 Pista Widebody');
-  if (el('phCall296Gt3')) el('phCall296Gt3').onclick = () => deliverPhoneCar('ferrari_296_gt3', '🏁 Ferrari 296 GT3');
-  if (el('phCallF40Lb')) el('phCallF40Lb').onclick = () => deliverPhoneCar('ferrari_f40_lb', '🔥 LB-Works Ferrari F40');
-  if (el('phCallMclarenMp45')) el('phCallMclarenMp45').onclick = () => deliverPhoneCar('mclaren_mp45', '🏎️ McLaren MP4/5 F1');
-  if (el('phCallMaseratiMc12')) el('phCallMaseratiMc12').onclick = () => deliverPhoneCar('maserati_mc12', '🏁 Maserati MC12 GT1');
-  if (el('phCallAudiR8')) el('phCallAudiR8').onclick = () => deliverPhoneCar('audi_r8_lms', '🏁 Audi R8 LMS 2016');
-  if (el('phCallCamaroDctm')) el('phCallCamaroDctm').onclick = () => deliverPhoneCar('camaro_dctm', '⚡ Chevrolet Camaro LS-DCTM');
-  if (el('phCallMustangDrift')) el('phCallMustangDrift').onclick = () => deliverPhoneCar('mustang_drift', '💨 Mustang GT Drift Spec');
   if (el('phCallLexus')) el('phCallLexus').onclick = () => deliverPhoneCar('lexus_lc_500_wald', '🏁 Lexus LC 500 Wald');
-  if (el('phCallSaveiroBrasil')) el('phCallSaveiroBrasil').onclick = () => deliverPhoneCar('saveiro_brasil', '🇧🇷 Saveiro Cross Brasil');
   if (el('phCallGol')) el('phCallGol').onclick = () => deliverPhoneCar('car_gol', '🚗 VW Gol Bola GTi G2');
 
   if (el('phToggleChop')) el('phToggleChop').onclick = () => toggleChopCompanion();
@@ -11487,123 +11477,109 @@
       ui.loadStatus.textContent = 'Carregando Veículos, Personagens e Tráfego...';
       ui.loadFill.style.width = '45%';
 
-      // Lazy Loading de veículos: no boot carrega apenas o carro inicial escolhido pelo jogador
-      const starterCarKey = (save.starterCar && (BASE_VEHICLE_FILES[save.starterCar] || APEX_CIRCUIT_CARS[save.starterCar])) ? save.starterCar : 'saveiro_brasil';
-      const [coolManScene, npcJobScene, npcDoaScene, fuseWomanScene, claudeScene, gtaSaGangScene, trafficPackScene, swatGuardScene, swatVehicleScene, policeSetScene, atmScene, jobScene] = await Promise.all([
-        loadGLB('models/chars/cool_man.glb'),
-        loadGLB('models/chars/npc_outer_plane.glb'),
-        loadGLB('models/chars/doa_npc_fighter.glb'),
-        loadGLB('models/chars/fuse_woman_1.glb'),
-        loadGLB('models/chars/gta_iii_-_claude.glb'),
-        loadGLB('models/chars/gta_sa_npc_1.glb'),
-        loadGLB('models/vehicles/traffic_rider_npc_vehicles.glb'),
-        loadGLB('models/chars/special_force_swat_police.glb'),
-        loadGLB('models/vehicles/swat_vehicle.glb'),
+      // Lazy Loading de veículos: 100% frota GTA V + 4 veículos mantidos (Helicóptero, Lexus, Gol, Supra GT300)
+      const starterCarKey = (save.starterCar && (BASE_VEHICLE_FILES[save.starterCar] || APEX_CIRCUIT_CARS[save.starterCar])) ? save.starterCar : 'gta5_adder';
+      const [franklinScene, swatGuardScene, swatVehicleScene, policeSetScene, atmScene, jobScene] = await Promise.all([
+        loadGLB('models/chars/gta5_franklin.glb'),
+        loadGLB('models/chars/gta5_ped_swat.glb'),
+        loadGLB('models/vehicles/gta5_police3.glb'),
         loadGLB('models/props/set_policia.glb'),
         loadGLB('models/props/prop_atm.glb'),
         loadGLB('models/props/prop_job.glb')
       ]);
       buildRealOceanFromColGrid();
 
-      // Desativa castShadow nas NPCs do Job para economizar draw calls no shadow map
-      npcJobScene.traverse((o) => { if (o.isMesh) o.castShadow = false; });
-      npcDoaScene.traverse((o) => { if (o.isMesh) o.castShadow = false; });
-
       vehicleTemplates = {};
       await ensureVehicleTemplate(starterCarKey);
-      const fuseWomanBuilt = normalizeCustomCharScene(fuseWomanScene, 1.38);
-      fuseWomanBuilt.traverse((o) => { if (o.isMesh) o.castShadow = false; });
-      fuseWomanBuilt.userData.isSkinnedCitizen = true;
-      fuseWomanBuilt.userData.isCustomFemaleNpc = true;
-      fuseWomanBuilt.userData.isCustomNpc = true;
 
-      // NPC Homem (Claude - gta_iii_-_claude.glb): frente original +X -> gira -90° para +Z, padrão Cool Man
-      claudeScene.rotation.y = -Math.PI / 2;
-      const claudeBuilt = normalizeCustomCharScene(claudeScene, 1.38);
-      claudeBuilt.traverse((o) => { if (o.isMesh) o.castShadow = false; });
-      claudeBuilt.userData.isSkinnedCitizen = true;
-      claudeBuilt.userData.isCustomNpc = true;
-      claudeBuilt.userData.isMaleNpc = true;
+      citizenTemplates = [];
+      gangTemplates = [];
 
-      citizenTemplates = [fuseWomanBuilt, claudeBuilt];
-
-      // Carrega os 6 NPCs oficiais do GTA V (esqueleto SKEL_* + skinning real) em paralelo com fallback seguro
+      // Carrega TODOS os 10 NPCs oficiais do GTA V (esqueleto SKEL_* + mobilidade real)
       const gta5PedSpecs = [
-        { file: 'models/chars/gta5_ped_man.glb',   group: 'citizen', male: true },
-        { file: 'models/chars/gta5_ped_woman.glb', group: 'citizen', female: true },
-        { file: 'models/chars/gta5_ped_cop.glb',   group: 'citizen', male: true, cop: true },
-        { file: 'models/chars/gta5_ped_balla.glb', group: 'gang',    male: true },
-        { file: 'models/chars/gta5_ped_fam.glb',   group: 'gang',    male: true },
-        { file: 'models/chars/gta5_ped_swat.glb',  group: 'gang',    male: true, cop: true }
+        { file: 'models/chars/gta5_ped_man.glb',        group: 'citizen', male: true },
+        { file: 'models/chars/gta5_ped_woman.glb',      group: 'citizen', female: true },
+        { file: 'models/chars/gta5_ped_beach_f.glb',    group: 'citizen', female: true },
+        { file: 'models/chars/gta5_ped_business_f.glb', group: 'citizen', female: true },
+        { file: 'models/chars/gta5_ped_business_m.glb', group: 'citizen', male: true },
+        { file: 'models/chars/gta5_ped_beach_m.glb',    group: 'citizen', male: true },
+        { file: 'models/chars/gta5_ped_cop.glb',        group: 'citizen', male: true, cop: true },
+        { file: 'models/chars/gta5_ped_balla.glb',      group: 'gang',    male: true },
+        { file: 'models/chars/gta5_ped_fam.glb',        group: 'gang',    male: true },
+        { file: 'models/chars/gta5_ped_swat.glb',       group: 'gang',    male: true, cop: true }
       ];
       const gta5PedScenes = await Promise.all(
         gta5PedSpecs.map((sp) => loadGLB(sp.file).catch(() => null))
       );
-      const gta5GangBuilt = [];
+      let jobFem1 = null, jobFem2 = null;
       gta5PedScenes.forEach((sc, idx) => {
         if (!sc) return;
         const spec = gta5PedSpecs[idx];
-        // Peds GTA V já vêm com frente nativa +Z e 25 ossos SKEL_* (100% compatível com WebGL Android!)
         const built = normalizeCustomCharScene(sc, 1.38);
         built.traverse((o) => { if (o.isMesh) o.castShadow = false; });
         built.userData.isSkinnedCitizen = true;
         built.userData.isCustomNpc = true;
         built.userData.isGta5Ped = true;
         built.userData.customArmDownZ = 0.14;
-        if (spec.female) built.userData.isCustomFemaleNpc = true;
+        if (spec.female) {
+          built.userData.isCustomFemaleNpc = true;
+          if (!jobFem1) jobFem1 = built;
+          else if (!jobFem2) jobFem2 = built;
+        }
         if (spec.male) built.userData.isMaleNpc = true;
         if (spec.cop) built.userData.isCopNpc = true;
         if (spec.group === 'gang') {
           built.userData.isGangNpc = !spec.cop;
-          gta5GangBuilt.push(built);
+          gangTemplates.push(built);
         } else {
           citizenTemplates.push(built);
         }
       });
 
-      // Gangues (prioriza Ballas/Families do GTA V + fallback GTA SA)
-      gangTemplates = [...gta5GangBuilt];
-      if (gtaSaGangScene) {
-        const gangRoots = [];
-        gtaSaGangScene.traverse((o) => {
-          if (o.name === 'GLTF_created_0' || o.name === 'GLTF_created_1') gangRoots.push(o);
+      // Carrega os 5 carros OFICIAIS de tráfego NPC do GTA V (substituindo o antigo traffic_rider_npc_vehicles.glb!)
+      const gta5TrafficSpecs = [
+        { name: 'GTA5_Taxi',     file: 'models/vehicles/gta5_taxi.glb',     len: 4.85, isHeavy: false },
+        { name: 'GTA5_Premier',  file: 'models/vehicles/gta5_premier.glb',  len: 4.65, isHeavy: false },
+        { name: 'GTA5_Baller',   file: 'models/vehicles/gta5_baller.glb',   len: 4.85, isHeavy: false },
+        { name: 'GTA5_Futo',     file: 'models/vehicles/gta5_futo.glb',     len: 4.30, isHeavy: false },
+        { name: 'GTA5_Burrito3', file: 'models/vehicles/gta5_burrito3.glb', len: 5.25, isHeavy: true }
+      ];
+      const gta5TrafficScenes = await Promise.all(
+        gta5TrafficSpecs.map((sp) => loadGLB(sp.file).catch(() => null))
+      );
+      trafficTemplates = [];
+      gta5TrafficScenes.forEach((sc, idx) => {
+        if (!sc) return;
+        const sp = gta5TrafficSpecs[idx];
+        const built = normalizeApexVehicleScene(sc, sp.len, 0);
+        built.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+        trafficTemplates.push({
+          name: sp.name,
+          mesh: built,
+          length: sp.len,
+          width: sp.isHeavy ? 2.15 : 1.88,
+          radius: Math.max(1.45, sp.len * 0.42),
+          isHeavy: sp.isHeavy
         });
-        gangRoots.forEach((gr) => {
-          if (gr.parent) gr.parent.remove(gr);
-          const builtG = normalizeCustomCharScene(gr, 1.38);
-          builtG.traverse((o) => { if (o.isMesh) o.castShadow = false; });
-          builtG.userData.isSkinnedCitizen = true;
-          builtG.userData.isCustomNpc = true;
-          builtG.userData.isMaleNpc = true;
-          builtG.userData.isGangNpc = true;
-          gangTemplates.push(builtG);
-        });
-      }
-      trafficTemplates = buildTrafficTemplates(trafficPackScene);
-      trafficTemplates.forEach((tt) => {
-        if (tt && tt.mesh) tt.mesh.traverse((o) => { if (o.isMesh) o.castShadow = false; });
       });
+
       npcTemplate = null;
-      // NPC 1 (npc_outer_plane.glb) e NPC 2 (doa_npc_fighter.glb) revezam no posto do Job!
-      npcJobTemplate = npcJobScene;
-      npcDoaTemplate = wrapDoaNpcScene(npcDoaScene);
+      npcJobTemplate = jobFem1 || citizenTemplates[0] || null;
+      npcDoaTemplate = jobFem2 || npcJobTemplate;
       buildRoadCells();
 
-      // Personagem Principal (aplica Franklin GTA V com esqueleto SKEL_* real por padrão, ou escolha salva do jogador!)
-      const coolManBuilt = normalizeCustomCharScene(coolManScene, 1.38);
-      playableCharCache.cool_man = coolManBuilt;
+      // Personagem Principal (Franklin GTA V nativo no boot — zero carga de cool_man.glb!)
+      const franklinBuilt = normalizeCustomCharScene(franklinScene, 1.38);
+      franklinBuilt.userData.isGta5Ped = true;
+      franklinBuilt.userData.customArmDownZ = 0.14;
+      playableCharCache.gta5_p2 = franklinBuilt;
       const sp = mapManifest.spawn;
       const groundY = getGroundHeight(sp.x, sp.z) ?? sp.y;
       player.pos.set(sp.x, groundY + 0.1, sp.z);
-      applyPlayerMeshObject('cool_man', coolManBuilt);
-      requestAnimationFrame(() => captureChar3DThumb('cool_man'));
-      if (!save._ota2Gta5Player) {
-        save._ota2Gta5Player = true;
-        save.playerChar = 'gta5_p2';
-        persistSave();
-      }
+      applyPlayerMeshObject('gta5_p2', franklinBuilt);
+      requestAnimationFrame(() => captureChar3DThumb('gta5_p2'));
       const startCharId = (save.playerChar && PLAYABLE_CHARS[save.playerChar]) ? save.playerChar : 'gta5_p2';
-      if (startCharId !== 'cool_man') {
+      if (startCharId !== 'gta5_p2') {
         selectPlayableCharacter(startCharId, true);
       }
 
@@ -15417,11 +15393,11 @@
 
   // --- NPCs FÍSICOS DE MISSÃO EM LIBERTY CITY (Streaming por proximidade < 55m para manter 60 FPS) ---
   const MISSION_GIVERS = [
-    { id: 'marta', name: 'Dona Marta',     x: -175.4, z: -182.2, yaw: 1.57,  model: 'models/chars/fuse_woman_1.glb',               kind: 'custom_female', color: '#ffd41f', sideType: 'uber' },
-    { id: 'bola',  name: 'Mecânico Bola',  x: -136.8, z: -182.8, yaw: 0.0,   model: 'models/chars/gta_iii_-_claude.glb',           kind: 'custom_male',   color: '#ffd41f', sideType: null },
-    { id: 'ruan',  name: 'DJ Ruan',        x: -52.5,  z: -343.5, yaw: -1.57, model: 'models/chars/cool_man.glb',                   kind: 'custom_male',   color: '#ffd41f', sideType: 'race' },
-    { id: 'nina',  name: 'Nina',           x: -168.5, z: -171.2, yaw: 3.14,  model: 'models/chars/npc_outer_plane.glb',            kind: 'npc1',          color: '#ffd41f', sideType: null },
-    { id: 'silva', name: 'Delegado Silva', x: -182.5, z: -163.5, yaw: 1.57,  model: 'models/chars/special_force_swat_police.glb',  kind: 'custom_male',   color: '#38bdf8', sideType: 'police' }
+    { id: 'marta', name: 'Dona Marta',     x: -175.4, z: -182.2, yaw: 1.57,  model: 'models/chars/gta5_ped_business_f.glb',        kind: 'custom_female', color: '#ffd41f', sideType: 'uber' },
+    { id: 'bola',  name: 'Mecânico Bola',  x: -136.8, z: -182.8, yaw: 0.0,   model: 'models/chars/gta5_ped_man.glb',               kind: 'custom_male',   color: '#ffd41f', sideType: null },
+    { id: 'ruan',  name: 'DJ Ruan',        x: -52.5,  z: -343.5, yaw: -1.57, model: 'models/chars/gta5_ped_beach_m.glb',           kind: 'custom_male',   color: '#ffd41f', sideType: 'race' },
+    { id: 'nina',  name: 'Nina',           x: -168.5, z: -171.2, yaw: 3.14,  model: 'models/chars/gta5_ped_beach_f.glb',           kind: 'custom_female', color: '#ffd41f', sideType: null },
+    { id: 'silva', name: 'Delegado Silva', x: -182.5, z: -163.5, yaw: 1.57,  model: 'models/chars/gta5_ped_cop.glb',               kind: 'custom_male',   color: '#38bdf8', sideType: 'police' }
   ];
 
   function createMissionExclamationSprite(bgColor, borderColor) {

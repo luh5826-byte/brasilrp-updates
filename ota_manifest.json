@@ -1,20 +1,28 @@
 {
-  "otaVersion": 11,
+  "otaVersion": 12,
   "minApkCodeForOta": 54,
-  "changelog": "Deformação real liberada para TODOS os carros Apex (até 120k vértices + InterleavedBuffer) + Física real de armas nas mãos (acoplamento na mão direita, postura de mira 1/2 mãos, recuo real e tiros danificando/incendiando carros e tráfego)!",
-  "totalBytes": 14550730,
+  "changelog": "Frota & Cidade 100% GTA V: 7 novos supercarros/motos oficiais (Entity XF, Cheetah, Infernus, Vacca, Banshee, Buffalo S, Sanchez), 5 carros oficiais de tráfego NPC (Táxi, Premier, Baller, Futo, Burrito) e 10 NPCs oficiais do GTA V com mobilidade real! Removidos modelos customizados pesados (mantidos Helicóptero, Lexus, Gol e Toyota Supra GT300).",
+  "totalBytes": 27552944,
   "files": {
     "index.html": {
-      "sha256": "b098fd6f9e6ac5d77d23766ab5b0d04f5315351fd7603949d3d20d55dcb6e004",
-      "size": 146735
+      "sha256": "c8ae648e27db16f260692cc68dba3d56e9305372f0fea6dba64a72690ba40a1a",
+      "size": 146020
     },
     "js/game.js": {
-      "sha256": "cfb5aa009cb835316adda26d2d4fbb1bb29612278dce60b24f7552426beef199",
-      "size": 828168
+      "sha256": "6809485a57ec4d8e619a8fa21f95e00a6ff61fedcecb75adc42fdd3d5e84bc59",
+      "size": 826667
+    },
+    "js/shop.js": {
+      "sha256": "2fd085677ea945de49f62edb94c8640ec434a46ca86fb223f5d3bf6bcd1cad08",
+      "size": 41470
     },
     "js/weapons.js": {
       "sha256": "d0c8b1be5ecb853be7af138da9554a2a130e5fcd2d0457754d6754b21d997a90",
       "size": 28183
+    },
+    "js/world_content.js": {
+      "sha256": "56cf44a29432359c252854fe1bdaf9c8a6cf6c16cb2da91532bfdae9c91ac2ef",
+      "size": 41160
     },
     "models/chars/gta5_chop.glb": {
       "sha256": "c9771c74f09958ab60b7f098b490fbbfae7367994b10f75970d4720b0a864338",
@@ -31,6 +39,22 @@
     "models/chars/gta5_ped_balla.glb": {
       "sha256": "b76757ac103e37797d65857bf275726edfab2605aca2beaec4d967688d704620",
       "size": 464852
+    },
+    "models/chars/gta5_ped_beach_f.glb": {
+      "sha256": "04c7fe4805a328579a7c548e1b07115dae66a7a047cde1f422d3cf5c371ebfa5",
+      "size": 655124
+    },
+    "models/chars/gta5_ped_beach_m.glb": {
+      "sha256": "e25943d133ce177fd8553e517b2792ae1a4f2e2b846c8131fdc60683ee32858a",
+      "size": 278164
+    },
+    "models/chars/gta5_ped_business_f.glb": {
+      "sha256": "8544d222fa6b8d9e55e27a1c8977e2b9e5382f12d2aefd728d716910988cfa37",
+      "size": 586128
+    },
+    "models/chars/gta5_ped_business_m.glb": {
+      "sha256": "d5bfa9a337e5dd3d5591b0caf22f58d43ea7f8bace5bf82bbc09acbaca7a04df",
+      "size": 611380
     },
     "models/chars/gta5_ped_cop.glb": {
       "sha256": "6649a8590cad4b001b4a440c86aaaa7712033e557b7686a6165ac8a04a6a8b1c",
@@ -67,6 +91,54 @@
     "models/interiors/ls_int_simeon.glb": {
       "sha256": "f7d8a7f708f970fdbef2d2cb2ae71b800470e4ee4b59db91c95afb1b71c7b226",
       "size": 1102820
+    },
+    "models/vehicles/gta5_baller.glb": {
+      "sha256": "31439a38237d64c7968eed5b5529401e537943aa34fbb9d16256a8532a0aa54c",
+      "size": 912888
+    },
+    "models/vehicles/gta5_banshee.glb": {
+      "sha256": "1e5718a4c8a1f5e23c71e0deff67b65f67a5f9e4a5256c26838b3baddeaeaac2",
+      "size": 903096
+    },
+    "models/vehicles/gta5_buffalo2.glb": {
+      "sha256": "8abcfee925b4691de2993eebb4f52bc9ec227c0c1b94d5bb4f36351d5f477b1b",
+      "size": 941732
+    },
+    "models/vehicles/gta5_burrito3.glb": {
+      "sha256": "b0e490eb55f194dd92f6391f571d7573bc4545e5f0b6a799ee91beb1b3f1b7bc",
+      "size": 882476
+    },
+    "models/vehicles/gta5_cheetah.glb": {
+      "sha256": "5628ae1a2fd22b38b318025c34bc0a42b00b13386d9b6385e3df0fe9209c0be8",
+      "size": 934320
+    },
+    "models/vehicles/gta5_entityxf.glb": {
+      "sha256": "8c0ecd5b2fe80d7d0054c5bd63eaa0c5674fe980cf892e2671078f5e074c37e7",
+      "size": 953344
+    },
+    "models/vehicles/gta5_futo.glb": {
+      "sha256": "efec7408eb1fb7d025467f9d98825fb935faba91d58bbdfe4777dae7959d9010",
+      "size": 817444
+    },
+    "models/vehicles/gta5_infernus.glb": {
+      "sha256": "1fc7dd36feeb659a985a9e727303d8cf637e6cebf9dd8ca5289b0b1c98fd1d84",
+      "size": 804460
+    },
+    "models/vehicles/gta5_premier.glb": {
+      "sha256": "318cad15db3b55ef8d9ed3884163f5ed46967da480f6b2a02d16bcf858278ed6",
+      "size": 869044
+    },
+    "models/vehicles/gta5_sanchez.glb": {
+      "sha256": "8282eb18fae4ed659198261c2426ef3af6450691bbbe5057ae99c54b0ede57d7",
+      "size": 768300
+    },
+    "models/vehicles/gta5_taxi.glb": {
+      "sha256": "9deea153cdad6a82040a8ac729e92d364cec5f51eab941e4e4bba122e1a2c042",
+      "size": 1035188
+    },
+    "models/vehicles/gta5_vacca.glb": {
+      "sha256": "f40eb586d22a18de93b297bd2c11ff9779e6249815ada9d770f93696780a7120",
+      "size": 968712
     },
     "models/weapons/pistol_9mm.glb": {
       "sha256": "79b7bc1b44d3b8ec3c7b5a25decf0fdc68b05f79b943023128dae3b273d09de0",
