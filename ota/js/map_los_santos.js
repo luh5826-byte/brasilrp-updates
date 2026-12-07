@@ -2892,40 +2892,124 @@ self.onmessage = async function(ev) {
     return null;
   }
 
-  function pickTrafficSpawn(px, pz, minDist = 20, maxDist = 74, refY = null) {
+  // Verifica se (wx, wz) está em pista plana contínua de rua (sem parede e sem degrau de meio-fio/calçada)
+  function isRoadSurface(wx, wz, refY) {
+    ensureLocalGrid(wx, wz);
+    const h = sampleGrid(wx, wz, refY, 2.2);
+    if (h === null || h < 0.2 || h > 220) return null;
+    const ix0 = Math.floor((wx - localGrid.minX) / GRID_STEP);
+    const iz0 = Math.floor((wz - localGrid.minZ) / GRID_STEP);
+    if (ix0 < 2 || iz0 < 2 || ix0 >= GRID_N - 2 || iz0 >= GRID_N - 2) return null;
+    for (let dz = -1; dz <= 1; dz++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (hasWallAtCell((iz0 + dz) * GRID_N + (ix0 + dx), h + 0.45, h + 2.1)) return null;
+      }
+    }
+    const hx1 = sampleCellLayer(ix0 + 1, iz0, h, 1.2);
+    const hx2 = sampleCellLayer(ix0 - 1, iz0, h, 1.2);
+    const hz1 = sampleCellLayer(ix0, iz0 + 1, h, 1.2);
+    const hz2 = sampleCellLayer(ix0, iz0 - 1, h, 1.2);
+    if (hx1 === null || hx2 === null || hz1 === null || hz2 === null) return null;
+    // Ruas/avenidas têm superfície contínua (sem degrau súbito de meio-fio > 0.22m ou barranco)
+    if (Math.abs(hx1 - hx2) > 0.45 || Math.abs(hz1 - hz2) > 0.45) return null;
+    if (Math.abs(hx1 - h) > 0.28 || Math.abs(hx2 - h) > 0.28 || Math.abs(hz1 - h) > 0.28 || Math.abs(hz2 - h) > 0.28) return null;
+    return h;
+  }
+
+  // Mede o corredor real da rua: largura à esquerda/direita (até meio-fio/parede), pista à frente e se é cruzamento!
+  function probeRoadCorridor(wx, wz, yaw, refY) {
+    const fx = Math.sin(yaw), fz = Math.cos(yaw);
+    // Em Three.js (+Y cima, frente=(fx,fz)): direita = (-fz, fx), esquerda = (fz, -fx)
+    const rx = -fz, rz = fx;
+    const baseH = isRoadSurface(wx, wz, refY);
+    if (baseH === null) return null;
+
+    const measureDir = (dx, dz, maxM, stepM) => {
+      let curH = baseH;
+      let dist = 0;
+      for (let d = stepM; d <= maxM; d += stepM) {
+        const nh = isRoadSurface(wx + dx * d, wz + dz * d, curH);
+        if (nh === null || Math.abs(nh - curH) > 0.42) break;
+        curH = nh;
+        dist = d;
+      }
+      return dist;
+    };
+
+    const fwd = measureDir(fx, fz, 26, 2.5);
+    const right = measureDir(rx, rz, 12, 1.5);
+    const left = measureDir(-rx, -rz, 12, 1.5);
+    const width = left + right;
+    const isIntersection = left >= 7.5 && right >= 7.5;
+    // Verifica se 8m à frente já entra em um cruzamento real (para parar na faixa antes do semáforo!)
+    let aheadIntersection = false;
+    if (fwd >= 10) {
+      const ax = wx + fx * 8.0, az = wz + fz * 8.0;
+      const ah = isRoadSurface(ax, az, baseH);
+      if (ah !== null) {
+        let aL = 0, aR = 0;
+        for (let d = 2.0; d <= 10.0; d += 2.0) {
+          if (isRoadSurface(ax + rx * d, az + rz * d, ah) !== null) aR = d; else break;
+        }
+        for (let d = 2.0; d <= 10.0; d += 2.0) {
+          if (isRoadSurface(ax - rx * d, az - rz * d, ah) !== null) aL = d; else break;
+        }
+        aheadIntersection = (aL >= 7.5 && aR >= 7.5);
+      }
+    }
+    return { h: baseH, fwd, left, right, width, isIntersection, aheadIntersection };
+  }
+
+  function pickTrafficSpawn(px, pz, minDist = 20, maxDist = 72, refY = null) {
     if (localGrid.cx > 1e8 || Math.hypot(px - localGrid.cx, pz - localGrid.cz) > 45) {
       rebuildLocalGrid(px, pz);
     }
-    const halfSpan = Math.min(GRID_HALF - 4, maxDist);
+    const halfSpan = Math.min(GRID_HALF - 6, maxDist);
     const baseY = Number.isFinite(refY) ? refY : (sampleGrid(px, pz, null, 3.0) ?? null);
-    for (let pass = 0; pass < 2; pass++) {
-      const checkFn = pass === 0 ? isClearDriveable : isDriveableRelaxed;
-      const attempts = pass === 0 ? 64 : 56;
-      const reqDist = pass === 0 ? 8 : 4;
-      for (let t = 0; t < attempts; t++) {
-        const ang = Math.random() * Math.PI * 2;
-        const dist = Math.min(halfSpan, minDist + Math.random() * Math.max(8, halfSpan - minDist));
-        const tx = px + Math.cos(ang) * dist;
-        const tz = pz + Math.sin(ang) * dist;
-        const h = checkFn(tx, tz, baseY);
-        if (h === null || h < 0.2) continue;
-        if (Number.isFinite(baseY) && Math.abs(h - baseY) > 16.0) continue;
-        let bestYaw = null;
-        const startD = Math.floor(Math.random() * 8);
-        for (let k = 0; k < 8; k++) {
-          const d = (startD + k) % 8;
-          const yaw = (d / 8) * Math.PI * 2;
-          const fx = Math.sin(yaw), fz = Math.cos(yaw);
-          let ok = true;
-          let curH = h;
-          for (let step = 4; step <= reqDist; step += 4) {
-            const sh = checkFn(tx + fx * step, tz + fz * step, curH);
-            if (sh === null || Math.abs(sh - curH) > 1.6) { ok = false; break; }
-            curH = sh;
+    // Só spawna em corredores reais de rua (pelo menos 15m contínuos à frente e alinhado com o eixo da via, já na mão direita!)
+    const cardinalYaws = [0, Math.PI * 0.5, Math.PI, -Math.PI * 0.5, Math.PI * 0.25, -Math.PI * 0.25, Math.PI * 0.75, -Math.PI * 0.75];
+    for (let t = 0; t < 84; t++) {
+      const ang = Math.random() * Math.PI * 2;
+      const dist = Math.min(halfSpan, minDist + Math.random() * Math.max(8, halfSpan - minDist));
+      const tx = px + Math.cos(ang) * dist;
+      const tz = pz + Math.sin(ang) * dist;
+      const h = isRoadSurface(tx, tz, baseY);
+      if (h === null) continue;
+      if (Number.isFinite(baseY) && Math.abs(h - baseY) > 14.0) continue;
+
+      // Encontra o eixo mais longo da rua passando por (tx, tz)
+      let bestYaw = null;
+      let bestScore = 0;
+      const startIdx = Math.floor(Math.random() * 4);
+      const countToTry = t < 56 ? 4 : 8;
+      for (let k = 0; k < countToTry; k++) {
+        const idx = k < 4 ? ((startIdx + k) % 4) : k;
+        const yaw = cardinalYaws[idx];
+        const c = probeRoadCorridor(tx, tz, yaw, h);
+        if (!c) continue;
+        // Exige rua de largura real (5m a 26m) e pista longa à frente (>= 15m)
+        if (c.fwd >= 15 && c.width >= 4.5) {
+          const score = c.fwd + (c.width >= 6 && c.width <= 20 ? 10 : 0);
+          if (score > bestScore) {
+            bestScore = score;
+            bestYaw = yaw;
           }
-          if (ok) { bestYaw = yaw; break; }
         }
-        if (bestYaw !== null) return { x: tx, y: h, z: tz, yaw: bestYaw };
+      }
+      if (bestYaw !== null) {
+        // Desloca o spawn para a faixa da MÃO DIREITA da rua!
+        const c = probeRoadCorridor(tx, tz, bestYaw, h);
+        let sx = tx, sz = tz, sy = h;
+        if (c && c.width >= 5.5 && !c.isIntersection) {
+          const targetRight = Math.min(2.6, Math.max(1.8, c.width * 0.26));
+          const shiftRight = Math.max(-3.0, Math.min(3.0, c.right - targetRight));
+          const rx = -Math.cos(bestYaw), rz = Math.sin(bestYaw);
+          const candX = tx + rx * shiftRight;
+          const candZ = tz + rz * shiftRight;
+          const ch = isRoadSurface(candX, candZ, h);
+          if (ch !== null) { sx = candX; sz = candZ; sy = ch; }
+        }
+        return { x: sx, y: sy, z: sz, yaw: bestYaw };
       }
     }
     return null;
@@ -3801,6 +3885,8 @@ self.onmessage = async function(ev) {
     resolveMapWallCollision,
     isClearDriveable,
     isDriveableRelaxed,
+    isRoadSurface,
+    probeRoadCorridor,
     isWalkablePedSpot,
     findDriveablePointNear,
     pickTrafficSpawn,

@@ -18168,96 +18168,121 @@
         continue;
       }
 
-      if (activeMapMode === 'ls' && window.BrasilLosSantos) {
+      if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.probeRoadCorridor) {
         const ls = window.BrasilLosSantos;
-        const driveCheck = (wx, wz, ry) => {
-          const h1 = ls.isClearDriveable(wx, wz, ry);
-          if (h1 !== null) return h1;
-          return ls.isDriveableRelaxed ? ls.isDriveableRelaxed(wx, wz, ry) : null;
-        };
-        const probeClearDist = (yawRad, maxSteps) => {
-          const sx = Math.sin(yawRad), sz = Math.cos(yawRad);
-          let curH = tc.pos.y;
-          let freeM = 0;
-          for (let step = 1; step <= maxSteps; step++) {
-            const d = step * 3.5;
-            const nh = driveCheck(tc.pos.x + sx * d, tc.pos.z + sz * d, curH);
-            if (nh === null || Math.abs(nh - curH) > 1.8) break;
-            curH = nh;
-            freeM = d;
-          }
-          return freeM;
-        };
+        // Ciclo sincronizado de semáforos reais em Los Santos (34s: 14s verde, 3s amarelo, 17s vermelho, alternando NS x EW)
+        const lsCycleT = (performance.now() * 0.001) % 34.0;
+        const lsNsGreen = lsCycleT < 14.0;
+        const lsEwGreen = lsCycleT >= 17.0 && lsCycleT < 31.0;
 
-        // Navegação fluida real nas avenidas de Los Santos: sonda pista à frente, contorna obstáculos e vira em esquinas sem travar!
-        tc.lsSteerTimer = (tc.lsSteerTimer || 0) - dt;
-        const aheadFree = probeClearDist(tc.yaw, 4);
-        if (aheadFree < 7.0 || tc.lsSteerTimer <= 0) {
-          if (aheadFree < 7.0) {
-            const offsets = [0.35, -0.35, 0.72, -0.72, 1.15, -1.15, Math.PI * 0.5, -Math.PI * 0.5, 2.2, -2.2, Math.PI];
-            let bestYaw = tc.yaw;
-            let bestDist = aheadFree;
-            for (const off of offsets) {
-              const cand = tc.yaw + off;
-              const fd = probeClearDist(cand, 4);
-              if (fd > bestDist + 0.5) {
-                bestDist = fd;
-                bestYaw = cand;
-                if (fd >= 14.0) break;
-              }
-            }
-            tc.lsTargetYaw = bestYaw;
-            tc.lsSteerTimer = 0.45;
-          } else {
-            // Em cruzamento com rua transversal longa, chance natural de dobrar a esquina
-            tc.lsTargetYaw = tc.yaw;
-            if (Math.random() < 0.14) {
-              const turnDir = Math.random() < 0.5 ? Math.PI * 0.5 : -Math.PI * 0.5;
-              if (probeClearDist(tc.yaw + turnDir, 4) >= 14.0) {
-                tc.lsTargetYaw = tc.yaw + turnDir;
-              }
-            }
-            tc.lsSteerTimer = 1.2 + Math.random() * 1.4;
-          }
+        // Sonda o corredor da rua (a cada ~0.22s por carro para manter 60 FPS lisos!)
+        tc.lsProbeTimer = (tc.lsProbeTimer || 0) - dt;
+        if (tc.lsProbeTimer <= 0 || !tc._lsCor) {
+          tc._lsCor = ls.probeRoadCorridor(tc.pos.x, tc.pos.z, tc.yaw, tc.pos.y);
+          tc.lsProbeTimer = 0.22 + Math.random() * 0.08;
         }
+        const cor = tc._lsCor;
 
-        if (Number.isFinite(tc.lsTargetYaw)) {
-          let yDiff = tc.lsTargetYaw - tc.yaw;
-          while (yDiff > Math.PI) yDiff -= Math.PI * 2;
-          while (yDiff < -Math.PI) yDiff += Math.PI * 2;
-          tc.turning = Math.abs(yDiff) > 0.35;
-          tc.yaw += yDiff * Math.min(1, dt * 5.2);
-        }
-
-        const fxLs = Math.sin(tc.yaw);
-        const fzLs = Math.cos(tc.yaw);
-        const stepM = Math.max(0, tc.speed) * dt;
-        const nextTx = tc.pos.x + fxLs * stepM;
-        const nextTz = tc.pos.z + fzLs * stepM;
-        const lsDriveH = driveCheck(nextTx, nextTz, tc.pos.y);
-        if (lsDriveH !== null) {
-          tc.pos.x = nextTx;
-          tc.pos.z = nextTz;
-          tc.stuckTimer = Math.max(0, (tc.stuckTimer || 0) - dt * 2.5);
+        if (!cor) {
+          // Saiu do asfalto (calçada/fora do grid): não anda por todo lado — recicla para uma rua real!
+          tc.speed *= Math.max(0, 1 - dt * 8);
+          tc.stuckTimer = (tc.stuckTimer || 0) + dt * 2.5;
         } else {
-          // Força virada imediata para direção livre e marca stuckTimer se realmente bloqueado
-          tc.lsSteerTimer = 0;
-          tc.speed *= 0.55;
-          tc.stuckTimer = (tc.stuckTimer || 0) + dt * 1.8;
+          // 1. SEMÁFORO REAL NO CRUZAMENTO: se está chegando no cruzamento e o sinal do eixo está vermelho/amarelo, PARA antes!
+          const isAxisNS = Math.abs(Math.cos(tc.yaw)) >= Math.abs(Math.sin(tc.yaw));
+          const signalGreen = isAxisNS ? lsNsGreen : lsEwGreen;
+          if (!cor.isIntersection && cor.aheadIntersection && !signalGreen) {
+            tc.speed = Math.max(0, tc.speed - 22 * dt);
+            tc.stuckTimer = 0; // Esperando sinal verde NÃO é travamento!
+          } else {
+            // 2. CONVERSÃO LIMPA DE 90° SOMENTE EM CRUZAMENTO OU FIM DE RUA (nunca ziguezague na calçada!)
+            if (cor.isIntersection && !tc._inCrossNow) {
+              tc._inCrossNow = true;
+              // Em cruzamento, 72% segue reto (se houver pista), 28% dobra 90° para avenida transversal real
+              if (cor.fwd < 10.0 || Math.random() < 0.28) {
+                const cands = [tc.yaw + Math.PI * 0.5, tc.yaw - Math.PI * 0.5];
+                if (Math.random() < 0.5) cands.reverse();
+                for (const cyaw of cands) {
+                  const cc = ls.probeRoadCorridor(tc.pos.x, tc.pos.z, cyaw, tc.pos.y);
+                  if (cc && cc.fwd >= 14.0) {
+                    tc.lsTargetYaw = cyaw;
+                    break;
+                  }
+                }
+              }
+            } else if (!cor.isIntersection) {
+              tc._inCrossNow = false;
+              if (cor.fwd < 6.5) {
+                // Fim de rua / curva fechada: procura continuação real de asfalto (±90° ou curva suave ±25°)
+                const turnCands = [tc.yaw + 0.35, tc.yaw - 0.35, tc.yaw + Math.PI * 0.5, tc.yaw - Math.PI * 0.5];
+                let foundTurn = false;
+                for (const cyaw of turnCands) {
+                  const cc = ls.probeRoadCorridor(tc.pos.x, tc.pos.z, cyaw, tc.pos.y);
+                  if (cc && cc.fwd >= 12.0) {
+                    tc.lsTargetYaw = cyaw;
+                    foundTurn = true;
+                    break;
+                  }
+                }
+                if (!foundTurn) {
+                  tc.speed *= 0.4;
+                  tc.stuckTimer = (tc.stuckTimer || 0) + dt * 2.2;
+                }
+              }
+            }
+
+            if (Number.isFinite(tc.lsTargetYaw)) {
+              let yDiff = tc.lsTargetYaw - tc.yaw;
+              while (yDiff > Math.PI) yDiff -= Math.PI * 2;
+              while (yDiff < -Math.PI) yDiff += Math.PI * 2;
+              tc.turning = Math.abs(yDiff) > 0.25;
+              tc.yaw += yDiff * Math.min(1, dt * 4.8);
+              if (Math.abs(yDiff) < 0.04) {
+                tc.yaw = tc.lsTargetYaw;
+                tc.lsTargetYaw = NaN;
+                tc.turning = false;
+              }
+            }
+
+            // 3. MANTÉM MÃO DIREITA FIXA NA FAIXA (puxa suavemente para ~2.2m do meio-fio direito!)
+            const fxLs = Math.sin(tc.yaw);
+            const fzLs = Math.cos(tc.yaw);
+            const rxLs = -fzLs;
+            const rzLs = fxLs;
+            let latStep = 0;
+            if (!cor.isIntersection && cor.width >= 5.5 && !tc.turning) {
+              const targetRight = Math.min(2.6, Math.max(1.8, cor.width * 0.26));
+              const errRight = cor.right - targetRight; // >0 = muito à esquerda, puxa pra direita
+              latStep = Math.max(-1.6, Math.min(1.6, errRight * 0.9)) * dt;
+            }
+
+            const stepM = Math.max(0, tc.speed) * dt;
+            const nextTx = tc.pos.x + fxLs * stepM + rxLs * latStep;
+            const nextTz = tc.pos.z + fzLs * stepM + rzLs * latStep;
+            const roadH = ls.isRoadSurface(nextTx, nextTz, tc.pos.y);
+            if (roadH !== null) {
+              tc.pos.x = nextTx;
+              tc.pos.z = nextTz;
+              tc.pos.y += ((roadH + 0.08) - tc.pos.y) * Math.min(1, dt * 14);
+              tc.stuckTimer = Math.max(0, (tc.stuckTimer || 0) - dt * 2.5);
+            } else {
+              tc.speed *= 0.45;
+              tc.lsProbeTimer = 0;
+              tc.stuckTimer = (tc.stuckTimer || 0) + dt * 2.0;
+            }
+          }
         }
-        // Mantém segStart/segEnd alinhados com o movimento real para segYaw NÃO puxar o carro de volta para a parede!
+        // Mantém segStart/segEnd alinhados com o movimento real da faixa
+        const fSegX = Math.sin(tc.yaw), fSegZ = Math.cos(tc.yaw);
         tc.segStartX = tc.pos.x;
         tc.segStartZ = tc.pos.z;
-        tc.segEndX = tc.pos.x + fxLs * 12;
-        tc.segEndZ = tc.pos.z + fzLs * 12;
+        tc.segEndX = tc.pos.x + fSegX * 12;
+        tc.segEndZ = tc.pos.z + fSegZ * 12;
 
         if (distP < 70 && resolveMapWallCollision(tc.pos, tc.radius * 0.72, null, 0.38)) {
-          tc.lsSteerTimer = 0;
-          tc.speed *= 0.5;
-        }
-        const lsGy = ls.getWalkableGround(tc.pos.x, tc.pos.z, tc.pos.y, 1.5);
-        if (Number.isFinite(lsGy)) {
-          tc.pos.y += ((lsGy + 0.08) - tc.pos.y) * Math.min(1, dt * 14);
+          tc.lsProbeTimer = 0;
+          tc.speed *= 0.4;
+          tc.stuckTimer = (tc.stuckTimer || 0) + dt * 1.5;
         }
       } else {
         const stepCells = roadGridN >= 512 ? 3 : 1;
