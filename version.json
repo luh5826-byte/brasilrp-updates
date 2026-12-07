@@ -4,8 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 0,
+  "otaVersion": 1,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/main/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/main/ota_manifest.json"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/39a377d90dbe0f5e5ed32be13d257b33ac9d2650/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/39a377d90dbe0f5e5ed32be13d257b33ac9d2650/ota_manifest.json",
+  "otaChangelog": "Pack de 6 NPCs reais do GTA V (LSPD, SWAT, Ballas, Families, Civis) com esqueleto SKEL_* + animações mocap UAL2 e IA estilo GTA V (pânico, fuga, agachar e reação em grupo)!"
 }
