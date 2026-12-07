@@ -1,8 +1,8 @@
 {
-  "otaVersion": 18,
+  "otaVersion": 19,
   "minApkCodeForOta": 54,
-  "changelog": "Trânsito Inteligente GTA V: Carjacking (roube qualquer carro NPC do tráfego com motorista fugindo + 1 estrela), desvio/ultrapassagem automática de carros parados, rodas dianteiras esterçando + inclinação nas curvas + luz de freio vermelha dinâmica e carros abrindo passagem para a viatura LSPD!",
-  "totalBytes": 31350734,
+  "changelog": "Trânsito por Rotas Reais de Los Santos (navGraph oficial GTA V + mão direita fixa + desaceleração em curvas + desvio limitado ao asfalto)!",
+  "totalBytes": 31502649,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -133,12 +133,16 @@
       "size": 149854
     },
     "js/game.js": {
-      "sha256": "7e6ac8f81e5f4789d6c6e6001354633719ec3b50dd098740e4b8e298b919af21",
-      "size": 845652
+      "sha256": "68530ec7babb6f753e58e4ce3c47e7aeb6c2b1d3d922ae202676db0dcc4d6879",
+      "size": 845292
     },
     "js/gta5_hud_audio.js": {
       "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",
       "size": 10528
+    },
+    "js/map_los_santos.js": {
+      "sha256": "80db7c30e9ed2d57a962635325f766cbf3c5e7da8aaa54b2d7c763027eaa248b",
+      "size": 152275
     },
     "js/shop.js": {
       "sha256": "2fd085677ea945de49f62edb94c8640ec434a46ca86fb223f5d3bf6bcd1cad08",

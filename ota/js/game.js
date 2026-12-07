@@ -17782,89 +17782,77 @@
 
       if (activeMapMode === 'ls' && window.BrasilLosSantos) {
         const ls = window.BrasilLosSantos;
-        const lsCheckCorridor = (sx, sz, sy, tryYaw, steps) => {
-          const fx = Math.sin(tryYaw), fz = Math.cos(tryYaw);
-          let curH = sy;
-          for (const d of steps) {
-            const h = ls.isClearDriveable(sx + fx * d, sz + fz * d, curH);
-            if (h === null || Math.abs(h - curH) > 1.35) return false;
-            curH = h;
-          }
-          return true;
-        };
-
-        tc.segProgress += tc.speed * dt;
-        if (!tc.segLen || tc.segLen < 1.0 || tc.segProgress >= tc.segLen) {
-          const baseYaw = tc.yaw;
-          let nextYaw = baseYaw;
-          let foundPath = false;
-          const canStraight = lsCheckCorridor(tc.pos.x, tc.pos.z, tc.pos.y, baseYaw, [3, 6, 9, 12]);
-          if (canStraight) {
-            tc.straightSteps = (tc.straightSteps || 0) + 1;
-            foundPath = true;
-            tc.turning = false;
-            if (tc.straightSteps >= 4) {
-              const crossDirs = [];
-              if (lsCheckCorridor(tc.pos.x, tc.pos.z, tc.pos.y, baseYaw + Math.PI * 0.5, [4, 8, 12, 16])) crossDirs.push(baseYaw + Math.PI * 0.5);
-              if (lsCheckCorridor(tc.pos.x, tc.pos.z, tc.pos.y, baseYaw - Math.PI * 0.5, [4, 8, 12, 16])) crossDirs.push(baseYaw - Math.PI * 0.5);
-              if (crossDirs.length > 0 && Math.random() < 0.28) {
-                nextYaw = crossDirs[Math.floor(Math.random() * crossDirs.length)];
-                tc.straightSteps = 0;
-                tc.turning = true;
-              }
-            }
-          } else {
-            tc.straightSteps = 0;
-            const turnCands = [Math.PI * 0.25, -Math.PI * 0.25, Math.PI * 0.5, -Math.PI * 0.5];
-            const validTurns = turnCands.filter((off) => lsCheckCorridor(tc.pos.x, tc.pos.z, tc.pos.y, baseYaw + off, [3, 6, 9, 12]));
-            if (validTurns.length > 0) {
-              nextYaw = baseYaw + validTurns[Math.floor(Math.random() * validTurns.length)];
-              foundPath = true;
-              tc.turning = true;
-            } else if (lsCheckCorridor(tc.pos.x, tc.pos.z, tc.pos.y, baseYaw + Math.PI, [3, 6, 9])) {
-              nextYaw = baseYaw + Math.PI;
-              foundPath = true;
-              tc.turning = true;
-            }
-          }
-
-          if (foundPath) {
-            const nfx = Math.sin(nextYaw), nfz = Math.cos(nextYaw);
+        // Trânsito por Rotas Reais de Vias (navGraph oficial GTA V + Mão Direita Fixa!)
+        if (!tc.lsRoute || tc.lsRoute.length < 2 || (tc.lsWpIdx || 0) >= tc.lsRoute.length) {
+          const newRoute = (typeof ls.pickTrafficRoute === 'function')
+            ? ls.pickTrafficRoute(tc.pos.x, tc.pos.z, tc.pos.y)
+            : null;
+          if (newRoute && newRoute.length >= 2) {
+            tc.lsRoute = newRoute;
+            tc.lsWpIdx = 1;
             tc.segStartX = tc.pos.x;
             tc.segStartZ = tc.pos.z;
-            tc.segEndX = tc.pos.x + nfx * 9.0;
-            tc.segEndZ = tc.pos.z + nfz * 9.0;
-            tc.segLen = 9.0;
-            tc.segProgress = 0;
+            tc.segEndX = newRoute[1].x;
+            tc.segEndZ = newRoute[1].z;
           } else {
-            tc.segStartX = tc.pos.x;
-            tc.segStartZ = tc.pos.z;
-            tc.segEndX = tc.pos.x;
-            tc.segEndZ = tc.pos.z;
-            tc.segLen = 1.0;
-            tc.segProgress = 0;
-            tc.speed = 0;
-            if (distP > 95) { tc.pos.x = 99999; continue; }
+            tc.lsRoute = null;
           }
         }
 
-        const prevTx = tc.pos.x, prevTz = tc.pos.z;
-        const u = Math.min(1, tc.segProgress / Math.max(0.5, tc.segLen));
-        const nextTx = tc.segStartX + (tc.segEndX - tc.segStartX) * u;
-        const nextTz = tc.segStartZ + (tc.segEndZ - tc.segStartZ) * u;
-        if (ls.isClearDriveable(nextTx, nextTz, tc.pos.y) !== null) {
-          tc.pos.x = nextTx;
-          tc.pos.z = nextTz;
+        if (tc.lsRoute && (tc.lsWpIdx || 0) < tc.lsRoute.length) {
+          const wp = tc.lsRoute[tc.lsWpIdx];
+          const dxW = wp.x - tc.pos.x;
+          const dzW = wp.z - tc.pos.z;
+          const distW = Math.hypot(dxW, dzW);
+          if (distW < 4.2) {
+            tc.lsWpIdx++;
+            if (tc.lsWpIdx < tc.lsRoute.length) {
+              const nw = tc.lsRoute[tc.lsWpIdx];
+              tc.segStartX = tc.pos.x;
+              tc.segStartZ = tc.pos.z;
+              tc.segEndX = nw.x;
+              tc.segEndZ = nw.z;
+              const nextYaw = Math.atan2(nw.x - tc.pos.x, nw.z - tc.pos.z);
+              let angDiff = nextYaw - tc.yaw;
+              while (angDiff > Math.PI) angDiff -= Math.PI * 2;
+              while (angDiff < -Math.PI) angDiff += Math.PI * 2;
+              tc.turning = Math.abs(angDiff) > 0.42;
+            }
+          } else {
+            const targetYaw = Math.atan2(dxW, dzW);
+            let yDiff = targetYaw - tc.yaw;
+            while (yDiff > Math.PI) yDiff -= Math.PI * 2;
+            while (yDiff < -Math.PI) yDiff += Math.PI * 2;
+            tc.yaw += yDiff * Math.min(1, dt * 6.5);
+            tc.segStartX = tc.pos.x;
+            tc.segStartZ = tc.pos.z;
+            tc.segEndX = wp.x;
+            tc.segEndZ = wp.z;
+            const stepM = Math.min(distW, tc.speed * dt);
+            const nextTx = tc.pos.x + Math.sin(tc.yaw) * stepM;
+            const nextTz = tc.pos.z + Math.cos(tc.yaw) * stepM;
+            if (ls.isClearDriveable(nextTx, nextTz, tc.pos.y) !== null) {
+              tc.pos.x = nextTx;
+              tc.pos.z = nextTz;
+            } else {
+              tc.lsRoute = null;
+              tc.speed *= 0.35;
+            }
+          }
         } else {
-          tc.pos.x = prevTx;
-          tc.pos.z = prevTz;
-          tc.segProgress = tc.segLen;
-          tc.speed *= 0.3;
+          const stepM = tc.speed * dt;
+          const nextTx = tc.pos.x + Math.sin(tc.yaw) * stepM;
+          const nextTz = tc.pos.z + Math.cos(tc.yaw) * stepM;
+          if (ls.isClearDriveable(nextTx, nextTz, tc.pos.y) !== null) {
+            tc.pos.x = nextTx;
+            tc.pos.z = nextTz;
+          } else {
+            tc.yaw += Math.PI * 0.5;
+            tc.speed *= 0.3;
+          }
         }
         if (distP < 70 && resolveMapWallCollision(tc.pos, tc.radius * 0.78, null, 0.42)) {
-          tc.segStartX = tc.pos.x;
-          tc.segStartZ = tc.pos.z;
-          tc.segProgress = tc.segLen;
+          tc.lsRoute = null;
           tc.speed *= 0.35;
         }
         const lsGy = ls.getWalkableGround(tc.pos.x, tc.pos.z, tc.pos.y, 1.35);
@@ -18029,9 +18017,16 @@
       const prevLat = tc._appliedLat || 0;
       const dLat = latShift - prevLat;
       if (Math.abs(dLat) > 0.001) {
-        tc.pos.x += rX0 * dLat;
-        tc.pos.z += rZ0 * dLat;
-        tc._appliedLat = latShift;
+        const candX = tc.pos.x + rX0 * dLat;
+        const candZ = tc.pos.z + rZ0 * dLat;
+        const latOk = (activeMapMode === 'ls' && window.BrasilLosSantos)
+          ? (window.BrasilLosSantos.isClearDriveable(candX, candZ, tc.pos.y) !== null)
+          : (getRoadCellAt(candX, candZ) === 1);
+        if (latOk) {
+          tc.pos.x = candX;
+          tc.pos.z = candZ;
+          tc._appliedLat = latShift;
+        }
       }
 
       const prevYaw0 = tc._prevYaw !== undefined ? tc._prevYaw : tc.yaw;
