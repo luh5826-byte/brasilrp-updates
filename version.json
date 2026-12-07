@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 60,
+  "otaVersion": 61,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/a22823d750dfeb0e527b455f478f5f194c91f692/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/a22823d750dfeb0e527b455f478f5f194c91f692/ota_manifest.json",
-  "otaChangelog": "Anti-cheat liberado na ponte aérea LC<->LS + Texturas HD do Aeroporto LSIA + Pistas reais mapeadas (12L/30R, 12R/30L e LC 09/27) com pousos e decolagens 100% no asfalto"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/85b62bcfe21b4e1238901fec036d05022ee1107c/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/85b62bcfe21b4e1238901fec036d05022ee1107c/ota_manifest.json",
+  "otaChangelog": "Correção do spawn/entrega do Helicóptero (distância segura 9.5m, visibilidade garantida, reset de estado quebrado/oculto e fallback de terreno em LS/LC)"
 }
