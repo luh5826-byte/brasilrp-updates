@@ -2916,6 +2916,21 @@ self.onmessage = async function(ev) {
     return h;
   }
 
+  // Equivalente ao isCarPoseClear de Liberty City: garante que centro + 4 bordas do veículo estão no asfalto sem meio-fio/parede
+  function isRoadPoseClear(wx, wz, refY, pad = 0.92) {
+    const h = isRoadSurface(wx, wz, refY);
+    if (h === null) return null;
+    const h1 = isRoadSurface(wx + pad, wz, h);
+    if (h1 === null || Math.abs(h1 - h) > 0.30) return null;
+    const h2 = isRoadSurface(wx - pad, wz, h);
+    if (h2 === null || Math.abs(h2 - h) > 0.30) return null;
+    const h3 = isRoadSurface(wx, wz + pad, h);
+    if (h3 === null || Math.abs(h3 - h) > 0.30) return null;
+    const h4 = isRoadSurface(wx, wz - pad, h);
+    if (h4 === null || Math.abs(h4 - h) > 0.30) return null;
+    return h;
+  }
+
   // Mede o corredor real da rua: largura à esquerda/direita (até meio-fio/parede), pista à frente e se é cruzamento!
   function probeRoadCorridor(wx, wz, yaw, refY) {
     const fx = Math.sin(yaw), fz = Math.cos(yaw);
@@ -3006,9 +3021,10 @@ self.onmessage = async function(ev) {
           const rx = -Math.cos(bestYaw), rz = Math.sin(bestYaw);
           const candX = tx + rx * shiftRight;
           const candZ = tz + rz * shiftRight;
-          const ch = isRoadSurface(candX, candZ, h);
+          const ch = isRoadPoseClear(candX, candZ, h, 0.90);
           if (ch !== null) { sx = candX; sz = candZ; sy = ch; }
         }
+        if (isRoadPoseClear(sx, sz, sy, 0.85) === null) continue;
         return { x: sx, y: sy, z: sz, yaw: bestYaw };
       }
     }
@@ -3886,6 +3902,7 @@ self.onmessage = async function(ev) {
     isClearDriveable,
     isDriveableRelaxed,
     isRoadSurface,
+    isRoadPoseClear,
     probeRoadCorridor,
     isWalkablePedSpot,
     findDriveablePointNear,

@@ -18022,6 +18022,13 @@
             const [rgx, rgy] = snapNodeToNearestRoad(gx0, gy0, N, 18);
             tc.gx = rgx; tc.gy = rgy;
             tc.nextGx = rgx; tc.nextGy = rgy;
+          } else if (activeMapMode === 'ls') {
+            tc.bridgeMode = false;
+            tc._lsCor = null;
+            tc.lsProbeTimer = 0;
+            tc.lsTargetYaw = NaN;
+            tc.overtakeTimer = 0;
+            tc.overtakeOffset = 0;
           }
           tc.segStartX = tc.pos.x; tc.segStartZ = tc.pos.z;
           tc.segEndX = tc.pos.x; tc.segEndZ = tc.pos.z;
@@ -18044,19 +18051,43 @@
       let stoppedByLight = false;
 
       // Só para no semáforo se estiver VERMELHO (em traffic_lights.json, axis='EW' aponta para vias NS e 'NS' para vias EW)
-      for (const tl of trafficLights) {
-        if (tl.state !== 'RED') continue;
-        const aligned = (tl.axis === 'EW') ? (Math.abs(fwdZ) > 0.42) : (Math.abs(fwdX) > 0.42);
-        if (!aligned) continue;
-        const cdx = tl.x - tc.pos.x;
-        const cdz = tl.z - tc.pos.z;
-        const proj = cdx * fwdX + cdz * fwdZ;
-        const lat = Math.abs(-cdx * fwdZ + cdz * fwdX);
-        if (proj > 2.2 && proj < 20.0 && lat < 9.5 && Math.abs((tl.y || tc.pos.y) - tc.pos.y) < 4.5) {
-          shouldBrake = true;
-          stoppedByLight = true;
-          if (proj < 10.5) hardStop = true;
-          break;
+      let lsCor = null;
+      if (activeMapMode === 'ls' && !tc.bridgeMode && window.BrasilLosSantos && window.BrasilLosSantos.probeRoadCorridor) {
+        const ls = window.BrasilLosSantos;
+        tc.lsProbeTimer = (tc.lsProbeTimer || 0) - dt;
+        if (tc.lsProbeTimer <= 0 || !tc._lsCor) {
+          tc._lsCor = ls.probeRoadCorridor(tc.pos.x, tc.pos.z, tc.yaw, tc.pos.y);
+          tc.lsProbeTimer = 0.22 + Math.random() * 0.08;
+        }
+        lsCor = tc._lsCor;
+        if (lsCor && !lsCor.isIntersection && lsCor.aheadIntersection) {
+          // Ciclo sincronizado de semáforos reais em Los Santos (34s: 14s verde, 3s amarelo, 17s vermelho, alternando NS x EW)
+          const lsCycleT = (performance.now() * 0.001) % 34.0;
+          const lsNsGreen = lsCycleT < 14.0;
+          const lsEwGreen = lsCycleT >= 17.0 && lsCycleT < 31.0;
+          const isAxisNS = Math.abs(Math.cos(tc.yaw)) >= Math.abs(Math.sin(tc.yaw));
+          const signalGreen = isAxisNS ? lsNsGreen : lsEwGreen;
+          if (!signalGreen) {
+            shouldBrake = true;
+            hardStop = true;
+            stoppedByLight = true;
+          }
+        }
+      } else {
+        for (const tl of trafficLights) {
+          if (tl.state !== 'RED') continue;
+          const aligned = (tl.axis === 'EW') ? (Math.abs(fwdZ) > 0.42) : (Math.abs(fwdX) > 0.42);
+          if (!aligned) continue;
+          const cdx = tl.x - tc.pos.x;
+          const cdz = tl.z - tc.pos.z;
+          const proj = cdx * fwdX + cdz * fwdZ;
+          const lat = Math.abs(-cdx * fwdZ + cdz * fwdX);
+          if (proj > 2.2 && proj < 20.0 && lat < 9.5 && Math.abs((tl.y || tc.pos.y) - tc.pos.y) < 4.5) {
+            shouldBrake = true;
+            stoppedByLight = true;
+            if (proj < 10.5) hardStop = true;
+            break;
+          }
         }
       }
 
@@ -18143,21 +18174,47 @@
         if (Math.abs(tc.yieldOffset) < 0.05) tc.yieldOffset = 0;
       }
 
-      // 3. DESVIO / ULTRAPASSAGEM REAL DE OBSTÁCULOS PARADOS (fim dos engarrafamentos travados!)
-      if (!stoppedByLight && !yieldingForPolice && (shouldBrake || hardStop) && tc.speed < 0.85) {
+      // 3. DESVIO / ULTRAPASSAGEM REAL DE OBSTÁCULOS PARADOS OU LENTOS (fim dos engarrafamentos travados!)
+      const overtakeWaitThreshold = (activeMapMode === 'ls') ? 1.35 : 1.65;
+      if (!stoppedByLight && !yieldingForPolice && (shouldBrake || hardStop) && tc.speed < 1.2) {
         tc.blockedTimer = (tc.blockedTimer || 0) + dt;
-        if (tc.blockedTimer > 1.65 && !(tc.overtakeTimer > 0)) {
-          tc.overtakeTimer = 3.2;
-          tc.overtakeSide = (Math.random() < 0.5 ? 1 : -1);
-          tc.blockedTimer = 0;
+        if (tc.blockedTimer > overtakeWaitThreshold && !(tc.overtakeTimer > 0)) {
+          let chosenSide = 0;
+          if (activeMapMode === 'ls' && lsCor && !lsCor.isIntersection) {
+            // Em Los Santos: prioriza ultrapassagem pela ESQUERDA (+1) se houver faixa livre e sem tráfego vindo de frente
+            let leftClearOfCars = true;
+            for (const other of trafficCars) {
+              if (other === tc || Math.abs(other.pos.y - tc.pos.y) > 2.8) continue;
+              const odx = other.pos.x - tc.pos.x;
+              const odz = other.pos.z - tc.pos.z;
+              const proj = odx * fwdX + odz * fwdZ;
+              // Esquerda = (fwdZ, -fwdX)
+              const leftDist = odx * fwdZ - odz * fwdX;
+              if (proj > -2.5 && proj < 20.0 && leftDist > 1.2 && leftDist < 5.2) {
+                leftClearOfCars = false;
+                break;
+              }
+            }
+            if (lsCor.left >= 3.6 && leftClearOfCars) chosenSide = 1;
+            else if (lsCor.right >= 3.8) chosenSide = -1;
+          } else if (activeMapMode !== 'ls') {
+            chosenSide = (Math.random() < 0.5 ? 1 : -1);
+          }
+          if (chosenSide !== 0) {
+            tc.overtakeTimer = (activeMapMode === 'ls') ? 3.6 : 3.2;
+            tc.overtakeSide = chosenSide;
+            tc.blockedTimer = 0;
+          } else {
+            tc.blockedTimer = overtakeWaitThreshold * 0.5;
+          }
         }
       } else if (!shouldBrake) {
         tc.blockedTimer = Math.max(0, (tc.blockedTimer || 0) - dt * 2);
       }
       if ((tc.overtakeTimer || 0) > 0) {
         tc.overtakeTimer = Math.max(0, tc.overtakeTimer - dt);
-        const wantOff = tc.overtakeTimer > 0.7 ? (tc.overtakeSide || 1) * 2.85 : 0;
-        tc.overtakeOffset = THREE.MathUtils.lerp(tc.overtakeOffset || 0, wantOff, Math.min(1, dt * 3.2));
+        const wantOff = tc.overtakeTimer > 0.75 ? (tc.overtakeSide || 1) * 2.85 : 0;
+        tc.overtakeOffset = THREE.MathUtils.lerp(tc.overtakeOffset || 0, wantOff, Math.min(1, dt * 3.4));
         if (!stoppedByLight && !yieldingForPolice) {
           shouldBrake = false;
           hardStop = false;
@@ -18167,7 +18224,8 @@
         if (Math.abs(tc.overtakeOffset) < 0.04) tc.overtakeOffset = 0;
       }
 
-      const cruiseSpeed = yieldingForPolice ? 2.2 : (tc.turning ? Math.min(tc.maxSpeed, 4.8) : tc.maxSpeed);
+      const overtakingNow = (tc.overtakeTimer || 0) > 0.75 && !stoppedByLight && !yieldingForPolice;
+      const cruiseSpeed = yieldingForPolice ? 2.2 : (tc.turning ? Math.min(tc.maxSpeed, 4.8) : (overtakingNow ? tc.maxSpeed * 1.15 : tc.maxSpeed));
       const targetSpd = shouldBrake ? (yieldingForPolice ? 1.5 : 0) : cruiseSpeed;
       if (hardStop) {
         tc.speed = Math.max(0, tc.speed - 28 * dt);
@@ -18199,6 +18257,13 @@
             const [rgx, rgy] = snapNodeToNearestRoad(gx0, gy0, N, 18);
             tc.gx = rgx; tc.gy = rgy;
             tc.nextGx = rgx; tc.nextGy = rgy;
+          } else if (activeMapMode === 'ls') {
+            tc.bridgeMode = false;
+            tc._lsCor = null;
+            tc.lsProbeTimer = 0;
+            tc.lsTargetYaw = NaN;
+            tc.overtakeTimer = 0;
+            tc.overtakeOffset = 0;
           }
           tc.segStartX = tc.pos.x; tc.segStartZ = tc.pos.z;
           tc.segEndX = tc.pos.x; tc.segEndZ = tc.pos.z;
@@ -18221,101 +18286,103 @@
 
       if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.probeRoadCorridor) {
         const ls = window.BrasilLosSantos;
-        // Ciclo sincronizado de semáforos reais em Los Santos (34s: 14s verde, 3s amarelo, 17s vermelho, alternando NS x EW)
-        const lsCycleT = (performance.now() * 0.001) % 34.0;
-        const lsNsGreen = lsCycleT < 14.0;
-        const lsEwGreen = lsCycleT >= 17.0 && lsCycleT < 31.0;
-
-        // Sonda o corredor da rua (a cada ~0.22s por carro para manter 60 FPS lisos!)
-        tc.lsProbeTimer = (tc.lsProbeTimer || 0) - dt;
-        if (tc.lsProbeTimer <= 0 || !tc._lsCor) {
-          tc._lsCor = ls.probeRoadCorridor(tc.pos.x, tc.pos.z, tc.yaw, tc.pos.y);
-          tc.lsProbeTimer = 0.22 + Math.random() * 0.08;
-        }
-        const cor = tc._lsCor;
+        const cor = lsCor;
+        const checkLsRoad = ls.isRoadPoseClear || ls.isRoadSurface;
 
         if (!cor) {
-          // Saiu do asfalto (calçada/fora do grid): não anda por todo lado — recicla para uma rua real!
+          // Saiu do asfalto (calçada/fora do grid): não anda por todo lado — freia e recicla para uma rua real!
           tc.speed *= Math.max(0, 1 - dt * 8);
           tc.stuckTimer = (tc.stuckTimer || 0) + dt * 2.5;
+        } else if (stoppedByLight) {
+          // 1. SEMÁFORO VERMELHO/AMARELO EM LOS SANTOS: espera antes do cruzamento sem contar travamento!
+          tc.speed = Math.max(0, tc.speed - 22 * dt);
+          tc.stuckTimer = 0;
         } else {
-          // 1. SEMÁFORO REAL NO CRUZAMENTO: se está chegando no cruzamento e o sinal do eixo está vermelho/amarelo, PARA antes!
-          const isAxisNS = Math.abs(Math.cos(tc.yaw)) >= Math.abs(Math.sin(tc.yaw));
-          const signalGreen = isAxisNS ? lsNsGreen : lsEwGreen;
-          if (!cor.isIntersection && cor.aheadIntersection && !signalGreen) {
-            tc.speed = Math.max(0, tc.speed - 22 * dt);
-            tc.stuckTimer = 0; // Esperando sinal verde NÃO é travamento!
+          // 2. CONVERSÃO LIMPA DE 90° SOMENTE EM CRUZAMENTO REAL (após trecho reto, igual LC) OU FIM DE RUA + RETORNO EM BECO!
+          if (cor.isIntersection && !tc._inCrossNow) {
+            tc._inCrossNow = true;
+            // Em cruzamento: após rodar trecho reto, 68% segue reto (se houver pista) e 32% dobra 90° para via transversal real
+            const canTurnHere = (tc.straightSteps || 0) >= 3;
+            if (cor.fwd < 10.0 || (canTurnHere && Math.random() < 0.32)) {
+              const cands = [tc.yaw + Math.PI * 0.5, tc.yaw - Math.PI * 0.5];
+              if (Math.random() < 0.5) cands.reverse();
+              for (const cyaw of cands) {
+                const cc = ls.probeRoadCorridor(tc.pos.x, tc.pos.z, cyaw, tc.pos.y);
+                if (cc && cc.fwd >= 14.0) {
+                  tc.lsTargetYaw = cyaw;
+                  tc.straightSteps = 0;
+                  break;
+                }
+              }
+            }
+          } else if (!cor.isIntersection) {
+            tc._inCrossNow = false;
+            if (tc.speed > 2.0) tc.straightSteps = (tc.straightSteps || 0) + dt;
+            if (cor.fwd < 6.5) {
+              // Fim de rua / curva fechada: procura continuação real de asfalto (±20°, ±90°, ou retorno 180° em beco sem saída!)
+              const turnCands = [tc.yaw + 0.35, tc.yaw - 0.35, tc.yaw + Math.PI * 0.5, tc.yaw - Math.PI * 0.5, tc.yaw + Math.PI];
+              let foundTurn = false;
+              for (const cyaw of turnCands) {
+                const cc = ls.probeRoadCorridor(tc.pos.x, tc.pos.z, cyaw, tc.pos.y);
+                if (cc && cc.fwd >= 10.0) {
+                  tc.lsTargetYaw = cyaw;
+                  tc.straightSteps = 0;
+                  foundTurn = true;
+                  break;
+                }
+              }
+              if (!foundTurn) {
+                tc.speed *= 0.4;
+                tc.stuckTimer = (tc.stuckTimer || 0) + dt * 2.2;
+              }
+            }
+          }
+
+          if (Number.isFinite(tc.lsTargetYaw)) {
+            let yDiff = tc.lsTargetYaw - tc.yaw;
+            while (yDiff > Math.PI) yDiff -= Math.PI * 2;
+            while (yDiff < -Math.PI) yDiff += Math.PI * 2;
+            tc.turning = Math.abs(yDiff) > 0.25;
+            tc.yaw += yDiff * Math.min(1, dt * 4.8);
+            if (Math.abs(yDiff) < 0.04) {
+              tc.yaw = tc.lsTargetYaw;
+              tc.lsTargetYaw = NaN;
+              tc.turning = false;
+            }
+          }
+
+          // 3. MÃO DIREITA FIXA NA FAIXA (puxa suavemente para ~2.2m do meio-fio direito — suspenso durante ultrapassagem!)
+          const fxLs = Math.sin(tc.yaw);
+          const fzLs = Math.cos(tc.yaw);
+          const rxLs = -fzLs;
+          const rzLs = fxLs;
+          let latStep = 0;
+          if (!cor.isIntersection && cor.width >= 5.5 && !tc.turning && !overtakingNow) {
+            const baseTargetRight = Math.min(2.6, Math.max(1.8, cor.width * 0.26));
+            // Se estiver cedendo passagem para viatura com sirene, encosta mais no meio-fio direito
+            const targetRight = yieldingForPolice ? Math.max(1.35, baseTargetRight - 0.85) : baseTargetRight;
+            const errRight = cor.right - targetRight; // >0 = muito à esquerda, puxa pra direita
+            latStep = Math.max(-1.6, Math.min(1.6, errRight * 0.9)) * dt;
+          }
+
+          const stepM = Math.max(0, tc.speed) * dt;
+          const nextTx = tc.pos.x + fxLs * stepM + rxLs * latStep;
+          const nextTz = tc.pos.z + fzLs * stepM + rzLs * latStep;
+          const roadH = checkLsRoad(nextTx, nextTz, tc.pos.y, 0.88);
+          if (roadH !== null) {
+            tc.pos.x = nextTx;
+            tc.pos.z = nextTz;
+            tc.pos.y += ((roadH + 0.08) - tc.pos.y) * Math.min(1, dt * 14);
+            tc.stuckTimer = Math.max(0, (tc.stuckTimer || 0) - dt * 2.5);
           } else {
-            // 2. CONVERSÃO LIMPA DE 90° SOMENTE EM CRUZAMENTO OU FIM DE RUA (nunca ziguezague na calçada!)
-            if (cor.isIntersection && !tc._inCrossNow) {
-              tc._inCrossNow = true;
-              // Em cruzamento, 72% segue reto (se houver pista), 28% dobra 90° para avenida transversal real
-              if (cor.fwd < 10.0 || Math.random() < 0.28) {
-                const cands = [tc.yaw + Math.PI * 0.5, tc.yaw - Math.PI * 0.5];
-                if (Math.random() < 0.5) cands.reverse();
-                for (const cyaw of cands) {
-                  const cc = ls.probeRoadCorridor(tc.pos.x, tc.pos.z, cyaw, tc.pos.y);
-                  if (cc && cc.fwd >= 14.0) {
-                    tc.lsTargetYaw = cyaw;
-                    break;
-                  }
-                }
-              }
-            } else if (!cor.isIntersection) {
-              tc._inCrossNow = false;
-              if (cor.fwd < 6.5) {
-                // Fim de rua / curva fechada: procura continuação real de asfalto (±90° ou curva suave ±25°)
-                const turnCands = [tc.yaw + 0.35, tc.yaw - 0.35, tc.yaw + Math.PI * 0.5, tc.yaw - Math.PI * 0.5];
-                let foundTurn = false;
-                for (const cyaw of turnCands) {
-                  const cc = ls.probeRoadCorridor(tc.pos.x, tc.pos.z, cyaw, tc.pos.y);
-                  if (cc && cc.fwd >= 12.0) {
-                    tc.lsTargetYaw = cyaw;
-                    foundTurn = true;
-                    break;
-                  }
-                }
-                if (!foundTurn) {
-                  tc.speed *= 0.4;
-                  tc.stuckTimer = (tc.stuckTimer || 0) + dt * 2.2;
-                }
-              }
-            }
-
-            if (Number.isFinite(tc.lsTargetYaw)) {
-              let yDiff = tc.lsTargetYaw - tc.yaw;
-              while (yDiff > Math.PI) yDiff -= Math.PI * 2;
-              while (yDiff < -Math.PI) yDiff += Math.PI * 2;
-              tc.turning = Math.abs(yDiff) > 0.25;
-              tc.yaw += yDiff * Math.min(1, dt * 4.8);
-              if (Math.abs(yDiff) < 0.04) {
-                tc.yaw = tc.lsTargetYaw;
-                tc.lsTargetYaw = NaN;
-                tc.turning = false;
-              }
-            }
-
-            // 3. MANTÉM MÃO DIREITA FIXA NA FAIXA (puxa suavemente para ~2.2m do meio-fio direito!)
-            const fxLs = Math.sin(tc.yaw);
-            const fzLs = Math.cos(tc.yaw);
-            const rxLs = -fzLs;
-            const rzLs = fxLs;
-            let latStep = 0;
-            if (!cor.isIntersection && cor.width >= 5.5 && !tc.turning) {
-              const targetRight = Math.min(2.6, Math.max(1.8, cor.width * 0.26));
-              const errRight = cor.right - targetRight; // >0 = muito à esquerda, puxa pra direita
-              latStep = Math.max(-1.6, Math.min(1.6, errRight * 0.9)) * dt;
-            }
-
-            const stepM = Math.max(0, tc.speed) * dt;
-            const nextTx = tc.pos.x + fxLs * stepM + rxLs * latStep;
-            const nextTz = tc.pos.z + fzLs * stepM + rzLs * latStep;
-            const roadH = ls.isRoadSurface(nextTx, nextTz, tc.pos.y);
-            if (roadH !== null) {
-              tc.pos.x = nextTx;
-              tc.pos.z = nextTz;
-              tc.pos.y += ((roadH + 0.08) - tc.pos.y) * Math.min(1, dt * 14);
-              tc.stuckTimer = Math.max(0, (tc.stuckTimer || 0) - dt * 2.5);
+            // Fallback: tenta avançar reto sem o deslocamento lateral antes de frear
+            const straightTx = tc.pos.x + fxLs * stepM;
+            const straightTz = tc.pos.z + fzLs * stepM;
+            const straightH = ls.isRoadSurface(straightTx, straightTz, tc.pos.y);
+            if (straightH !== null) {
+              tc.pos.x = straightTx;
+              tc.pos.z = straightTz;
+              tc.pos.y += ((straightH + 0.08) - tc.pos.y) * Math.min(1, dt * 14);
             } else {
               tc.speed *= 0.45;
               tc.lsProbeTimer = 0;
@@ -18463,7 +18530,7 @@
           const pz2 = tc.pos.z + (odz / od) * push;
           // Nunca empurra o carro para cima da calçada ou escada!
           const onRoad = (activeMapMode === 'ls' && window.BrasilLosSantos)
-            ? (window.BrasilLosSantos.isClearDriveable(px2, pz2, tc.pos.y) !== null)
+            ? ((window.BrasilLosSantos.isRoadPoseClear || window.BrasilLosSantos.isRoadSurface)(px2, pz2, tc.pos.y, 0.85) !== null)
             : (getRoadCellAt(px2, pz2) === 1);
           if (onRoad) {
             tc.pos.x = px2;
@@ -18496,7 +18563,7 @@
         const candX = tc.pos.x + rX0 * dLat;
         const candZ = tc.pos.z + rZ0 * dLat;
         const latOk = (activeMapMode === 'ls' && window.BrasilLosSantos)
-          ? (window.BrasilLosSantos.isClearDriveable(candX, candZ, tc.pos.y) !== null)
+          ? ((window.BrasilLosSantos.isRoadPoseClear || window.BrasilLosSantos.isRoadSurface)(candX, candZ, tc.pos.y, 0.85) !== null)
           : (getRoadCellAt(candX, candZ) === 1);
         if (latOk) {
           tc.pos.x = candX;

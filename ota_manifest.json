@@ -1,8 +1,8 @@
 {
-  "otaVersion": 26,
+  "otaVersion": 27,
   "minApkCodeForOta": 54,
-  "changelog": "Correção do travamento/lag na explosão de veículos: PointLight permanente compartilhada (zero recompilação de shaders WebGL), pool pré-alocado de explosão e cache de áudio!",
-  "totalBytes": 47269581,
+  "changelog": "Regras de trânsito estilo LC aplicadas em Los Santos (restrição estrita de 5 pontos no asfalto, semáforo integrado sem furar sinal, retorno em becos) mantendo ultrapassagem inteligente pela esquerda!",
+  "totalBytes": 47273736,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -133,16 +133,16 @@
       "size": 149854
     },
     "js/game.js": {
-      "sha256": "4a2350cc298c199db23d29be5c00afe875d7859fa858372388f2fd46bcc50c8e",
-      "size": 869407
+      "sha256": "a9790ab1330426115161ff219573151dd1a6da4912d14d65414c4c5ad03c9e6c",
+      "size": 872753
     },
     "js/gta5_hud_audio.js": {
       "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",
       "size": 10528
     },
     "js/map_los_santos.js": {
-      "sha256": "61f5af20705f45d95f79ac73efec96b4149978909c0e840d6d7adf7e81aac922",
-      "size": 160275
+      "sha256": "d99148343f2a053d899fd7ec98d5a4347fc4ec29ba821f2fc1761399132820fb",
+      "size": 161084
     },
     "js/shop.js": {
       "sha256": "2fd085677ea945de49f62edb94c8640ec434a46ca86fb223f5d3bf6bcd1cad08",
