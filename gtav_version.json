@@ -1,7 +1,7 @@
 {
   "app": "BrasilRP_GTAV",
-  "patch_version": 3,
+  "patch_version": 4,
   "patch_url": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/main/gtav_ota/brasilrp_patch.dex",
-  "patch_sha256": "d0033215b44b50c13f4c05478b38fbc25639753e5139c209e8723d862bf45622",
-  "notes": "OTA v3: Botao Forcar Atualizacao OTA com status visivel"
+  "patch_sha256": "dd3ced13e56e51706eaadc02c5f0d592f3129603a04233d75d970d39b9e530d4",
+  "notes": "OTA v4: Coordenadas reais dos ymaps da Favela RJ (Providencia, Davis, Cristo, Vidigal, Penha, Copacabana)"
 }
