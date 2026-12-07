@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 22,
+  "otaVersion": 23,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/39ce51587c2ec4245c19229f4efcc928f59ad7b9/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/39ce51587c2ec4245c19229f4efcc928f59ad7b9/ota_manifest.json",
-  "otaChangelog": "Correção do limbo ao entrar em carros roubados (NaN/hierarquia completa) + restauração das portas articuladas (DoorL/DoorR/DoorLR/DoorRR) e capô (CarHood) em todos os veículos oficiais GTA V!"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/d3afbc831e9de89a2743920e46ed2c0e5d9d75f1/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/d3afbc831e9de89a2743920e46ed2c0e5d9d75f1/ota_manifest.json",
+  "otaChangelog": "Polícia LSPD com viaturas e policiais oficiais GTA V (sem perseguir por qualquer coisa) + tráfego fluido real nas avenidas de Los Santos!"
 }
