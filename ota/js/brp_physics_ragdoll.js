@@ -176,6 +176,32 @@
       }
     }
 
+    // Inclinação física permanente de pneus murchos/estourados (cada canto furado rebaixa o chassi!)
+    let flatPitch = 0;
+    let flatRoll = 0;
+    let rimRumble = 0;
+    if (car._flatTires) {
+      const ft = car._flatTires;
+      const fl = ft.fl ? 1 : 0, fr = ft.fr ? 1 : 0, rl = ft.rl ? 1 : 0, rr = ft.rr ? 1 : 0;
+      const totalFlat = fl + fr + rl + rr;
+      if (totalFlat > 0) {
+        flatPitch = ((fl + fr) - (rl + rr)) * 0.048; // frente furada -> nariz abaixa; traseira furada -> traseira abaixa
+        flatRoll = ((fl + rl) - (fr + rr)) * 0.068;  // esquerda furada -> tomba pra esquerda
+        // Vibração do aro metálico raspando no asfalto em movimento + puxa a direção para o lado furado!
+        if (Math.abs(spd) > 1.5) {
+          rimRumble = Math.sin(performance.now() * 0.045) * 0.016 * Math.min(2, totalFlat);
+          if (Math.abs(flatRoll) > 0.01) {
+            car.yaw = (car.yaw || 0) - Math.sign(flatRoll) * 0.14 * cDt * Math.min(1, Math.abs(spd) / 14);
+          }
+          // Limita velocidade máxima com pneu furado
+          const capFactor = Math.max(0.45, 1.0 - totalFlat * 0.18);
+          if (car.maxTopSpeedMs && Math.abs(car.speed) > car.maxTopSpeedMs * capFactor) {
+            car.speed *= Math.exp(-cDt * 2.5);
+          }
+        }
+      }
+    }
+
     // Mola amortecida (spring-damper)
     car._suspPitch = car._suspPitch || 0;
     car._suspPitchVel = car._suspPitchVel || 0;
@@ -184,8 +210,8 @@
 
     const kSpring = 48.0;
     const kDamp = 9.5;
-    const pGoal = targetPitch + terrainPitch;
-    const rGoal = targetRoll + terrainRoll;
+    const pGoal = targetPitch + terrainPitch + flatPitch + rimRumble;
+    const rGoal = targetRoll + terrainRoll + flatRoll + rimRumble * 0.8;
 
     car._suspPitchVel += ((pGoal - car._suspPitch) * kSpring - car._suspPitchVel * kDamp) * cDt;
     car._suspPitch += car._suspPitchVel * cDt;

@@ -958,14 +958,18 @@
         }
       } else if (hitCar) {
         totalCarHits++;
-        // Marca de bala metálica grudada na lataria do carro + faíscas reais!
+        // Raycast exato na malha do carro (pneu, vidro, porta, capô, lataria) para furo + física real de dano!
+        let exactCarPt = hitPoint;
+        let exactCarObj = null;
         if (hitCar.mesh) {
           _shotRaycaster.near = 0.2;
-          _shotRaycaster.far = bestDist + 3.0;
+          _shotRaycaster.far = bestDist + 3.5;
           _shotRaycaster.set(origin, dir);
           const carMeshHits = _shotRaycaster.intersectObject(hitCar.mesh, true);
           if (carMeshHits && carMeshHits.length > 0) {
             const ch = carMeshHits[0];
+            exactCarPt = ch.point.clone();
+            exactCarObj = ch.object;
             if (ch.face && ch.object) {
               _hitNormalMat.getNormalMatrix(ch.object.matrixWorld);
               _tmpNorm.copy(ch.face.normal).applyMatrix3(_hitNormalMat).normalize();
@@ -979,9 +983,10 @@
           }
         }
         if (b.applyBulletDamageToVehicle) {
-          const res = b.applyBulletDamageToVehicle(hitCar, hitPoint, dir, def.dmg, def);
-          if (res && res.blownTire) b.showToast('💥 Pneu furado a tiro!', 1400);
-          else if (res && res.zone === 'glass') b.showToast('💥 Vidro estilhaçado!', 1100);
+          const res = b.applyBulletDamageToVehicle(hitCar, exactCarPt, dir, def.dmg, def, exactCarObj);
+          if (res && res.blownTire) b.showToast('💥 Pneu furado! Carro inclinou e perdeu aderência!', 1800);
+          else if (res && res.detachedPart) b.showToast('💥 Peça arrancada a tiro!', 1500);
+          else if (res && res.zone === 'glass') b.showToast('💥 Vidro estilhaçado!', 1200);
         } else {
           if (typeof hitCar.hp !== 'number') hitCar.hp = 100;
           const carDmg = Math.max(4, Math.round(def.dmg * 0.45));

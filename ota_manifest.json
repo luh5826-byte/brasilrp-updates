@@ -1,8 +1,8 @@
 {
-  "otaVersion": 62,
+  "otaVersion": 63,
   "minApkCodeForOta": 54,
-  "changelog": "Sons de batida de carro, postes, paredes e atropelamento substituídos 100% pelos áudios originais do GTA V (crash_heavy.mp3 e melee_hit.mp3) com cooldown anti-spam",
-  "totalBytes": 54863738,
+  "changelog": "Física real de tiros em carros: pneus murcham e rebaixam/inclinam o chassi (puxando direção), lataria amassa em qualquer calibre, portas/capô soltam e arrancam, e suspensão balança no impacto",
+  "totalBytes": 54870189,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -141,8 +141,8 @@
       "size": 158844
     },
     "js/game.js": {
-      "sha256": "38f19516718a72c6044d4c25e48f80bda7845a6028cb9781fa5631b693878cb9",
-      "size": 945704
+      "sha256": "60830514328e463f920160a86defab764d3e3fa8c0b65bd784c5d6d3b3a393fd",
+      "size": 950476
     },
     "js/gta5_hud_audio.js": {
       "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",
@@ -165,8 +165,8 @@
       "size": 41470
     },
     "js/weapons.js": {
-      "sha256": "80f3214f3bd161f793af05e2bcfc7e39eed082f5ddc8cdc91680684074efa836",
-      "size": 51852
+      "sha256": "321c1592ce5a30b5eab04e667c2b8f8849fbf32169e693cac0f09d5971667c35",
+      "size": 52171
     },
     "js/world_content.js": {
       "sha256": "032065f1c23c9aa8b18761058d378b01a519c43cd95c1a79c59253f17b8d57fc",
@@ -437,8 +437,8 @@
       "size": 6269
     },
     "js/brp_physics_ragdoll.js": {
-      "sha256": "a64860a4adef396e38aac48d079b666b372dc2103787b28ce8eec2e269bcce3e",
-      "size": 8743
+      "sha256": "b7f7b5a4aef413e0c9f0836106bca87213eb5fb7fa42bbe7d3ca100a6b3fd072",
+      "size": 10103
     },
     "js/brp_ik_controller.js": {
       "sha256": "c1ab734ad6c611c36b3497c9f4cb3511cc97f1e02deb64b615ed687a6391e9a7",
