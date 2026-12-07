@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 71,
+  "otaVersion": 72,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/0212d0fae39a885c40598aa87e8e4762eef8a7fa/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/0212d0fae39a885c40598aa87e8e4762eef8a7fa/ota_manifest.json",
-  "otaChangelog": "Água real do GTA V (todos os 938 quads de water.json: oceano, praias, canais, Alamo Sea e represas) com Shader 3D de ondas Gerstner, espuma, reflexo solar, física de flutuação/arrasto, balanço de veículos e animação de natação"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/92220fb596dca0e445f329ebc1bf9ca3497ccf24/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/92220fb596dca0e445f329ebc1bf9ca3497ccf24/ota_manifest.json",
+  "otaChangelog": "Natação livre no mar sem morrer: ao cair na água o personagem flutua e nada normalmente usando as animações reais Mixamo (swim / tread_water) sem sobrescrever ossos"
 }
