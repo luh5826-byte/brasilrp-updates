@@ -7285,15 +7285,21 @@
     scene.add(mesh);
 
     if (isHelicopter) {
+      mesh.visible = true;
       const chassis = mesh.getObjectByName('Chassis') || mesh;
       const seatOffset = (tpl.userData && tpl.userData.driverSeatOffset) ? tpl.userData.driverSeatOffset : { x: 0.42, y: 0.88, z: 1.85 };
       const clips = (tpl.userData && tpl.userData._animations) ? tpl.userData._animations : [];
       let heliMixer = null;
       if (clips.length > 0) {
-        heliMixer = new THREE.AnimationMixer(mesh);
-        const action = heliMixer.clipAction(clips[0]);
-        action.setLoop(THREE.LoopRepeat, Infinity);
-        action.play();
+        try {
+          heliMixer = new THREE.AnimationMixer(mesh);
+          const action = heliMixer.clipAction(clips[0]);
+          action.setLoop(THREE.LoopRepeat, Infinity);
+          action.play();
+        } catch (e) {
+          console.warn('[Heli] AnimationMixer fallback:', e);
+          heliMixer = null;
+        }
       }
       const hv = {
         type: 'helicopter',
@@ -12825,75 +12831,101 @@
   }
 
   async function deliverPhoneCar(typeKey, label) {
-    const existing = vehicles.find((v) => v && v.type === typeKey);
-    if (existing) {
-      if (player.inCar === existing) {
-        showToast(`🚫 Você já está dirigindo ${label}! Desça e estacione primeiro.`);
-        return;
-      }
-      const refP0 = player.inCar ? player.inCar.pos : player.pos;
-      const distToMe = existing.pos.distanceTo(refP0);
-      if (distToMe > 20.0) {
-        // Carro estava longe no mapa: teleporta direto para a via na frente do jogador!
-        const rawX = refP0.x - Math.sin(input.camYaw) * 5.2;
-        const rawZ = refP0.z - Math.cos(input.camYaw) * 5.2;
-        const roadPt = findClearRoadPointNear(rawX, rawZ, refP0.y);
-        existing.pos.set(roadPt.x, roadPt.y + 0.05, roadPt.z);
-        existing.yaw = input.camYaw + Math.PI;
-        if (existing.vel) existing.vel.set(0, 0, 0);
-        existing.speed = 0;
-        if (existing.mesh) {
-          existing.mesh.position.copy(existing.pos);
-          existing.mesh.rotation.y = existing.yaw;
+    try {
+      const isHeli = (typeKey === 'helicopter');
+      const spawnFwdDist = isHeli ? 9.5 : 5.2;
+      const pickSpawnPos = (refP) => {
+        const rawX = refP.x - Math.sin(input.camYaw) * spawnFwdDist;
+        const rawZ = refP.z - Math.cos(input.camYaw) * spawnFwdDist;
+        if (isHeli) {
+          const gyH = getWalkableGround(rawX, rawZ, refP.y) ?? getGroundHeight(rawX, rawZ, refP.y) ?? refP.y;
+          return { x: rawX, y: Number.isFinite(gyH) ? gyH : refP.y, z: rawZ };
         }
+        const pt = findClearRoadPointNear(rawX, rawZ, refP.y);
+        if (pt && Number.isFinite(pt.x) && Number.isFinite(pt.z)) return pt;
+        const gyF = getWalkableGround(rawX, rawZ, refP.y) ?? refP.y;
+        return { x: rawX, y: Number.isFinite(gyF) ? gyF : refP.y, z: rawZ };
+      };
+
+      const existing = vehicles.find((v) => v && v.type === typeKey);
+      if (existing) {
+        if (player.inCar === existing) {
+          showToast(`🚫 Você já está dirigindo ${label}! Desça e estacione primeiro.`);
+          return;
+        }
+        const refP0 = player.inCar ? player.inCar.pos : player.pos;
+        const distToMe = existing.pos.distanceTo(refP0);
+        const isHiddenOrBroken = !existing.mesh || !existing.mesh.visible || existing.broken || existing.exploded;
+        if (distToMe > 20.0 || isHiddenOrBroken) {
+          const roadPt = pickSpawnPos(refP0);
+          existing.pos.set(roadPt.x, roadPt.y + (isHeli ? 0.18 : 0.05), roadPt.z);
+          existing.yaw = input.camYaw + Math.PI;
+          if (existing.vel) existing.vel.set(0, 0, 0);
+          existing.velY = 0;
+          existing.speed = 0;
+          existing.grounded = true;
+          existing.hp = 100;
+          existing.broken = false;
+          existing.burning = false;
+          existing.exploded = false;
+          existing.rolloverActive = false;
+          existing.lastSafePos = existing.pos.clone();
+          if (existing.mesh) {
+            existing.mesh.visible = true;
+            existing.mesh.position.copy(existing.pos);
+            existing.mesh.rotation.set(0, existing.yaw, 0);
+          }
+          el('phoneModal').classList.add('hidden');
+          AudioFX.beep(540, 0.12);
+          showToast(`${isHeli ? '🚁' : '🚗'} ${label} entregue à sua frente!`);
+          return;
+        }
+        parkVehicle(existing);
         el('phoneModal').classList.add('hidden');
-        AudioFX.beep(540, 0.12);
-        showToast(`🚗 ${label} trazido para a via à sua frente!`);
         return;
       }
-      parkVehicle(existing);
+      const owned = Array.isArray(save.ownedVehicles) ? save.ownedVehicles : ['saveiro_brasil', 'car_gol'];
+      const price = VEHICLE_PRICES[typeKey] || 0;
+      if (!owned.includes(typeKey) && price > 0) {
+        if (!spendMoney(price)) {
+          const falta = Math.max(0, price - ((save.cash || 0) + (save.bank || 0)));
+          AudioFX.beep(220, 0.14);
+          showToast(`🔒 ${label} custa R$ ${price.toLocaleString('pt-BR')} (faltam R$ ${falta.toLocaleString('pt-BR')})!`, 3200);
+          return;
+        }
+        owned.push(typeKey);
+        save.ownedVehicles = owned;
+        persistSave();
+        AudioFX.coin();
+        showToast(`🎉 Parabéns! ${label} comprado por R$ ${price.toLocaleString('pt-BR')}!`, 3200);
+        if (window.BrasilWorldContent && window.BrasilWorldContent.renderPhoneGarage) {
+          window.BrasilWorldContent.renderPhoneGarage();
+        }
+      }
       el('phoneModal').classList.add('hidden');
-      return;
-    }
-    const owned = Array.isArray(save.ownedVehicles) ? save.ownedVehicles : ['saveiro_brasil', 'car_gol'];
-    const price = VEHICLE_PRICES[typeKey] || 0;
-    if (!owned.includes(typeKey) && price > 0) {
-      if (!spendMoney(price)) {
-        const falta = Math.max(0, price - ((save.cash || 0) + (save.bank || 0)));
-        AudioFX.beep(220, 0.14);
-        showToast(`🔒 ${label} custa R$ ${price.toLocaleString('pt-BR')} (faltam R$ ${falta.toLocaleString('pt-BR')})!`, 3200);
+      if (!vehicleTemplates[typeKey]) {
+        showToast(`${isHeli ? '🚁' : '🏎️'} Preparando ${label}...`, 2600);
+        await ensureVehicleTemplate(typeKey);
+      }
+      if (!vehicleTemplates[typeKey]) {
+        showToast(`❌ Erro ao carregar modelo de ${label}. Verifique o OTA!`, 3400);
         return;
       }
-      owned.push(typeKey);
-      save.ownedVehicles = owned;
-      persistSave();
-      AudioFX.coin();
-      showToast(`🎉 Parabéns! ${label} comprado por R$ ${price.toLocaleString('pt-BR')}!`, 3200);
-      if (window.BrasilWorldContent && window.BrasilWorldContent.renderPhoneGarage) {
-        window.BrasilWorldContent.renderPhoneGarage();
+      const refP = player.inCar ? player.inCar.pos : player.pos;
+      const roadPt = pickSpawnPos(refP);
+      const spawned = spawnVehicle(typeKey, roadPt.x, roadPt.y + (isHeli ? 0.18 : 0.05), roadPt.z, input.camYaw + Math.PI);
+      if (!spawned) {
+        showToast(`❌ Não foi possível spawnar ${label}.`, 3000);
+        return;
       }
+      spawned.lastSafePos = spawned.pos.clone();
+      if (spawned.mesh) spawned.mesh.visible = true;
+      AudioFX.beep(540, 0.12);
+      showToast(`${label} entregue à sua frente!`);
+    } catch (err) {
+      console.error('[deliverPhoneCar] erro:', typeKey, err);
+      showToast(`❌ Erro ao entregar ${label}: ${err && err.message ? err.message : 'falha interna'}`, 3500);
     }
-    el('phoneModal').classList.add('hidden');
-    if (!vehicleTemplates[typeKey]) {
-      showToast(`🏎️ Preparando ${label}...`, 2200);
-      await ensureVehicleTemplate(typeKey);
-    }
-    if (!vehicleTemplates[typeKey]) {
-      showToast(`❌ Erro ao carregar modelo de ${label}. Verifique o OTA!`, 3400);
-      return;
-    }
-    const refP = player.inCar ? player.inCar.pos : player.pos;
-    // Busca ponto asfaltado mais próximo para o carro nunca nascer em parede/escadaria/flutuando
-    const rawX = refP.x - Math.sin(input.camYaw) * 5.2;
-    const rawZ = refP.z - Math.cos(input.camYaw) * 5.2;
-    const roadPt = findClearRoadPointNear(rawX, rawZ, refP.y);
-    const spawned = spawnVehicle(typeKey, roadPt.x, roadPt.y + 0.05, roadPt.z, input.camYaw + Math.PI);
-    if (!spawned) {
-      showToast(`❌ Não foi possível spawnar ${label}.`, 3000);
-      return;
-    }
-    AudioFX.beep(540, 0.12);
-    showToast(`${label} entregue na via!`);
   }
 
   // Navegação interna de telas do Smartphone iFruit

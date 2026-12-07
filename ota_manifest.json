@@ -1,8 +1,8 @@
 {
-  "otaVersion": 60,
+  "otaVersion": 61,
   "minApkCodeForOta": 54,
-  "changelog": "Anti-cheat liberado na ponte aérea LC<->LS + Texturas HD do Aeroporto LSIA + Pistas reais mapeadas (12L/30R, 12R/30L e LC 09/27) com pousos e decolagens 100% no asfalto",
-  "totalBytes": 54860497,
+  "changelog": "Correção do spawn/entrega do Helicóptero (distância segura 9.5m, visibilidade garantida, reset de estado quebrado/oculto e fallback de terreno em LS/LC)",
+  "totalBytes": 54861988,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -141,8 +141,8 @@
       "size": 158844
     },
     "js/game.js": {
-      "sha256": "211b443adc5af6e5ee19ccd16a97e67011970c85437022621a0414c8d4a997da",
-      "size": 942463
+      "sha256": "8a44dd33a0f95807859bf58b54396933f8c7e941907075ccfecc2f3fe1046d26",
+      "size": 943954
     },
     "js/gta5_hud_audio.js": {
       "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",
