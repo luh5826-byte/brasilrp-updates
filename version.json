@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 27,
+  "otaVersion": 28,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/4a2489bfa6052ab3503598bde8551e814b17a2d7/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/4a2489bfa6052ab3503598bde8551e814b17a2d7/ota_manifest.json",
-  "otaChangelog": "Regras de trânsito estilo LC aplicadas em Los Santos (restrição estrita de 5 pontos no asfalto, semáforo integrado sem furar sinal, retorno em becos) mantendo ultrapassagem inteligente pela esquerda!"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/de78102a12d465bcf4a25db87c9937b34284e2ae/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/de78102a12d465bcf4a25db87c9937b34284e2ae/ota_manifest.json",
+  "otaChangelog": "Los Santos Customs com dados reais do GTA V (161 cores oficiais carcols.ymt, handling.meta real, Motor EMS 1-4, Transmissão, Turbo, Freios, Suspensão/Rebaixamento, Blindagem, Rodas, Insulfilm, Xenon e Neon)!"
 }
