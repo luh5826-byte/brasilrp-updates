@@ -347,10 +347,10 @@
     }
     if (pBtn) {
       if (def) {
-        pBtn.innerHTML = '🎯';
+        pBtn.innerHTML = '<img class="gta-touch-ico" src="img/touch/fire.png" alt="Atirar" />';
         pBtn.title = `Atirar (${def.name})`;
       } else {
-        pBtn.innerHTML = '👊';
+        pBtn.innerHTML = '<img class="gta-touch-ico" src="img/touch/melee.png" alt="Ação" />';
         pBtn.title = 'Ação / Soco';
       }
     }
@@ -438,6 +438,10 @@
     updateHudBadges();
 
     playGunSound(def.sound);
+    if (window.BrasilGTA5Audio && window.BrasilGTA5Audio.playSfx) {
+      const pitch = def.sound === 'sniper' ? 0.76 : (def.sound === 'shotgun' ? 0.84 : (def.sound === 'smg' ? 1.24 : 1.0));
+      window.BrasilGTA5Audio.playSfx('gunshot', 0.72, pitch);
+    }
     if (b.vibratePreset) {
       b.vibratePreset(def.sound === 'shotgun' || def.sound === 'sniper' ? 'shotgun' : 'gunshot', 1.0);
     } else if (b.vibrate) {

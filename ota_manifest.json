@@ -1,24 +1,152 @@
 {
-  "otaVersion": 13,
+  "otaVersion": 14,
   "minApkCodeForOta": 54,
-  "changelog": "Peças Destacáveis Reais GTA V nos 15 veículos oficiais: capô (bonnet) levanta com o vento e voa, para-choques (bumper_f/r) penduram e caem, portas (door_*) abrem nas curvas e arrancam em batidas severas — com restauração completa na Oficina LSC!",
-  "totalBytes": 30828451,
+  "changelog": "Pacote Som, Ambientação & HUD Oficial GTA V: 12 áudios oficiais extraídos de RESIDENT.rpf + APK (ambiente de Los Santos, vento dinâmico, batida, explosão, tiros, portas, soco, troca de personagem e UI), fonte Chalet oficial, minimapa retangular GTA V, 18 ícones touch PNG oficiais, banners de veículo/bairro, estrelas LSPD piscantes, vinheta de dano, tela WASTED e FOV dinâmico!",
+  "totalBytes": 31433633,
   "files": {
+    "audio/gta5/ambience_city.mp3": {
+      "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
+      "size": 22822
+    },
+    "audio/gta5/crash_heavy.mp3": {
+      "sha256": "30ac5110f0973ddb1603f8f20783b5f2e305af04384b423fad259cffc9493265",
+      "size": 5268
+    },
+    "audio/gta5/door_open.mp3": {
+      "sha256": "dfdab1cdc941d467cabfd0f9c548ad3022673bfdbccffa335c02f2bc6db07de2",
+      "size": 1924
+    },
+    "audio/gta5/explosion.mp3": {
+      "sha256": "ee5f8f7c7b755adceb00d07ec6d7280176390feeee18f8e320cb277ea445d352",
+      "size": 19897
+    },
+    "audio/gta5/gtav_theme.mp3": {
+      "sha256": "305482076db510235ca63263501abf59716be25497e907ee3c10f4c337e8868c",
+      "size": 232847
+    },
+    "audio/gta5/gun_shot.mp3": {
+      "sha256": "0e3bcb939b39d6c9c27cbd5945cac44d65a0c7501156b406fc2cc48631aad9a3",
+      "size": 1715
+    },
+    "audio/gta5/melee_hit.mp3": {
+      "sha256": "803bc4fe550c347f7ffdedc48a247b068413dccaa6535a5c99a511795c2e64a2",
+      "size": 1297
+    },
+    "audio/gta5/player_switch.mp3": {
+      "sha256": "cf9bd29a65d32683f1910196738d98de701b8f5dbdab9cc2a8994cf331ef0e41",
+      "size": 8612
+    },
+    "audio/gta5/ui_accept.mp3": {
+      "sha256": "25efe1c6d05c8a3940133b5cfc11053ab17472933188db761d6fe64470529857",
+      "size": 5229
+    },
+    "audio/gta5/ui_back.mp3": {
+      "sha256": "d06c38ae1201b77cdc2064e121abb0943076912e2addebcf8f6fe496dcf9ff50",
+      "size": 5229
+    },
+    "audio/gta5/ui_nav.mp3": {
+      "sha256": "b6cafb9dc013d9091da28ce5f5303f326e0a58a467c3c376c3de0f2136ede9f2",
+      "size": 3069
+    },
+    "audio/gta5/weather_wind.mp3": {
+      "sha256": "0aa37b428c21db3918da9f657704cea195ae775932ed11cc8f747832022263c1",
+      "size": 12791
+    },
+    "fonts/chalet.otf": {
+      "sha256": "9aa5674e2e3f234f8dda1a71be9549d3f3f333d4f108e8c6541ffc4cda71810c",
+      "size": 47720
+    },
+    "img/touch/action.png": {
+      "sha256": "b115d94a545dd8688c92b365214f3c317ea1cf582587f8ddd0eed26279a6e8d8",
+      "size": 13108
+    },
+    "img/touch/aim.png": {
+      "sha256": "4b0e2bd2c8928974a77a8bbeb8afafc797fa9a2ca692e6231f67a3a72e987798",
+      "size": 9011
+    },
+    "img/touch/boost.png": {
+      "sha256": "02d2a04e4e23264f7d1761a931c9153dcf0652571744d9aa9a0e6edfa4b05156",
+      "size": 15339
+    },
+    "img/touch/brake.png": {
+      "sha256": "3df1f8bf27908cd5877b67a8e6ff15ea8f717cd3d9ab0b5725b5c2eed6084bda",
+      "size": 5992
+    },
+    "img/touch/cinematic.png": {
+      "sha256": "f840a44b5fe5e991574647cb8e39cf21eed9ff5a6e26d7d40a8b42702fe5a055",
+      "size": 17068
+    },
+    "img/touch/crouch.png": {
+      "sha256": "c9e258e06ea5aa2d693628869164373580ca9ed562bea03ff54ea8d17d02af3e",
+      "size": 16799
+    },
+    "img/touch/enter.png": {
+      "sha256": "4c930451af5411f2f6cb5226cc98292c1e6969325bde7ac20e861c269ddf7a6c",
+      "size": 6957
+    },
+    "img/touch/exit.png": {
+      "sha256": "4c930451af5411f2f6cb5226cc98292c1e6969325bde7ac20e861c269ddf7a6c",
+      "size": 6957
+    },
+    "img/touch/fire.png": {
+      "sha256": "565dd005163e25a3fe058e3d6821bb8938ac95aa9012feae778f8c86ae485626",
+      "size": 5849
+    },
+    "img/touch/gas.png": {
+      "sha256": "d8ce17d86068bbd36f3807193e44d403968429eb56da7be748a8c577bed328d5",
+      "size": 5197
+    },
+    "img/touch/handbrake.png": {
+      "sha256": "453c796f7deeb438ef421971a4895d8279798b27705c53b3c7fe98993bb22e38",
+      "size": 11160
+    },
+    "img/touch/horn.png": {
+      "sha256": "1f10cd81ce0891264dce49cbf5f585ac62adf06f1eeb16292b828971f6ef5402",
+      "size": 7472
+    },
+    "img/touch/jump.png": {
+      "sha256": "36846173b4d42fa1525f7f26925a3ba1a20dad3e2bcce2233ff19ece4dc646a4",
+      "size": 24633
+    },
+    "img/touch/melee.png": {
+      "sha256": "ec2cfb2ccaa71f0cf0c03a30336aa48d75789857d0c2b83d231241a140d0b4e1",
+      "size": 8407
+    },
+    "img/touch/phone.png": {
+      "sha256": "e2cb15b2b9898efe21d2aa1e4f53c7121a7ffb97913ac83ceef0edaa76a2d5ad",
+      "size": 11959
+    },
+    "img/touch/radio.png": {
+      "sha256": "e0a8dcff9d546fb605bf6f1e0099527c8119b6a763001f209bc2e73d1b847f6c",
+      "size": 18444
+    },
+    "img/touch/reload.png": {
+      "sha256": "bcd00f0712bb992605aece796f8013cec2520189c36583dd4cb982502335f18f",
+      "size": 12087
+    },
+    "img/touch/sprint.png": {
+      "sha256": "f70a658d2923b0a0c29ce49824dba59fbc803a1d744b4bf5a81dc60c44271b1f",
+      "size": 25118
+    },
     "index.html": {
-      "sha256": "c8ae648e27db16f260692cc68dba3d56e9305372f0fea6dba64a72690ba40a1a",
-      "size": 146020
+      "sha256": "f276562ed7671de622fb74c1fab2d0d73666178d8539777e98ed2ee4ca13c01b",
+      "size": 149854
     },
     "js/game.js": {
-      "sha256": "24a565763db46eb889de38d2e6c74da2df263f10fae9a7b4225e7c36de2f8474",
-      "size": 835062
+      "sha256": "071047504bba332a2095fcf30bada214dcebe4cebd6601fd52af9ef9ef504c05",
+      "size": 835519
+    },
+    "js/gta5_hud_audio.js": {
+      "sha256": "0e638874f6abc6fd256da022e8eca49e4740d076276676f91501322e7bb66cc8",
+      "size": 10528
     },
     "js/shop.js": {
       "sha256": "2fd085677ea945de49f62edb94c8640ec434a46ca86fb223f5d3bf6bcd1cad08",
       "size": 41470
     },
     "js/weapons.js": {
-      "sha256": "d0c8b1be5ecb853be7af138da9554a2a130e5fcd2d0457754d6754b21d997a90",
-      "size": 28183
+      "sha256": "8b16691c364c00d401b48893e6ddf23f4c6113d5ea277c5fc2c18291f8c00d8c",
+      "size": 28569
     },
     "js/world_content.js": {
       "sha256": "56cf44a29432359c252854fe1bdaf9c8a6cf6c16cb2da91532bfdae9c91ac2ef",

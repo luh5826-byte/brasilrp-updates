@@ -5,6 +5,158 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Brasil RP: GTA 6</title>
   <link rel="stylesheet" href="style.css" />
+  <style id="gtavHudTheme">
+    @font-face {
+      font-family: 'GTAVChalet';
+      src: url('fonts/chalet.otf') format('opentype');
+      font-weight: 400 900;
+      font-display: swap;
+    }
+    #hud, #hud .cash, #hud .clock, #hud .speed-main, #hud .rp-lv-badge,
+    #gta5VehicleBanner, #gta5ZoneBanner, #gta5WastedOverlay {
+      font-family: 'GTAVChalet', 'Segoe UI', system-ui, sans-serif !important;
+    }
+    /* Minimapa Retangular Oficial GTA V + Barras Grudadas Embaixo */
+    #hud .minimap-wrap {
+      border-radius: 6px !important;
+      width: 144px !important;
+      height: 102px !important;
+      border: 3px solid rgba(8, 10, 14, 0.94) !important;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(255, 255, 255, 0.14) !important;
+      overflow: hidden !important;
+    }
+    #hud #minimapCanvas {
+      width: 100% !important;
+      height: 100% !important;
+      border-radius: 3px !important;
+    }
+    #hud .radar-bars {
+      width: 144px !important;
+      display: grid !important;
+      grid-template-columns: 1fr 1fr !important;
+      gap: 3px !important;
+      margin-top: 3px !important;
+      background: rgba(8, 10, 14, 0.92);
+      padding: 3px;
+      border-radius: 3px;
+    }
+    #hud .gta-bar {
+      height: 7px !important;
+      border-radius: 1px !important;
+      background: rgba(255, 255, 255, 0.16) !important;
+      overflow: hidden;
+    }
+    #hud .gta-bar.hp > div { background: #4eb849 !important; }
+    #hud .gta-bar.stam > div { background: #38bdf8 !important; }
+    /* Dinheiro & Estrelas GTA V */
+    #hud .stats-panel {
+      background: linear-gradient(180deg, rgba(10,12,16,0.72), rgba(10,12,16,0.45)) !important;
+      border: 1px solid rgba(255,255,255,0.12) !important;
+      border-radius: 4px !important;
+      padding: 5px 10px !important;
+    }
+    #hud .cash {
+      color: #62cf5c !important;
+      font-size: 20px !important;
+      letter-spacing: 0.4px;
+      text-shadow: 0 2px 3px rgba(0,0,0,0.92), 1px 1px 0 #000 !important;
+    }
+    #hud .stars.wanted-flash {
+      animation: gtaWantedFlash 0.55s infinite alternate;
+    }
+    @keyframes gtaWantedFlash {
+      0%   { color: #60a5fa; text-shadow: 0 0 8px #3b82f6, 0 1px 2px #000; }
+      100% { color: #f87171; text-shadow: 0 0 8px #ef4444, 0 1px 2px #000; }
+    }
+    /* Ícones Touch Oficiais PNG do APK GTA V */
+    .gta-touch-ico {
+      width: 30px;
+      height: 30px;
+      object-fit: contain;
+      pointer-events: none;
+      filter: drop-shadow(0 1px 3px rgba(0,0,0,0.85));
+    }
+    .gta-touch-ico.sm { width: 20px; height: 20px; }
+    /* Banner Oficial de Veículo e Bairro (Canto Inferior Direito GTA V) */
+    #gta5VehicleBanner {
+      position: fixed;
+      right: 18px;
+      bottom: 92px;
+      text-align: right;
+      pointer-events: none;
+      z-index: 45;
+      opacity: 0;
+      transform: translateX(18px);
+      transition: opacity 0.32s ease, transform 0.32s ease;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.95), 1px 1px 0 #000;
+    }
+    #gta5VehicleBanner.show { opacity: 1; transform: translateX(0); }
+    #gta5VehicleBanner .v-name { font-size: 24px; font-weight: 800; color: #ffffff; letter-spacing: 0.5px; line-height: 1.05; }
+    #gta5VehicleBanner .v-class { font-size: 13px; font-weight: 700; color: #cbd5e1; text-transform: uppercase; letter-spacing: 1.4px; }
+    #gta5ZoneBanner {
+      position: fixed;
+      right: 18px;
+      bottom: 58px;
+      text-align: right;
+      pointer-events: none;
+      z-index: 44;
+      opacity: 0;
+      transition: opacity 0.4s ease;
+      font-size: 14px;
+      font-weight: 700;
+      color: #f8fafc;
+      letter-spacing: 0.8px;
+      text-shadow: 0 2px 5px rgba(0,0,0,0.95), 1px 1px 0 #000;
+    }
+    #gta5ZoneBanner.show { opacity: 0.92; }
+    /* Vinheta de Dano & Alerta Policial */
+    #gta5DamageVignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 42;
+      opacity: 0;
+      transition: opacity 0.22s ease;
+      background: radial-gradient(circle at center, transparent 52%, rgba(220, 20, 20, 0.62) 100%);
+    }
+    /* Tela Cinematográfica WASTED / MORTO */
+    #gta5WastedOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9998;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(8, 10, 14, 0.58);
+      backdrop-filter: grayscale(100%) contrast(1.18);
+      -webkit-backdrop-filter: grayscale(100%) contrast(1.18);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.45s ease;
+    }
+    #gta5WastedOverlay.show { opacity: 1; }
+    #gta5WastedOverlay .wasted-strip {
+      width: 100%;
+      padding: 20px 0;
+      background: linear-gradient(90deg, transparent, rgba(0,0,0,0.82) 22%, rgba(0,0,0,0.82) 78%, transparent);
+      text-align: center;
+    }
+    #gta5WastedOverlay .wasted-title {
+      font-size: 54px;
+      font-weight: 900;
+      color: #ef4444;
+      letter-spacing: 6px;
+      text-shadow: 0 4px 18px rgba(0,0,0,0.95);
+    }
+    #gta5WastedOverlay .wasted-sub {
+      font-size: 14px;
+      color: #e2e8f0;
+      letter-spacing: 2px;
+      margin-top: 4px;
+      text-transform: uppercase;
+    }
+  </style>
 </head>
 <body>
   <canvas id="gameCanvas"></canvas>
@@ -1516,30 +1668,30 @@
       </div>
       <div class="action-pad gta-foot-pad">
         <button id="btnEnterCar" class="act-btn gta-circle pos-car hidden" title="Entrar no Carro">
-          <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19h14V7l-4-3H5v15z"/><path d="M7 11h10V7.5L14.5 6H7v5z"/><line x1="8" y1="14" x2="11" y2="14"/></svg>
+          <img class="gta-touch-ico" src="img/touch/enter.png" alt="Entrar" />
         </button>
         <button id="btnParkCar" class="act-btn gta-circle pos-park hidden" title="Estacionar / Guardar Veículo">
           <span style="font-size:18px;line-height:1">🅿️</span>
           <span>Guardar</span>
         </button>
         <button id="btnInteract" class="act-btn gta-circle pos-talk hidden" title="Falar / RP">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="#ffffff"><path d="M20 11.5c0 4.1-3.6 7.5-8 7.5-1.1 0-2.2-.2-3.2-.6L4 20l1.4-3.4C4.5 15.3 4 13.5 4 11.5 4 7.4 7.6 4 12 4s8 3.4 8 7.5z"/></svg>
+          <img class="gta-touch-ico sm" src="img/touch/action.png" alt="RP" />
           <span>Falar/RP</span>
         </button>
         <button id="btnPunch" class="act-btn gta-circle pos-punch" title="Ação / Soco">
-          <svg viewBox="0 0 24 24" width="28" height="28" fill="#ffffff"><path d="M6 11V7a1.5 1.5 0 0 1 3 0v2h.5V6a1.5 1.5 0 0 1 3 0v3h.5V6.5a1.5 1.5 0 0 1 3 0V9h.5V8a1.5 1.5 0 0 1 3 0v5.5c0 3.6-2.8 6.5-6.5 6.5H11c-3 0-5-2.2-5-5.2V11z"/></svg>
+          <img class="gta-touch-ico" src="img/touch/melee.png" alt="Ação" />
         </button>
         <button id="btnJump" class="act-btn gta-circle pos-jump" title="Pular / Escalar">
-          <svg viewBox="0 0 24 24" width="28" height="28" fill="#ffffff"><circle cx="13.5" cy="4.5" r="2"/><path d="M10.5 8.5l3.5.5 2.5-2 1.2 1.4-3 2.5-1.2 3.2 3 3.4-1.5 1.3-3.2-3.6-1.8 2.2-3.2 1.2-.7-1.7 2.5-1 1.8-2.8.8-2.6-2.4-.5-1.5 2.1-1.5-1 2.2-3.1 2.5.5z"/></svg>
+          <img class="gta-touch-ico" src="img/touch/jump.png" alt="Pular" />
         </button>
         <button id="btnCrouch" class="act-btn gta-circle" title="Agachar / Furtivo" style="right:152px;bottom:4px;width:56px;height:56px;">
-          <svg viewBox="0 0 24 24" width="24" height="24" fill="#ffffff"><circle cx="13" cy="6.5" r="2"/><path d="M10 10.5l4.2.5 2.3 2.2-1.3 1.4-1.9-1.7-1.3 2.1 2.6 2.8-1.4 1.4-3.1-3.1-2.6 1.7-1-1.6 3.2-2.1 1-2.3-2.2-.3-1.2 1.8-1.5-1 2-2.9 2.2.5z"/></svg>
+          <img class="gta-touch-ico" src="img/touch/crouch.png" alt="Agachar" />
         </button>
         <button id="btnRoll" class="act-btn gta-circle" title="Rolamento / Esquiva" style="right:80px;top:76px;width:58px;height:58px;">
           <svg viewBox="0 0 24 24" width="24" height="24" fill="#ffffff"><path d="M12 4a8 8 0 1 0 7.75 10h-2.1A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35A7.96 7.96 0 0 0 12 4z"/></svg>
         </button>
         <button id="btnSprint" class="act-btn gta-circle pos-sprint" title="Correr">
-          <svg viewBox="0 0 24 24" width="28" height="28" fill="#ffffff"><circle cx="14.5" cy="4.5" r="2"/><path d="M10 8.5l4.2.4 2.8 2.6-1.3 1.3-2.1-1.9-1.1 2.6 2.8 3-1.4 1.4-3.1-3.3-2 2.4-3.3.5-.3-1.8 2.5-.4 2.1-3 .7-2.2-2.2-.3-1.7 2-1.4-1.1 2.3-2.8 2.4.6z"/></svg>
+          <img class="gta-touch-ico" src="img/touch/sprint.png" alt="Correr" />
         </button>
       </div>
     </div>
@@ -1582,22 +1734,22 @@
       </div>
       <div class="drive-pad">
         <button id="btnExitCar" class="act-btn icon-btn exit" title="Sair do Veículo" aria-label="Sair">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <img class="gta-touch-ico sm" src="img/touch/exit.png" alt="Sair" />
         </button>
         <button id="btnNitro" class="act-btn icon-btn nitro" title="Nitro" aria-label="Nitro">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <img class="gta-touch-ico sm" src="img/touch/boost.png" alt="Nitro" />
         </button>
         <button id="btnDrift" class="act-btn icon-btn drift" title="Drift" aria-label="Drift">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19c4-1 6-4 6-7s-3-4-2-7c.8-2 3.5-3 6-3"/><path d="M10 19c4-1 6-4 6-7s-3-4-2-7c.5-1.4 2-2.4 4-2.8"/></svg>
+          <img class="gta-touch-ico sm" src="img/touch/handbrake.png" alt="Drift" />
         </button>
         <button id="btnReverse" class="pedal reverse" title="Ré" aria-label="Ré">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><polyline points="6 13 12 19 18 13"/><line x1="7" y1="5" x2="17" y2="5"/></svg>
         </button>
         <button id="btnBrake" class="pedal brake" title="Freio" aria-label="Freio">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor" stroke="none"/></svg>
+          <img class="gta-touch-ico" src="img/touch/brake.png" alt="Freio" />
         </button>
         <button id="btnGas" class="pedal gas" title="Acelerar" aria-label="Acelerar">
-          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><polyline points="6 11 12 5 18 11"/></svg>
+          <img class="gta-touch-ico" src="img/touch/gas.png" alt="Acelerar" />
         </button>
       </div>
     </div>
@@ -2134,7 +2286,14 @@
   <script src="js/telemetry_crash.js"></script>
   <script src="js/map_los_santos.js"></script>
   <script src="js/game.js"></script>
+  <!-- Overlays Oficiais GTA V (Banner de Veículo/Bairro, Vinheta de Dano e WASTED) -->
+  <div id="gta5DamageVignette"></div>
+  <div id="gta5VehicleBanner"><div class="v-name" id="gta5VehName">Truffade Adder</div><div class="v-class" id="gta5VehClass">SUPER</div></div>
+  <div id="gta5ZoneBanner">DOWNTOWN LOS SANTOS</div>
+  <div id="gta5WastedOverlay"><div class="wasted-strip"><div class="wasted-title">WASTED</div><div class="wasted-sub">Renascer no Hospital de Los Santos...</div></div></div>
+
   <script src="js/weapons.js"></script>
+  <script src="js/gta5_hud_audio.js"></script>
   <script src="js/ual2_anims.js"></script>
   <script src="js/audio_world.js"></script>
   <script src="js/multiplayer.js"></script>

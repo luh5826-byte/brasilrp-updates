@@ -9512,6 +9512,9 @@
   }
 
   async function selectPlayableCharacter(charId, silent) {
+    if (!silent && window.BrasilGTA5Audio && window.BrasilGTA5Audio.playSfx) {
+      window.BrasilGTA5Audio.playSfx('playerSwitch', 0.72, 1.0);
+    }
     if (!PLAYABLE_CHARS[charId]) charId = 'cool_man';
     const info = PLAYABLE_CHARS[charId];
     if (playerCharLoading) return;
@@ -18212,7 +18215,15 @@
       return;
     }
     if (camBaseFov === null) camBaseFov = camera.fov;
-    const wantFov = camBaseFov + ((!player.inCar && !player.firstPersonFoot) ? GTA.sprintFovBoost * (player.sprintBlend || 0) : 0);
+    let fovDelta = 0;
+    if (player.inCar && !player.firstPersonCar) {
+      const carKmh = Math.abs(player.inCar.speed || 0) * 3.6;
+      fovDelta = Math.min(16.0, Math.max(0, (carKmh - 55) * 0.085));
+    } else if (!player.inCar && !player.firstPersonFoot) {
+      fovDelta = GTA.sprintFovBoost * (player.sprintBlend || 0);
+      if ((player.weaponAimTimer || 0) > 0.1) fovDelta -= 6.5;
+    }
+    const wantFov = camBaseFov + fovDelta;
     if (Math.abs(camera.fov - wantFov) > 0.05) {
       camera.fov += (wantFov - camera.fov) * Math.min(1, dt * 6);
       camera.updateProjectionMatrix();
