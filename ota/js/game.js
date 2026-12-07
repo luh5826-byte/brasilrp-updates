@@ -8282,16 +8282,16 @@
       alignBoneToDir(calfR,  footR, 0.0, -1.0, 0.0);
       alignFootLevel(footR, toeR);
 
-      // Inclina suavemente as clavículas para baixo antes dos braços para evitar pinçamento/deformação nos ombros da T-pose
-      if (clavL && armL) alignBoneToDir(clavL, armL, 0.94, -0.34, 0.0);
-      if (clavR && armR) alignBoneToDir(clavR, armR, -0.94, -0.34, 0.0);
+      // Clavículas eretas e atléticas (evita ombros caídos/encolhidos nos modelos GTA V e customizados)
+      if (clavL && armL) alignBoneToDir(clavL, armL, 0.985, -0.14, 0.0);
+      if (clavR && armR) alignBoneToDir(clavR, armR, -0.985, -0.14, 0.0);
 
-      // Braços relaxados naturalmente ao lado do corpo (~10° afastados do quadril) e antebraços neutros
-      alignBoneToDir(armL,  foreL,  0.18, -0.984, 0.0);
-      alignBoneToDir(foreL, handL,  0.08, -0.992, 0.10);
+      // Braços relaxados e afastados do tronco (~15° de folga natural das costelas, postura confiante estilo GTA V)
+      alignBoneToDir(armL,  foreL,  0.26, -0.962, 0.05);
+      alignBoneToDir(foreL, handL,  0.18, -0.975, 0.12);
 
-      alignBoneToDir(armR,  foreR, -0.18, -0.984, 0.0);
-      alignBoneToDir(foreR, handR, -0.08, -0.992, 0.10);
+      alignBoneToDir(armR,  foreR, -0.26, -0.962, 0.05);
+      alignBoneToDir(foreR, handR, -0.18, -0.975, 0.12);
 
       wrapper.updateMatrixWorld(true);
     })();
@@ -8672,6 +8672,8 @@
       calfR: findBoneByPatterns(bones, ['skel_r_calf', 'cc_base_r_calf', 'rightleg', 'slowerlegr', 'leg_right_knee', 'r_calf', 'calf_r', 'shin_r', 'bip001 r calf']),
       footL: findBoneByPatterns(bones, ['skel_l_foot', 'cc_base_l_foot', 'leftfoot', 'sfootl_0', 'sfootl', 'leg_left_ankle', 'l_foot', 'foot_l', 'bip001 l foot']),
       footR: findBoneByPatterns(bones, ['skel_r_foot', 'cc_base_r_foot', 'rightfoot', 'sfootr_0', 'sfootr', 'leg_right_ankle', 'r_foot', 'foot_r', 'bip001 r foot']),
+      clavL: findBoneByPatterns(bones, ['skel_l_clavicle', 'cc_base_l_clavicle', 'leftshoulder', 'l_clavicle', 'clavicle_l']),
+      clavR: findBoneByPatterns(bones, ['skel_r_clavicle', 'cc_base_r_clavicle', 'rightshoulder', 'r_clavicle', 'clavicle_r']),
       armL: findBoneByPatterns(bones, ['skel_l_upperarm', 'cc_base_l_upperarm', 'leftarm_0', 'leftarm', 'supperarml', 'arm_left_shoulder_2', 'l_upperarm', 'upperarm_l', 'bip001 l upperarm']),
       armR: findBoneByPatterns(bones, ['skel_r_upperarm', 'cc_base_r_upperarm', 'rightarm_0', 'rightarm', 'supperarmr', 'arm_right_shoulder_2', 'r_upperarm', 'upperarm_r', 'bip001 r upperarm']),
       foreL: findBoneByPatterns(bones, ['skel_l_forearm', 'cc_base_l_forearm_', 'cc_base_l_forearm', 'leftforearm_0', 'leftforearm', 'slowerarml', 'arm_left_elbow', 'l_forearm', 'forearm_l', 'bip001 l forearm']),
@@ -15538,26 +15540,33 @@
           applyClampedBoneDelta(n, r.calfR, 'calf', 0.05 * ib + kneeRWalk + 0.55 * ab + ikKneeR + 0.65 * fallAmt + Math.max(0, fallLegCycle) * 0.85, 0, 0);
           applyClampedBoneDelta(n, r.footL, 'foot', footLWalk * mb + 0.25 * ab - ikKneeL * 0.35 + 0.35 * fallAmt, 0, 0);
           applyClampedBoneDelta(n, r.footR, 'foot', footRWalk * mb + 0.20 * ab - ikKneeR * 0.35 + 0.35 * fallAmt, 0, 0);
-          const armSwing = 0.44 * mb + 0.42 * sb;
-          const armClear = 0.08 * (1 - sb * 0.2) + 0.12 * sb;
+          // Mobilidade real de ombros + braços soltos estilo GTA V (balanço amplo vindo do ombro, sem grudar nas costelas)
+          const armSwing = 0.68 * mb + 0.52 * sb;
+          const armClearIdle = 0.16;
+          const armClearMove = 0.20 + 0.06 * sb;
           const fallArmL = (-1.65 + flailA * 0.52) * fallAmt;
           const fallArmR = (-1.65 - flailA * 0.52) * fallAmt;
-          if (r.armL) setBoneWorldDelta(n, r.armL, (-0.06 + g1 * 0.06) * ib + (s * armSwing - 0.14 * sb) + (-0.72) * ab * (1 - fallAmt) + fallArmL, 0, (armClear + g2 * 0.03) * ib + armClear * mb + 0.34 * ab + (0.58 + flailB * 0.28) * fallAmt);
+          if (r.clavL) setBoneWorldDelta(n, r.clavL, -0.02 * ib, -s * (0.10 * mb + 0.08 * sb), (0.04 + Math.sin(t * 2.2) * 0.025) * ib + 0.05 * mb + 0.12 * ab);
+          if (r.clavR) setBoneWorldDelta(n, r.clavR, -0.02 * ib, -s * (0.10 * mb + 0.08 * sb), -(0.04 + Math.sin(t * 2.2) * 0.025) * ib - 0.05 * mb - 0.12 * ab);
+          const armYawL = (-0.08 * ib) + (s * 0.14 * mb);
+          const armYawR = (0.08 * ib) + (s * 0.14 * mb);
+          if (r.armL) setBoneWorldDelta(n, r.armL, (-0.05 + g1 * 0.07) * ib + (s * armSwing - 0.16 * sb) + (-0.78) * ab * (1 - fallAmt) + fallArmL, armYawL, (armClearIdle + g2 * 0.03) * ib + armClearMove * mb + 0.38 * ab + (0.58 + flailB * 0.28) * fallAmt);
           const doorPushAmt = (n.doorPushTimer > 0) ? Math.min(1, n.doorPushTimer * 2.2) : 0;
           if (r.armR) {
             if (doorPushAmt > 0.02) {
               // Braço direito estendido para frente empurrando a porta estilo GTA V!
-              setBoneWorldDelta(n, r.armR, -1.25 * doorPushAmt, -0.18 * doorPushAmt, -0.12 * doorPushAmt);
+              setBoneWorldDelta(n, r.armR, -1.25 * doorPushAmt, -0.18 * doorPushAmt, -0.18 * doorPushAmt);
             } else {
-              setBoneWorldDelta(n, r.armR, (-0.06 - g2 * 0.06) * ib + (-s * armSwing - 0.14 * sb) + (-0.62) * ab * (1 - fallAmt) + fallArmR, 0, (-armClear - g1 * 0.03) * ib - armClear * mb - 0.34 * ab + (-0.58 + flailB * 0.28) * fallAmt);
+              setBoneWorldDelta(n, r.armR, (-0.05 - g2 * 0.07) * ib + (-s * armSwing - 0.16 * sb) + (-0.68) * ab * (1 - fallAmt) + fallArmR, armYawR, (-armClearIdle - g1 * 0.03) * ib - armClearMove * mb - 0.38 * ab + (-0.58 + flailB * 0.28) * fallAmt);
             }
           }
-          const idleBendL = 0.20 + Math.max(0, g1) * 0.08;
-          const idleBendR = 0.20 + Math.max(0, -g2) * 0.08;
-          const walkBendL = (0.34 * mb + 0.72 * sb) + Math.max(0, -s) * (0.48 * mb + 0.36 * sb);
-          const walkBendR = (0.34 * mb + 0.72 * sb) + Math.max(0, s) * (0.48 * mb + 0.36 * sb);
-          if (r.foreL) setBoneWorldDelta(n, r.foreL, -(idleBendL * ib + walkBendL + 0.65 * ab), 0, 0);
-          if (r.foreR) setBoneWorldDelta(n, r.foreR, doorPushAmt > 0.02 ? -0.18 * doorPushAmt : -(idleBendR * ib + walkBendR + 0.65 * ab), 0, 0);
+          // Antebraço acompanha o balanço do ombro naturalmente (pouca dobra na caminhada, flexão atlética no sprint!)
+          const idleBendL = 0.12 + Math.max(0, g1) * 0.06;
+          const idleBendR = 0.12 + Math.max(0, -g2) * 0.06;
+          const walkBendL = (0.14 * mb + 0.62 * sb) + Math.max(0, -s) * (0.26 * mb + 0.36 * sb);
+          const walkBendR = (0.14 * mb + 0.62 * sb) + Math.max(0, s) * (0.26 * mb + 0.36 * sb);
+          if (r.foreL) setBoneWorldDelta(n, r.foreL, -(idleBendL * ib + walkBendL + 0.55 * ab), 0, 0);
+          if (r.foreR) setBoneWorldDelta(n, r.foreR, doorPushAmt > 0.02 ? -0.18 * doorPushAmt : -(idleBendR * ib + walkBendR + 0.55 * ab), 0, 0);
           if (r.neck) setBoneWorldDelta(n, r.neck, headNodX * 0.45 * ib + Math.abs(c) * 0.03 * mb, headLookY * (0.45 * ib + 0.35 * mb), headTiltZ * 0.4 * ib);
           if (r.head) setBoneWorldDelta(n, r.head, headNodX * ib + (-0.02 + Math.abs(c) * 0.04) * mb, headLookY * (ib + 0.65 * mb), headTiltZ * (ib + 0.5 * mb));
         }

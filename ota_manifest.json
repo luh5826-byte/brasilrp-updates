@@ -1,16 +1,16 @@
 {
-  "otaVersion": 7,
+  "otaVersion": 8,
   "minApkCodeForOta": 54,
-  "changelog": "Pacote GTA V HD: 7 Armas 3D oficiais + 3 Novos Interiores (Oficina LSC, Concessionária Simeon, Delegacia LSPD) com animação física de abertura de portas + Chop (Rottweiler 3D) + Capacete automático na moto!",
-  "totalBytes": 14534783,
+  "changelog": "Postura e mobilidade dos braços GTA V corrigidas: ombros/clavículas abertos e animados, braços livres das costelas e balanço completo desde o ombro (sem dobrar só do cotovelo para baixo)!",
+  "totalBytes": 14535771,
   "files": {
     "index.html": {
       "sha256": "b098fd6f9e6ac5d77d23766ab5b0d04f5315351fd7603949d3d20d55dcb6e004",
       "size": 146735
     },
     "js/game.js": {
-      "sha256": "d63fb9af91d76873dbf0c68fc137ce866e34f32f97bb22c6c1474bf87127fe2c",
-      "size": 814570
+      "sha256": "bf1d143ee4c8a801d898134ea3d9ce3b7f309c14084366d3e16bba92255ab930",
+      "size": 815558
     },
     "js/weapons.js": {
       "sha256": "73d95c60a2108072c0d8d277e7275e8e910e170b35efd9a6bcb869e850b5a4fa",
