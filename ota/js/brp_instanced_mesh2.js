@@ -49,7 +49,8 @@
       radius: Math.max(1.5, radius),
       maxDistSq: maxDist * maxDist,
       shadowDistSq: shadowDist * shadowDist,
-      visibleCount: total
+      visibleCount: total,
+      lastVisHash: -1
     };
     instMesh.userData._brpInst2 = rec;
     managed.push(rec);
@@ -69,12 +70,12 @@
 
   function updateAll(camera) {
     if (!camera || managed.length === 0) return;
-    _frameSkip = (_frameSkip + 1) & 1; // Atualiza a cada 2 frames para custo quase zero
+    _frameSkip = (_frameSkip + 1) & 3; // Atualiza a cada 4 frames (~15Hz) para custo mínimo na CPU/GPU
     if (_frameSkip !== 0) return;
 
     camera.getWorldPosition(_camPos);
-    const moved = _camPos.distanceToSquared(_lastCamPos) > 0.25 ||
-      Math.abs(camera.quaternion.dot(_lastCamQuat)) < 0.9998;
+    const moved = _camPos.distanceToSquared(_lastCamPos) > 1.0 ||
+      Math.abs(camera.quaternion.dot(_lastCamQuat)) < 0.9985;
     if (!moved) return;
     _lastCamPos.copy(_camPos);
     _lastCamQuat.copy(camera.quaternion);
@@ -97,6 +98,7 @@
       const rad = rec.radius;
       const maxDistSq = rec.maxDistSq;
       let vis = 0;
+      let hash = 2166136261;
 
       for (let i = 0; i < rec.total; i++) {
         const cx = centers[i * 3];
@@ -111,16 +113,17 @@
         _sphere.radius = rad;
         if (!_frustum.intersectsSphere(_sphere)) continue;
 
+        hash = Math.imul(hash ^ i, 16777619);
         const so = i * 16;
-        const doff = vis * 16;
-        for (let k = 0; k < 16; k++) dst[doff + k] = src[so + k];
+        dst.set(src.subarray(so, so + 16), vis * 16);
         vis++;
       }
 
-      if (vis !== rec.visibleCount || vis > 0) {
+      if (vis !== rec.visibleCount || hash !== rec.lastVisHash) {
         mesh.count = vis;
         mesh.instanceMatrix.needsUpdate = true;
         rec.visibleCount = vis;
+        rec.lastVisHash = hash;
       }
     }
   }

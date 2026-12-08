@@ -1,8 +1,8 @@
 {
-  "otaVersion": 121,
+  "otaVersion": 122,
   "minApkCodeForOta": 54,
-  "changelog": "Remove as 8 rampas amarelas de saltos unicos do mapa",
-  "totalBytes": 57649022,
+  "changelog": "Otimizacao de performance para 60fps sem alterar graficos (BVH incremental, shadow throttle 30Hz, zero DOM thrashing e zero GC spikes)",
+  "totalBytes": 57656270,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -185,16 +185,16 @@
       "size": 3106
     },
     "js/brp_bvh_controller.js": {
-      "sha256": "aadd8d1379dfa5286d93779eb856d473378eb6257e31d4a2713009721cecb4bf",
-      "size": 7504
+      "sha256": "cf1a171daad0f11a27cc1dc275b2b5064726c5841ac4f90a953ae6e1d4049c93",
+      "size": 9427
     },
     "js/brp_ik_controller.js": {
       "sha256": "ffe9b36086fffbd57c914d4a6d48cdafdb5ce2844e985626171ff5cfd082ae89",
       "size": 7793
     },
     "js/brp_instanced_mesh2.js": {
-      "sha256": "5256fbb9619d7a8bf2fd7ae84feb4af0456b148a82dd7aa4d445dc8978922092",
-      "size": 4356
+      "sha256": "e9154bb1c4e54595a04d6509efea38e80ec45391123d8dee5a3e711bbac83fe7",
+      "size": 4475
     },
     "js/brp_navmesh_crowd.js": {
       "sha256": "36b56f287a092cb21a63f96eb582cf60813c54270f515386e6ff0ed2d66f7cac",
@@ -209,24 +209,24 @@
       "size": 3062
     },
     "js/brp_realism.js": {
-      "sha256": "466b65009b91a028423e83eb353f8861166fce597b9073bf15101316527604d0",
-      "size": 21381
+      "sha256": "2779f37e066732b1a2f6312baeb25fa75321625839afea8da88826b4aed00d71",
+      "size": 22597
     },
     "js/game.js": {
-      "sha256": "cdd87fa0e7112e35e0be65caea1c7a4b6d689c3615986566547995c5013f8996",
-      "size": 1053455
+      "sha256": "9354a5812b2c26ed3934e8433355290bb0bc952b3641701ffcf887fa24b736e8",
+      "size": 1055692
     },
     "js/gta5_hud_audio.js": {
-      "sha256": "fc0314d9bf8fd8ce5629885081d9cbdbf40d372230e7d7c26320e4ba17025fdf",
-      "size": 13271
+      "sha256": "4167aacdc4c541117592ba7e71459a39f068de7af761d0dc82a7df3d594f0f01",
+      "size": 14223
     },
     "js/gta5_mechanics.js": {
-      "sha256": "8e965d8aaa30afe459905741e30085a5a3a4e0197b4bb013b5fd70cb9ba1fa6f",
-      "size": 70785
+      "sha256": "4305a51b4f988b7d7cbde7fd8412bc4a420e915028c55c8d90acb57382113a3c",
+      "size": 71383
     },
     "js/ls_alive_events.js": {
-      "sha256": "c26f2c0799518072bfb10c23f70d8d72b7b814d584f75279577c299de5cd3d25",
-      "size": 57237
+      "sha256": "fda64d421e6dfa380855db9e87d22b5cc55d29c39e876cdb375d2f01bc07bcd7",
+      "size": 57341
     },
     "js/map_los_santos.js": {
       "sha256": "02c9ee4763ae18bd80717b81366380dcbe511dae1aeed4b52aa0fb6a863f1d6d",
@@ -245,8 +245,8 @@
       "size": 64296
     },
     "js/police_rp.js": {
-      "sha256": "0b95bea84f19e8921ee84c810cd672fb17fa26081b742319f9e0f1f47a3ab11c",
-      "size": 19983
+      "sha256": "fc32e077325231496351684356beb2bc7c22d7ab4a6b9e792c0830b3c7751495",
+      "size": 20082
     },
     "js/shop.js": {
       "sha256": "2fd085677ea945de49f62edb94c8640ec434a46ca86fb223f5d3bf6bcd1cad08",

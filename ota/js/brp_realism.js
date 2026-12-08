@@ -26,9 +26,19 @@
     emsType: null,
     smokeTimer: 0,
     fuelHudEl: null,
+    fuelPctEl: null,
+    fuelBarEl: null,
+    fuelHudVis: false,
+    lastFuelPct: -1,
+    lastFuelColor: '',
     witnessHudEl: null,
+    witnessHudVis: false,
+    lastWitnessStr: '',
     lastToastAt: 0,
-    droppedWeapons: []
+    droppedWeapons: [],
+    _tmpCamDir: null,
+    _tmpHoodPos: null,
+    _tmpSmokeVel: null
   };
 
   function safeToast(msg, ms) {
@@ -58,6 +68,8 @@
         + '<div id="brp-fuel-bar" style="width:100%;height:100%;background:#22c55e;transition:width 0.25s;"></div></div>';
       document.body.appendChild(el);
       st.fuelHudEl = el;
+      st.fuelPctEl = el.querySelector('#brp-fuel-pct');
+      st.fuelBarEl = el.querySelector('#brp-fuel-bar');
     }
     if (!st.witnessHudEl && document.body) {
       const w = document.createElement('div');
@@ -194,7 +206,8 @@
     }
 
     const camPos = b.camera.position;
-    const camDir = new THREE.Vector3();
+    if (!st._tmpCamDir) st._tmpCamDir = new THREE.Vector3();
+    const camDir = st._tmpCamDir;
     b.camera.getWorldDirection(camDir);
 
     // 2. Varre pedestres na linha da câmera (cone generoso em 3ª pessoa, até 18m)
@@ -222,7 +235,10 @@
     ensureHud();
     const car = b.player && b.player.inCar ? b.player.inCar : null;
     if (!car) {
-      if (st.fuelHudEl) st.fuelHudEl.style.display = 'none';
+      if (st.fuelHudEl && st.fuelHudVis) {
+        st.fuelHudEl.style.display = 'none';
+        st.fuelHudVis = false;
+      }
       st.prevCarRef = null;
       st.prevCarSpeed = 0;
       return;
@@ -257,16 +273,22 @@
       }
     }
 
-    // Atualiza HUD de combustível
+    // Atualiza HUD de combustível (dirty-checking: zero escrita DOM quando valor não mudou)
     if (st.fuelHudEl) {
-      st.fuelHudEl.style.display = 'block';
+      if (!st.fuelHudVis) {
+        st.fuelHudEl.style.display = 'block';
+        st.fuelHudVis = true;
+      }
       const pct = Math.round(car.fuel);
-      const pctEl = document.getElementById('brp-fuel-pct');
-      const barEl = document.getElementById('brp-fuel-bar');
-      if (pctEl) pctEl.textContent = pct + '%';
-      if (barEl) {
-        barEl.style.width = pct + '%';
-        barEl.style.background = pct > 35 ? '#22c55e' : (pct > 15 ? '#f59e0b' : '#ef4444');
+      if (pct !== st.lastFuelPct) {
+        st.lastFuelPct = pct;
+        if (st.fuelPctEl) st.fuelPctEl.textContent = pct + '%';
+        if (st.fuelBarEl) st.fuelBarEl.style.width = pct + '%';
+        const col = pct > 35 ? '#22c55e' : (pct > 15 ? '#f59e0b' : '#ef4444');
+        if (col !== st.lastFuelColor && st.fuelBarEl) {
+          st.lastFuelColor = col;
+          st.fuelBarEl.style.background = col;
+        }
       }
     }
 
@@ -292,12 +314,14 @@
       st.smokeTimer -= dt;
       if (st.smokeTimer <= 0 && b.spawnSmoke && car.pos) {
         st.smokeTimer = hp < 30 ? 0.14 : 0.28;
-        const hoodPos = new THREE.Vector3(
+        if (!st._tmpHoodPos) st._tmpHoodPos = new THREE.Vector3();
+        if (!st._tmpSmokeVel) st._tmpSmokeVel = new THREE.Vector3(0, 1.3, 0);
+        st._tmpHoodPos.set(
           car.pos.x + Math.sin(car.yaw || 0) * 1.4,
           car.pos.y + 0.95,
           car.pos.z + Math.cos(car.yaw || 0) * 1.4
         );
-        b.spawnSmoke(hoodPos, new THREE.Vector3(0, 1.3, 0), { spread: 0.25, upVel: 1.5, life: 0.7 });
+        b.spawnSmoke(st._tmpHoodPos, st._tmpSmokeVel, { spread: 0.25, upVel: 1.5, life: 0.7 });
       }
     }
 
@@ -364,13 +388,24 @@
       } else {
         st.witnessTimer -= dt;
         if (st.witnessHudEl) {
-          st.witnessHudEl.style.display = 'block';
-          st.witnessHudEl.textContent = `📱 TESTEMUNHA LIGANDO 190 (${Math.max(0, st.witnessTimer).toFixed(1)}s)`;
+          if (!st.witnessHudVis) {
+            st.witnessHudEl.style.display = 'block';
+            st.witnessHudVis = true;
+          }
+          const wStr = `📱 TESTEMUNHA LIGANDO 190 (${Math.max(0, st.witnessTimer).toFixed(1)}s)`;
+          if (wStr !== st.lastWitnessStr) {
+            st.lastWitnessStr = wStr;
+            st.witnessHudEl.textContent = wStr;
+          }
         }
         if (st.witnessTimer <= 0) {
           const sev = st.witnessNpc._crimeSeverity || 1;
           st.witnessNpc = null;
-          if (st.witnessHudEl) st.witnessHudEl.style.display = 'none';
+          if (st.witnessHudEl && st.witnessHudVis) {
+            st.witnessHudEl.style.display = 'none';
+            st.witnessHudVis = false;
+            st.lastWitnessStr = '';
+          }
           b.player.wanted = Math.min(5, (b.player.wanted || 0) + sev);
           b.player.wantedTimer = 32;
           safeToast('🚨 Testemunha denunciou ao 190! Polícia acionada!', 2200);
@@ -529,11 +564,12 @@
     tickDroppedWeapons(b, cdt);
   }
 
-  // Loop leve independente sincronizado ao requestAnimationFrame quando o jogo estiver rodando
+  // Loop leve sincronizado ao requestAnimationFrame com throttle de ~15Hz (66ms) para zero impacto no FPS
   let lastT = performance.now();
   function loop(now) {
     requestAnimationFrame(loop);
     const dt = (now - lastT) * 0.001;
+    if (dt < 0.066 && st.droppedWeapons.length === 0) return;
     lastT = now;
     if (dt > 0 && dt < 0.25) {
       try { tick(dt); } catch (_) {}

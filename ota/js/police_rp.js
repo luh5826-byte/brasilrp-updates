@@ -419,9 +419,13 @@
 
   function tick(dt) {
     if (!state.active) {
-      if (ui.bar) ui.bar.classList.add('hidden');
+      if (ui.bar && !tick._barHidden) {
+        ui.bar.classList.add('hidden');
+        tick._barHidden = true;
+      }
       return;
     }
+    tick._barHidden = false;
     const b = window.BrasilRPBridge;
     if (!b || !b.player) return;
 

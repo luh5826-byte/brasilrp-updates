@@ -1739,20 +1739,35 @@
       if (coverSt.active) exitCover();
     }
 
-    // Mostra dock superior-esquerdo (Trocar + Armas) e pad tático de combate (Cover + Mira) sem sobrepor o HUD original
-    dock.classList.toggle('hidden', !playing || switchSt.active || crashCam.active);
-    combatPad.classList.toggle('hidden', !playing || inCar || switchSt.active || crashCam.active || chuteSt.skydive || chuteSt.open);
-    const btnWheel = document.getElementById('btnGta5Wheel');
-    if (btnWheel) btnWheel.style.display = inCar ? 'none' : 'flex';
-    const btnRadOff = document.getElementById('btnGta5RadioOff');
-    if (btnRadOff) btnRadOff.style.display = (inCar && !(b.player.inCar && b.player.inCar.isHelicopter)) ? 'flex' : 'none';
+    // Mostra dock superior-esquerdo (Trocar + Armas) e pad tático de combate (Cover + Mira) com cache de estado (zero DOM thrashing)
+    const hideDock = !playing || switchSt.active || crashCam.active;
+    if (tick._lastHideDock !== hideDock) {
+      tick._lastHideDock = hideDock;
+      dock.classList.toggle('hidden', hideDock);
+    }
+    const hideCombat = !playing || inCar || switchSt.active || crashCam.active || chuteSt.skydive || chuteSt.open;
+    if (tick._lastHideCombat !== hideCombat) {
+      tick._lastHideCombat = hideCombat;
+      combatPad.classList.toggle('hidden', hideCombat);
+    }
+    if (!tick._btnWheelEl) tick._btnWheelEl = document.getElementById('btnGta5Wheel');
+    if (tick._btnWheelEl && tick._lastWheelInCar !== inCar) {
+      tick._lastWheelInCar = inCar;
+      tick._btnWheelEl.style.display = inCar ? 'none' : 'flex';
+    }
+    if (!tick._btnRadOffEl) tick._btnRadOffEl = document.getElementById('btnGta5RadioOff');
+    const showRadOff = Boolean(inCar && !(b.player.inCar && b.player.inCar.isHelicopter));
+    if (tick._btnRadOffEl && tick._lastShowRadOff !== showRadOff) {
+      tick._lastShowRadOff = showRadOff;
+      tick._btnRadOffEl.style.display = showRadOff ? 'flex' : 'none';
+    }
 
     tickCharacterSwitch(rawDt || dt);
     tickCrashCam(rawDt || dt);
     // Garante câmera lenta contínua estilo GTA V enquanto a Roda de Armas, Seletor de Personagem ou Celular iFruit estiver aberto
     if (!crashCam.active && !switchSt.active && !(b.player && b.player.dead)) {
-      const phoneEl = document.getElementById('phoneModal');
-      const phoneOpen = Boolean(phoneEl && !phoneEl.classList.contains('hidden'));
+      if (!tick._phoneEl) tick._phoneEl = document.getElementById('phoneModal');
+      const phoneOpen = Boolean(tick._phoneEl && !tick._phoneEl.classList.contains('hidden'));
       if (phoneOpen) {
         window._gta5TimeScale = 0.08; // Tempo quase congelado ao usar o iFruit!
       } else if (!wwOverlay.classList.contains('hidden')) {

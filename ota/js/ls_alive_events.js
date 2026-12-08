@@ -1329,12 +1329,15 @@
     const b = B();
     if (!b || !b.player) return;
     const playing = !b.getGameMode || b.getGameMode() === 'playing';
-    hubBtn.classList.toggle('hidden', !playing);
-    if (!playing) {
-      banner.classList.add('hidden');
-      closeMissionInvite();
-      return;
+    if (tick._lastPlaying !== playing) {
+      tick._lastPlaying = playing;
+      hubBtn.classList.toggle('hidden', !playing);
+      if (!playing) {
+        banner.classList.add('hidden');
+        closeMissionInvite();
+      }
     }
+    if (!playing) return;
 
     if (pendingInvite) {
       pendingInvite.timer -= dt;

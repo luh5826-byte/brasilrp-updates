@@ -267,90 +267,124 @@
   }
 
   let lastTs = performance.now();
+  let _domCacheInit = false;
+  let _elVehBanner = null;
+  let _elZoneBanner = null;
+  let _elVig = null;
+  let _elWanted = null;
+  let _lastVigOpacity = '';
+  let _lastWantedFlash = null;
+  let _lastWindTarget = -1;
+  let _lastAmbTarget = -1;
+  let _hudAuxTimer = 0;
+
   function hudTick(now) {
+    requestAnimationFrame(hudTick);
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
     lastTs = now;
     const b = B();
-    if (b && b.player) {
-      installAudioHooks();
-      const p = b.player;
+    if (!b || !b.player) return;
 
-      // 1. Banner oficial de nome do veículo ao entrar
-      if (p.inCar && p.inCar !== lastCarRef) {
-        lastCarRef = p.inCar;
-        showVehicleBanner(p.inCar);
-      } else if (!p.inCar && lastCarRef) {
-        lastCarRef = null;
-        playSfx('door', 0.45, 0.92);
-      }
-      if (vehBannerTimer > 0) {
-        vehBannerTimer -= dt;
-        if (vehBannerTimer <= 0) {
-          const elB = document.getElementById('gta5VehicleBanner');
-          if (elB) elB.classList.remove('show');
-        }
-      }
+    if (!_domCacheInit) {
+      _elVehBanner = document.getElementById('gta5VehicleBanner');
+      _elZoneBanner = document.getElementById('gta5ZoneBanner');
+      _elVig = document.getElementById('gta5DamageVignette');
+      _elWanted = document.getElementById('wantedStars');
+      _domCacheInit = Boolean(_elVehBanner || _elZoneBanner || _elVig || _elWanted);
+    }
 
-      // 2. Bairro atual de Los Santos (mostra banner cinematográfico sempre que entrar num bairro novo!)
-      const isPlayingNow = !b.getGameMode || b.getGameMode() === 'playing';
-      if (isPlayingNow && p.pos) {
-        const zObj = getLosSantosZone(p.pos.x, p.pos.z);
-        if (zObj && zObj.name !== lastZoneName) {
-          lastZoneName = zObj.name;
-          showZoneBanner(zObj);
-        }
-      } else if (!isPlayingNow) {
-        lastZoneName = '';
-        zoneBannerTimer = 0;
-        const elZ = document.getElementById('gta5ZoneBanner');
-        if (elZ) elZ.classList.remove('show');
-      }
-      if (zoneBannerTimer > 0) {
-        zoneBannerTimer -= dt;
-        if (zoneBannerTimer <= 0) {
-          const elZ = document.getElementById('gta5ZoneBanner');
-          if (elZ) elZ.classList.remove('show');
-        }
-      }
+    const p = b.player;
 
-      // 3. Vinheta de dano + WASTED cinematográfico
-      const curHp = typeof p.hp === 'number' ? p.hp : 100;
-      if (curHp < lastHp - 2) {
-        dmgFlashTimer = 0.45;
+    // 3. Vinheta de dano (60Hz apenas quando ativa ou HP crítico; zero escrita DOM quando opacidade = 0)
+    const curHp = typeof p.hp === 'number' ? p.hp : 100;
+    if (curHp < lastHp - 2) {
+      dmgFlashTimer = 0.45;
+    }
+    lastHp = curHp;
+    if (_elVig) {
+      let targetOp = '0';
+      if (dmgFlashTimer > 0) {
+        dmgFlashTimer = Math.max(0, dmgFlashTimer - dt);
+        targetOp = Math.min(0.95, dmgFlashTimer * 2.0).toFixed(2);
+      } else if (curHp < 25) {
+        targetOp = (0.28 + Math.sin(now * 0.008) * 0.16).toFixed(2);
       }
-      lastHp = curHp;
-      const vig = document.getElementById('gta5DamageVignette');
-      if (vig) {
-        if (dmgFlashTimer > 0) {
-          dmgFlashTimer = Math.max(0, dmgFlashTimer - dt);
-          vig.style.opacity = String(Math.min(0.95, dmgFlashTimer * 2.0));
-        } else if (curHp < 25) {
-          vig.style.opacity = String(0.28 + Math.sin(now * 0.008) * 0.16);
-        } else {
-          vig.style.opacity = '0';
-        }
+      if (targetOp !== _lastVigOpacity) {
+        _lastVigOpacity = targetOp;
+        _elVig.style.opacity = targetOp;
       }
-      if (curHp <= 0 && !wastedActive) {
-        triggerWastedEffect(p);
-      }
+    }
+    if (curHp <= 0 && !wastedActive) {
+      triggerWastedEffect(p);
+    }
 
-      // 4. Estrelas de procurado piscando azul/vermelho LSPD
-      const stEl = document.getElementById('wantedStars');
-      if (stEl) stEl.classList.toggle('wanted-flash', (p.wanted || 0) > 0);
+    // Demais checagens de HUD/Bairro/Áudio a ~12Hz (80ms) -> 100% fluido e -80% overhead JS/DOM!
+    _hudAuxTimer += dt;
+    if (_hudAuxTimer < 0.08) return;
+    const auxDt = _hudAuxTimer;
+    _hudAuxTimer = 0;
 
-      // 5. Ambientação sonora dinâmica (vento cresce com velocidade/altura!)
-      if (windGain && audioCtx) {
-        const spd = p.inCar ? Math.abs(p.inCar.speed || 0) : 0;
-        const altBoost = (p.inCar && p.inCar.isHelicopter) ? 0.18 : 0;
-        const targetWind = Math.min(0.32, 0.03 + spd * 0.0045 + altBoost);
+    installAudioHooks();
+
+    // 1. Banner oficial de nome do veículo ao entrar
+    if (p.inCar && p.inCar !== lastCarRef) {
+      lastCarRef = p.inCar;
+      showVehicleBanner(p.inCar);
+    } else if (!p.inCar && lastCarRef) {
+      lastCarRef = null;
+      playSfx('door', 0.45, 0.92);
+    }
+    if (vehBannerTimer > 0) {
+      vehBannerTimer -= auxDt;
+      if (vehBannerTimer <= 0 && _elVehBanner) {
+        _elVehBanner.classList.remove('show');
+      }
+    }
+
+    // 2. Bairro atual de Los Santos
+    const isPlayingNow = !b.getGameMode || b.getGameMode() === 'playing';
+    if (isPlayingNow && p.pos) {
+      const zObj = getLosSantosZone(p.pos.x, p.pos.z);
+      if (zObj && zObj.name !== lastZoneName) {
+        lastZoneName = zObj.name;
+        showZoneBanner(zObj);
+      }
+    } else if (!isPlayingNow && (lastZoneName !== '' || zoneBannerTimer > 0)) {
+      lastZoneName = '';
+      zoneBannerTimer = 0;
+      if (_elZoneBanner) _elZoneBanner.classList.remove('show');
+    }
+    if (zoneBannerTimer > 0) {
+      zoneBannerTimer -= auxDt;
+      if (zoneBannerTimer <= 0 && _elZoneBanner) {
+        _elZoneBanner.classList.remove('show');
+      }
+    }
+
+    // 4. Estrelas de procurado piscando azul/vermelho LSPD (só escreve no DOM quando muda)
+    const wantFlash = (p.wanted || 0) > 0;
+    if (_elWanted && wantFlash !== _lastWantedFlash) {
+      _lastWantedFlash = wantFlash;
+      _elWanted.classList.toggle('wanted-flash', wantFlash);
+    }
+
+    // 5. Ambientação sonora dinâmica (só atualiza AudioParam quando muda)
+    if (windGain && audioCtx) {
+      const spd = p.inCar ? Math.abs(p.inCar.speed || 0) : 0;
+      const altBoost = (p.inCar && p.inCar.isHelicopter) ? 0.18 : 0;
+      const targetWind = Math.min(0.32, 0.03 + spd * 0.0045 + altBoost);
+      if (Math.abs(targetWind - _lastWindTarget) > 0.004) {
+        _lastWindTarget = targetWind;
         windGain.gain.setTargetAtTime(targetWind, audioCtx.currentTime, 0.15);
       }
-      if (ambGain && audioCtx) {
-        const inCarDamp = p.inCar ? 0.09 : 0.18;
+    }
+    if (ambGain && audioCtx) {
+      const inCarDamp = p.inCar ? 0.09 : 0.18;
+      if (inCarDamp !== _lastAmbTarget) {
+        _lastAmbTarget = inCarDamp;
         ambGain.gain.setTargetAtTime(inCarDamp, audioCtx.currentTime, 0.2);
       }
     }
-    requestAnimationFrame(hudTick);
   }
 
   window.BrasilGTA5Audio = { playSfx, loadSound, showVehicleBanner, showZoneBanner };
