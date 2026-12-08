@@ -70,6 +70,20 @@
       color: #e2e8f0;
       margin-top: 2px;
     }
+    #aliveBannerBarWrap {
+      height: 5px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 99px;
+      overflow: hidden;
+      margin-top: 6px;
+      display: none;
+    }
+    #aliveBannerBarFill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #22c55e, #fde047);
+      transition: width 0.2s ease;
+    }
     #aliveModal {
       position: fixed;
       inset: 0;
@@ -185,10 +199,12 @@
   const banner = document.createElement('div');
   banner.id = 'aliveBanner';
   banner.className = 'hidden';
-  banner.innerHTML = '<div id="aliveBannerTitle"></div><div id="aliveBannerSub"></div>';
+  banner.innerHTML = '<div id="aliveBannerTitle"></div><div id="aliveBannerSub"></div><div id="aliveBannerBarWrap"><div id="aliveBannerBarFill"></div></div>';
   document.body.appendChild(banner);
   const bannerTitle = banner.querySelector('#aliveBannerTitle');
   const bannerSub = banner.querySelector('#aliveBannerSub');
+  const bannerBarWrap = banner.querySelector('#aliveBannerBarWrap');
+  const bannerBarFill = banner.querySelector('#aliveBannerBarFill');
 
   const modal = document.createElement('div');
   modal.id = 'aliveModal';
@@ -281,18 +297,41 @@
     if (reason) b.showToast(reason, 2600);
   }
 
-  function setBanner(title, sub) {
+  const _camDirTmp = new THREE.Vector3();
+  function getDirectionArrowTo(targetPos) {
+    const b = B();
+    if (!b || !b.player || !b.camera || !targetPos) return '📍';
+    b.camera.getWorldDirection(_camDirTmp);
+    const camAng = Math.atan2(_camDirTmp.x, _camDirTmp.z);
+    const tgtAng = Math.atan2(targetPos.x - b.player.pos.x, targetPos.z - b.player.pos.z);
+    let diff = tgtAng - camAng;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    // Em Three.js, diff positivo gira para a esquerda da câmera, negativo para a direita
+    const idx = ((Math.round((-diff) / (Math.PI / 4)) % 8) + 8) % 8;
+    return ['⬆️', '↗️', '➡️', '↘️', '⬇️', '↙️', '⬅️', '↖️'][idx];
+  }
+
+  function setBanner(title, sub, progressPct = null, targetPos = null) {
     if (!title) {
       banner.classList.add('hidden');
       return;
     }
-    bannerTitle.textContent = title;
+    const arrow = targetPos ? (getDirectionArrowTo(targetPos) + ' ') : '';
+    bannerTitle.textContent = arrow + title;
     bannerSub.textContent = sub || '';
+    if (typeof progressPct === 'number' && Number.isFinite(progressPct)) {
+      bannerBarWrap.style.display = 'block';
+      bannerBarFill.style.width = `${Math.max(0, Math.min(100, Math.round(progressPct)))}%`;
+    } else {
+      bannerBarWrap.style.display = 'none';
+    }
     banner.classList.remove('hidden');
   }
 
   // ---------- HELPERS 3D ----------
-  const beaconGeo = new THREE.CylinderGeometry(0.6, 0.6, 18, 12, 1, true);
+  const beaconGeo = new THREE.CylinderGeometry(0.55, 0.55, 22, 12, 1, true);
+  const ringGeo = new THREE.RingGeometry(2.6, 3.6, 24);
   const bagGeo = new THREE.BoxGeometry(0.55, 0.36, 0.28);
   const bagMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.7, roughness: 0.3, metalness: 0.6 });
   const cpGeo = new THREE.CylinderGeometry(3.8, 3.8, 10, 18, 1, true);
@@ -301,12 +340,40 @@
   function createBeacon(colorHex, x, y, z) {
     const b = B();
     if (!b || !b.scene) return null;
-    const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.26, side: THREE.DoubleSide, depthWrite: false });
-    const mesh = new THREE.Mesh(beaconGeo, mat);
-    mesh.position.set(x, y + 9, z);
-    mesh.userData = { noBvh: true };
-    b.scene.add(mesh);
-    return mesh;
+    const grp = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false });
+    const cyl = new THREE.Mesh(beaconGeo, mat);
+    cyl.position.y = 11;
+    grp.add(cyl);
+    const rMat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false });
+    const ring = new THREE.Mesh(ringGeo, rMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.25;
+    grp.add(ring);
+    grp.position.set(x, y, z);
+    grp.userData = { noBvh: true };
+    b.scene.add(grp);
+    return grp;
+  }
+
+  function pickAccessibleRoadSpot(p, minDist, maxDist) {
+    if (window.BrasilLosSantos && typeof window.BrasilLosSantos.isRoadSurface === 'function') {
+      for (let t = 0; t < 40; t++) {
+        const ang = Math.random() * Math.PI * 2;
+        const dist = minDist + Math.random() * Math.max(8, maxDist - minDist);
+        const tx = p.x + Math.cos(ang) * dist;
+        const tz = p.z + Math.sin(ang) * dist;
+        const h = window.BrasilLosSantos.isRoadSurface(tx, tz, p.y);
+        if (h !== null && Math.abs(h - p.y) < 12) {
+          return { x: tx, y: h + 0.14, z: tz };
+        }
+      }
+    }
+    const ang = Math.random() * Math.PI * 2;
+    const dist = (minDist + maxDist) * 0.5;
+    const tx = p.x + Math.cos(ang) * dist;
+    const tz = p.z + Math.sin(ang) * dist;
+    return { x: tx, y: safeGround(tx, tz, p.y) + 0.14, z: tz };
   }
 
   function safeGround(x, z, refY) {
@@ -395,15 +462,15 @@
     if (!b || !b.player || !b.scene) return;
     clearActivity();
     const p = b.player.pos;
-    const ang = Math.random() * Math.PI * 2;
-    const dist = 42 + Math.random() * 25;
-    const tx = p.x + Math.cos(ang) * dist;
-    const tz = p.z + Math.sin(ang) * dist;
-    const ty = safeGround(tx, tz, p.y);
+    const spot = pickAccessibleRoadSpot(p, 35, 58);
+    const tx = spot.x, ty = spot.y, tz = spot.z;
 
     let truck = null;
     if (typeof b.spawnVehicle === 'function') {
-      try { truck = b.spawnVehicle('gta5_police', tx, ty + 0.15, tz, Math.random() * Math.PI * 2); } catch (_) {}
+      try { truck = b.spawnVehicle('swat_vehicle', tx, ty + 0.15, tz, Math.random() * Math.PI * 2); } catch (_) {}
+      if (!truck) {
+        try { truck = b.spawnVehicle('gta5_police3', tx, ty + 0.15, tz, Math.random() * Math.PI * 2); } catch (_) {}
+      }
     }
     if (!truck && b.trafficCars && b.trafficCars.length) {
       truck = b.trafficCars.find((tc) => tc && !tc.exploded && tc.pos && tc.pos.distanceTo(p) < 90);
@@ -484,10 +551,8 @@
     if (!b || !b.player || !b.scene) return;
     clearActivity();
     const p = b.player.pos;
-    const ang = Math.random() * Math.PI * 2;
-    const tx = p.x + Math.cos(ang) * 38;
-    const tz = p.z + Math.sin(ang) * 38;
-    const ty = safeGround(tx, tz, p.y);
+    const spot = pickAccessibleRoadSpot(p, 28, 46);
+    const tx = spot.x, ty = spot.y, tz = spot.z;
     const bc = createBeacon(0x22c55e, tx, ty, tz);
     if (b.setGpsDestination) b.setGpsDestination(tx, tz, 'Cofre do Banco / Loja');
 
@@ -507,13 +572,11 @@
     if (!b || !b.player || !b.scene) return;
     clearActivity();
     const p = b.player.pos;
-    const ang = Math.random() * Math.PI * 2;
-    const sx = p.x + Math.cos(ang) * 48;
-    const sz = p.z + Math.sin(ang) * 48;
-    const sy = safeGround(sx, sz, p.y);
-    const dx = p.x - Math.cos(ang) * 115;
-    const dz = p.z - Math.sin(ang) * 115;
-    const dy = safeGround(dx, dz, p.y);
+    const sp1 = pickAccessibleRoadSpot(p, 32, 55);
+    const sp2 = pickAccessibleRoadSpot(p, 85, 130);
+    const sx = sp1.x, sy = sp1.y, sz = sp1.z;
+    const dx = sp2.x, dy = sp2.y, dz = sp2.z;
+    const ang = Math.atan2(dx - sx, dz - sz);
 
     let targetCar = null;
     if (typeof b.spawnVehicle === 'function') {
@@ -908,15 +971,15 @@
       if (!th.dead && !bag.dropped) {
         bag.mesh.position.set(th.pos.x, th.pos.y + 1.18, th.pos.z);
         bag.mesh.rotation.y += dt * 3.0;
-        if (currentActivity.beacons[0]) currentActivity.beacons[0].position.set(th.pos.x, th.pos.y + 9, th.pos.z);
-        setBanner('🚨 ASSALTO RELÂMPAGO', `Derrube o ladrão em fuga (${d}m) • Recompensa: R$ ${bag.cash.toLocaleString('pt-BR')}`);
+        if (currentActivity.beacons[0]) currentActivity.beacons[0].position.set(th.pos.x, th.pos.y, th.pos.z);
+        setBanner(`ASSALTO RELÂMPAGO (${d}m)`, `Passo 1/2: Derrube o ladrão em fuga • Prêmio: R$ ${bag.cash.toLocaleString('pt-BR')}`, null, th.pos);
       } else {
         if (!bag.dropped) {
           bag.dropped = true;
           bag.mesh.position.set(th.pos.x, safeGround(th.pos.x, th.pos.z, th.pos.y) + 0.3, th.pos.z);
         }
         bag.mesh.rotation.y += dt * 4.0;
-        setBanner('💰 PEGUE A MALETA!', `Passe sobre a maleta dourada (${d}m)`);
+        setBanner(`PEGUE A MALETA (${d}m)`, `Passo 2/2: Passe por cima da maleta dourada!`, 50, bag.mesh.position);
         if (d < 2.8) {
           addReward(bag.cash, 220, `💰 Maleta recuperada! +R$ ${bag.cash.toLocaleString('pt-BR')} (+220 XP)`);
           clearActivity();
@@ -927,8 +990,9 @@
       if (!tr || !tr.pos) { clearActivity(); return; }
       if (!currentActivity.looted) {
         const d = Math.round(p.distanceTo(tr.pos));
-        if (currentActivity.beacons[0]) currentActivity.beacons[0].position.set(tr.pos.x, tr.pos.y + 9, tr.pos.z);
-        setBanner('💰 CARRO-FORTE BLINDADO', `Destrua ou danifique o blindado (${d}m) • HP: ${Math.max(0, Math.round(tr.hp || 0))}%`);
+        if (currentActivity.beacons[0]) currentActivity.beacons[0].position.set(tr.pos.x, tr.pos.y, tr.pos.z);
+        const hpNow = Math.max(0, Math.round(tr.hp || 0));
+        setBanner(`CARRO-FORTE (${d}m)`, `Passo 1/2: Atire ou exploda o blindado • Blindagem: ${hpNow}%`, 100 - Math.min(100, hpNow), tr.pos);
         if (tr.exploded || (tr.hp !== undefined && tr.hp <= 35)) {
           currentActivity.looted = true;
           b.player.wanted = Math.max(b.player.wanted || 0, 3);
@@ -956,12 +1020,17 @@
             addReward(bg.cash, 160, `💵 Malote coletado! +R$ ${bg.cash.toLocaleString('pt-BR')}`);
           }
         }
-        setBanner('💵 SAQUEIE OS MALOTES', `Restam ${left} malote(s) do carro-forte!`);
+        const totalBags = currentActivity.bags.length || 3;
+        const nextBag = currentActivity.bags.find((bg) => !bg.taken);
+        setBanner('SAQUEIE OS MALOTES', `Passo 2/2: Pegue os malotes dourados (${totalBags - left}/${totalBags})`, ((totalBags - left) / totalBags) * 100, nextBag ? nextBag.mesh.position : null);
         if (left === 0) clearActivity('✅ Carro-Forte saqueado por completo!');
       }
     } else if (currentActivity.type === 'gang_war') {
       const alive = currentActivity.enemies.filter((e) => e && !e.dead);
-      setBanner(`💀 GUERRA: ${currentActivity.territory.name}`, `Inimigos restantes: ${alive.length}/${currentActivity.enemies.length}`);
+      const totalE = currentActivity.enemies.length || 1;
+      const doneE = totalE - alive.length;
+      const nearE = alive[0] || null;
+      setBanner(`GUERRA: ${currentActivity.territory.name}`, `Elimine a gangue rival: ${doneE}/${totalE} abatidos`, (doneE / totalE) * 100, nearE ? nearE.pos : null);
       if (alive.length === 0) {
         const s = ensureAliveSave();
         const tid = currentActivity.territory.id;
@@ -976,17 +1045,17 @@
     } else if (currentActivity.type === 'bank_robbery') {
       const d = Math.round(p.distanceTo(currentActivity.target));
       if (currentActivity.stage === 'reach') {
-        setBanner('🏦 ASSALTO AO COFRE', `Vá até o cofre marcado (${d}m)`);
+        setBanner(`ASSALTO AO COFRE (${d}m)`, `Passo 1/3: Entre no anel verde no chão`, 0, currentActivity.target);
         if (d < 5.5) {
           currentActivity.stage = 'loot';
           b.player.wanted = Math.max(b.player.wanted || 0, 3);
           b.player.wantedTimer = 45;
-          b.showToast('🚨 ALARME DISPARADO! Segure a posição por 10s para saquear o cofre!', 2800);
+          b.showToast('🚨 ALARME DISPARADO! Fique dentro do anel verde por 10s para saquear!', 2800);
         }
       } else if (currentActivity.stage === 'loot') {
         if (d < 9.5) currentActivity.progress += dt * 10;
         const pct = Math.min(100, Math.round(currentActivity.progress));
-        setBanner('💰 SAQUEANDO COFRE...', `Progresso: ${pct}% (fique na área)`);
+        setBanner(`SAQUEANDO COFRE (${pct}%)`, `Passo 2/3: Mantenha-se dentro do anel verde!`, pct, currentActivity.target);
         if (pct >= 100) {
           currentActivity.stage = 'escape';
           currentActivity.beacons.forEach(removeObj);
@@ -995,7 +1064,7 @@
         }
       } else if (currentActivity.stage === 'escape') {
         const w = b.player.wanted || 0;
-        setBanner('🚓 FUJA DA POLÍCIA!', `Estrelas ativas: ${w}★ — Zere a polícia para bônus de R$ 10.000`);
+        setBanner(`FUJA DA POLÍCIA (${w}★)`, `Passo 3/3: Zere as estrelas para bônus de +R$ 10.000`, 100 - w * 20, null);
         if (w === 0) {
           addReward(10000, 350, '🏆 FUGA PERFEITA! Bônus +R$ 10.000 (+350 XP)');
           clearActivity();
@@ -1006,7 +1075,7 @@
       if (!car || car.exploded) { clearActivity('❌ O supercarro foi destruído!'); return; }
       if (currentActivity.stage === 'steal') {
         const d = Math.round(p.distanceTo(car.pos));
-        setBanner('🚗 ROUBO DE SUPERCARRO', `Entre no veículo marcado (${d}m)`);
+        setBanner(`ROUBO DE SUPERCARRO (${d}m)`, `Passo 1/2: Entre no supercarro no anel roxo`, 25, car.pos);
         if (b.player.inCar === car) {
           currentActivity.stage = 'deliver';
           b.player.wanted = Math.max(b.player.wanted || 0, 2);
@@ -1015,11 +1084,11 @@
           const bc = createBeacon(0x22c55e, currentActivity.dropoff.x, currentActivity.dropoff.y, currentActivity.dropoff.z);
           currentActivity.beacons = bc ? [bc] : [];
           if (b.setGpsDestination) b.setGpsDestination(currentActivity.dropoff.x, currentActivity.dropoff.z, 'Entrega da Oficina');
-          b.showToast('🚨 Polícia acionada! Entregue o supercarro no ponto verde!', 2600);
+          b.showToast('🚨 Polícia acionada! Leve o supercarro até o anel verde!', 2600);
         }
       } else {
         const d = Math.round(car.pos.distanceTo(currentActivity.dropoff));
-        setBanner('🏁 ENTREGUE O SUPERCARRO', `Distância até a oficina: ${d}m`);
+        setBanner(`ENTREGUE O SUPERCARRO (${d}m)`, `Passo 2/2: Pare dentro do anel verde na oficina`, 75, currentActivity.dropoff);
         if (d < 8.5 && b.player.inCar === car) {
           addReward(22000, 500, '🏆 ENTREGA CONCLUÍDA! +R$ 22.000 (+500 XP)');
           clearActivity();
@@ -1048,7 +1117,7 @@
         if (rv.cpIdx > currentActivity.cpIdx || (rv.cpIdx === currentActivity.cpIdx && rd < d)) aheadCount++;
       }
       const posPlace = aheadCount + 1;
-      setBanner(`🏁 ${currentActivity.raceName} • ${posPlace}º/3`, `Checkpoint ${currentActivity.cpIdx + 1}/${currentActivity.cps.length} (${d}m)`);
+      setBanner(`${currentActivity.raceName} • ${posPlace}º/3 (${d}m)`, `Checkpoint ${currentActivity.cpIdx + 1}/${currentActivity.cps.length}`, (currentActivity.cpIdx / currentActivity.cps.length) * 100, cp);
       if (d < 7.5) {
         currentActivity.cpIdx++;
         if (b.AudioFX && b.AudioFX.coin) b.AudioFX.coin();

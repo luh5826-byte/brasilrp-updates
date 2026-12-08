@@ -45,7 +45,7 @@
   } catch (e) {}
   if (!Array.isArray(save.ownedVehicles)) save.ownedVehicles = ['saveiro_brasil', 'car_gol'];
   if (!save.ownedVehicles.includes('saveiro_brasil')) save.ownedVehicles.push('saveiro_brasil');
-  for (const _pk of ['gta5_adder', 'gta5_entityxf', 'gta5_cheetah', 'gta5_infernus', 'gta5_vacca', 'gta5_banshee', 'gta5_buffalo2', 'gta5_police3', 'gta5_bati', 'gta5_sanchez', 'car_gol']) {
+  for (const _pk of ['gta5_adder', 'gta5_entityxf', 'gta5_cheetah', 'gta5_infernus', 'gta5_vacca', 'gta5_banshee', 'gta5_buffalo2', 'gta5_police3', 'swat_vehicle', 'gta5_bati', 'gta5_sanchez', 'car_gol']) {
     if (!save.ownedVehicles.includes(_pk)) save.ownedVehicles.push(_pk);
   }
   if (!save.ownedVehicles.includes('car_gol')) save.ownedVehicles.push('car_gol');
@@ -13162,6 +13162,7 @@
     gta5_banshee:  { file: 'gta5_banshee.glb',  name: 'Bravado Banshee (GTA V)',     topKmh: 315, accel: 31.0, mass: 1.38, scaleLen: 4.65, rotY: 0, price: 0, spot: { x: 240.0, z: -110.0, yaw: 0.2 } },
     gta5_buffalo2: { file: 'gta5_buffalo2.glb', name: 'Bravado Buffalo S (Franklin)',topKmh: 285, accel: 29.0, mass: 1.65, scaleLen: 5.02, rotY: 0, price: 0, spot: { x: -110.0, z: 180.0, yaw: 1.2 } },
     gta5_police3:  { file: 'gta5_police3.glb',  name: 'Viatura Interceptor LSPD',    topKmh: 265, accel: 27.5, mass: 1.75, scaleLen: 5.12, rotY: 0, price: 0, spot: { x: -119.0, z: -176.0, yaw: 0.4 } },
+    swat_vehicle:  { file: 'swat_vehicle.glb',  name: 'Blindado SWAT (Tático)',    topKmh: 215, accel: 24.5, mass: 3.40, scaleLen: 5.40, rotY: Math.PI, price: 0, spot: { x: -128.0, z: -176.0, yaw: 0.4 } },
     gta5_bati:     { file: 'gta5_bati.glb',     name: 'Pegassi Bati 801 (Moto)',     topKmh: 295, accel: 36.0, mass: 0.25, scaleLen: 2.18, rotY: 0, price: 0, spot: { x: -114.0, z: -176.0, yaw: 0.4 } },
     gta5_sanchez:  { file: 'gta5_sanchez.glb',  name: 'Maibatsu Sanchez (Trilha)',   topKmh: 215, accel: 32.0, mass: 0.20, scaleLen: 2.22, rotY: 0, price: 0, spot: { x: -360.0, z: -260.0, yaw: -0.9 } }
   };
@@ -13173,6 +13174,15 @@
     if (_apexLoadingMap.has(typeKey)) return _apexLoadingMap.get(typeKey);
     const p = loadGLB('models/vehicles/' + cfg.file)
       .then((rawScene) => {
+        if (typeKey === 'swat_vehicle') {
+          const rmList = [];
+          rawScene.traverse((o) => {
+            const nm = (o.name || '').toLowerCase();
+            if (nm.startsWith('object_1') || nm.includes('plane') || nm.includes('sombra')) rmList.push(o);
+            else if (o.isMesh) o.castShadow = false;
+          });
+          rmList.forEach((o) => { o.visible = false; if (o.parent) o.parent.remove(o); });
+        }
         const built = normalizeApexVehicleScene(rawScene, cfg.scaleLen || 4.55, cfg.rotY || 0);
         if (vehicleTemplates) vehicleTemplates[typeKey] = built;
         return built;
@@ -13288,6 +13298,7 @@
     gta5_banshee: 0,
     gta5_buffalo2: 0,
     gta5_police3: 0,
+    swat_vehicle: 0,
     gta5_bati: 0,
     gta5_sanchez: 0,
     helicopter: 95000
@@ -13710,7 +13721,7 @@
       const [franklinScene, swatGuardScene, swatVehicleScene, policeSetScene, atmScene, jobScene] = await Promise.all([
         loadGLB('models/chars/gta5_franklin.glb'),
         loadGLB('models/chars/gta5_ped_swat.glb'),
-        loadGLB('models/vehicles/gta5_police3.glb'),
+        loadGLB('models/vehicles/swat_vehicle.glb').catch(() => loadGLB('models/vehicles/gta5_police3.glb')),
         loadGLB('models/props/set_policia.glb'),
         loadGLB('models/props/prop_atm.glb'),
         loadGLB('models/props/prop_job.glb')
@@ -13974,14 +13985,18 @@
         }
         // Factory oficial GTA V para viaturas de perseguição LSPD/SWAT (usa gta5_police.glb / gta5_police3.glb + gta5_ped_cop.glb / gta5_ped_swat.glb!)
         window._createGta5PoliceChaser = (useInterceptor) => {
-          const wantName = useInterceptor ? 'GTA5_Police3' : 'GTA5_Police';
-          let baseTpl = trafficTemplates.find((t) => t.name === wantName)
-            || trafficTemplates.find((t) => t.name === 'GTA5_Police' || t.name === 'GTA5_Police3');
           let mesh = null;
-          if (baseTpl && baseTpl.mesh) {
-            mesh = baseTpl.mesh.clone(true);
-          } else if (window._swatVehicleTemplate) {
+          if ((player.wanted || 0) >= 3 && window._swatVehicleTemplate) {
             mesh = cloneSkinnedObject(window._swatVehicleTemplate);
+          } else {
+            const wantName = useInterceptor ? 'GTA5_Police3' : 'GTA5_Police';
+            let baseTpl = trafficTemplates.find((t) => t.name === wantName)
+              || trafficTemplates.find((t) => t.name === 'GTA5_Police' || t.name === 'GTA5_Police3');
+            if (baseTpl && baseTpl.mesh) {
+              mesh = baseTpl.mesh.clone(true);
+            } else if (window._swatVehicleTemplate) {
+              mesh = cloneSkinnedObject(window._swatVehicleTemplate);
+            }
           }
           if (!mesh) return null;
           const wheels = [];
@@ -17089,7 +17104,26 @@
       accelForce += Math.sin(car.slopePitch) * fSign * 5.2;
     }
 
-    if (!holdStopped) {
+    // Se o carro estiver CAPOTADO (de lado >60° ou de teto no chão com as rodas no ar):
+    // ZERO tração nas rodas (acelerar/ré não move o carro!), teto freia no asfalto e esterçar volante desvira!
+    const _rNormCar = (((car.roll || 0) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
+    const isCarUpsideDown = Boolean(car.rolloverActive && Math.abs(_rNormCar) > 1.05);
+    if (isCarUpsideDown) {
+      accelForce = 0;
+      car.burnoutActive = false;
+      car.vel.multiplyScalar(Math.max(0, 1.0 - dt * 2.8));
+      if (car.vel.lengthSq() < 0.04) car.vel.set(0, 0, 0);
+      if (Math.abs(car.steerAngle || 0) > 0.14 && Math.abs(car.rolloverVel || 0) < 3.0) {
+        car.rolloverVel = (car.steerAngle > 0 ? 1 : -1) * 4.8;
+      }
+      const nowFlipTip = performance.now();
+      if (nowFlipTip - (car._lastFlipTipMs || 0) > 4500 && (gas || reverse)) {
+        car._lastFlipTipMs = nowFlipTip;
+        showToast('🔄 Carro capotado! Esterce o volante (◀ ▶) para desvirar!', 2200);
+      }
+    }
+
+    if (!holdStopped && !isCarUpsideDown) {
       car.vel.addScaledVector(forwardDir, accelForce * dt);
       const drag = car.apexPhysics
         ? (0.0042 * car.vel.length() + 0.14)
@@ -17107,7 +17141,7 @@
 
     const prevFwdX = forwardDir.x;
     const prevFwdZ = forwardDir.z;
-    const dYaw = car.steerAngle * turnRate * steerSensitivity * dirSign * dt;
+    const dYaw = isCarUpsideDown ? 0 : (car.steerAngle * turnRate * steerSensitivity * dirSign * dt);
     car.yaw += dYaw;
 
     forwardDir.set(Math.sin(car.yaw) * fSign, 0, Math.cos(car.yaw) * fSign);
