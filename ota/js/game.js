@@ -19593,9 +19593,12 @@
   }
   window.notifyGta5PedAlert = notifyGta5PedAlert;
 
+  let _npcFrameTick = 0;
   function updateNPCs(dt) {
+    _npcFrameTick = (_npcFrameTick + 1) & 1023;
     camera.getWorldDirection(_npcCamFwd);
-    for (const n of npcs) {
+    for (let _ni = 0; _ni < npcs.length; _ni++) {
+      const n = npcs[_ni];
       if (n.isJobNpc) {
         const dxP = player.pos.x - n.pos.x;
         const dzP = player.pos.z - n.pos.z;
@@ -19896,8 +19899,11 @@
           }
         }
       }
-      // Separa culling visual de simulação: NPCs próximos, policiais, hostis ou em queda NÃO congelam atrás da câmera!
-      if (!n.mesh.visible && distP > 55 && !n.isCopNpc && !n.hostileToPlayer && (n.knockTimer || 0) <= 0) continue;
+      // Separa culling visual de simulação: NPCs atrás da câmera atualizam a 15 Hz (não congelam e economizam 75% de CPU!)
+      if (!n.mesh.visible) {
+        if (distP > 55 && !n.isCopNpc && !n.hostileToPlayer && (n.knockTimer || 0) <= 0) continue;
+        if (!n.isCopNpc && !n.hostileToPlayer && (n.knockTimer || 0) <= 0 && ((_npcFrameTick + _ni) & 3) !== 0) continue;
+      }
 
       if (n.knockTimer > 0) {
         n.knockTimer -= dt;
@@ -20396,9 +20402,12 @@
 
       n.mesh.rotation.y = n.isCustomChar ? (n.yaw + Math.PI) : n.yaw;
       if (n.mesh.visible && (n.isCustomChar || (n.isCitizen && n.bones && n.bones.Hips))) {
-        // Atualização de animação em 100% dos frames (60 FPS nativo sem frame-skip!)
-        const speedScale = isMoving ? Math.max(0.65, Math.min(1.15, curSpeed / 1.1)) : 1.0;
-        animateJobNpcBones(n, dt * speedScale, isMoving);
+        // LOD de animação: 60 FPS até 26m; 30 FPS acima de 26m (zero perda visual, corta pela metade o custo de skinning!)
+        if (distP <= 26 || ((_npcFrameTick + _ni) & 1) === 0) {
+          const speedScale = isMoving ? Math.max(0.65, Math.min(1.15, curSpeed / 1.1)) : 1.0;
+          const animDt = distP <= 26 ? dt : (dt * 2.0);
+          animateJobNpcBones(n, animDt * speedScale, isMoving);
+        }
       } else if (n.mesh.visible && n.isCitizen && n.animRoot) {
         if (isMoving) {
           n.phase += dt * (curSpeed * 4.2);
@@ -20858,8 +20867,11 @@
     }
   }
 
+  const _tcCamFwd = new THREE.Vector3();
+  let _tcFrameTick = 0;
   function updateTraffic(dt) {
     if (trafficCars.length === 0) return;
+    _tcFrameTick = (_tcFrameTick + 1) & 1023;
     const pFocus = player.inCar ? player.inCar.pos : player.pos;
     let nsRed = false, ewRed = false;
     for (const tl of trafficLights) {
@@ -20876,9 +20888,9 @@
     const _tOnRoof = !player.inCar && pFocus.y > 14.0;
     const carVisDist = _tAimZoom >= 8 ? 280 : ((_tAimZoom >= 4 || _tOnRoof) ? 225 : 145);
 
-    const _tcCamFwd = new THREE.Vector3();
     camera.getWorldDirection(_tcCamFwd);
-    for (const tc of trafficCars) {
+    for (let _tci = 0; _tci < trafficCars.length; _tci++) {
+      const tc = trafficCars[_tci];
       if (tc._driverIsFallback && !tc.exploded && typeof citizenTemplates !== 'undefined' && citizenTemplates.length > 0) {
         attachDriverToTrafficCar(tc);
       }
@@ -20886,7 +20898,8 @@
       const prevTcZ = tc.pos.z;
       const distP = Math.hypot(tc.pos.x - pFocus.x, tc.pos.z - pFocus.z);
       tc.mesh.visible = tc.isJobNpcCar ? (distP < (_tOnRoof ? 165 : 75)) : (distP < carVisDist);
-      if (tc.driverMesh) tc.driverMesh.visible = !tc.exploded && distP < (_tOnRoof ? 95 : 48);
+      // SkinnedMesh do motorista só visível de perto (<26m) onde é enxergado pelo vidro -> economiza ~75% de skinning GPU!
+      if (tc.driverMesh) tc.driverMesh.visible = !tc.exploded && tc.mesh.visible && distP < (_tOnRoof ? 55 : 26);
 
       if (highFlying) continue;
 
@@ -21310,6 +21323,7 @@
         }
       }
 
+      let matchSpeed = null;
       if (!shouldBrake) {
         for (const other of trafficCars) {
           if (other === tc) continue;
@@ -21320,12 +21334,23 @@
           if (proj <= 0) continue;
           const lat = Math.abs(-odx * fwdZ + odz * fwdX);
           const dirDot = fwdX * Math.sin(other.yaw || 0) + fwdZ * Math.cos(other.yaw || 0);
-          // Evita deadlock frontal entre mãos opostas: se o outro carro vem na direção oposta, só freia se houver risco real de colisão direta na mesma faixa!
-          const maxLat = dirDot < -0.35 ? 1.35 : 2.35;
-          const maxProj = dirDot < -0.35 ? (tc.radius + other.radius + 2.8) : (tc.radius + other.radius + 5.8);
-          if (proj < maxProj && lat < maxLat) {
-            shouldBrake = true;
-            if (proj < tc.radius + other.radius + 2.2) hardStop = true;
+          // Evita deadlock frontal entre mãos opostas
+          const maxLat = dirDot < -0.35 ? 1.35 : 2.25;
+          const stopDist = tc.radius + other.radius + 2.4;
+          const followDist = tc.radius + other.radius + 7.2;
+          if (proj < followDist && lat < maxLat) {
+            if (proj < stopDist) {
+              shouldBrake = true;
+              hardStop = true;
+            } else if (dirDot > 0.35) {
+              // Acompanha suavemente a velocidade do carro da frente (fim do efeito sanfona!)
+              const otherSpd = Math.max(0, other.speed || 0);
+              const gapFactor = Math.max(0, (proj - stopDist) / Math.max(0.5, followDist - stopDist));
+              const desiredFollow = otherSpd * (0.45 + 0.55 * gapFactor);
+              if (matchSpeed === null || desiredFollow < matchSpeed) matchSpeed = desiredFollow;
+            } else {
+              shouldBrake = true;
+            }
             break;
           }
         }
@@ -21437,12 +21462,13 @@
 
       const overtakingNow = (tc.overtakeTimer || 0) > 0.75 && !stoppedByLight && !yieldingForPolice;
       const baseCruise = tc.isHighway ? (tc.maxSpeed * 1.48) : tc.maxSpeed;
-      const cruiseSpeed = yieldingForPolice ? 2.2 : (tc.turning ? Math.min(baseCruise, 5.2) : (overtakingNow ? baseCruise * 1.15 : baseCruise));
+      let cruiseSpeed = yieldingForPolice ? 2.2 : (tc.turning ? Math.min(baseCruise, 5.2) : (overtakingNow ? baseCruise * 1.15 : baseCruise));
+      if (matchSpeed !== null) cruiseSpeed = Math.min(cruiseSpeed, matchSpeed);
       const targetSpd = shouldBrake ? (yieldingForPolice ? 1.5 : 0) : cruiseSpeed;
       if (hardStop) {
-        tc.speed = Math.max(0, tc.speed - 28 * dt);
+        tc.speed = Math.max(0, tc.speed - 22 * dt);
       } else {
-        tc.speed += (targetSpd - tc.speed) * Math.min(1, dt * (shouldBrake ? 10.0 : 2.8));
+        tc.speed += (targetSpd - tc.speed) * Math.min(1, dt * (shouldBrake ? 7.5 : 2.6));
       }
 
       if (tc.bridgeMode) {
@@ -21516,11 +21542,13 @@
       if (activeMapMode === 'ls' && tc.graphMode && window.BrasilLosSantos && window.BrasilLosSantos.pickNextGraphEdge) {
         const ls = window.BrasilLosSantos;
         if (stoppedByLight) {
-          tc.speed = Math.max(0, tc.speed - 24 * dt);
+          tc.speed = Math.max(0, tc.speed - 20 * dt);
           tc.stuckTimer = 0;
         } else {
-          tc.segProgress = (tc.segProgress || 0) + Math.max(0, tc.speed) * dt;
-          if (tc.segProgress >= Math.max(0.5, tc.segLen || 1)) {
+          // DIREÇÃO FÍSICA REAL PURE PURSUIT (modelo bicicleta/Ackermann):
+          // O carro NUNCA teleporta nem chacoalha a frente em nós; esterça suavemente em direção ao lookahead!
+          const distToEnd = Math.hypot(tc.segEndX - tc.pos.x, tc.segEndZ - tc.pos.z);
+          if (distToEnd < 3.5) {
             const nextEdge = ls.pickNextGraphEdge(tc.toNode, tc.fromNode, tc.yaw, tc.laneIdx || 0, Boolean(tc.isHeavy));
             if (nextEdge) {
               let dy = nextEdge.yaw - tc.yaw;
@@ -21532,52 +21560,61 @@
               tc.laneIdx = nextEdge.laneIdx || 0;
               tc.isHighway = Boolean(nextEdge.isHighway);
               tc.toIsJunction = Boolean(nextEdge.toIsJunction);
-              // Emenda contínua em curva quadrática (Bézier) usando nextEdge.segStart como pivô para NUNCA cortar esquina pela grama!
-              tc.segStartX = tc.pos.x;
-              tc.segStartY = tc.pos.y;
-              tc.segStartZ = tc.pos.z;
-              tc.segCtrlX = nextEdge.segStartX;
-              tc.segCtrlZ = nextEdge.segStartZ;
+              tc.segStartX = nextEdge.segStartX;
+              tc.segStartY = nextEdge.segStartY;
+              tc.segStartZ = nextEdge.segStartZ;
               tc.segEndX = nextEdge.segEndX;
               tc.segEndY = nextEdge.segEndY;
               tc.segEndZ = nextEdge.segEndZ;
-              const d1 = Math.hypot(tc.segCtrlX - tc.segStartX, tc.segCtrlZ - tc.segStartZ);
-              const d2 = Math.hypot(tc.segEndX - tc.segCtrlX, tc.segEndZ - tc.segCtrlZ);
-              tc.segLen = Math.max(0.5, d1 + d2);
+              tc.segLen = nextEdge.segLen;
               tc.segProgress = 0;
             } else {
               tc._forceRecycle = true;
               continue;
             }
           }
-          const u = Math.max(0, Math.min(1, tc.segProgress / Math.max(0.5, tc.segLen || 1)));
-          const invU = 1 - u;
-          const hasCtrl = Number.isFinite(tc.segCtrlX) && Number.isFinite(tc.segCtrlZ);
-          const nextTx = hasCtrl
-            ? (invU * invU * tc.segStartX + 2 * invU * u * tc.segCtrlX + u * u * tc.segEndX)
-            : (tc.segStartX + (tc.segEndX - tc.segStartX) * u);
-          const nextTz = hasCtrl
-            ? (invU * invU * tc.segStartZ + 2 * invU * u * tc.segCtrlZ + u * u * tc.segEndZ)
-            : (tc.segStartZ + (tc.segEndZ - tc.segStartZ) * u);
-          // Tangente instantânea da curva para alinhar o yaw suavemente na curva
-          if (hasCtrl) {
-            const tanX = 2 * invU * (tc.segCtrlX - tc.segStartX) + 2 * u * (tc.segEndX - tc.segCtrlX);
-            const tanZ = 2 * invU * (tc.segCtrlZ - tc.segStartZ) + 2 * u * (tc.segEndZ - tc.segCtrlZ);
-            if (tanX * tanX + tanZ * tanZ > 0.01) {
-              let yDiffB = Math.atan2(tanX, tanZ) - tc.yaw;
-              while (yDiffB > Math.PI) yDiffB -= Math.PI * 2;
-              while (yDiffB < -Math.PI) yDiffB += Math.PI * 2;
-              tc.yaw += yDiffB * Math.min(1, dt * 9.5);
-            }
+
+          // Projeta posição atual no segmento e mira um ponto de lookahead (7.5m à frente na faixa!)
+          const sdx = tc.segEndX - tc.segStartX;
+          const sdz = tc.segEndZ - tc.segStartZ;
+          const sLenSq = sdx * sdx + sdz * sdz;
+          const sLen = Math.sqrt(sLenSq) || 1;
+          const projT = Math.max(0, Math.min(1, ((tc.pos.x - tc.segStartX) * sdx + (tc.pos.z - tc.segStartZ) * sdz) / Math.max(0.01, sLenSq)));
+          tc.segProgress = projT * sLen;
+          const lookDist = Math.max(6.5, Math.min(11.0, (tc.speed || 6) * 0.85));
+          const lookT = Math.min(1.0, projT + lookDist / sLen);
+          const aimX = tc.segStartX + sdx * lookT;
+          const aimZ = tc.segStartZ + sdz * lookT;
+
+          // Calcula ângulo de esterço suave (Ackermann): carro parado NÃO vira a frente!
+          const toAimX = aimX - tc.pos.x;
+          const toAimZ = aimZ - tc.pos.z;
+          const desiredYaw = Math.atan2(toAimX, toAimZ);
+          let alpha = desiredYaw - tc.yaw;
+          while (alpha > Math.PI) alpha -= Math.PI * 2;
+          while (alpha < -Math.PI) alpha += Math.PI * 2;
+          const wheelBase = tc.isHeavy ? 4.4 : 2.75;
+          const rawSteer = Math.atan2(2.0 * wheelBase * Math.sin(alpha), Math.max(4.5, Math.hypot(toAimX, toAimZ)));
+          const clampedSteer = Math.max(-0.42, Math.min(0.42, rawSteer));
+          tc.steerAngle = (tc.steerAngle || 0) + (clampedSteer - (tc.steerAngle || 0)) * Math.min(1, dt * 6.5);
+
+          // Integração física lisa em 60 FPS: só altera yaw proporcionalmente à velocidade real!
+          const spdNow = Math.max(0, tc.speed);
+          if (spdNow > 0.05) {
+            const yawRate = (spdNow / wheelBase) * Math.tan(tc.steerAngle);
+            tc.yaw += Math.max(-2.2, Math.min(2.2, yawRate)) * dt;
+            tc.pos.x += Math.sin(tc.yaw) * spdNow * dt;
+            tc.pos.z += Math.cos(tc.yaw) * spdNow * dt;
+            tc.stuckTimer = Math.max(0, (tc.stuckTimer || 0) - dt * 2.5);
           }
-          const expectedY = (tc.segStartY !== undefined ? tc.segStartY : tc.pos.y) + ((tc.segEndY !== undefined ? tc.segEndY : tc.pos.y) - (tc.segStartY !== undefined ? tc.segStartY : tc.pos.y)) * u;
-          tc.pos.x = nextTx;
-          tc.pos.z = nextTz;
-          const groundH = getWalkableGround(nextTx, nextTz, expectedY + 1.4, 2.8);
-          const targetY = (groundH !== null && Math.abs(groundH - expectedY) <= 2.4) ? groundH : expectedY;
-          tc._lastSafeGroundY = targetY;
-          tc.pos.y += ((targetY + 0.03) - tc.pos.y) * Math.min(1, dt * 16);
-          if (tc.speed > 0.6) tc.stuckTimer = Math.max(0, (tc.stuckTimer || 0) - dt * 2.5);
+
+          const expectedY = (tc.segStartY !== undefined ? tc.segStartY : tc.pos.y) + ((tc.segEndY !== undefined ? tc.segEndY : tc.pos.y) - (tc.segStartY !== undefined ? tc.segStartY : tc.pos.y)) * projT;
+          // Amostra o solo HD a cada 2 frames para economizar CPU sem perda visual!
+          if (((_tcFrameTick + _tci) & 1) === 0 || tc._lastSafeGroundY === undefined) {
+            const groundH = getWalkableGround(tc.pos.x, tc.pos.z, expectedY + 1.4, 2.8);
+            tc._lastSafeGroundY = (groundH !== null && Math.abs(groundH - expectedY) <= 2.4) ? groundH : expectedY;
+          }
+          tc.pos.y += (((tc._lastSafeGroundY ?? expectedY) + 0.03) - tc.pos.y) * Math.min(1, dt * 14);
         }
       } else if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.probeRoadCorridor) {
         const ls = window.BrasilLosSantos;
@@ -21805,7 +21842,7 @@
         }
       }
 
-      if (!(activeMapMode === 'ls' && tc.graphMode && Number.isFinite(tc.segCtrlX))) {
+      if (!(activeMapMode === 'ls' && tc.graphMode)) {
         const segDx = tc.segEndX - tc.segStartX;
         const segDz = tc.segEndZ - tc.segStartZ;
         if (segDx * segDx + segDz * segDz > 0.04) {
@@ -21817,25 +21854,26 @@
         }
       }
 
-      for (const other of trafficCars) {
-        if (other === tc || Math.abs(other.pos.y - tc.pos.y) > 2.5) continue;
-        const odx = tc.pos.x - other.pos.x;
-        const odz = tc.pos.z - other.pos.z;
-        const od = Math.hypot(odx, odz);
-        const minSep = tc.radius + other.radius + 0.35;
-        if (od > 0.01 && od < minSep) {
-          const push = (minSep - od) * 0.45;
-          const px2 = tc.pos.x + (odx / od) * push;
-          const pz2 = tc.pos.z + (odz / od) * push;
-          // Nunca empurra o carro para cima da calçada ou escada!
-          const onRoad = (activeMapMode === 'ls' && window.BrasilLosSantos)
-            ? ((window.BrasilLosSantos.isRoadPoseClear || window.BrasilLosSantos.isRoadSurface)(px2, pz2, tc.pos.y, 0.85) !== null)
-            : (getRoadCellAt(px2, pz2) === 1);
-          if (onRoad) {
-            tc.pos.x = px2;
-            tc.pos.z = pz2;
-          } else {
-            tc.speed = 0;
+      if (!tc.graphMode) {
+        for (const other of trafficCars) {
+          if (other === tc || Math.abs(other.pos.y - tc.pos.y) > 2.5) continue;
+          const odx = tc.pos.x - other.pos.x;
+          const odz = tc.pos.z - other.pos.z;
+          const od = Math.hypot(odx, odz);
+          const minSep = tc.radius + other.radius + 0.35;
+          if (od > 0.01 && od < minSep) {
+            const push = (minSep - od) * 0.45;
+            const px2 = tc.pos.x + (odx / od) * push;
+            const pz2 = tc.pos.z + (odz / od) * push;
+            const onRoad = (activeMapMode === 'ls' && window.BrasilLosSantos)
+              ? ((window.BrasilLosSantos.isRoadPoseClear || window.BrasilLosSantos.isRoadSurface)(px2, pz2, tc.pos.y, 0.85) !== null)
+              : (getRoadCellAt(px2, pz2) === 1);
+            if (onRoad) {
+              tc.pos.x = px2;
+              tc.pos.z = pz2;
+            } else {
+              tc.speed = 0;
+            }
           }
         }
       }
@@ -21873,19 +21911,25 @@
         }
       }
 
-      const prevYaw0 = tc._prevYaw !== undefined ? tc._prevYaw : tc.yaw;
-      let yawDelta0 = tc.yaw - prevYaw0;
-      while (yawDelta0 > Math.PI) yawDelta0 -= Math.PI * 2;
-      while (yawDelta0 < -Math.PI) yawDelta0 += Math.PI * 2;
-      tc._prevYaw = tc.yaw;
-      const wantSteer = Math.max(-0.46, Math.min(0.46, (yawDelta0 / Math.max(0.01, dt)) * 0.35 - dLat * 2.2));
-      tc.steerAngle = (tc.steerAngle || 0) + (wantSteer - (tc.steerAngle || 0)) * Math.min(1, dt * 10);
-      const curveRoll = -tc.steerAngle * Math.min(1, tc.speed / 12) * 0.085;
+      if (!tc.graphMode) {
+        const prevYaw0 = tc._prevYaw !== undefined ? tc._prevYaw : tc.yaw;
+        let yawDelta0 = tc.yaw - prevYaw0;
+        while (yawDelta0 > Math.PI) yawDelta0 -= Math.PI * 2;
+        while (yawDelta0 < -Math.PI) yawDelta0 += Math.PI * 2;
+        tc._prevYaw = tc.yaw;
+        const wantSteer = Math.max(-0.46, Math.min(0.46, (yawDelta0 / Math.max(0.01, dt)) * 0.35 - dLat * 2.2));
+        tc.steerAngle = (tc.steerAngle || 0) + (wantSteer - (tc.steerAngle || 0)) * Math.min(1, dt * 10);
+      }
+      const curveRoll = -(tc.steerAngle || 0) * Math.min(1, tc.speed / 14) * 0.065;
 
-      const fh0 = getWalkableGround(tc.pos.x + fX0 * 1.35, tc.pos.z + fZ0 * 1.35, tc.pos.y, 1.2) ?? tc.pos.y;
-      const rh0 = getWalkableGround(tc.pos.x - fX0 * 1.35, tc.pos.z - fZ0 * 1.35, tc.pos.y, 1.2) ?? tc.pos.y;
-      const tSlope0 = Math.max(-0.4, Math.min(0.4, -Math.atan2(fh0 - rh0, 2.7)));
-      tc.slopePitch = (tc.slopePitch || 0) + (tSlope0 - (tc.slopePitch || 0)) * Math.min(1, dt * 8);
+      // Amostra inclinação de rampa (slopePitch) a cada 3 frames para economizar ~67% de CPU sem perda visual!
+      if (tc.mesh.visible && distP < 65 && ((_tcFrameTick + _tci) % 3 === 0 || tc._targetSlope === undefined)) {
+        const fh0 = getWalkableGround(tc.pos.x + fX0 * 1.35, tc.pos.z + fZ0 * 1.35, tc.pos.y, 1.2) ?? tc.pos.y;
+        const rh0 = getWalkableGround(tc.pos.x - fX0 * 1.35, tc.pos.z - fZ0 * 1.35, tc.pos.y, 1.2) ?? tc.pos.y;
+        tc._targetSlope = Math.max(-0.28, Math.min(0.28, -Math.atan2(fh0 - rh0, 2.7)));
+      }
+      const tSlope0 = tc._targetSlope || 0;
+      tc.slopePitch = (tc.slopePitch || 0) + (tSlope0 - (tc.slopePitch || 0)) * Math.min(1, dt * 6);
       tc.impactPitch = (tc.impactPitch || 0) * Math.max(0, 1 - dt * 6);
       tc.impactRoll = (tc.impactRoll || 0) * Math.max(0, 1 - dt * 6);
       tc.mesh.position.copy(tc.pos);

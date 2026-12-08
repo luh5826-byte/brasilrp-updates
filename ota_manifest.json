@@ -1,8 +1,8 @@
 {
-  "otaVersion": 113,
+  "otaVersion": 114,
   "minApkCodeForOta": 54,
-  "changelog": "Arma volta automaticamente à mão ao sair de veículos, física de dedos/mãos + arma solta fisicamente no chão ao morrer conforme o tipo de morte (tiro/headshot/explosão/atropelamento), otimização do tiro sem engasgos, rodas de carros NPC só giram quando o carro realmente se move e carros não desaparecem mais na frente do jogador",
-  "totalBytes": 57617889,
+  "changelog": "Direção física real Pure Pursuit (Ackermann) nos carros NPC — movimento 100% liso sem teleporte, sem chacoalhar a frente em curvas e acompanhamento suave de velocidade em fila + otimizações sem perda visual para 60 FPS (LOD de skinning dos motoristas/NPCs distantes, throttle de amostragem de solo/rampa e zero alocação GC no loop de tráfego)",
+  "totalBytes": 57620065,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -209,8 +209,8 @@
       "size": 3062
     },
     "js/game.js": {
-      "sha256": "baeff64b4381fc35de2107ef1e2dc0bf774e91e147640181d48c2c72f2254ee6",
-      "size": 1048010
+      "sha256": "8ecb9ab9b552a4f10adcbba146016a4805248fcc3c913c08e735856cf22fe8a3",
+      "size": 1050186
     },
     "js/gta5_hud_audio.js": {
       "sha256": "fc0314d9bf8fd8ce5629885081d9cbdbf40d372230e7d7c26320e4ba17025fdf",
