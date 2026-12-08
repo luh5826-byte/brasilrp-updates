@@ -479,8 +479,55 @@
   }
   requestAnimationFrame(watchdogFrame);
 
-  // 6. Registro Permanente de Nick + ID (#BRP-XXXXXX) pós-Splash Screen + Telemetria Total
+  // 6. Registro Permanente de Nick + ID (#BRP-XXXXXX) pós-Splash Screen + Apresentação & Bônus de Boas-Vindas
   const STORAGE_NICK_REG = 'brasilrp_nick_registered_v1';
+  const STORAGE_WELCOME_BONUS = 'brasilrp_welcome_bonus_v1';
+
+  function showWelcomePresentationModal(nick, deviceId, onClaimBonus) {
+    let alreadyClaimed = false;
+    try { alreadyClaimed = localStorage.getItem(STORAGE_WELCOME_BONUS) === '1'; } catch (_) {}
+    if (alreadyClaimed || document.getElementById('brpWelcomeModal')) return;
+
+    const prevTs = window._gta5TimeScale;
+    window._gta5TimeScale = 0.06;
+    const wrap = document.createElement('div');
+    wrap.id = 'brpWelcomeModal';
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:99998;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(4,8,16,0.90);backdrop-filter:blur(12px);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;';
+    wrap.innerHTML = `
+      <div style="width:100%;max-width:440px;max-height:92vh;overflow-y:auto;background:linear-gradient(160deg,rgba(15,23,42,0.98),rgba(7,11,18,0.99));border:1.5px solid rgba(255,212,31,0.62);border-radius:22px;padding:20px 18px;box-shadow:0 24px 70px rgba(0,0,0,0.82),0 0 32px rgba(255,212,31,0.16);color:#f8fafc;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+          <span style="font-size:10.5px;font-weight:900;letter-spacing:1px;text-transform:uppercase;color:#00e676;background:rgba(0,230,118,0.14);border:1px solid rgba(0,230,118,0.45);padding:4px 10px;border-radius:999px;">🎁 BÔNUS DE BOAS-VINDAS</span>
+          <span style="font-size:11px;font-weight:800;color:#00f0ff;">${nick} #${deviceId}</span>
+        </div>
+        <h2 style="margin:0 0 6px;font-size:22px;font-weight:900;line-height:1.1;background:linear-gradient(90deg,#ffffff,#ffd41f,#ff9800);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">BEM-VINDO AO BRASIL RP!</h2>
+        <p style="margin:0 0 12px;font-size:12.5px;color:#cbd5e1;line-height:1.45;">Explore <b style="color:#fff;">Los Santos e Liberty City</b> em mundo aberto a 60 FPS! Confira o que já está liberado para você:</p>
+        <div style="display:grid;gap:8px;margin-bottom:14px;">
+          <div style="background:rgba(255,255,255,0.045);border:1px solid rgba(255,255,255,0.10);border-radius:12px;padding:9px 11px;font-size:12px;color:#e2e8f0;">
+            <b style="color:#ffd41f;">🔫 Combate Tático GTA:</b> Roda de Armas em câmera lenta, Mira 8x, Cover em carros, Rolar no chão e destruição de vidros e semáforos.
+          </div>
+          <div style="background:rgba(255,255,255,0.045);border:1px solid rgba(255,255,255,0.10);border-radius:12px;padding:9px 11px;font-size:12px;color:#e2e8f0;">
+            <b style="color:#00f0ff;">🏢 Escadas 3D &amp; 3 Protagonistas:</b> Suba em prédios por escadas, nade no oceano, salte de paraquedas e troque entre Michael, Franklin e Trevor.
+          </div>
+          <div style="background:rgba(255,255,255,0.045);border:1px solid rgba(255,255,255,0.10);border-radius:12px;padding:9px 11px;font-size:12px;color:#e2e8f0;">
+            <b style="color:#00e676;">📱 iFruit &amp; 14 Veículos:</b> Abra o celular em Slow-Mo para missões, loja e carros reais, e jogue também com Controle Bluetooth.
+          </div>
+        </div>
+        <div style="background:linear-gradient(135deg,rgba(0,230,118,0.16),rgba(255,212,31,0.16));border:1.5px solid rgba(0,230,118,0.52);border-radius:14px;padding:12px 14px;text-align:center;margin-bottom:14px;">
+          <div style="font-size:11px;font-weight:800;color:#86efac;text-transform:uppercase;letter-spacing:0.8px;">Presente Inicial Exclusivo</div>
+          <div style="font-size:24px;font-weight:900;color:#ffd41f;margin-top:2px;">+ R$ 25.000 <span style="font-size:14px;color:#00f0ff;">&amp; +500 XP</span></div>
+        </div>
+        <button id="brpClaimWelcomeBtn" type="button" style="width:100%;padding:14px 16px;border:none;border-radius:14px;background:linear-gradient(135deg,#00e676,#00b248);color:#04170b;font-size:15px;font-weight:900;letter-spacing:0.3px;cursor:pointer;box-shadow:0 10px 26px rgba(0,230,118,0.36);">🎁 RESGATAR R$ 25.000 E JOGAR</button>
+      </div>
+    `;
+    document.body.appendChild(wrap);
+    const btn = document.getElementById('brpClaimWelcomeBtn');
+    btn.addEventListener('click', () => {
+      try { localStorage.setItem(STORAGE_WELCOME_BONUS, '1'); } catch (_) {}
+      wrap.remove();
+      window._gta5TimeScale = (typeof prevTs === 'number' && prevTs > 0.1) ? prevTs : 1.0;
+      if (typeof onClaimBonus === 'function') onClaimBonus(25000, 500, nick, deviceId);
+    });
+  }
 
   function applyRegisteredNickLocally(nick, deviceId) {
     try {
@@ -627,6 +674,7 @@
     sendCrashReport,
     getDeviceSpecs: () => specs,
     getDeviceId,
-    ensurePlayerRegistration
+    ensurePlayerRegistration,
+    showWelcomePresentationModal
   };
 })();

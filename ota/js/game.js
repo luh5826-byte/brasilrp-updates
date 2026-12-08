@@ -14389,6 +14389,17 @@
           if (window.BrasilCrashReporter && typeof window.BrasilCrashReporter.ensurePlayerRegistration === 'function') {
             window.BrasilCrashReporter.ensurePlayerRegistration((nick, devId) => {
               showToast(`👤 Bem-vindo, ${nick} #${devId}!`, 2400);
+              if (typeof window.BrasilCrashReporter.showWelcomePresentationModal === 'function') {
+                window.BrasilCrashReporter.showWelcomePresentationModal(nick, devId, (bonusCash, bonusXp) => {
+                  save.cash = (save.cash || 0) + (bonusCash || 25000);
+                  save.xp = (save.xp || 0) + (bonusXp || 500);
+                  persistSave();
+                  if (typeof refreshMoneyUI === 'function') refreshMoneyUI();
+                  if (AudioFX && AudioFX.coin) AudioFX.coin();
+                  vibrate(45);
+                  showToast(`💰 Bônus resgatado: +R$ ${(bonusCash || 25000).toLocaleString('pt-BR')} e +${bonusXp || 500} XP!`, 3600);
+                });
+              }
             });
           }
         }, 550);
