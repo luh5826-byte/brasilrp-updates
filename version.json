@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 104,
+  "otaVersion": 105,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/803214f7cff1691d9f070747dd9cc723f3379cf9/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/803214f7cff1691d9f070747dd9cc723f3379cf9/ota_manifest.json",
-  "otaChangelog": "Carro capotado de teto no chão não acelera mais com rodas no ar (esterce o volante para desvirar), Blindado SWAT reintegrado na garagem/polícia 3★+/carro-forte e missões com seta direcional em tempo real, anel luminoso no chão, barra de progresso e spawn garantido na rua."
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/661d690757168ad814262d95907ee995db200165/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/661d690757168ad814262d95907ee995db200165/ota_manifest.json",
+  "otaChangelog": "Capotamento realista calibrado: batidas comuns e frontais não capotam mais o carro — só ocorre em impactos laterais/quina violentos (>=135 km/h) ou extremos (>=180 km/h)."
 }
