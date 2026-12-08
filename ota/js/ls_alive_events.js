@@ -41,16 +41,16 @@
     #btnAliveHub:active { transform: scale(0.92); }
     #aliveBanner {
       position: fixed;
-      top: 66px;
+      top: 62px;
       left: 50%;
       transform: translateX(-50%);
-      min-width: 240px;
-      max-width: 78vw;
-      padding: 8px 16px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, rgba(10, 14, 24, 0.88), rgba(18, 24, 38, 0.82));
-      border: 1px solid rgba(250, 204, 21, 0.48);
-      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.5);
+      min-width: 180px;
+      max-width: 64vw;
+      padding: 5px 11px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, rgba(10, 14, 24, 0.86), rgba(18, 24, 38, 0.80));
+      border: 1px solid rgba(250, 204, 21, 0.42);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
       color: #fff;
       text-align: center;
       font-family: 'Chalet', 'Segoe UI', system-ui, sans-serif;
@@ -59,16 +59,16 @@
     }
     #aliveBanner.hidden { display: none !important; }
     #aliveBannerTitle {
-      font-size: 13px;
+      font-size: 11px;
       font-weight: 800;
-      letter-spacing: 0.7px;
+      letter-spacing: 0.5px;
       color: #fde047;
       text-transform: uppercase;
     }
     #aliveBannerSub {
-      font-size: 11px;
+      font-size: 9.5px;
       color: #e2e8f0;
-      margin-top: 2px;
+      margin-top: 1px;
     }
     #aliveBannerBarWrap {
       height: 5px;
@@ -185,46 +185,46 @@
     }
     #aliveInvite {
       position: fixed;
-      top: max(62px, env(safe-area-inset-top, 18px) + 46px);
+      top: max(56px, env(safe-area-inset-top, 14px) + 40px);
       left: 50%;
       transform: translateX(-50%);
-      width: min(360px, 90vw);
-      background: linear-gradient(160deg, rgba(15, 21, 34, 0.96), rgba(9, 13, 22, 0.96));
-      border: 1.5px solid rgba(250, 204, 21, 0.52);
-      border-radius: 14px;
-      padding: 12px 14px;
+      width: min(260px, 76vw);
+      background: linear-gradient(160deg, rgba(15, 21, 34, 0.94), rgba(9, 13, 22, 0.94));
+      border: 1px solid rgba(250, 204, 21, 0.48);
+      border-radius: 10px;
+      padding: 8px 10px;
       color: #f8fafc;
       font-family: 'Chalet', 'Segoe UI', system-ui, sans-serif;
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.68);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.6);
       z-index: 125;
-      backdrop-filter: blur(8px);
+      backdrop-filter: blur(6px);
     }
     #aliveInvite.hidden { display: none !important; }
     .alive-inv-badge {
-      font-size: 10px;
+      font-size: 8.5px;
       font-weight: 800;
-      letter-spacing: 0.9px;
+      letter-spacing: 0.7px;
       color: #fde047;
       text-transform: uppercase;
     }
     .alive-inv-title {
-      font-size: 14px;
+      font-size: 11.5px;
       font-weight: 800;
       color: #ffffff;
-      margin-top: 2px;
+      margin-top: 1px;
     }
     .alive-inv-desc {
-      font-size: 11.5px;
+      font-size: 10px;
       color: #cbd5e1;
-      margin-top: 3px;
-      line-height: 1.3;
+      margin-top: 2px;
+      line-height: 1.25;
     }
     .alive-inv-bar {
-      height: 4px;
+      height: 3px;
       background: rgba(255, 255, 255, 0.12);
       border-radius: 99px;
       overflow: hidden;
-      margin: 8px 0 10px;
+      margin: 6px 0 7px;
     }
     .alive-inv-bar-fill {
       height: 100%;
@@ -235,18 +235,18 @@
     .alive-inv-actions {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 8px;
+      gap: 6px;
     }
     .alive-inv-accept {
       background: linear-gradient(135deg, #22c55e, #16a34a);
       border: 1px solid rgba(74, 222, 128, 0.55);
       color: #fff;
       font-weight: 800;
-      font-size: 12px;
-      padding: 9px 10px;
-      border-radius: 9px;
+      font-size: 10.5px;
+      padding: 6px 8px;
+      border-radius: 7px;
       cursor: pointer;
-      letter-spacing: 0.4px;
+      letter-spacing: 0.3px;
     }
     .alive-inv-decline {
       background: rgba(239, 68, 68, 0.22);
@@ -751,89 +751,10 @@
   }
 
   // =========================================================================
-  // 5) 8 RAMPAS STUNT JUMP 3D PELO MAPA
+  // 5) RAMPAS STUNT JUMP 3D (REMOVIDAS A PEDIDO DO USUÁRIO)
   // =========================================================================
-  const stuntRamps = [];
-  let stuntState = { active: false, startPos: new THREE.Vector3(), airTime: 0, slowTimer: 0 };
-
-  function ensureStuntRamps() {
-    const b = B();
-    if (!b || !b.scene || !b.player || stuntRamps.length > 0) return;
-    const base = b.player.pos;
-    const rampGeo = new THREE.BoxGeometry(4.2, 0.35, 7.5);
-    const rampMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.45, metalness: 0.3 });
-    const stripeMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
-    const offsets = [
-      { x: 26, z: 32, yaw: 0 }, { x: -38, z: 54, yaw: Math.PI * 0.5 },
-      { x: 75, z: -28, yaw: Math.PI }, { x: -72, z: -48, yaw: -Math.PI * 0.5 },
-      { x: 115, z: 85, yaw: 0.4 }, { x: -110, z: 95, yaw: 1.9 },
-      { x: 45, z: -115, yaw: 2.8 }, { x: -55, z: -120, yaw: -0.6 }
-    ];
-    for (let i = 0; i < offsets.length; i++) {
-      const o = offsets[i];
-      const rx = base.x + o.x;
-      const rz = base.z + o.z;
-      const ry = safeGround(rx, rz, base.y);
-      const grp = new THREE.Group();
-      const slab = new THREE.Mesh(rampGeo, rampMat);
-      slab.rotation.x = -0.26; // Inclinação de salto ~15°
-      slab.position.y = 0.85;
-      grp.add(slab);
-      const arrow = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.4, 5.2), stripeMat);
-      arrow.rotation.x = -0.26;
-      arrow.position.y = 0.90;
-      grp.add(arrow);
-      grp.position.set(rx, ry, rz);
-      grp.rotation.y = o.yaw;
-      grp.userData = { noBvh: true };
-      b.scene.add(grp);
-      stuntRamps.push({ mesh: grp, pos: new THREE.Vector3(rx, ry, rz), yaw: o.yaw, cool: 0 });
-    }
-  }
-
-  function tickStuntJumps(dt) {
-    const b = B();
-    if (!b || !b.player) return;
-    ensureStuntRamps();
-    if (stuntState.slowTimer > 0) {
-      stuntState.slowTimer -= dt;
-      if (stuntState.slowTimer <= 0) window._gta5TimeScale = 1.0;
-    }
-    const car = b.player.inCar;
-    for (let i = 0; i < stuntRamps.length; i++) {
-      const r = stuntRamps[i];
-      if (r.cool > 0) r.cool = Math.max(0, r.cool - dt);
-      if (!car || car.isHelicopter || r.cool > 0) continue;
-      const dx = car.pos.x - r.pos.x;
-      const dz = car.pos.z - r.pos.z;
-      if (dx * dx + dz * dz < 14.5 && Math.abs(car.speed || 0) > 12.5) {
-        r.cool = 6.0;
-        car.velY = Math.max(car.velY || 0, Math.min(13.5, 6.2 + Math.abs(car.speed) * 0.24));
-        car.grounded = false;
-        stuntState.active = true;
-        stuntState.startPos.copy(car.pos);
-        stuntState.airTime = 0;
-        stuntState.slowTimer = 0.42;
-        if (b.vibrate) b.vibrate(40);
-        b.showToast('🚀 SALTO ÚNICO!', 1400);
-      }
-    }
-    if (stuntState.active && car) {
-      stuntState.airTime += dt;
-      if (car.grounded && stuntState.airTime > 0.45) {
-        const distM = Math.round(car.pos.distanceTo(stuntState.startPos));
-        stuntState.active = false;
-        if (distM >= 12) {
-          const s = ensureAliveSave();
-          if (s) s.stuntsDone = (s.stuntsDone || 0) + 1;
-          const prize = Math.min(8000, distM * 120);
-          addReward(prize, 140 + distM * 3, `🏆 STUNT JUMP! ${distM}m — +R$ ${prize.toLocaleString('pt-BR')}`);
-        }
-      } else if (stuntState.airTime > 6.5) {
-        stuntState.active = false;
-      }
-    }
-  }
+  function ensureStuntRamps() {}
+  function tickStuntJumps() {}
 
   // =========================================================================
   // 6) POLÍCIA ESCALONADA 3★-5★: FAIXA DE PREGOS + HELICÓPTERO COM HOLOFOTE
@@ -1247,7 +1168,6 @@
     } else {
       items.push({ title: '🚨 Assalto Relâmpago na Rua', desc: 'Persiga o ladrão em fuga e recupere a maleta — até R$ 6.000', btn: 'ATIVAR', cls: 'warn', fn: startThiefEvent });
       items.push({ title: '💰 Carro-Forte Blindado', desc: 'Intercepte o blindado e saqueie 3 malotes — R$ 18.000 (3★)', btn: 'ATIVAR', cls: 'danger', fn: startArmoredTruckEvent });
-      items.push({ title: `🚀 Rampas Stunt Jump (${s.stuntsDone || 0} feitos)`, desc: '8 rampas amarelas espalhadas ao redor! Suba acima de 45 km/h para voar e ganhar R$', btn: 'OK', cls: '', fn: () => {} });
     }
 
     list.innerHTML = '';
@@ -1369,9 +1289,11 @@
       }
     }
 
-    // Eventos espontâneos na rua: NUNCA começam sozinhos — apenas oferecem convite para o jogador ACEITAR ou RECUSAR!
+    // Eventos espontâneos na rua: NUNCA começam sozinhos — e ficam silenciados quando Notificações estiverem OFF!
+    const notifsAllowed = !(b.save && b.save.notificationsEnabled === false);
+    if (!notifsAllowed && pendingInvite) closeMissionInvite();
     const storyBusy = Boolean(window.BrasilMissions && window.BrasilMissions.isActive && window.BrasilMissions.isActive());
-    if (!currentActivity && !pendingInvite && !storyBusy && (b.player.wanted || 0) === 0 && !b.player.dead) {
+    if (notifsAllowed && !currentActivity && !pendingInvite && !storyBusy && (b.player.wanted || 0) === 0 && !b.player.dead) {
       autoEventTimer -= dt;
       if (autoEventTimer <= 0) {
         autoEventTimer = 78 + Math.random() * 34;

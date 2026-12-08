@@ -689,11 +689,15 @@
   };
 
   let toastTimer = null;
-  function showToast(msg, ms = 3000) {
+  function showToast(msg, ms = 2400, force = false) {
+    if (!force && typeof save !== 'undefined' && save && save.notificationsEnabled === false) {
+      if (ui && ui.toastBox) ui.toastBox.classList.add('hidden');
+      return;
+    }
     ui.toastBox.textContent = msg;
     ui.toastBox.classList.remove('hidden');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => ui.toastBox.classList.add('hidden'), Math.min(3000, ms || 3000));
+    toastTimer = setTimeout(() => ui.toastBox.classList.add('hidden'), Math.min(2600, ms || 2400));
   }
 
   function fmtMoney(n) {
@@ -10274,10 +10278,29 @@
       el('lobby-burnout-btn').classList.toggle('active', bOn);
       el('lobby-burnout-btn').textContent = bOn ? 'BURNOUT: ON' : 'BURNOUT: OFF';
     }
+    if (el('lobby-notif-btn')) {
+      const nOn = save.notificationsEnabled !== false;
+      el('lobby-notif-btn').classList.toggle('active', nOn);
+      el('lobby-notif-btn').textContent = nOn ? 'NOTIF: ON' : 'NOTIF: OFF';
+    }
     const dbgOn = Boolean(save.debugHud);
     if (ui.fpsText) ui.fpsText.classList.toggle('hidden', !dbgOn);
     if (ui.fpsSep) ui.fpsSep.classList.toggle('hidden', !dbgOn);
-    if (el('lobby-debug-btn')) {
+    if (el('lobby-notif-btn')) {
+    el('lobby-notif-btn').onclick = () => {
+      const next = (save.notificationsEnabled === false);
+      save.notificationsEnabled = next;
+      persistSave();
+      el('lobby-notif-btn').classList.toggle('active', next);
+      el('lobby-notif-btn').textContent = next ? 'NOTIF: ON' : 'NOTIF: OFF';
+      if (next) {
+        showToast('🔔 Notificações e convites ATIVADOS', 2000, true);
+      } else {
+        if (ui && ui.toastBox) ui.toastBox.classList.add('hidden');
+      }
+    };
+  }
+  if (el('lobby-debug-btn')) {
       el('lobby-debug-btn').classList.toggle('active', dbgOn);
       el('lobby-debug-btn').textContent = dbgOn ? 'DEBUG: ON' : 'DEBUG: OFF';
     }
@@ -11496,6 +11519,20 @@
       el('lobby-burnout-btn').classList.toggle('active', next);
       el('lobby-burnout-btn').textContent = next ? 'BURNOUT: ON' : 'BURNOUT: OFF';
       showToast(next ? '🔥 Burnout ATIVADO (segure Freio + Acelerador parado)' : '🔥 Burnout DESATIVADO', 2600);
+    };
+  }
+  if (el('lobby-notif-btn')) {
+    el('lobby-notif-btn').onclick = () => {
+      const next = (save.notificationsEnabled === false);
+      save.notificationsEnabled = next;
+      persistSave();
+      el('lobby-notif-btn').classList.toggle('active', next);
+      el('lobby-notif-btn').textContent = next ? 'NOTIF: ON' : 'NOTIF: OFF';
+      if (next) {
+        showToast('🔔 Notificações e convites ATIVADOS', 2000, true);
+      } else {
+        if (ui && ui.toastBox) ui.toastBox.classList.add('hidden');
+      }
     };
   }
   if (el('lobby-debug-btn')) {

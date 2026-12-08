@@ -1,8 +1,8 @@
 {
-  "otaVersion": 124,
+  "otaVersion": 125,
   "minApkCodeForOta": 54,
-  "changelog": "Unifica animacao de corrida/sprint removendo clip desengoncado e zera GC no anti-tunneling",
-  "totalBytes": 57658436,
+  "changelog": "Remove rampas amarelas de ls_alive_events, reduz tamanho de toasts/convites de missoes e adiciona opcao de desligar notificacoes",
+  "totalBytes": 57711766,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -173,8 +173,8 @@
       "size": 25118
     },
     "index.html": {
-      "sha256": "e3e1a2edc931c20f9fed1a408c9cce505ad0a589b1b391c23397ee9283b0d4c4",
-      "size": 159438
+      "sha256": "2a5b844bfe2a45b3027ba585b8e127f66da8255417f2dea7e4c02121864ae96b",
+      "size": 159520
     },
     "js/airplanes.js": {
       "sha256": "ba65929e17fd27f5345607112decfbbbaf590f6fbd044a7338a9225f5c987abf",
@@ -213,8 +213,8 @@
       "size": 22597
     },
     "js/game.js": {
-      "sha256": "6800a953e92d7c2369ea8fee712aec1903e04b302e1aca86e695c60a47a1f126",
-      "size": 1058293
+      "sha256": "29f4a28d063d6617005e83b45d69a2e59e562c1f967124e4f037a120afe846db",
+      "size": 1059775
     },
     "js/gta5_hud_audio.js": {
       "sha256": "4167aacdc4c541117592ba7e71459a39f068de7af761d0dc82a7df3d594f0f01",
@@ -225,8 +225,8 @@
       "size": 71383
     },
     "js/ls_alive_events.js": {
-      "sha256": "fda64d421e6dfa380855db9e87d22b5cc55d29c39e876cdb375d2f01bc07bcd7",
-      "size": 57341
+      "sha256": "1bc4af866ddd5b420d66e1b49e6684a850e8698b3b6c5651c7b0e62af271f006",
+      "size": 54104
     },
     "js/map_los_santos.js": {
       "sha256": "02c9ee4763ae18bd80717b81366380dcbe511dae1aeed4b52aa0fb6a863f1d6d",
@@ -547,6 +547,10 @@
     "models/weapons/sniper_awp.glb": {
       "sha256": "b0f0acd8c6db2e5cbaf9f139a47d24e0b5e6f46115f7f3e99937c69f22cc7e85",
       "size": 126948
+    },
+    "style.css": {
+      "sha256": "861432f35e3e8e9589de2c20d75c5d605f11f7b3ae6a896f3a30d0a40353baa1",
+      "size": 55003
     }
   },
   "deleted": [
