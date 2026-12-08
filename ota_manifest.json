@@ -1,8 +1,8 @@
 {
-  "otaVersion": 109,
+  "otaVersion": 110,
   "minApkCodeForOta": 54,
-  "changelog": "Removido teleporte forçado do veículo ao morrer no Hospital (agora apenas o jogador renasce a pé na porta do Hospital, sem enfiar o carro dentro das paredes).",
-  "totalBytes": 54949208,
+  "changelog": "Correção completa de carros NPC e pedestres: rodas girando/esterçando sem travar, pneus e pés rentes ao chão em LS, fim do deadlock frontal e da direção invertida ao ceder passagem à polícia, carjacking com 1 motorista + reposição de tráfego, correção de crash spawnNpc nas viaturas SWAT + LOS/OBB, colisão OBB+altura Y para NPCs/policiais, sem congelar atrás da câmera e suporte a ladeiras/rodovias/diagonais em Los Santos",
+  "totalBytes": 57211457,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -47,6 +47,38 @@
     "audio/gta5/ui_nav.mp3": {
       "sha256": "b6cafb9dc013d9091da28ce5f5303f326e0a58a467c3c376c3de0f2136ede9f2",
       "size": 3069
+    },
+    "audio/gta5/veh_engine.mp3": {
+      "sha256": "38d98727b59986aa3e75eca86d329a2f4064dca6c7bb9777eea7821edbd8dc5f",
+      "size": 7985
+    },
+    "audio/gta5/veh_horn.mp3": {
+      "sha256": "30aad3a81422377c2df63121e8396b94eb3ca32d36a53fc2737f3c089512ec55",
+      "size": 4641
+    },
+    "audio/gta5/veh_skid.mp3": {
+      "sha256": "8984a287924385e552b72811435de2f2928e5c79277411d69de13df1b17696a9",
+      "size": 13836
+    },
+    "audio/gta5/weapon_pistol.mp3": {
+      "sha256": "10ace1641e239db47ab205d6d762164b6f9dd17b43a03aac3a3f74e2ec53d9ba",
+      "size": 3213
+    },
+    "audio/gta5/weapon_rifle.mp3": {
+      "sha256": "4a896c88faa507ff979ae5bd66cb0016d6e0cf063288dfe84067b08edf465adc",
+      "size": 4014
+    },
+    "audio/gta5/weapon_shotgun.mp3": {
+      "sha256": "0e500478a8fb84c1df25b97ee86d227407f7f6c5331a3e192e7b8d46d6c3e847",
+      "size": 5477
+    },
+    "audio/gta5/weapon_smg.mp3": {
+      "sha256": "1913d8c0d281ef5c6b3e98923d06eb4deb9600e9ca1a138cd73aab95795f2124",
+      "size": 2061
+    },
+    "audio/gta5/weapon_sniper.mp3": {
+      "sha256": "2929c640266daa0ce305ca7b4f889fe5053347c16de25dd77a02b230b1867d08",
+      "size": 10701
     },
     "audio/gta5/weather_wind.mp3": {
       "sha256": "0aa37b428c21db3918da9f657704cea195ae775932ed11cc8f747832022263c1",
@@ -140,9 +172,41 @@
       "sha256": "b4df433107a772c884b4e757ce0bf104013b0edab21de17435211f7a686e9833",
       "size": 159394
     },
+    "js/airplanes.js": {
+      "sha256": "ba65929e17fd27f5345607112decfbbbaf590f6fbd044a7338a9225f5c987abf",
+      "size": 59019
+    },
+    "js/brp_ai_navigation.js": {
+      "sha256": "82eb3dd002276c136afdb6f8bcff56a242ec0f657093a5e2782bd0882f25bd38",
+      "size": 3106
+    },
+    "js/brp_bvh_controller.js": {
+      "sha256": "aadd8d1379dfa5286d93779eb856d473378eb6257e31d4a2713009721cecb4bf",
+      "size": 7504
+    },
+    "js/brp_ik_controller.js": {
+      "sha256": "ffe9b36086fffbd57c914d4a6d48cdafdb5ce2844e985626171ff5cfd082ae89",
+      "size": 7793
+    },
+    "js/brp_instanced_mesh2.js": {
+      "sha256": "5256fbb9619d7a8bf2fd7ae84feb4af0456b148a82dd7aa4d445dc8978922092",
+      "size": 4356
+    },
+    "js/brp_navmesh_crowd.js": {
+      "sha256": "36b56f287a092cb21a63f96eb582cf60813c54270f515386e6ff0ed2d66f7cac",
+      "size": 6868
+    },
+    "js/brp_physics_ragdoll.js": {
+      "sha256": "b7f7b5a4aef413e0c9f0836106bca87213eb5fb7fa42bbe7d3ca100a6b3fd072",
+      "size": 10103
+    },
+    "js/brp_postprocessing.js": {
+      "sha256": "cd9f666901978b7db7bb8c5c91e5b6f1511c5761b3b1aa44858a169eac87832c",
+      "size": 3062
+    },
     "js/game.js": {
-      "sha256": "1dc2ab89fff1cd38efd48b745b8a30f42de206cc1421c2a6106cd2e67ed077db",
-      "size": 1010983
+      "sha256": "fd1052f3bfb229032af275a2ffdd5a677498c01e9174d54bfeac9eb2a2a64b23",
+      "size": 1024260
     },
     "js/gta5_hud_audio.js": {
       "sha256": "fc0314d9bf8fd8ce5629885081d9cbdbf40d372230e7d7c26320e4ba17025fdf",
@@ -152,17 +216,57 @@
       "sha256": "8e965d8aaa30afe459905741e30085a5a3a4e0197b4bb013b5fd70cb9ba1fa6f",
       "size": 70785
     },
+    "js/ls_alive_events.js": {
+      "sha256": "a832611bdccea63f2f516a466b93193ce4203b19d26ce4acbd438fcda2462568",
+      "size": 51520
+    },
     "js/map_los_santos.js": {
-      "sha256": "76b9b3d17164396ec163cf5df2119f1258116390de367ef3fed3524b64ac8b09",
-      "size": 175679
+      "sha256": "3eb284ef8bbf02751a6c6c546602c0feed4a7d1ddfdb858b08078d53def2b0a4",
+      "size": 176286
     },
     "js/mixamo_locomotion.js": {
       "sha256": "f4ecd494985edc76306969623ddd8d07090a604f50959023896892c2007ec892",
       "size": 27831
     },
+    "js/multiplayer.js": {
+      "sha256": "c1a7eba193cd926db36f572da72c4cf5c01cb408da6756144f2191336d58d9b9",
+      "size": 64296
+    },
+    "js/police_rp.js": {
+      "sha256": "0b95bea84f19e8921ee84c810cd672fb17fa26081b742319f9e0f1f47a3ab11c",
+      "size": 19983
+    },
     "js/shop.js": {
       "sha256": "2fd085677ea945de49f62edb94c8640ec434a46ca86fb223f5d3bf6bcd1cad08",
       "size": 41470
+    },
+    "js/telemetry_crash.js": {
+      "sha256": "1b84862edc370dbc4a5c2419a431e721de54fb8ece8c521d7b09e29b0086280d",
+      "size": 32352
+    },
+    "js/vendor/meshopt_decoder.js": {
+      "sha256": "fabafaaa29cbb1cfa367f20e896d7f6e95b86e575e2ea86ddb6f8cca1a87152d",
+      "size": 29360
+    },
+    "js/vendor/peerjs.min.js": {
+      "sha256": "7604d8c31bec4f134b0d15c2d80b1d095ea18af005354f439f14291fcd7b4168",
+      "size": 86948
+    },
+    "js/vendor/postprocessing.min.js": {
+      "sha256": "45a89d670b60d7a287477a2697299f600b5830ec782809ac2adf3e2435e693bc",
+      "size": 247485
+    },
+    "js/vendor/snapshot-interpolation.js": {
+      "sha256": "489952da04bd58135117f5abe57b02eba6160cac2499dd2548f9ea55014b8a22",
+      "size": 6638
+    },
+    "js/vendor/three-mesh-bvh.umd.js": {
+      "sha256": "fa21fed24af67f5ba55b23211685e0c960047dda182ac8babb3586b33788cb83",
+      "size": 149044
+    },
+    "js/vendor/yuka.min.js": {
+      "sha256": "525fb85e2f9dee055b453b302098c1ccaaf0bbf7f9b072f1f11b5cc25e24209b",
+      "size": 123214
     },
     "js/weapons.js": {
       "sha256": "abd53a35c9b00d1763839a12588520ba8d67d202f99bdaa55d785dfae34d34ab",
@@ -400,6 +504,10 @@
       "sha256": "03a0957cf1cae40acfcde62b613eb1d15fb9ff84716c7944ac4b66db750ce4ca",
       "size": 990672
     },
+    "models/vehicles/swat_vehicle.glb": {
+      "sha256": "d443722c2f8707fcb327fcef7a32f255b5dfb00687edfa6582c57feef472e572",
+      "size": 1987412
+    },
     "models/weapons/pistol_9mm.glb": {
       "sha256": "79b7bc1b44d3b8ec3c7b5a25decf0fdc68b05f79b943023128dae3b273d09de0",
       "size": 66464
@@ -427,114 +535,6 @@
     "models/weapons/sniper_awp.glb": {
       "sha256": "b0f0acd8c6db2e5cbaf9f139a47d24e0b5e6f46115f7f3e99937c69f22cc7e85",
       "size": 126948
-    },
-    "js/multiplayer.js": {
-      "sha256": "c1a7eba193cd926db36f572da72c4cf5c01cb408da6756144f2191336d58d9b9",
-      "size": 64296
-    },
-    "js/brp_bvh_controller.js": {
-      "sha256": "aadd8d1379dfa5286d93779eb856d473378eb6257e31d4a2713009721cecb4bf",
-      "size": 7504
-    },
-    "js/brp_physics_ragdoll.js": {
-      "sha256": "b7f7b5a4aef413e0c9f0836106bca87213eb5fb7fa42bbe7d3ca100a6b3fd072",
-      "size": 10103
-    },
-    "js/brp_ik_controller.js": {
-      "sha256": "ffe9b36086fffbd57c914d4a6d48cdafdb5ce2844e985626171ff5cfd082ae89",
-      "size": 7793
-    },
-    "js/brp_instanced_mesh2.js": {
-      "sha256": "5256fbb9619d7a8bf2fd7ae84feb4af0456b148a82dd7aa4d445dc8978922092",
-      "size": 4356
-    },
-    "js/brp_postprocessing.js": {
-      "sha256": "cd9f666901978b7db7bb8c5c91e5b6f1511c5761b3b1aa44858a169eac87832c",
-      "size": 3062
-    },
-    "js/brp_ai_navigation.js": {
-      "sha256": "eda91c7ec802ac262f82d1c16888abd78f54c18e6ee2b4a43082236025168abb",
-      "size": 2991
-    },
-    "js/vendor/three-mesh-bvh.umd.js": {
-      "sha256": "fa21fed24af67f5ba55b23211685e0c960047dda182ac8babb3586b33788cb83",
-      "size": 149044
-    },
-    "js/vendor/yuka.min.js": {
-      "sha256": "525fb85e2f9dee055b453b302098c1ccaaf0bbf7f9b072f1f11b5cc25e24209b",
-      "size": 123214
-    },
-    "js/vendor/postprocessing.min.js": {
-      "sha256": "45a89d670b60d7a287477a2697299f600b5830ec782809ac2adf3e2435e693bc",
-      "size": 247485
-    },
-    "js/vendor/snapshot-interpolation.js": {
-      "sha256": "489952da04bd58135117f5abe57b02eba6160cac2499dd2548f9ea55014b8a22",
-      "size": 6638
-    },
-    "js/vendor/peerjs.min.js": {
-      "sha256": "7604d8c31bec4f134b0d15c2d80b1d095ea18af005354f439f14291fcd7b4168",
-      "size": 86948
-    },
-    "js/vendor/meshopt_decoder.js": {
-      "sha256": "fabafaaa29cbb1cfa367f20e896d7f6e95b86e575e2ea86ddb6f8cca1a87152d",
-      "size": 29360
-    },
-    "js/airplanes.js": {
-      "sha256": "ba65929e17fd27f5345607112decfbbbaf590f6fbd044a7338a9225f5c987abf",
-      "size": 59019
-    },
-    "audio/gta5/weapon_pistol.mp3": {
-      "sha256": "10ace1641e239db47ab205d6d762164b6f9dd17b43a03aac3a3f74e2ec53d9ba",
-      "size": 3213
-    },
-    "audio/gta5/weapon_smg.mp3": {
-      "sha256": "1913d8c0d281ef5c6b3e98923d06eb4deb9600e9ca1a138cd73aab95795f2124",
-      "size": 2061
-    },
-    "audio/gta5/weapon_shotgun.mp3": {
-      "sha256": "0e500478a8fb84c1df25b97ee86d227407f7f6c5331a3e192e7b8d46d6c3e847",
-      "size": 5477
-    },
-    "audio/gta5/weapon_rifle.mp3": {
-      "sha256": "4a896c88faa507ff979ae5bd66cb0016d6e0cf063288dfe84067b08edf465adc",
-      "size": 4014
-    },
-    "audio/gta5/weapon_sniper.mp3": {
-      "sha256": "2929c640266daa0ce305ca7b4f889fe5053347c16de25dd77a02b230b1867d08",
-      "size": 10701
-    },
-    "audio/gta5/veh_horn.mp3": {
-      "sha256": "30aad3a81422377c2df63121e8396b94eb3ca32d36a53fc2737f3c089512ec55",
-      "size": 4641
-    },
-    "audio/gta5/veh_engine.mp3": {
-      "sha256": "38d98727b59986aa3e75eca86d329a2f4064dca6c7bb9777eea7821edbd8dc5f",
-      "size": 7985
-    },
-    "audio/gta5/veh_skid.mp3": {
-      "sha256": "8984a287924385e552b72811435de2f2928e5c79277411d69de13df1b17696a9",
-      "size": 13836
-    },
-    "js/telemetry_crash.js": {
-      "sha256": "1b84862edc370dbc4a5c2419a431e721de54fb8ece8c521d7b09e29b0086280d",
-      "size": 32352
-    },
-    "js/brp_navmesh_crowd.js": {
-      "sha256": "36b56f287a092cb21a63f96eb582cf60813c54270f515386e6ff0ed2d66f7cac",
-      "size": 6868
-    },
-    "js/ls_alive_events.js": {
-      "sha256": "a832611bdccea63f2f516a466b93193ce4203b19d26ce4acbd438fcda2462568",
-      "size": 51520
-    },
-    "js/police_rp.js": {
-      "sha256": "11ceb28d8bdc48fa0d812f948c40822ecfb70e521f28b6a1ad91217db30e448e",
-      "size": 19983
-    },
-    "models/vehicles/swat_vehicle.glb": {
-      "sha256": "d443722c2f8707fcb327fcef7a32f255b5dfb00687edfa6582c57feef472e572",
-      "size": 1987412
     }
   },
   "deleted": [
@@ -566,7 +566,6 @@
     "models/vehicles/lb_works_ferrari_f40.glb",
     "models/vehicles/maserati_mc12_gt1_redbull.glb",
     "models/vehicles/mclaren_mp45.glb",
-    "models/vehicles/swat_vehicle.glb",
     "models/vehicles/traffic_rider_npc_vehicles.glb"
   ]
 }

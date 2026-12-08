@@ -3067,9 +3067,10 @@ self.onmessage = async function(ev) {
     const hz1 = sampleCellLayer(ix0, iz0 + 1, h, 1.2);
     const hz2 = sampleCellLayer(ix0, iz0 - 1, h, 1.2);
     if (hx1 === null || hx2 === null || hz1 === null || hz2 === null) return null;
-    // Ruas/avenidas têm superfície contínua e bem plana (rejeita gramados ondulados, canteiros, meios-fios e jardins)
-    if (Math.abs(hx1 - hx2) > 0.24 || Math.abs(hz1 - hz2) > 0.24) return null;
-    if (Math.abs(hx1 - h) > 0.16 || Math.abs(hx2 - h) > 0.16 || Math.abs(hz1 - h) > 0.16 || Math.abs(hz2 - h) > 0.16) return null;
+    // Ruas/avenidas podem ter ladeira suave (até ~16° contínuos), mas NÃO degraus/meios-fios (curvatura/2ª derivada próxima de zero!)
+    const maxSlopeSpan = Math.max(0.42, GRID_STEP * 0.56);
+    if (Math.abs(hx1 - hx2) > maxSlopeSpan || Math.abs(hz1 - hz2) > maxSlopeSpan) return null;
+    if (Math.abs((hx1 + hx2) * 0.5 - h) > 0.14 || Math.abs((hz1 + hz2) * 0.5 - h) > 0.14) return null;
     return h;
   }
 
@@ -3115,7 +3116,7 @@ self.onmessage = async function(ev) {
       let dist = 0;
       for (let d = stepM; d <= maxM; d += stepM) {
         const nh = isRoadSurface(wx + dx * d, wz + dz * d, curH);
-        if (nh === null || Math.abs(nh - curH) > 0.42) break;
+        if (nh === null || Math.abs(nh - curH) > 0.62) break;
         curH = nh;
         dist = d;
       }
@@ -3123,13 +3124,13 @@ self.onmessage = async function(ev) {
     };
 
     const fwd = measureDir(fx, fz, 26, 2.5);
-    const right = measureDir(rx, rz, 18, 1.5);
-    const left = measureDir(-rx, -rz, 18, 1.5);
+    const right = measureDir(rx, rz, 22, 1.8);
+    const left = measureDir(-rx, -rz, 22, 1.8);
     const width = left + right;
-    // Rejeita campos/gramados/praias abertos gigantes (> 28m livres pros dois lados) e becos/jardins estreitos (< 5.2m)
+    // Rejeita campos/praias abertos gigantes (> 44m livres pros dois lados) e becos estreitos (< 5.2m), mas ACEITA rodovias largas!
     if (width < 5.2) return null;
-    if (left >= 15.0 && right >= 15.0) return null;
-    const isIntersection = left >= 7.5 && right >= 7.5 && width <= 28.0;
+    if (left >= 21.5 && right >= 21.5) return null;
+    const isIntersection = left >= 8.5 && right >= 8.5 && width <= 36.0;
     // Verifica se 8m à frente já entra em um cruzamento real (para parar na faixa antes do semáforo!)
     let aheadIntersection = false;
     if (fwd >= 10) {
@@ -3166,39 +3167,55 @@ self.onmessage = async function(ev) {
     const baseY = (streetBaseY !== null && (!Number.isFinite(refY) || (refY - streetBaseY) > 4.0))
       ? streetBaseY
       : (Number.isFinite(refY) ? refY : (sampleGrid(px, pz, null, 3.0) ?? null));
-    // Só spawna alinhado aos 4 eixos cardinais reais das avenidas (evita carros tortos em 45° na diagonal ou calçada!)
+    // Testa eixos cardinais primeiro e faz fallback para diagonais (±45°/±135°) em avenidas inclinadas de Los Santos!
     const cardinalYaws = [0, Math.PI * 0.5, Math.PI, -Math.PI * 0.5];
-    for (let t = 0; t < 84; t++) {
+    const diagonalYaws = [Math.PI * 0.25, Math.PI * 0.75, -Math.PI * 0.25, -Math.PI * 0.75];
+    for (let t = 0; t < 44; t++) {
       const ang = Math.random() * Math.PI * 2;
       const dist = Math.min(halfSpan, minDist + Math.random() * Math.max(8, halfSpan - minDist));
       const tx = px + Math.cos(ang) * dist;
       const tz = pz + Math.sin(ang) * dist;
       const h = isRoadSurface(tx, tz, baseY);
       if (h === null) continue;
-      if (Number.isFinite(baseY) && Math.abs(h - baseY) > 14.0) continue;
+      if (Number.isFinite(baseY) && Math.abs(h - baseY) > 16.0) continue;
 
       // Encontra o eixo mais longo da rua passando por (tx, tz)
       let bestYaw = null;
       let bestScore = 0;
+      let bestCor = null;
       const startIdx = Math.floor(Math.random() * 4);
-      const countToTry = 4;
-      for (let k = 0; k < countToTry; k++) {
-        const idx = k < 4 ? ((startIdx + k) % 4) : k;
-        const yaw = cardinalYaws[idx];
+      for (let k = 0; k < 4; k++) {
+        const yaw = cardinalYaws[(startIdx + k) % 4];
         const c = probeRoadCorridor(tx, tz, yaw, h);
         if (!c) continue;
-        // Exige rua de largura real (5m a 26m) e pista longa à frente (>= 15m)
-        if (c.fwd >= 15 && c.width >= 4.5) {
-          const score = c.fwd + (c.width >= 6 && c.width <= 20 ? 10 : 0);
+        if (c.fwd >= 14 && c.width >= 5.2) {
+          const score = c.fwd + (c.width >= 6 && c.width <= 32 ? 10 : 0);
           if (score > bestScore) {
             bestScore = score;
             bestYaw = yaw;
+            bestCor = c;
+          }
+          if (score >= 34) break;
+        }
+      }
+      if (bestScore < 26) {
+        for (let k = 0; k < 4; k++) {
+          const yaw = diagonalYaws[(startIdx + k) % 4];
+          const c = probeRoadCorridor(tx, tz, yaw, h);
+          if (!c) continue;
+          if (c.fwd >= 15 && c.width >= 5.2) {
+            const score = c.fwd + (c.width >= 6 && c.width <= 32 ? 8 : 0);
+            if (score > bestScore) {
+              bestScore = score;
+              bestYaw = yaw;
+              bestCor = c;
+            }
           }
         }
       }
       if (bestYaw !== null) {
         // Desloca o spawn para a faixa da MÃO DIREITA da rua!
-        const c = probeRoadCorridor(tx, tz, bestYaw, h);
+        const c = bestCor || probeRoadCorridor(tx, tz, bestYaw, h);
         let sx = tx, sz = tz, sy = h;
         if (c && c.width >= 5.5 && !c.isIntersection) {
           const targetRight = Math.min(2.6, Math.max(1.8, c.width * 0.26));

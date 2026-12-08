@@ -8968,25 +8968,14 @@
     const idx = trafficCars.indexOf(tc);
     if (idx >= 0) trafficCars.splice(idx, 1);
 
-    // Remove motorista antigo do assento e joga NPC motorista assustado para fora do carro (estilo GTA V!)
+    // Remove motorista antigo e luzes de freio de tráfego do mesh antes de converter em carro dirigível
     if (tc.driverMesh && tc.driverMesh.parent) {
       tc.driverMesh.parent.remove(tc.driverMesh);
       tc.driverMesh = null;
     }
-    const leftX = Math.cos(tc.yaw || 0);
-    const leftZ = -Math.sin(tc.yaw || 0);
-    const exX = tc.pos.x + leftX * 1.65;
-    const exZ = tc.pos.z + leftZ * 1.65;
-    if (typeof spawnNPC === 'function' && citizenTemplates && citizenTemplates.length > 0) {
-      try {
-        const drvNpc = spawnNPC(exX, tc.pos.y, exZ, false);
-        if (drvNpc) {
-          drvNpc.knockTimer = 1.05;
-          drvNpc.aiState = 'flee';
-          drvNpc.aiTimer = 10.0;
-          if (drvNpc.vel) drvNpc.vel.set(leftX * 3.4, 0, leftZ * 3.4);
-        }
-      } catch (_) {}
+    if (tc._brakeLights && tc._brakeLights.parent) {
+      tc._brakeLights.parent.remove(tc._brakeLights);
+      tc._brakeLights = null;
     }
 
     // Mapeia rodas e nome amigável do carro oficial GTA V roubado
@@ -9022,14 +9011,16 @@
     };
     const label = niceNames[rawName] || `${rawName} (GTA V)`;
     const parts = setupCarHierarchy(tc.mesh, true);
-    const topKmhVal = tc.isHeavy ? 185 : (rawName === 'Futo' || rawName === 'Sultan' || rawName === 'Dominator' ? 255 : (['Adder', 'Entityxf', 'Cheetah', 'Infernus', 'Vacca', 'Comet2', 'Coquette', 'Banshee'].includes(rawName) ? 325 : 220));
-    const accelVal = tc.isHeavy ? 19.5 : (topKmhVal >= 300 ? 31.0 : 24.5);
+    const isHeavyCar = Boolean(tc.isHeavy || (tc.mass || 1) >= 2.2 || /^(Bus|Firetruk|Ambulance|Burrito3|Granger|Sandking)$/i.test(rawName));
+    const topKmhVal = isHeavyCar ? 185 : (rawName === 'Futo' || rawName === 'Sultan' || rawName === 'Dominator' ? 255 : (['Adder', 'Entityxf', 'Cheetah', 'Infernus', 'Vacca', 'Comet2', 'Coquette', 'Banshee'].includes(rawName) ? 325 : 220));
+    const accelVal = isHeavyCar ? 19.5 : (topKmhVal >= 300 ? 31.0 : 24.5);
 
     const stolenCar = {
       type: 'gta5_stolen_' + rawName.toLowerCase(),
       name: label,
       isStolenTraffic: true,
       isTraffic: false,
+      isHeavy: isHeavyCar,
       apexPhysics: false,
       forwardSign: 1,
       mesh: tc.mesh,
@@ -9061,7 +9052,7 @@
       sirenOn: false,
       reverseHoldTimer: 0,
       inReverseGear: false,
-      mass: tc.mass || (tc.isHeavy ? 2.1 : 1.4),
+      mass: tc.mass || (isHeavyCar ? 2.4 : 1.4),
       topKmh: topKmhVal,
       maxTopSpeedMs: topKmhVal / 3.6,
       baseTopSpeedMs: topKmhVal / 3.6,
@@ -9077,6 +9068,18 @@
       _detachParts: tc._detachParts || null
     };
     vehicles.push(stolenCar);
+
+    // Repõe 1 carro no pool de tráfego distante para a cidade não esvaziar ao roubar carros
+    try {
+      const targetMin = isTvOrLowRam ? 10 : 16;
+      if (trafficTemplates.length > 0 && trafficCars.length < targetMin) {
+        const repSp = pickTrafficSpawnNear(stolenCar.pos.x, stolenCar.pos.z, activeMapMode === 'ls' ? 32 : 55, activeMapMode === 'ls' ? 74 : 140);
+        if (repSp) {
+          const repTpl = trafficTemplates[Math.floor(Math.random() * trafficTemplates.length)];
+          createTrafficCarFromTemplate(repTpl, repSp);
+        }
+      }
+    } catch (_) {}
 
     if (window.BrasilGTA5Audio && window.BrasilGTA5Audio.playSfx) {
       window.BrasilGTA5Audio.playSfx('door', 0.65, 1.0);
@@ -9108,28 +9111,33 @@
     } else {
       showToast(`🚗 Carro roubado: ${label}!`, 2200);
     }
-    // Carjacking realista GTA V: puxa o motorista para fora do carro na lateral esquerda (foge em pânico ou revida!)
+    // Carjacking realista GTA V: ejeta APENAS 1 motorista na lateral esquerda (reutiliza ped distante sem vazar npcs!)
     try {
-      const drvSideX = Math.cos(stolenCar.yaw || 0) * 1.55;
-      const drvSideZ = -Math.sin(stolenCar.yaw || 0) * 1.55;
+      const drvSideX = Math.cos(stolenCar.yaw || 0) * 1.60;
+      const drvSideZ = -Math.sin(stolenCar.yaw || 0) * 1.60;
       const ejX = stolenCar.pos.x + drvSideX;
       const ejZ = stolenCar.pos.z + drvSideZ;
       const ejY = getWalkableGround(ejX, ejZ, stolenCar.pos.y) ?? stolenCar.pos.y;
-      const candNpc = npcs.find((n) => n && !n.dead && !n.isJobNpc && !n.isCopNpc && Math.hypot(n.pos.x - stolenCar.pos.x, n.pos.z - stolenCar.pos.z) > 32);
-      if (candNpc) {
-        candNpc.pos.set(ejX, ejY, ejZ);
-        candNpc.yaw = Math.atan2(-(stolenCar.pos.x - ejX), -(stolenCar.pos.z - ejZ));
-        if (candNpc.mesh) { candNpc.mesh.position.copy(candNpc.pos); candNpc.mesh.visible = true; }
-        if (window.BrasilMixamo && window.BrasilMixamo.triggerHitReact) window.BrasilMixamo.triggerHitReact(candNpc, 0.55, true);
+      let ejectedNpc = npcs.find((n) => n && !n.dead && !n.isJobNpc && !n.isCopNpc && Math.hypot(n.pos.x - stolenCar.pos.x, n.pos.z - stolenCar.pos.z) > 28);
+      if (!ejectedNpc && npcs.length < 36 && typeof spawnNPC === 'function' && citizenTemplates && citizenTemplates.length > 0) {
+        ejectedNpc = spawnNPC(ejX, ejY, ejZ, false);
+      }
+      if (ejectedNpc) {
+        ejectedNpc.pos.set(ejX, ejY, ejZ);
+        ejectedNpc.yaw = Math.atan2(-(stolenCar.pos.x - ejX), -(stolenCar.pos.z - ejZ));
+        ejectedNpc.knockTimer = 0.75;
+        if (ejectedNpc.vel) ejectedNpc.vel.set(drvSideX * 1.8, 0, drvSideZ * 1.8);
+        if (ejectedNpc.mesh) { ejectedNpc.mesh.position.copy(ejectedNpc.pos); ejectedNpc.mesh.visible = true; }
+        if (window.BrasilMixamo && window.BrasilMixamo.triggerHitReact) window.BrasilMixamo.triggerHitReact(ejectedNpc, 0.55, true);
         if (Math.random() < 0.30) {
-          candNpc.hostileToPlayer = true;
-          candNpc.aiState = 'walk';
+          ejectedNpc.hostileToPlayer = true;
+          ejectedNpc.aiState = 'walk';
           showToast('😡 Motorista puxado para fora quer briga!', 1800);
         } else {
-          candNpc.hostileToPlayer = false;
-          candNpc.aiState = 'panic_flee';
-          candNpc.panicTimer = 7.5;
-          candNpc.aiTimer = 7.5;
+          ejectedNpc.hostileToPlayer = false;
+          ejectedNpc.aiState = 'panic_flee';
+          ejectedNpc.panicTimer = 7.5;
+          ejectedNpc.aiTimer = 7.5;
         }
       }
     } catch (_) {}
@@ -12263,11 +12271,47 @@
     });
   }
 
+  function collectTrafficWheels(root) {
+    const wheels = [];
+    if (!root) return wheels;
+    const seen = new Set();
+    const isAncestorCollected = (obj) => {
+      let p = obj.parent;
+      while (p) {
+        if (seen.has(p)) return true;
+        p = p.parent;
+      }
+      return false;
+    };
+    // Prioriza pivôs já normalizados (WheelFL/FR/RL/RR ou TrafficWheel) e depois fallback WHEEL_*
+    root.traverse((o) => {
+      const nm = o.name || '';
+      if ((nm === 'TrafficWheel' || /^Wheel(FL|FR|RL|RR)$/i.test(nm)) && !isAncestorCollected(o)) {
+        o.rotation.order = 'YXZ';
+        o.userData._isFrontWheel = /FL|FR|LF|RF/i.test(nm);
+        wheels.push(o);
+        seen.add(o);
+      }
+    });
+    if (wheels.length === 0) {
+      root.traverse((o) => {
+        const nm = o.name || '';
+        if (/^WHEEL_/i.test(nm) && !isAncestorCollected(o)) {
+          o.rotation.order = 'YXZ';
+          o.userData._isFrontWheel = /FL|FR|LF|RF/i.test(nm);
+          wheels.push(o);
+          seen.add(o);
+        }
+      });
+    }
+    return wheels;
+  }
+
   function createTrafficCarFromTemplate(tpl, sp) {
     const mesh = tpl.mesh.clone(true);
-    const wheels = [];
-    mesh.traverse((o) => { if (o.name === 'TrafficWheel' || /^WHEEL_/i.test(o.name)) wheels.push(o); });
-    mesh.position.set(sp.x, sp.y + 0.08, sp.z);
+    const wheels = collectTrafficWheels(mesh);
+    const yPad = sp.lsMode ? 0.03 : 0.04;
+    mesh.position.set(sp.x, sp.y + yPad, sp.z);
     mesh.rotation.order = 'YXZ';
     mesh.rotation.y = sp.yaw;
     scene.add(mesh);
@@ -12276,7 +12320,10 @@
       mesh,
       wheels,
       pos: mesh.position,
+      length: tpl.length || 4.6,
+      width: tpl.width || (tpl.isHeavy ? 2.28 : 1.96),
       radius: tpl.radius || 1.55,
+      isHeavy: Boolean(tpl.isHeavy),
       mass: tpl.isHeavy ? 2.5 : 1.15,
       yaw: sp.yaw,
       speed: 5.5 + Math.random() * 2.5,
@@ -12298,14 +12345,17 @@
       turning: false,
       waitTimer: 0,
       stuckTimer: 0,
+      blockedTimer: 0,
       physVel: new THREE.Vector3(),
       physVelY: 0,
+      velY: 0,
       angVel: 0,
       knockTimer: 0,
       impactPitch: 0,
       impactRoll: 0,
       slopePitch: 0,
       hornCooldown: 0,
+      _lastSafeGroundY: sp.y,
       isTraffic: true
     };
     attachDriverToTrafficCar(carObj);
@@ -12331,7 +12381,8 @@
     for (const tc of trafficCars) {
       const sp = pickTrafficSpawnNear(px, pz, 18, 72);
       if (sp) {
-        tc.pos.set(sp.x, sp.y + 0.08, sp.z);
+        tc.pos.set(sp.x, sp.y + 0.03, sp.z);
+        tc._lastSafeGroundY = sp.y;
         tc.yaw = sp.yaw;
         tc.lsMode = true;
         tc.lsRoute = null;
@@ -12345,9 +12396,16 @@
         tc.segProgress = 0;
         tc.waitTimer = 0;
         tc.stuckTimer = 0;
+        tc.blockedTimer = 0;
         tc.knockTimer = 0;
+        tc._forceRecycle = false;
+        tc._appliedLat = 0;
+        tc.yieldOffset = 0;
+        tc.overtakeOffset = 0;
+        tc.overtakeTimer = 0;
         tc.physVel.set(0, 0, 0);
         tc.physVelY = 0;
+        tc.velY = 0;
         tc.angVel = 0;
         if (tc.mesh) {
           tc.mesh.position.copy(tc.pos);
@@ -14034,11 +14092,8 @@
             }
           }
           if (!mesh) return null;
-          const wheels = [];
-          mesh.traverse((o) => {
-            if (o.isMesh) o.castShadow = false;
-            if (o.name === 'TrafficWheel' || /^WHEEL_/i.test(o.name || '')) wheels.push(o);
-          });
+          mesh.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+          const wheels = collectTrafficWheels(mesh);
           // Giroflex LSPD azul/vermelho no teto
           let lightB = mesh.getObjectByName('SwatSirenBlue');
           let lightR = mesh.getObjectByName('SwatSirenRed');
@@ -15628,6 +15683,8 @@
   // Cria um motorista NPC leve sentado ao volante (visível pelas janelas/para-brisa em 100% dos carros de tráfego!)
   const _drvSkinPalette = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xd8a47f];
   const _drvShirtPalette = [0x1e293b, 0x334155, 0x7f1d1d, 0x14532d, 0x1d4ed8, 0xd97706, 0x4c1d95, 0xe2e8f0];
+  const _drvSkinMats = _drvSkinPalette.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 }));
+  const _drvShirtMats = _drvShirtPalette.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 }));
   const _drvHeadGeo = new THREE.SphereGeometry(0.115, 8, 8);
   const _drvHairGeo = new THREE.SphereGeometry(0.122, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.56);
   const _drvTorsoGeo = new THREE.BoxGeometry(0.36, 0.44, 0.22);
@@ -15641,8 +15698,8 @@
     }
     const grp = new THREE.Group();
     grp.name = 'TrafficDriverNPC';
-    const skinMat = new THREE.MeshStandardMaterial({ color: _drvSkinPalette[Math.floor(Math.random() * _drvSkinPalette.length)], roughness: 0.7 });
-    const shirtMat = new THREE.MeshStandardMaterial({ color: _drvShirtPalette[Math.floor(Math.random() * _drvShirtPalette.length)], roughness: 0.85 });
+    const skinMat = _drvSkinMats[Math.floor(Math.random() * _drvSkinMats.length)];
+    const shirtMat = _drvShirtMats[Math.floor(Math.random() * _drvShirtMats.length)];
 
     const torso = new THREE.Mesh(_drvTorsoGeo, shirtMat);
     torso.position.set(0, 0.24, 0);
@@ -15664,9 +15721,13 @@
     armR.rotation.x = Math.PI * 0.42;
     grp.add(armL, armR);
 
-    // Banco do motorista (lado esquerdo olhando pra frente +Z, altura da cabine visível pelo vidro)
+    // Posiciona na altura proporcional do veículo (evita cabeça furando teto de esportivo ou afundada em ônibus)
     const isHeavy = Boolean(tc.isHeavy || (tc.mass || 1) >= 2.2);
-    grp.position.set(0.36, isHeavy ? 0.88 : 0.42, isHeavy ? 0.55 : -0.05);
+    const isBusOrFire = /Bus|Firetruk/i.test(tc.name || '');
+    const isLowSport = /Adder|Cheetah|Infernus|Vacca|Entityxf|Coquette|Banshee|Comet2/i.test(tc.name || '');
+    const drvY = isBusOrFire ? 1.15 : (isHeavy ? 0.82 : (isLowSport ? 0.34 : 0.44));
+    const drvZ = isBusOrFire ? ((tc.length || 8.5) * 0.34) : (isHeavy ? 0.45 : -0.08);
+    grp.position.set(0.36, drvY, drvZ);
     grp.userData = { noBvh: true };
     tc.mesh.add(grp);
     tc.driverMesh = grp;
@@ -19444,11 +19505,13 @@
         } else if (gy === null && !n.summoned && !n.followingPlayer) {
           n.yaw += Math.PI;
         }
-        // Colisão sólida da NPC do Job com carros e pessoas
+        // Colisão sólida da NPC do Job com carros (OBB real + checagem de altura Y!)
         for (const v of vehicles) {
+          if (!v || !v.pos || Math.abs(n.pos.y - v.pos.y) > 2.4) continue;
           const vdx = n.pos.x - v.pos.x, vdz = n.pos.z - v.pos.z;
-          const vd = Math.hypot(vdx, vdz);
-          if (vd > 0.001 && vd < 1.85) { n.pos.x += (vdx / vd) * (1.85 - vd); n.pos.z += (vdz / vd) * (1.85 - vd); }
+          if (vdx * vdx + vdz * vdz > 36.0) continue;
+          const vExt = getVehicleOBBExtents(v);
+          resolveEntityCarOBB(n.pos, 0.45, v.pos, v.yaw || 0, vExt.hw, vExt.hl);
         }
         // Quando a NPC Job está parada no chão, toca a dança "Snake Hip Hop Dance" em loop
         const canDanceIdle = !walking && (n.crouchTimer || 0) <= 0 && Math.abs(n.velY || 0) <= 0.15 && !(mutualAnim && mutualAnim.active && mutualAnim.npc === n);
@@ -19547,7 +19610,8 @@
           }
         }
       }
-      if (!n.mesh.visible) continue;
+      // Separa culling visual de simulação: NPCs próximos, policiais, hostis ou em queda NÃO congelam atrás da câmera!
+      if (!n.mesh.visible && distP > 55 && !n.isCopNpc && !n.hostileToPlayer && (n.knockTimer || 0) <= 0) continue;
 
       if (n.knockTimer > 0) {
         n.knockTimer -= dt;
@@ -19654,14 +19718,36 @@
         const cMoved = Math.hypot(n.pos.x - prevCX, n.pos.z - prevCZ);
         const cInstSpd = dt > 0.001 ? (cMoved / dt) : 0;
         n._realSpeed = (n._realSpeed || 0) + (cInstSpd - (n._realSpeed || 0)) * Math.min(1, dt * 10);
+        // Colisão sólida de policiais com veículos e multidão (OBB + altura Y)
+        for (const v of vehicles) {
+          if (!v || !v.pos || Math.abs(n.pos.y - v.pos.y) > 2.4) continue;
+          const vdx = n.pos.x - v.pos.x, vdz = n.pos.z - v.pos.z;
+          if (vdx * vdx + vdz * vdz > 36.0) continue;
+          const vExt = getVehicleOBBExtents(v);
+          resolveEntityCarOBB(n.pos, 0.46, v.pos, v.yaw || 0, vExt.hw, vExt.hl);
+        }
+        for (const tc of trafficCars) {
+          if (!tc || !tc.pos || Math.abs(n.pos.y - tc.pos.y) > 2.4) continue;
+          const vdx = n.pos.x - tc.pos.x, vdz = n.pos.z - tc.pos.z;
+          if (vdx * vdx + vdz * vdz > 49.0) continue;
+          const tcExt = getVehicleOBBExtents(tc);
+          if (resolveEntityCarOBB(n.pos, 0.46, tc.pos, tc.yaw || 0, tcExt.hw, tcExt.hl) && tc.speed > 8.5 && !n.dead) {
+            const vd = Math.hypot(vdx, vdz) || 1;
+            n.hp = Math.max(0, n.hp - tc.speed * 4.5);
+            n.knockTimer = n.hp <= 0 ? 10.0 : 2.8;
+            n.vel.set((vdx / vd) * 6, 0, (vdz / vd) * 6);
+            n.velY = 3.2;
+            if (n.hp <= 0) n.dead = true;
+          }
+        }
         const cgy = getWalkableGround(n.pos.x, n.pos.z, n.pos.y);
-        const copPad = activeMapMode === 'ls' ? 0.14 : 0.02;
+        const copPad = activeMapMode === 'ls' ? 0.02 : 0.02;
         if (cgy !== null) n.pos.y = cgy + copPad;
         n.mesh.position.copy(n.pos);
         n.mesh.rotation.x = 0;
         n.mesh.rotation.z = 0;
         n.mesh.rotation.y = n.isCustomChar ? (n.yaw + Math.PI) : n.yaw;
-        animateJobNpcBones(n, dt, copMoving);
+        if (n.mesh.visible) animateJobNpcBones(n, dt, copMoving);
         continue;
       }
 
@@ -19718,7 +19804,7 @@
           resolveMapWallCollision(n.pos, 0.55);
           const movedH = Math.hypot(n.pos.x - prevHX, n.pos.z - prevHZ);
           n._realSpeed = dt > 0.001 ? Math.max(2.6, movedH / dt) : 3.25;
-          if (n.isCustomChar || (n.isCitizen && n.bones && n.bones.Hips)) animateJobNpcBones(n, dt, true);
+          if (n.mesh.visible && (n.isCustomChar || (n.isCitizen && n.bones && n.bones.Hips))) animateJobNpcBones(n, dt, true);
         } else {
           n._realSpeed = 0;
           n.attackCool = (n.attackCool || 0) - dt;
@@ -19738,10 +19824,25 @@
             n.pos.z += (hdz / hd) * 0.18;
             resolveMapWallCollision(n.pos, 0.55);
           }
-          if (n.isCustomChar || (n.isCitizen && n.bones && n.bones.Hips)) animateJobNpcBones(n, dt, false);
+          if (n.mesh.visible && (n.isCustomChar || (n.isCitizen && n.bones && n.bones.Hips))) animateJobNpcBones(n, dt, false);
+        }
+        // Colisão sólida de NPCs hostis com veículos (OBB + altura Y)
+        for (const v of vehicles) {
+          if (!v || !v.pos || Math.abs(n.pos.y - v.pos.y) > 2.4) continue;
+          const vdx = n.pos.x - v.pos.x, vdz = n.pos.z - v.pos.z;
+          if (vdx * vdx + vdz * vdz > 36.0) continue;
+          const vExt = getVehicleOBBExtents(v);
+          resolveEntityCarOBB(n.pos, 0.45, v.pos, v.yaw || 0, vExt.hw, vExt.hl);
+        }
+        for (const tc of trafficCars) {
+          if (!tc || !tc.pos || Math.abs(n.pos.y - tc.pos.y) > 2.4) continue;
+          const vdx = n.pos.x - tc.pos.x, vdz = n.pos.z - tc.pos.z;
+          if (vdx * vdx + vdz * vdz > 49.0) continue;
+          const tcExt = getVehicleOBBExtents(tc);
+          resolveEntityCarOBB(n.pos, 0.45, tc.pos, tc.yaw || 0, tcExt.hw, tcExt.hl);
         }
         const hgy = getWalkableGround(n.pos.x, n.pos.z, n.pos.y);
-        const hostPad = activeMapMode === 'ls' ? 0.14 : 0.02;
+        const hostPad = activeMapMode === 'ls' ? 0.02 : 0.02;
         if (hgy !== null) n.pos.y = hgy + hostPad;
         n.mesh.rotation.y = n.isCustomChar ? (n.yaw + Math.PI) : n.yaw;
         continue;
@@ -19899,18 +20000,28 @@
             }
           }
         } else if (window.BrasilLosSantos && typeof window.BrasilLosSantos.isSidewalkPos === 'function') {
-          const curSw = window.BrasilLosSantos.isSidewalkPos(n.pos.x, n.pos.z, n.pos.y);
-          const nextSw = window.BrasilLosSantos.isSidewalkPos(nextX, nextZ, n.pos.y);
-          if (curSw && !nextSw) {
-            n.yaw = lerpAngleRad(n.yaw, n.yaw + Math.PI * 0.65, Math.min(1, dt * 5.0));
-          } else if (!curSw) {
-            for (let a = 0; a < 8; a++) {
-              const ang = a * (Math.PI * 0.25);
-              if (window.BrasilLosSantos.isSidewalkPos(n.pos.x - Math.sin(ang) * 3.5, n.pos.z - Math.cos(ang) * 3.5, n.pos.y)) {
-                n.yaw = lerpAngleRad(n.yaw, ang, Math.min(1, dt * 5.0));
-                break;
+          n._swCheckTimer = (n._swCheckTimer || 0) - dt;
+          if (n._swCheckTimer <= 0) {
+            n._swCheckTimer = 0.24 + Math.random() * 0.12;
+            const curSw = window.BrasilLosSantos.isSidewalkPos(n.pos.x, n.pos.z, n.pos.y);
+            const nextSw = window.BrasilLosSantos.isSidewalkPos(nextX, nextZ, n.pos.y);
+            if (curSw && !nextSw) {
+              n._swSteerYaw = n.yaw + Math.PI * 0.65;
+            } else if (!curSw) {
+              n._swSteerYaw = null;
+              for (let a = 0; a < 8; a++) {
+                const ang = a * (Math.PI * 0.25);
+                if (window.BrasilLosSantos.isSidewalkPos(n.pos.x - Math.sin(ang) * 3.5, n.pos.z - Math.cos(ang) * 3.5, n.pos.y)) {
+                  n._swSteerYaw = ang;
+                  break;
+                }
               }
+            } else {
+              n._swSteerYaw = null;
             }
+          }
+          if (Number.isFinite(n._swSteerYaw)) {
+            n.yaw = lerpAngleRad(n.yaw, n._swSteerYaw, Math.min(1, dt * 5.0));
           }
         }
       }
@@ -19930,27 +20041,25 @@
       const instSpd = dt > 0.001 ? (movedDist / dt) : 0;
       n._realSpeed = (n._realSpeed || 0) + (instSpd - (n._realSpeed || 0)) * Math.min(1, dt * 10);
 
-      // Colisão sólida de NPCs com carros (apenas perto do jogador) e outros NPCs (otimizado com distSq)
+      // Colisão sólida de NPCs com carros (OBB real + checagem de altura Y!) e outros NPCs
       if (distP < 52) {
         for (const v of vehicles) {
+          if (!v || !v.pos || Math.abs(n.pos.y - v.pos.y) > 2.4) continue;
           const vdx = n.pos.x - v.pos.x, vdz = n.pos.z - v.pos.z;
-          const vdSq = vdx * vdx + vdz * vdz;
-          if (vdSq > 1e-6 && vdSq < 3.4225) {
-            const vd = Math.sqrt(vdSq);
-            n.pos.x += (vdx / vd) * (1.85 - vd);
-            n.pos.z += (vdz / vd) * (1.85 - vd);
-            n.yaw += Math.PI * 0.6;
+          if (vdx * vdx + vdz * vdz > 36.0) continue;
+          const vExt = getVehicleOBBExtents(v);
+          if (resolveEntityCarOBB(n.pos, 0.45, v.pos, v.yaw || 0, vExt.hw, vExt.hl)) {
+            n.yaw += Math.PI * 0.45;
           }
         }
         for (const tc of trafficCars) {
+          if (!tc || !tc.pos || Math.abs(n.pos.y - tc.pos.y) > 2.4) continue;
           const vdx = n.pos.x - tc.pos.x, vdz = n.pos.z - tc.pos.z;
-          const minD = tc.radius + 0.45;
-          const vdSq = vdx * vdx + vdz * vdz;
-          if (vdSq > 1e-6 && vdSq < minD * minD) {
-            const vd = Math.sqrt(vdSq);
-            n.pos.x += (vdx / vd) * (minD - vd);
-            n.pos.z += (vdz / vd) * (minD - vd);
+          if (vdx * vdx + vdz * vdz > 64.0) continue;
+          const tcExt = getVehicleOBBExtents(tc);
+          if (resolveEntityCarOBB(n.pos, 0.45, tc.pos, tc.yaw || 0, tcExt.hw, tcExt.hl)) {
             if (tc.speed > 8.5 && !n.dead) {
+              const vd = Math.hypot(vdx, vdz) || 1;
               n.hp = Math.max(0, n.hp - tc.speed * 4.5);
               n.knockTimer = n.hp <= 0 ? 10.0 : 2.8;
               n.vel.set((vdx / vd) * 6, 0, (vdz / vd) * 6);
@@ -19962,7 +20071,7 @@
       }
       if (distP < 34) {
         for (const other of npcs) {
-          if (other === n) continue;
+          if (other === n || Math.abs(n.pos.y - other.pos.y) > 2.0) continue;
           const ndx = n.pos.x - other.pos.x, ndz = n.pos.z - other.pos.z;
           const ndSq = ndx * ndx + ndz * ndz;
           if (ndSq > 1e-6 && ndSq < 0.6084) {
@@ -19975,7 +20084,7 @@
       }
 
       const gyRaw = getWalkableGround(n.pos.x, n.pos.z, n.pos.y) ?? getGroundHeight(n.pos.x, n.pos.z);
-      const pedPad = activeMapMode === 'ls' ? 0.14 : 0.02;
+      const pedPad = activeMapMode === 'ls' ? 0.02 : 0.02;
       const gy = gyRaw !== null ? (gyRaw + pedPad) : null;
       if (gy !== null && gy >= -30.0 && gy <= 75.0) {
         const diffY = gy - n.pos.y;
@@ -20347,14 +20456,13 @@
       const sp = pickTrafficSpawnNear(px, pz, 24 + j * 18, 85 + j * 15);
       if (!sp) continue;
       const mesh = tplMesh.clone(true);
-      const wheels = [];
       mesh.traverse((o) => {
         if (o.isMesh) {
           o.castShadow = false;
           o.receiveShadow = false;
         }
-        if (['WheelFL', 'WheelFR', 'WheelRL', 'WheelRR'].includes(o.name)) wheels.push(o);
       });
+      const wheels = collectTrafficWheels(mesh);
       let driverMesh = null;
       const driverTpl = (j === 0 && npcDoaTemplate) ? npcDoaTemplate : (npcJobTemplate || npcDoaTemplate);
       if (driverTpl) {
@@ -20387,16 +20495,23 @@
       mesh.rotation.y = sp.yaw;
       scene.add(mesh);
       trafficCars.push({
+        name: cfg.key,
         mesh,
         driverMesh,
         wheels,
         type: cfg.key,
         pos: mesh.position,
+        length: 4.7,
+        width: 1.98,
         radius: 1.75,
+        isHeavy: false,
         mass: 1.35,
         yaw: sp.yaw,
         speed: 7.5 + Math.random() * 2.5,
         maxSpeed: 11.2 + Math.random() * 2.5,
+        lsMode: Boolean(sp.lsMode),
+        bridgeMode: Boolean(sp.bridgeMode),
+        bridgeDir: sp.bridgeDir || 1,
         gx: sp.gx,
         gy: sp.gy,
         nextGx: sp.nextGx,
@@ -20410,14 +20525,18 @@
         segProgress: 0,
         turning: false,
         waitTimer: 0,
+        stuckTimer: 0,
+        blockedTimer: 0,
         physVel: new THREE.Vector3(),
         physVelY: 0,
+        velY: 0,
         angVel: 0,
         knockTimer: 0,
         impactPitch: 0,
         impactRoll: 0,
         slopePitch: 0,
         hornCooldown: 0,
+        _lastSafeGroundY: sp.y,
         isTraffic: true,
         isJobNpcCar: true
       });
@@ -20453,7 +20572,7 @@
       // Carros NPC explodidos NUNCA somem na cara do jogador por stuckTimer — só são limpos quando o jogador se afastar!
       const maxTrafficDist = activeMapMode === 'ls' ? 82 : 190;
       const shouldRecycleExploded = Boolean(tc.exploded && (distP > maxTrafficDist || ((tc.explodedAge || 0) > 45 && distP > 35)));
-      const shouldRecycleNormal = !tc.exploded && (distP > maxTrafficDist || isOutsideIsland(tc.pos.x, tc.pos.z) || (activeMapMode === 'ls' && !tc.lsMode) || (activeMapMode === 'ls' && (tc.stuckTimer || 0) > 4.0));
+      const shouldRecycleNormal = !tc.exploded && (tc._forceRecycle || distP > maxTrafficDist || isOutsideIsland(tc.pos.x, tc.pos.z) || (activeMapMode === 'ls' && !tc.lsMode) || (activeMapMode === 'ls' && (tc.stuckTimer || 0) > 4.0));
       if (shouldRecycleExploded || shouldRecycleNormal) {
         const sp = pickTrafficSpawnNear(pFocus.x, pFocus.z, activeMapMode === 'ls' ? 18 : 45, activeMapMode === 'ls' ? 70 : 165);
         if (sp) {
@@ -20462,24 +20581,29 @@
             if (newTpl && newTpl.mesh && (tc.exploded || newTpl.name !== tc.name)) {
               if (tc.mesh && tc.mesh.parent) tc.mesh.parent.remove(tc.mesh);
               const nm = newTpl.mesh.clone(true);
-              const nw = [];
-              nm.traverse((o) => { if (o.name === 'TrafficWheel' || /^WHEEL_/i.test(o.name)) nw.push(o); });
+              const nw = collectTrafficWheels(nm);
               nm.rotation.order = 'YXZ';
               scene.add(nm);
               tc.mesh = nm;
               tc.pos = nm.position;
               tc.wheels = nw;
               tc.name = newTpl.name;
+              tc.length = newTpl.length || 4.6;
+              tc.width = newTpl.width || (newTpl.isHeavy ? 2.28 : 1.96);
               tc.radius = newTpl.radius || 1.55;
+              tc.isHeavy = Boolean(newTpl.isHeavy);
               tc.mass = newTpl.isHeavy ? 2.5 : 1.15;
               tc.maxSpeed = newTpl.isHeavy ? (6.5 + Math.random() * 1.8) : (8.6 + Math.random() * 3.2);
               tc._detachParts = null;
               tc._deformMeshes = null;
               tc._glassMeshesCached = null;
+              tc._brakeLights = null;
               attachDriverToTrafficCar(tc);
             }
           }
           if (!tc.driverMesh) attachDriverToTrafficCar(tc);
+          if (tc.driverMesh) tc.driverMesh.visible = true;
+          tc._forceRecycle = false;
           tc.exploded = false;
           tc.broken = false;
           tc.burning = false;
@@ -20489,7 +20613,12 @@
           tc.roll = 0;
           tc.rolloverVel = 0;
           tc.blockedTimer = 0;
-          tc.pos.set(sp.x, sp.y + (activeMapMode === 'ls' ? 0.22 : 0.08), sp.z);
+          tc._appliedLat = 0;
+          tc.yieldOffset = 0;
+          tc.overtakeOffset = 0;
+          tc.overtakeTimer = 0;
+          tc._lastSafeGroundY = sp.y;
+          tc.pos.set(sp.x, sp.y + (activeMapMode === 'ls' ? 0.03 : 0.04), sp.z);
           tc.lsMode = Boolean(sp.lsMode);
           tc.lsRoute = null;
           tc.lsWpIdx = 0;
@@ -20508,6 +20637,7 @@
           tc.stuckTimer = 0;
           tc.physVel.set(0, 0, 0);
           tc.physVelY = 0;
+          tc.velY = 0;
           tc.angVel = 0;
           tc.knockTimer = 0;
           tc.impactPitch = 0;
@@ -20518,12 +20648,16 @@
             tc.mesh.rotation.y = tc.yaw;
             tc.mesh.visible = true;
           }
+        } else if (tc._forceRecycle && tc.mesh) {
+          tc.mesh.visible = false;
         }
         continue;
       }
 
       if (tc.exploded) {
-        // Carcaça explodida permanece no local (como no GTA V), com física de queda/repouso acima do asfalto e fumaça!
+        // Carcaça explodida permanece no local (como no GTA V), sem motorista fantasma intacto e com fumaça!
+        if (tc.driverMesh) tc.driverMesh.visible = false;
+        if (tc._brakeLights) tc._brakeLights.visible = false;
         tc.explodedAge = (tc.explodedAge || 0) + dt;
         tc.speed = 0;
         tc.stuckTimer = 0;
@@ -20644,10 +20778,51 @@
           }
         }
 
+        // Colisão do carro aleatório empurrado com carros estacionados/do jogador (vehicles) e atropelamento de NPCs!
+        const tcExt2 = getVehicleOBBExtents(tc);
+        for (const v of vehicles) {
+          if (!v || !v.pos || v === player.inCar || Math.abs(v.pos.y - tc.pos.y) > 2.6) continue;
+          const vdx = v.pos.x - tc.pos.x, vdz = v.pos.z - tc.pos.z;
+          if (vdx * vdx + vdz * vdz > 180.0) continue;
+          const vExt = getVehicleOBBExtents(v);
+          const obbV = resolveVehicleOBB(tc.pos.x, tc.pos.z, tc.yaw || 0, tcExt2.hw, tcExt2.hl, v.pos.x, v.pos.z, v.yaw || 0, vExt.hw, vExt.hl);
+          if (obbV) {
+            tc.pos.x -= obbV.nx * obbV.pen * 0.72;
+            tc.pos.z -= obbV.nz * obbV.pen * 0.72;
+            v.pos.x += obbV.nx * obbV.pen * 0.28;
+            v.pos.z += obbV.nz * obbV.pen * 0.28;
+            const rVnV = tc.physVel.x * obbV.nx + tc.physVel.z * obbV.nz;
+            if (rVnV > 0.6) {
+              tc.physVel.x -= obbV.nx * rVnV * 0.85;
+              tc.physVel.z -= obbV.nz * rVnV * 0.85;
+              if (v.vel) {
+                v.vel.x += obbV.nx * rVnV * 0.45;
+                v.vel.z += obbV.nz * rVnV * 0.45;
+              }
+            }
+          }
+        }
+        const tcSpdKnock = tc.physVel.length();
+        if (tcSpdKnock > 3.2) {
+          for (const n of npcs) {
+            if (!n || n.dead || n.inCar || Math.abs(n.pos.y - tc.pos.y) > 2.4) continue;
+            const ndx = n.pos.x - tc.pos.x, ndz = n.pos.z - tc.pos.z;
+            if (ndx * ndx + ndz * ndz > 25.0) continue;
+            if (resolveEntityCarOBB(n.pos, 0.45, tc.pos, tc.yaw || 0, tcExt2.hw, tcExt2.hl)) {
+              const nd = Math.hypot(ndx, ndz) || 1;
+              n.hp = Math.max(0, n.hp - tcSpdKnock * 5.0);
+              n.knockTimer = n.hp <= 0 ? 10.0 : 2.6;
+              if (n.vel) n.vel.set((ndx / nd) * Math.min(10, tcSpdKnock * 0.85), 0, (ndz / nd) * Math.min(10, tcSpdKnock * 0.85));
+              n.velY = 3.2;
+              if (n.hp <= 0) n.dead = true;
+            }
+          }
+        }
+
         // Chão sólido realista: o carro atingido SEMPRE acompanha o asfalto e NUNCA entra debaixo do solo!
         const refGroundY = Number.isFinite(tc._lastSafeGroundY) ? tc._lastSafeGroundY : tc.pos.y;
         const kGy = getWalkableGround(tc.pos.x, tc.pos.z, refGroundY + 1.5, 4.0) ?? getGroundHeight(tc.pos.x, tc.pos.z);
-        const tcPad = activeMapMode === 'ls' ? 0.22 : 0.08;
+        const tcPad = activeMapMode === 'ls' ? 0.03 : 0.04;
         if (kGy !== null && Number.isFinite(kGy) && Math.abs(kGy - refGroundY) < 4.5) {
           tc._lastSafeGroundY = kGy;
           tc.pos.y += ((kGy + tcPad) - tc.pos.y) * Math.min(1, dt * 22);
@@ -20769,10 +20944,15 @@
           const odx = other.pos.x - tc.pos.x;
           const odz = other.pos.z - tc.pos.z;
           const proj = odx * fwdX + odz * fwdZ;
+          if (proj <= 0) continue;
           const lat = Math.abs(-odx * fwdZ + odz * fwdX);
-          if (proj > 0 && proj < tc.radius + other.radius + 5.8 && lat < 2.4) {
+          const dirDot = fwdX * Math.sin(other.yaw || 0) + fwdZ * Math.cos(other.yaw || 0);
+          // Evita deadlock frontal entre mãos opostas: se o outro carro vem na direção oposta, só freia se houver risco real de colisão direta na mesma faixa!
+          const maxLat = dirDot < -0.35 ? 1.35 : 2.35;
+          const maxProj = dirDot < -0.35 ? (tc.radius + other.radius + 2.8) : (tc.radius + other.radius + 5.8);
+          if (proj < maxProj && lat < maxLat) {
             shouldBrake = true;
-            if (proj < tc.radius + other.radius + 2.4) hardStop = true;
+            if (proj < tc.radius + other.radius + 2.2) hardStop = true;
             break;
           }
         }
@@ -20854,7 +21034,7 @@
           // Se ficou preso em deadlock > 7.5s fora de semáforo, recicla suavemente para manter o trânsito fluindo limpo!
           if (tc.blockedTimer > 7.5 && distP > 14) {
             tc.blockedTimer = 0;
-            tc.pos.x = 99999; // força reciclagem limpa na próxima avenida
+            tc._forceRecycle = true;
             continue;
           }
         } else {
@@ -21030,7 +21210,8 @@
           if (roadH !== null) {
             tc.pos.x = nextTx;
             tc.pos.z = nextTz;
-            tc.pos.y += ((roadH + 0.22) - tc.pos.y) * Math.min(1, dt * 14);
+            tc._lastSafeGroundY = roadH;
+            tc.pos.y += ((roadH + 0.03) - tc.pos.y) * Math.min(1, dt * 14);
             tc.stuckTimer = Math.max(0, (tc.stuckTimer || 0) - dt * 2.5);
           } else {
             // Fallback: tenta avançar reto sem o deslocamento lateral antes de frear
@@ -21040,7 +21221,8 @@
             if (straightH !== null) {
               tc.pos.x = straightTx;
               tc.pos.z = straightTz;
-              tc.pos.y += ((straightH + 0.22) - tc.pos.y) * Math.min(1, dt * 14);
+              tc._lastSafeGroundY = straightH;
+              tc.pos.y += ((straightH + 0.03) - tc.pos.y) * Math.min(1, dt * 14);
             } else {
               tc.speed *= 0.45;
               tc.lsProbeTimer = 0;
@@ -21119,7 +21301,7 @@
             }
           }
           if (chosenDir < 0) {
-            if (distP > 115) tc.pos.x = 99999;
+            if (distP > 115) tc._forceRecycle = true;
             else tc.dirIdx = (tc.dirIdx + 4) % 8;
             continue;
           }
@@ -21204,29 +21386,31 @@
         // Nunca faz carro desaparecer perto ou visível para o jogador; só recicla se estiver bem longe (>115m)
         if (tc.stuckTimer > 5.0 && distP > 115) {
           tc.stuckTimer = 0;
-          tc.pos.x = 99999;
+          tc._forceRecycle = true;
           continue;
         }
       } else {
         tc.stuckTimer = 0;
       }
 
-      // Inclinação suave de rampa + esterço real das rodas dianteiras + luz de freio dinâmica + desvio lateral!
+      // Inclinação suave de rampa + esterço real das rodas dianteiras + luz de freio dinâmica + desvio lateral correto!
+      // Em Three.js (+Y cima, frente = (sin, cos)): DIREITA = (-fZ0, fX0), ESQUERDA = (fZ0, -fX0)
+      // yieldOffset (ceder passagem à polícia) vai para a DIREITA (+); overtakeOffset (ultrapassagem) vai para a ESQUERDA (-)!
       const fX0 = Math.sin(tc.yaw), fZ0 = Math.cos(tc.yaw);
-      const rX0 = fZ0, rZ0 = -fX0;
-      const latShift = (tc.overtakeOffset || 0) + (tc.yieldOffset || 0);
+      const rightX0 = -fZ0, rightZ0 = fX0;
+      const latShiftRight = (tc.yieldOffset || 0) - (tc.overtakeOffset || 0);
       const prevLat = tc._appliedLat || 0;
-      const dLat = latShift - prevLat;
+      const dLat = latShiftRight - prevLat;
       if (Math.abs(dLat) > 0.001) {
-        const candX = tc.pos.x + rX0 * dLat;
-        const candZ = tc.pos.z + rZ0 * dLat;
+        const candX = tc.pos.x + rightX0 * dLat;
+        const candZ = tc.pos.z + rightZ0 * dLat;
         const latOk = (activeMapMode === 'ls' && window.BrasilLosSantos)
           ? ((window.BrasilLosSantos.isRoadPoseClear || window.BrasilLosSantos.isRoadSurface)(candX, candZ, tc.pos.y, 0.85) !== null)
           : (getRoadCellAt(candX, candZ) === 1);
         if (latOk) {
           tc.pos.x = candX;
           tc.pos.z = candZ;
-          tc._appliedLat = latShift;
+          tc._appliedLat = latShiftRight;
         }
       }
 
@@ -21235,7 +21419,7 @@
       while (yawDelta0 > Math.PI) yawDelta0 -= Math.PI * 2;
       while (yawDelta0 < -Math.PI) yawDelta0 += Math.PI * 2;
       tc._prevYaw = tc.yaw;
-      const wantSteer = Math.max(-0.46, Math.min(0.46, (yawDelta0 / Math.max(0.01, dt)) * 0.35 + dLat * 2.2));
+      const wantSteer = Math.max(-0.46, Math.min(0.46, (yawDelta0 / Math.max(0.01, dt)) * 0.35 - dLat * 2.2));
       tc.steerAngle = (tc.steerAngle || 0) + (wantSteer - (tc.steerAngle || 0)) * Math.min(1, dt * 10);
       const curveRoll = -tc.steerAngle * Math.min(1, tc.speed / 12) * 0.085;
 
@@ -21249,15 +21433,19 @@
       tc.mesh.rotation.order = 'YXZ';
       tc.mesh.rotation.set(tc.slopePitch + tc.impactPitch, tc.yaw, tc.impactRoll + curveRoll);
 
-      // Luz de freio vermelha dinâmica na traseira do carro NPC
+      // Luz de freio vermelha dinâmica na traseira real do carro NPC (escala pelo length/width reais!)
       if (!tc._brakeLights && tc.mesh) {
         const bMat = new THREE.MeshBasicMaterial({ color: 0xff1111 });
         const bGeo = new THREE.BoxGeometry(0.32, 0.14, 0.08);
+        const halfW = Math.max(0.55, (tc.width || 1.96) * 0.34);
+        const tailZ = -(tc.length || 4.6) * 0.47;
+        const tailY = tc.isHeavy ? 0.92 : 0.68;
         const bL = new THREE.Mesh(bGeo, bMat);
-        bL.position.set(0.62, 0.68, -(tc.length || 4.5) * 0.47);
+        bL.position.set(halfW, tailY, tailZ);
         const bR = new THREE.Mesh(bGeo, bMat);
-        bR.position.set(-0.62, 0.68, -(tc.length || 4.5) * 0.47);
+        bR.position.set(-halfW, tailY, tailZ);
         const bGrp = new THREE.Group();
+        bGrp.name = 'TrafficBrakeLights';
         bGrp.add(bL, bR);
         bGrp.visible = false;
         tc.mesh.add(bGrp);
@@ -21270,8 +21458,9 @@
       if (tc.mesh.visible) {
         const wSpin = tc.speed > 0.15 ? (tc.speed * dt * 2.95) : 0;
         for (const w of tc.wheels) {
+          if (w.rotation.order !== 'YXZ') w.rotation.order = 'YXZ';
           if (wSpin) w.rotation.x = (w.rotation.x + wSpin) % (Math.PI * 2);
-          if (/FL|FR|LF|RF/i.test(w.name || '')) {
+          if (w.userData._isFrontWheel || /FL|FR|LF|RF/i.test(w.name || '')) {
             w.rotation.y = tc.steerAngle;
           }
         }
@@ -21548,10 +21737,12 @@
         }
       }
       const sy = getSafeGroundForSpawn(sx, sz, focus.y);
-      let mesh, sBlue = null, sRed = null, doorL = null, doorR = null;
+      let mesh, sBlue = null, sRed = null, doorL = null, doorR = null, uWheels = [];
       if (window._createGta5PoliceChaser) {
         const built = window._createGta5PoliceChaser(player.wanted >= 3);
+        if (!built || !built.grp) break;
         mesh = built.grp; sBlue = built.lightB; sRed = built.lightR;
+        uWheels = built.wheels || collectTrafficWheels(mesh);
       } else {
         mesh = cloneSkinnedObject(window._swatVehicleTemplate);
         mesh.traverse((o) => {
@@ -21560,14 +21751,19 @@
           if (o.isBone && o.name === 'puerta_01') doorL = o;
           if (o.isBone && o.name === 'puerta1_03') doorR = o;
         });
+        uWheels = collectTrafficWheels(mesh);
       }
-      mesh.position.set(sx, sy, sz);
+      mesh.position.set(sx, sy + 0.03, sz);
+      mesh.rotation.order = 'YXZ';
       scene.add(mesh);
       swatUnits.push({
         mesh,
+        wheels: uWheels,
         pos: mesh.position,
         yaw: Math.atan2(focus.x - sx, focus.z - sz),
         speed: 14,
+        steerAngle: 0,
+        radius: 2.1,
         sBlue,
         sRed,
         doorL,
@@ -21597,15 +21793,24 @@
         const ang = Math.random() * Math.PI * 2;
         const rx = focus.x + Math.cos(ang) * 65;
         const rz = focus.z + Math.sin(ang) * 65;
-        u.pos.set(rx, getSafeGroundForSpawn(rx, rz, focus.y), rz);
+        u.pos.set(rx, getSafeGroundForSpawn(rx, rz, focus.y) + 0.03, rz);
         continue;
       }
 
-      const targetYaw = Math.atan2(dx, dz);
+      // Navegação tática via NavMesh (contorna quinas/prédios) com fallback direto
+      let targetYaw = Math.atan2(dx, dz);
+      if (dist > 18 && window.BrasilNavMesh && window.BrasilNavMesh.isEnabled && window.BrasilNavMesh.isEnabled()) {
+        const navU = window.BrasilNavMesh.computeSteering(u, focus.x, focus.z, { isCar: true, vehicles, trafficCars });
+        if (navU && Number.isFinite(navU.vx) && Number.isFinite(navU.vz)) {
+          targetYaw = Math.atan2(navU.vx, navU.vz);
+        }
+      }
       let dYaw = targetYaw - u.yaw;
       while (dYaw > Math.PI) dYaw -= Math.PI * 2;
       while (dYaw < -Math.PI) dYaw += Math.PI * 2;
-      u.yaw += Math.max(-2.1 * dt, Math.min(2.1 * dt, dYaw));
+      const yawStep = Math.max(-2.1 * dt, Math.min(2.1 * dt, dYaw));
+      u.yaw += yawStep;
+      u.steerAngle = (u.steerAngle || 0) + (Math.max(-0.42, Math.min(0.42, dYaw * 0.65)) - (u.steerAngle || 0)) * Math.min(1, dt * 8);
 
       const targetSpd = dist > 20.0 ? 17.5 : (dist > 14.0 ? 6.5 : 0.0);
       u.speed += (targetSpd - u.speed) * Math.min(1, dt * 2.8);
@@ -21621,13 +21826,20 @@
           const cpz = u.pos.z + sideZ;
           const cpy = getWalkableGround(cpx, cpz, u.pos.y) ?? u.pos.y;
           const copTpl = copPool[Math.floor(Math.random() * copPool.length)];
-          const deployed = spawnNpc(copTpl, cpx, cpy, cpz, false);
+          const savedCit = citizenTemplates;
+          citizenTemplates = [copTpl];
+          let deployed = null;
+          try {
+            deployed = spawnNPC(cpx, cpy, cpz, false);
+          } finally {
+            citizenTemplates = savedCit;
+          }
           if (deployed) {
             deployed.isCopNpc = true;
             deployed.hostileToPlayer = true;
             deployed.weaponEquipped = true;
             deployed.weaponCat = 'Pistola';
-            npcs.push(deployed);
+            if (deployed.mesh) deployed.mesh.visible = true;
           }
         }
       }
@@ -21638,42 +21850,99 @@
         u.yaw += 0.95;
         u.speed *= 0.55;
       }
+      // Colisão OBB da viatura SWAT com tráfego e veículos (fim de atravessar carros como fantasma!)
+      for (const tc of trafficCars) {
+        if (!tc || !tc.pos || Math.abs(tc.pos.y - u.pos.y) > 2.6) continue;
+        const odx = tc.pos.x - u.pos.x, odz = tc.pos.z - u.pos.z;
+        if (odx * odx + odz * odz > 120.0) continue;
+        const tcExt = getVehicleOBBExtents(tc);
+        const obb = resolveVehicleOBB(u.pos.x, u.pos.z, u.yaw, 1.05, 2.55, tc.pos.x, tc.pos.z, tc.yaw || 0, tcExt.hw, tcExt.hl);
+        if (obb) {
+          u.pos.x -= obb.nx * obb.pen * 0.4;
+          u.pos.z -= obb.nz * obb.pen * 0.4;
+          tc.pos.x += obb.nx * obb.pen * 0.6;
+          tc.pos.z += obb.nz * obb.pen * 0.6;
+          if (u.speed > 4.0) {
+            tc.physVel.x += obb.nx * u.speed * 0.55;
+            tc.physVel.z += obb.nz * u.speed * 0.55;
+            tc.knockTimer = Math.max(tc.knockTimer || 0, 1.2);
+          }
+          u.speed *= 0.65;
+        }
+      }
+      for (const v of vehicles) {
+        if (!v || !v.pos || Math.abs(v.pos.y - u.pos.y) > 2.6) continue;
+        const vdx = v.pos.x - u.pos.x, vdz = v.pos.z - u.pos.z;
+        if (vdx * vdx + vdz * vdz > 120.0) continue;
+        const vExt = getVehicleOBBExtents(v);
+        const obbV = resolveVehicleOBB(u.pos.x, u.pos.z, u.yaw, 1.05, 2.55, v.pos.x, v.pos.z, v.yaw || 0, vExt.hw, vExt.hl);
+        if (obbV) {
+          u.pos.x -= obbV.nx * obbV.pen * 0.65;
+          u.pos.z -= obbV.nz * obbV.pen * 0.65;
+          v.pos.x += obbV.nx * obbV.pen * 0.35;
+          v.pos.z += obbV.nz * obbV.pen * 0.35;
+          if (v.vel && u.speed > 4.0) {
+            v.vel.x += obbV.nx * u.speed * 0.35;
+            v.vel.z += obbV.nz * u.speed * 0.35;
+          }
+          u.speed *= 0.55;
+        }
+      }
       const gy = getWalkableGround(u.pos.x, u.pos.z, u.pos.y) ?? getGroundHeight(u.pos.x, u.pos.z);
-      if (gy !== null && Math.abs(gy - u.pos.y) < 3.5) u.pos.y = gy;
+      if (gy !== null && Math.abs(gy - u.pos.y) < 3.5) u.pos.y = gy + 0.03;
       u.mesh.rotation.y = u.yaw;
+      if (u.wheels && u.wheels.length) {
+        const wSpin = u.speed > 0.15 ? (u.speed * dt * 2.95) : 0;
+        for (const w of u.wheels) {
+          if (w.rotation.order !== 'YXZ') w.rotation.order = 'YXZ';
+          if (wSpin) w.rotation.x = (w.rotation.x + wSpin) % (Math.PI * 2);
+          if (w.userData._isFrontWheel || /FL|FR|LF|RF/i.test(w.name || '')) w.rotation.y = u.steerAngle;
+        }
+      }
 
       if (u.hitCooldown > 0) u.hitCooldown -= dt;
-      // Policiais / SWAT ATIRAM de verdade à distância (até 32m), pausados durante câmera lenta/cinemáticas!
+      // Policiais / SWAT ATIRAM de verdade à distância (até 32m) SOMENTE com Line of Sight (LOS) real via BVH!
       if (dist < 32.0 && u.hitCooldown <= 0 && (player.wanted || 0) >= 2 && !isPlayerSlowMoProtected()) {
-        u.hitCooldown = 0.95 + Math.random() * 0.55;
         const shotOrigin = new THREE.Vector3(u.pos.x, u.pos.y + 1.35, u.pos.z);
         const shotTarget = new THREE.Vector3(
           focus.x + (Math.random() - 0.5) * 0.9,
           focus.y + (player.inCar ? 0.95 : 1.15),
           focus.z + (Math.random() - 0.5) * 0.9
         );
-        if (window.BrasilGTA5Audio && window.BrasilGTA5Audio.playSfx) {
-          window.BrasilGTA5Audio.playSfx('gunshot', 0.55, 0.95 + Math.random() * 0.12);
+        let swatHasLOS = true;
+        if (window.BrasilBVH && window.BrasilBVH.isEnabled && window.BrasilBVH.isEnabled() && window.BrasilBVH.getColliderCount && window.BrasilBVH.getColliderCount() > 0) {
+          const losVec = shotTarget.clone().sub(shotOrigin);
+          const losDist = losVec.length();
+          if (losDist > 0.8) {
+            const losHit = window.BrasilBVH.raycastShot(shotOrigin, losVec.divideScalar(losDist), losDist - 0.75);
+            if (losHit && losHit.distance < losDist - 0.75) swatHasLOS = false;
+          }
         }
-        const tGeo = new THREE.BufferGeometry().setFromPoints([shotOrigin, shotTarget]);
-        const tMat = new THREE.LineBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.9 });
-        const tLine = new THREE.Line(tGeo, tMat);
-        scene.add(tLine);
-        setTimeout(() => { scene.remove(tLine); tGeo.dispose(); tMat.dispose(); }, 95);
+        if (swatHasLOS) {
+          u.hitCooldown = 0.95 + Math.random() * 0.55;
+          if (window.BrasilGTA5Audio && window.BrasilGTA5Audio.playSfx) {
+            window.BrasilGTA5Audio.playSfx('gunshot', 0.55, 0.95 + Math.random() * 0.12);
+          }
+          const tGeo = new THREE.BufferGeometry().setFromPoints([shotOrigin, shotTarget]);
+          const tMat = new THREE.LineBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.9 });
+          const tLine = new THREE.Line(tGeo, tMat);
+          scene.add(tLine);
+          setTimeout(() => { scene.remove(tLine); tGeo.dispose(); tMat.dispose(); }, 95);
 
-        if (player.inCar) {
-          const sDir = shotTarget.clone().sub(shotOrigin).normalize();
-          applyBulletDamageToVehicle(player.inCar, shotTarget, sDir, 18, null);
-        } else {
-          const hitChance = player.inCover ? 0.25 : 0.68;
-          if (!player.rollInvuln && Math.random() < hitChance) {
-            const copDmg = player.inCover ? 3 : 10;
-            player.hp = Math.max(0, player.hp - copDmg);
-            ui.hpFill.style.width = player.hp + '%';
-            vibrate(35);
-            if (player.hp <= 0) {
-              respawnAtHospital('Baleado pela Polícia!');
-              return;
+          if (player.inCar) {
+            const sDir = shotTarget.clone().sub(shotOrigin).normalize();
+            applyBulletDamageToVehicle(player.inCar, shotTarget, sDir, 18, null);
+          } else {
+            const hitChance = player.inCover ? 0.25 : 0.68;
+            if (!player.rollInvuln && Math.random() < hitChance) {
+              const copDmg = player.inCover ? 3 : 10;
+              player.hp = Math.max(0, player.hp - copDmg);
+              ui.hpFill.style.width = player.hp + '%';
+              vibrate(35);
+              if (player.hp <= 0) {
+                respawnAtHospital('Baleado pela Polícia!');
+                return;
+              }
             }
           }
         }

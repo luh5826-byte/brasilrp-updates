@@ -36,7 +36,7 @@
     evade.weight = 1.6;
     v.steering.add(evade);
 
-    entityManager.add(v);
+    // Mantém apenas no WeakMap (evita vazamento infinito de entidades no EntityManager quando NPCs são descartados)
     rec = { vehicle: v, wander, pursuit, evade, role };
     agents.set(entity, rec);
     return rec;
@@ -75,6 +75,7 @@
     }
 
     v.update(Math.min(0.05, dt || 0.016));
+    v.velocity.y = 0;
     const speed = Math.hypot(v.velocity.x, v.velocity.z);
     if (speed < 0.05) return null;
     return {

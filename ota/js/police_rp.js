@@ -462,7 +462,7 @@
           n.pos.z += (dz / dist) * spd * dt;
           if (b.getWalkableGround) {
             const gy = b.getWalkableGround(n.pos.x, n.pos.z, n.pos.y);
-            if (gy !== null) n.pos.y = gy + 0.14;
+            if (gy !== null) n.pos.y = gy + 0.02;
           }
           if (n.mesh) {
             n.mesh.position.copy(n.pos);
@@ -479,7 +479,7 @@
           n.pos.z += (dz / dist) * 3.8 * dt;
           if (b.getWalkableGround) {
             const gy = b.getWalkableGround(n.pos.x, n.pos.z, n.pos.y);
-            if (gy !== null) n.pos.y = gy + 0.14;
+            if (gy !== null) n.pos.y = gy + 0.02;
           }
           if (n.mesh) {
             n.mesh.position.copy(n.pos);
