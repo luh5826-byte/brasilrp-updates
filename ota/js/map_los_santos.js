@@ -3396,7 +3396,168 @@ self.onmessage = async function(ev) {
     return canvas;
   }
 
+  // =========================================================================
+  // MAPA DE SATÉLITE REAL ORTOGRÁFICO DE LOS SANTOS (WebGL Top-Down HD)
+  // Renderiza os próprios chunks 3D reais de Los Santos (SLOD2 + SLOD1) vistos de cima!
+  // =========================================================================
+  const _realSat = {
+    scene: null,
+    cam: null,
+    fullRT: null,
+    fullCanvas: null,
+    fullBuf: null,
+    fullTileCount: -1,
+    fullLastMs: 0,
+    localRT: null,
+    localCanvas: null,
+    localBuf: null,
+    localCx: 1e9,
+    localCz: 1e9,
+    localHalf: 180,
+    localTileVer: -1,
+    localLastMs: 0
+  };
+
+  function _ensureRealSatSetup() {
+    if (_realSat.scene || typeof THREE === 'undefined') return;
+    _realSat.scene = new THREE.Scene();
+    _realSat.scene.add(new THREE.AmbientLight(0xffffff, 1.35));
+    const dl = new THREE.DirectionalLight(0xfff6e5, 0.85);
+    dl.position.set(1800, 3200, 1200);
+    _realSat.scene.add(dl);
+    _realSat.cam = new THREE.OrthographicCamera(-100, 100, 100, -100, 10, 3200);
+    _realSat.cam.up.set(0, 0, -1); // Norte (-Z) para cima!
+  }
+
+  function _renderOrthoToCanvas(cx, cz, halfW, halfH, rtKey, canvasKey, bufKey, sizePx) {
+    const r = state.renderer;
+    const root = state.rootGroup;
+    if (!r || !root || !root.parent || typeof THREE === 'undefined') return null;
+    _ensureRealSatSetup();
+    if (!_realSat.scene || !_realSat.cam) return null;
+
+    if (!_realSat[rtKey]) {
+      _realSat[rtKey] = new THREE.WebGLRenderTarget(sizePx, sizePx, {
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        format: THREE.RGBAFormat,
+        depthBuffer: true,
+        stencilBuffer: false
+      });
+      _realSat[bufKey] = new Uint8Array(sizePx * sizePx * 4);
+      const c = document.createElement('canvas');
+      c.width = sizePx;
+      c.height = sizePx;
+      _realSat[canvasKey] = c;
+    }
+
+    const rt = _realSat[rtKey];
+    const buf = _realSat[bufKey];
+    const canvas = _realSat[canvasKey];
+    const cam = _realSat.cam;
+    cam.left = -halfW;
+    cam.right = halfW;
+    cam.top = halfH;
+    cam.bottom = -halfH;
+    cam.position.set(cx, 1500, cz);
+    cam.lookAt(cx, 0, cz);
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+
+    const prevParent = root.parent;
+    const prevVis = root.visible;
+    const prevPosX = root.position.x, prevPosY = root.position.y, prevPosZ = root.position.z;
+    const prevRT = r.getRenderTarget();
+    const prevShadow = r.shadowMap ? r.shadowMap.enabled : false;
+    const prevAutoClear = r.autoClear;
+    const prevClearCol = new THREE.Color();
+    r.getClearColor(prevClearCol);
+    const prevClearAlpha = r.getClearAlpha();
+
+    try {
+      root.position.set(0, 0, 0);
+      root.visible = true;
+      _realSat.scene.add(root);
+      if (r.shadowMap) r.shadowMap.enabled = false;
+      r.autoClear = true;
+      r.setClearColor(0x0b2a4a, 1);
+      r.setRenderTarget(rt);
+      r.clear(true, true, false);
+      r.render(_realSat.scene, cam);
+      r.readRenderTargetPixels(rt, 0, 0, sizePx, sizePx, buf);
+    } catch (_) {
+      return null;
+    } finally {
+      prevParent.add(root);
+      root.position.set(prevPosX, prevPosY, prevPosZ);
+      root.visible = prevVis;
+      r.setRenderTarget(prevRT);
+      if (r.shadowMap) r.shadowMap.enabled = prevShadow;
+      r.autoClear = prevAutoClear;
+      r.setClearColor(prevClearCol, prevClearAlpha);
+    }
+
+    const c2d = canvas.getContext('2d');
+    const imgData = c2d.createImageData(sizePx, sizePx);
+    const dst = imgData.data;
+    const rowBytes = sizePx * 4;
+    // Inverte eixo Y (WebGL bottom-up -> Canvas 2D top-down)
+    for (let y = 0; y < sizePx; y++) {
+      const srcOff = (sizePx - 1 - y) * rowBytes;
+      dst.set(buf.subarray(srcOff, srcOff + rowBytes), y * rowBytes);
+    }
+    c2d.putImageData(imgData, 0, 0);
+    return canvas;
+  }
+
+  function ensureRealFullSatelliteCanvas() {
+    let loadedCount = 0;
+    for (const entry of state.loadedTiles.values()) {
+      if (entry && entry.group && !entry.empty) loadedCount++;
+    }
+    if (loadedCount === 0) return null;
+    const now = performance.now();
+    if (!_realSat.fullCanvas || (loadedCount > _realSat.fullTileCount && (now - _realSat.fullLastMs) > 2500)) {
+      const cx = (LS_WORLD_BOUNDS.minX + LS_WORLD_BOUNDS.maxX) * 0.5;
+      const cz = (LS_WORLD_BOUNDS.minZ + LS_WORLD_BOUNDS.maxZ) * 0.5;
+      const halfW = (LS_WORLD_BOUNDS.maxX - LS_WORLD_BOUNDS.minX) * 0.5;
+      const halfH = (LS_WORLD_BOUNDS.maxZ - LS_WORLD_BOUNDS.minZ) * 0.5;
+      const res = _renderOrthoToCanvas(cx, cz, halfW, halfH, 'fullRT', 'fullCanvas', 'fullBuf', 1024);
+      if (res) {
+        _realSat.fullTileCount = loadedCount;
+        _realSat.fullLastMs = now;
+      }
+    }
+    return _realSat.fullCanvas;
+  }
+
+  function ensureRealLocalSatelliteCanvas(pX, pZ) {
+    let slod1Loaded = 0;
+    for (const entry of state.loadedTiles.values()) {
+      if (entry && entry.level === 'slod1' && entry.group && !entry.empty) slod1Loaded++;
+    }
+    if (slod1Loaded === 0) return null;
+    const now = performance.now();
+    const moved = Math.hypot(pX - _realSat.localCx, pZ - _realSat.localCz);
+    const needUpdate = !_realSat.localCanvas || moved > 24 || (slod1Loaded !== _realSat.localTileVer && (now - _realSat.localLastMs) > 1200);
+    if (needUpdate && (now - _realSat.localLastMs) > 280) {
+      const res = _renderOrthoToCanvas(pX, pZ, _realSat.localHalf, _realSat.localHalf, 'localRT', 'localCanvas', 'localBuf', 256);
+      if (res) {
+        _realSat.localCx = pX;
+        _realSat.localCz = pZ;
+        _realSat.localTileVer = slod1Loaded;
+        _realSat.localLastMs = now;
+      }
+    }
+    return _realSat.localCanvas;
+  }
+
   function drawFullMapBackground(ctx, offX, offY, mapW, mapH, zoom = 1.0, viewWorldBox = null) {
+    const realSatC = ensureRealFullSatelliteCanvas();
+    if (realSatC) {
+      ctx.drawImage(realSatC, offX, offY, mapW, mapH);
+      return;
+    }
     const c = ensureFullMapCanvas(true);
     ctx.drawImage(c, offX, offY, mapW, mapH);
 
@@ -3477,7 +3638,7 @@ self.onmessage = async function(ev) {
   }
 
   function drawMinimapBackground(ctx, pX, pZ, scale, R, camYaw) {
-    const fullC = ensureFullMapCanvas();
+    const fullC = ensureRealFullSatelliteCanvas() || ensureFullMapCanvas();
     const wSpan = LS_WORLD_BOUNDS.maxX - LS_WORLD_BOUNDS.minX;
     const zSpan = LS_WORLD_BOUNDS.maxZ - LS_WORLD_BOUNDS.minZ;
     const pxPerMeter = fullC.width / wSpan;
@@ -3492,8 +3653,20 @@ self.onmessage = async function(ev) {
     ctx.drawImage(fullC, -pImgX, -pImgY);
     ctx.restore();
 
-    // Desenho O(1) do detalhe local (1 única chamada drawImage do offscreen canvas pré-assado!)
-    if (localGridCanvas && localGrid.cx < 1e8) {
+    // Camada HD real vista de cima (360m x 360m dos prédios, ruas e texturas reais de Los Santos!)
+    const localSat = ensureRealLocalSatelliteCanvas(pX, pZ);
+    if (localSat && _realSat.localCx < 1e8) {
+      const worldSpan = _realSat.localHalf * 2;
+      const drawW = worldSpan * scale;
+      const dx = (_realSat.localCx - _realSat.localHalf - pX) * scale;
+      const dy = (_realSat.localCz - _realSat.localHalf - pZ) * scale;
+      ctx.save();
+      ctx.translate(R, R);
+      ctx.rotate(camYaw);
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(localSat, dx, dy, drawW, drawW);
+      ctx.restore();
+    } else if (localGridCanvas && localGrid.cx < 1e8) {
       const gridWorldSize = GRID_N * GRID_STEP;
       const drawW = gridWorldSize * scale;
       const dx = (localGrid.minX - pX) * scale;

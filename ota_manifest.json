@@ -1,5 +1,5 @@
 {
-  "otaVersion": 84,
+  "otaVersion": 85,
   "minApkCodeForOta": 54,
   "changelog": "Eliminado travamento ao atirar em veículos (removida deformação pesada de 32k vértices + computeVertexNormals a cada bala; throttle de faíscas 120ms; cooldown de deformação 350ms)",
   "totalBytes": 54949208,
@@ -153,8 +153,8 @@
       "size": 70683
     },
     "js/map_los_santos.js": {
-      "sha256": "1b078d23f0a7e24b7eb98d8a05568416d977b8da6e02e4a06843ce12b95b440b",
-      "size": 169333
+      "sha256": "584ce45b265ebdcc3e264741d58f482b6da2f15c572440fe4af5bae2937afd6c",
+      "size": 175769
     },
     "js/mixamo_locomotion.js": {
       "sha256": "26b4f90b0ae1c425f6d74a96dc5892b86c094e0261d5afa2f36f614cb7e89231",
