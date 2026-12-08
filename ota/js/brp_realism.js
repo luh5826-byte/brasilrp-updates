@@ -149,45 +149,67 @@
   // --------------------------------------------------------------------------
   // 2. INTIMIDAÇÃO / RENDIÇÃO AO MIRAR ARMA (SEM ATIRAR)
   // --------------------------------------------------------------------------
+  function intimidatePed(b, n) {
+    if (!n || n.dead || n.isJobNpc || n.isCopNpc || n._intimidated) return;
+    n._intimidated = true;
+    setTimeout(() => { if (n) n._intimidated = false; }, 12000);
+    if (n.isGangNpc) {
+      n.hostileToPlayer = true;
+      safeToast('😡 Membro de gangue reagiu à sua arma!', 1600);
+      return;
+    }
+    n.aiState = 'panic_flee';
+    n.panicTimer = 9.0;
+    n.aiTimer = 9.0;
+    if (b.player && b.player.pos && n.pos) {
+      n.yaw = Math.atan2(n.pos.x - b.player.pos.x, n.pos.z - b.player.pos.z);
+    }
+    if (Math.random() < 0.45 && b.save) {
+      const drop = 25 + Math.floor(Math.random() * 60);
+      b.save.cash = (b.save.cash || 0) + drop;
+      if (b.refreshMoneyUI) b.refreshMoneyUI();
+      safeToast(`🙌 Cidadão rendido largou R$ ${drop} e correu!`, 1800);
+    } else {
+      safeToast('🙌 Cidadão se assustou com a arma e saiu correndo!', 1600);
+    }
+  }
+
   function tickAimIntimidation(b, dt) {
     st.aimCheckTimer -= dt;
     if (st.aimCheckTimer > 0) return;
-    st.aimCheckTimer = 0.25;
+    st.aimCheckTimer = 0.2;
 
-    if (!b.player || !b.player.aiming || b.player.inCar || !b.camera) return;
+    if (!b.player || b.player.inCar || !b.camera) return;
+    const isAiming = Boolean(b.player.aiming || (b.input && b.input.aim));
+    if (!isAiming) return;
+
     const bw = window.BrasilWeapons;
     const eqId = bw && typeof bw.getEquippedId === 'function' ? bw.getEquippedId() : (b.player.weaponEquippedId || null);
     if (!eqId || eqId === 'fists' || eqId === 'none') return;
+
+    // 1. Se a mira assistida do GTA V já travou em um NPC, reage imediatamente!
+    if (window._gta5AimTarget && !window._gta5AimTarget.dead) {
+      intimidatePed(b, window._gta5AimTarget);
+      return;
+    }
 
     const camPos = b.camera.position;
     const camDir = new THREE.Vector3();
     b.camera.getWorldDirection(camDir);
 
-    // Mirar em pedestre -> rende ou foge em pânico (motoristas permanecem no veículo)
+    // 2. Varre pedestres na linha da câmera (cone generoso em 3ª pessoa, até 18m)
     const npcs = b.npcs || [];
     for (let i = 0; i < npcs.length; i++) {
       const n = npcs[i];
-      if (!n || n.dead || n.isJobNpc || n.isCopNpc || n.isGangNpc || !n.pos) continue;
+      if (!n || n.dead || n.isJobNpc || n.isCopNpc || n._intimidated || !n.pos) continue;
       const dx = n.pos.x - camPos.x;
-      const dy = (n.pos.y + 1.05) - camPos.y;
+      const dy = (n.pos.y + 1.0) - camPos.y;
       const dz = n.pos.z - camPos.z;
       const dist = Math.hypot(dx, dy, dz);
-      if (dist > 15.0 || dist < 1.0) continue;
+      if (dist > 18.0 || dist < 0.8) continue;
       const dot = (dx * camDir.x + dy * camDir.y + dz * camDir.z) / dist;
-      if (dot > 0.90) {
-        if (!n._intimidated) {
-          n._intimidated = true;
-          n.aiState = 'panic_flee';
-          n.panicTimer = 8.0;
-          if (Math.random() < 0.45 && b.save) {
-            const drop = 25 + Math.floor(Math.random() * 60);
-            b.save.cash = (b.save.cash || 0) + drop;
-            if (b.refreshMoneyUI) b.refreshMoneyUI();
-            safeToast(`🙌 Cidadão rendido largou R$ ${drop} e correu!`, 1800);
-          } else {
-            safeToast('🙌 Cidadão levantou as mãos e fugiu assustado!', 1500);
-          }
-        }
+      if (dot > 0.85) {
+        intimidatePed(b, n);
         return;
       }
     }

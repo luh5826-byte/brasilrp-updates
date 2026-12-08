@@ -1,8 +1,8 @@
 {
-  "otaVersion": 119,
+  "otaVersion": 120,
   "minApkCodeForOta": 54,
-  "changelog": "Corrige API BrasilWeapons.getEquippedId() para reacao de NPCs ao apontar arma e queda de arma por explosao",
-  "totalBytes": 57649871,
+  "changelog": "Usa _gta5AimTarget, input.aim e cone amplo 18m para reacao imediata de NPCs ao apontar arma",
+  "totalBytes": 57650563,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -209,8 +209,8 @@
       "size": 3062
     },
     "js/brp_realism.js": {
-      "sha256": "2d4d18ce1c01e351de208fabd6e49312ad3af1359c946697fec0e893f13fca90",
-      "size": 20689
+      "sha256": "466b65009b91a028423e83eb353f8861166fce597b9073bf15101316527604d0",
+      "size": 21381
     },
     "js/game.js": {
       "sha256": "cdd87fa0e7112e35e0be65caea1c7a4b6d689c3615986566547995c5013f8996",
