@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 96,
+  "otaVersion": 97,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/0252a468415758d1a7452aaa14097306bd3d9d6f/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/0252a468415758d1a7452aaa14097306bd3d9d6f/ota_manifest.json",
-  "otaChangelog": "Fim do capotamento sob a terra, mira OBB 3D sem travar ao atirar e sem buracos no ar, 2-Bone IK na mão esquerda das armas, ejeção Mixamo de veículos, 6 novas animações Mixamo realistas e correção da câmera lenta ao fechar o celular."
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/9b88cff4703a56923a9d3a1e37bad2056a19816f/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/9b88cff4703a56923a9d3a1e37bad2056a19816f/ota_manifest.json",
+  "otaChangelog": "Carcaças de carros NPC explodidos permanecem no local com física e fumaça sem desaparecer em 2s (só reciclam quando o jogador se afasta)."
 }
