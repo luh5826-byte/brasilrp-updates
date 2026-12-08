@@ -492,12 +492,15 @@
     window._gta5TimeScale = 0.06;
     const wrap = document.createElement('div');
     wrap.id = 'brpWelcomeModal';
-    wrap.style.cssText = 'position:fixed;inset:0;z-index:99998;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(4,8,16,0.90);backdrop-filter:blur(12px);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;';
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:999999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(4,8,16,0.90);backdrop-filter:blur(12px);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;pointer-events:auto;touch-action:manipulation;';
     wrap.innerHTML = `
-      <div style="width:100%;max-width:440px;max-height:92vh;overflow-y:auto;background:linear-gradient(160deg,rgba(15,23,42,0.98),rgba(7,11,18,0.99));border:1.5px solid rgba(255,212,31,0.62);border-radius:22px;padding:20px 18px;box-shadow:0 24px 70px rgba(0,0,0,0.82),0 0 32px rgba(255,212,31,0.16);color:#f8fafc;">
+      <div style="width:100%;max-width:440px;max-height:92vh;overflow-y:auto;background:linear-gradient(160deg,rgba(15,23,42,0.98),rgba(7,11,18,0.99));border:1.5px solid rgba(255,212,31,0.62);border-radius:22px;padding:20px 18px;box-shadow:0 24px 70px rgba(0,0,0,0.82),0 0 32px rgba(255,212,31,0.16);color:#f8fafc;position:relative;pointer-events:auto;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
           <span style="font-size:10.5px;font-weight:900;letter-spacing:1px;text-transform:uppercase;color:#00e676;background:rgba(0,230,118,0.14);border:1px solid rgba(0,230,118,0.45);padding:4px 10px;border-radius:999px;">🎁 BÔNUS DE BOAS-VINDAS</span>
-          <span style="font-size:11px;font-weight:800;color:#00f0ff;">${nick} #${deviceId}</span>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="font-size:11px;font-weight:800;color:#00f0ff;">${nick} #${deviceId}</span>
+            <button id="brpCloseWelcomeX" type="button" style="width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,0.28);background:rgba(255,255,255,0.1);color:#fff;font-size:15px;font-weight:900;cursor:pointer;touch-action:manipulation;">✕</button>
+          </div>
         </div>
         <h2 style="margin:0 0 6px;font-size:22px;font-weight:900;line-height:1.1;background:linear-gradient(90deg,#ffffff,#ffd41f,#ff9800);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">BEM-VINDO AO BRASIL RP!</h2>
         <p style="margin:0 0 12px;font-size:12.5px;color:#cbd5e1;line-height:1.45;">Explore <b style="color:#fff;">Los Santos e Liberty City</b> em mundo aberto a 60 FPS! Confira o que já está liberado para você:</p>
@@ -516,16 +519,32 @@
           <div style="font-size:11px;font-weight:800;color:#86efac;text-transform:uppercase;letter-spacing:0.8px;">Presente Inicial Exclusivo</div>
           <div style="font-size:24px;font-weight:900;color:#ffd41f;margin-top:2px;">+ R$ 25.000 <span style="font-size:14px;color:#00f0ff;">&amp; +500 XP</span></div>
         </div>
-        <button id="brpClaimWelcomeBtn" type="button" style="width:100%;padding:14px 16px;border:none;border-radius:14px;background:linear-gradient(135deg,#00e676,#00b248);color:#04170b;font-size:15px;font-weight:900;letter-spacing:0.3px;cursor:pointer;box-shadow:0 10px 26px rgba(0,230,118,0.36);">🎁 RESGATAR R$ 25.000 E JOGAR</button>
+        <button id="brpClaimWelcomeBtn" type="button" style="width:100%;padding:14px 16px;border:none;border-radius:14px;background:linear-gradient(135deg,#00e676,#00b248);color:#04170b;font-size:15px;font-weight:900;letter-spacing:0.3px;cursor:pointer;box-shadow:0 10px 26px rgba(0,230,118,0.36);touch-action:manipulation;">🎁 RESGATAR R$ 25.000 E JOGAR</button>
       </div>
     `;
     document.body.appendChild(wrap);
-    const btn = document.getElementById('brpClaimWelcomeBtn');
-    btn.addEventListener('click', () => {
+    ['touchstart', 'touchmove', 'touchend', 'pointerdown', 'mousedown'].forEach((evName) => {
+      wrap.addEventListener(evName, (e) => e.stopPropagation(), { passive: true });
+    });
+    let claimed = false;
+    const closeAndClaim = (e) => {
+      if (e) { e.stopPropagation(); if (e.cancelable) e.preventDefault(); }
+      if (claimed) return;
+      claimed = true;
       try { localStorage.setItem(STORAGE_WELCOME_BONUS, '1'); } catch (_) {}
-      wrap.remove();
+      try { wrap.remove(); } catch (_) {}
       window._gta5TimeScale = (typeof prevTs === 'number' && prevTs > 0.1) ? prevTs : 1.0;
-      if (typeof onClaimBonus === 'function') onClaimBonus(25000, 500, nick, deviceId);
+      try {
+        if (typeof onClaimBonus === 'function') onClaimBonus(25000, 500, nick, deviceId);
+      } catch (_) {}
+    };
+    const btn = document.getElementById('brpClaimWelcomeBtn');
+    const closeX = document.getElementById('brpCloseWelcomeX');
+    [btn, closeX].forEach((bEl) => {
+      if (!bEl) return;
+      bEl.addEventListener('touchend', closeAndClaim, { passive: false });
+      bEl.addEventListener('pointerup', closeAndClaim);
+      bEl.addEventListener('click', closeAndClaim);
     });
   }
 
@@ -606,21 +625,30 @@
     inp.addEventListener('input', updatePreview);
     setTimeout(() => { try { inp.focus(); } catch (_) {} }, 120);
 
-    const submit = async () => {
+    let submitting = false;
+    const submit = async (e) => {
+      if (e) { e.stopPropagation(); if (e.cancelable) e.preventDefault(); }
+      if (submitting) return;
       const clean = (inp.value || '').replace(/[^\p{L}\p{N}_ .-]/gu, '').trim().slice(0, 18);
       if (clean.length < 3) {
         errEl.textContent = 'Digite um nome com pelo menos 3 caracteres.';
         errEl.style.display = 'block';
         return;
       }
+      submitting = true;
       btn.disabled = true;
       btn.textContent = 'Registrando no servidor...';
       applyRegisteredNickLocally(clean, deviceId);
-      await syncPlayerRegistrationToServer(clean, true, true);
-      wrap.remove();
+      try { await syncPlayerRegistrationToServer(clean, true, true); } catch (_) {}
+      try { wrap.remove(); } catch (_) {}
       window._gta5TimeScale = (typeof prevTs === 'number' && prevTs > 0.1) ? prevTs : 1.0;
       if (typeof onDone === 'function') onDone(clean, deviceId);
     };
+    ['touchstart', 'touchmove', 'touchend', 'pointerdown', 'mousedown'].forEach((evName) => {
+      wrap.addEventListener(evName, (e) => e.stopPropagation(), { passive: true });
+    });
+    btn.addEventListener('touchend', submit, { passive: false });
+    btn.addEventListener('pointerup', submit);
     btn.addEventListener('click', submit);
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
   }
