@@ -110,9 +110,94 @@
     }
   }
 
+  // 2-Bone Analytical IK em espaço de mundo para braço segurando guarda-mão da arma (independe do eixo local do rig!)
+  const _ikA = new THREE.Vector3();
+  const _ikB = new THREE.Vector3();
+  const _ikC = new THREE.Vector3();
+  const _ikDir = new THREE.Vector3();
+  const _ikBend = new THREE.Vector3();
+  const _ikBTarget = new THREE.Vector3();
+  const _ikV1 = new THREE.Vector3();
+  const _ikV2 = new THREE.Vector3();
+  const _ikDeltaQ = new THREE.Quaternion();
+  const _ikParentQ = new THREE.Quaternion();
+  const _ikBoneQ = new THREE.Quaternion();
+
+  function solveTwoBoneArmIK(armBone, foreBone, handBone, targetWorldPos, poleDirWorld) {
+    if (!armBone || !foreBone || !handBone || !targetWorldPos) return false;
+    armBone.updateMatrixWorld(true);
+    armBone.getWorldPosition(_ikA);
+    foreBone.getWorldPosition(_ikB);
+    handBone.getWorldPosition(_ikC);
+
+    const len1 = _ikA.distanceTo(_ikB);
+    const len2 = _ikB.distanceTo(_ikC);
+    if (len1 < 0.05 || len2 < 0.05) return false;
+
+    _ikDir.copy(targetWorldPos).sub(_ikA);
+    const rawDist = _ikDir.length();
+    if (rawDist < 0.04) return false;
+    _ikDir.divideScalar(rawDist);
+
+    const maxReach = (len1 + len2) * 0.992;
+    const minReach = Math.max(0.06, Math.abs(len1 - len2) + 0.02);
+    const dist = clamp(rawDist, minReach, maxReach);
+
+    // Eixo de dobra do cotovelo perpendicular a dirAT (aponta para baixo/fora)
+    if (poleDirWorld && poleDirWorld.lengthSq() > 1e-4) {
+      _ikBend.copy(poleDirWorld);
+    } else {
+      _ikBend.set(0, -1, 0);
+    }
+    const dotP = _ikBend.dot(_ikDir);
+    _ikBend.addScaledVector(_ikDir, -dotP);
+    if (_ikBend.lengthSq() < 1e-5) {
+      _ikBend.set(0, -1, 0).addScaledVector(_ikDir, _ikDir.y);
+    }
+    _ikBend.normalize();
+
+    const cosAlpha = clamp((len1 * len1 + dist * dist - len2 * len2) / (2 * len1 * dist), -1, 1);
+    const sinAlpha = Math.sqrt(Math.max(0, 1 - cosAlpha * cosAlpha));
+    _ikBTarget.copy(_ikA)
+      .addScaledVector(_ikDir, len1 * cosAlpha)
+      .addScaledVector(_ikBend, len1 * sinAlpha);
+
+    // 1) Rotaciona o braço superior (armBone) para alinhar ombro->cotovelo com ombro->B_target
+    _ikV1.copy(_ikB).sub(_ikA).normalize();
+    _ikV2.copy(_ikBTarget).sub(_ikA).normalize();
+    _ikDeltaQ.setFromUnitVectors(_ikV1, _ikV2);
+    if (armBone.parent) {
+      armBone.parent.getWorldQuaternion(_ikParentQ);
+      armBone.getWorldQuaternion(_ikBoneQ);
+      _ikBoneQ.premultiply(_ikDeltaQ);
+      armBone.quaternion.copy(_ikParentQ).invert().multiply(_ikBoneQ).normalize();
+      armBone.updateMatrixWorld(true);
+    }
+
+    // 2) Rotaciona o antebraço (foreBone) para alinhar cotovelo->pulso com cotovelo->targetWorldPos
+    foreBone.getWorldPosition(_ikB);
+    handBone.getWorldPosition(_ikC);
+    _ikV1.copy(_ikC).sub(_ikB);
+    _ikV2.copy(targetWorldPos).sub(_ikB);
+    if (_ikV1.lengthSq() > 1e-5 && _ikV2.lengthSq() > 1e-5) {
+      _ikV1.normalize();
+      _ikV2.normalize();
+      _ikDeltaQ.setFromUnitVectors(_ikV1, _ikV2);
+      if (foreBone.parent) {
+        foreBone.parent.getWorldQuaternion(_ikParentQ);
+        foreBone.getWorldQuaternion(_ikBoneQ);
+        _ikBoneQ.premultiply(_ikDeltaQ);
+        foreBone.quaternion.copy(_ikParentQ).invert().multiply(_ikBoneQ).normalize();
+        foreBone.updateMatrixWorld(true);
+      }
+    }
+    return true;
+  }
+
   window.BrasilIK = {
     applyFootIK,
     applyAimIK,
-    applySteeringIK
+    applySteeringIK,
+    solveTwoBoneArmIK
   };
 })();

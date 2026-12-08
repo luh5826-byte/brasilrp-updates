@@ -5233,6 +5233,17 @@
     }
   }
 
+  function getRolloverGroundOffset(v, rollAngle) {
+    const r = rollAngle || 0;
+    if (Math.abs(r) < 0.01) return 0;
+    const isMoto = v && (v.type === 'gta5_bati' || /moto|bati|bike/i.test(v.type || ''));
+    const halfW = isMoto ? 0.36 : ((v && v.halfWidth) || 0.94);
+    const height = isMoto ? 1.02 : ((v && v.bodyHeight) || 1.48);
+    // Ponto mais baixo da caixa [−halfW..+halfW] x [0..height] após girar em Z por r (pivô na base das rodas)
+    const minY = -halfW * Math.abs(Math.sin(r)) + Math.min(0, height * Math.cos(r));
+    return Math.max(0, -minY + 0.02);
+  }
+
   function updateDetachablePartsPhysics(dt) {
     // 1. Peças soltas (loose) balançando com o vento e curvas (carros jogáveis + TODOS os carros de tráfego!)
     const allCarLists = [vehicles, trafficCars];
@@ -5287,13 +5298,21 @@
             dp.node.rotation.y = dp.origRot.y + dp.angle;
           }
         }
-        // Física contínua de CAPOTAMENTO (rotação completa no eixo roll + quique + faíscas + desvirar no GTA V!)
+        // Física contínua de CAPOTAMENTO (rotação completa no eixo roll + compensação exata de altura para NUNCA entrar sob a terra!)
         if (v.rolloverActive && v.mesh) {
           v.roll = (v.roll || 0) + (v.rolloverVel || 0) * dt;
           v.rolloverVel = (v.rolloverVel || 0) * Math.max(0, 1.0 - dt * (v.grounded ? 2.6 : 0.45));
+          v.mesh.rotation.order = 'YXZ';
           v.mesh.rotation.z = v.roll;
+          const rollLiftNow = getRolloverGroundOffset(v, v.roll);
+          const groundCheckY = (typeof getGroundHeight === 'function') ? getGroundHeight(v.pos.x, v.pos.z, v.pos.y) : null;
+          if (groundCheckY !== null && v.pos.y < groundCheckY + rollLiftNow) {
+            v.pos.y = groundCheckY + rollLiftNow;
+            if ((v.velY || 0) < 0) v.velY = Math.abs(v.velY) * 0.22;
+            v.grounded = true;
+          }
           if (v.grounded && Math.abs(v.rolloverVel) > 1.4 && Math.random() < dt * 10) {
-            spawnCrashSparksAndDebris(new THREE.Vector3(v.pos.x, v.pos.y + 0.35, v.pos.z), new THREE.Vector3(0, 0.8, 0), 42);
+            spawnCrashSparksAndDebris(new THREE.Vector3(v.pos.x, (groundCheckY !== null ? groundCheckY : v.pos.y) + 0.18, v.pos.z), new THREE.Vector3(0, 0.8, 0), 42);
           }
           if (v.grounded && Math.abs(v.rolloverVel) < 0.45) {
             let rNorm = ((v.roll % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
@@ -15662,6 +15681,12 @@
   }
 
   function triggerCombatRoll() {
+    // Animação de rolamento removida a pedido do usuário
+    player.rollTimer = 0;
+    return;
+  }
+
+  function _unusedCombatRoll() {
     if (player.inCar || player.inWater || !player.grounded) return;
     if ((player.rollTimer || 0) > 0 || (player.knockdownTimer || 0) > 0) return;
     if ((player.stamina || 0) < 16) {
@@ -16374,7 +16399,14 @@
       const isArmedFoot = Boolean(player.weaponEquippedId && !player.inCar);
       const isFiringNow = isArmedFoot && Boolean((player.weaponRecoilTimer || 0) > 0.02 || player.aiming || (player.weaponAimTimer || 0) > 0.25);
       const isCrouchNow = Boolean(player.crouching) || (player.crouchTimer || 0) > 0;
-      const isRollNow = ((player.rollTimer || 0) > 0) || Boolean(window.BrasilGTA5Mechanics && window.BrasilGTA5Mechanics.isRolling && window.BrasilGTA5Mechanics.isRolling());
+      if (player._vehicleEjectedAir && player.grounded) {
+        player._vehicleEjectedAir = false;
+        if (window.BrasilMixamo && window.BrasilMixamo.triggerEjectImpact) {
+          window.BrasilMixamo.triggerEjectImpact(player);
+        }
+        vibrate(75);
+      }
+      const isRollNow = false;
       const needDoorOverride = (player.doorPushTimer || 0) > 0.02;
       if (needDoorOverride) {
         animateJobNpcBones(player, dt * animTimeScale, curHorizSpeed > 0.35 || seqWalk);
@@ -17059,25 +17091,50 @@
     }
 
     function ejectRiderFromMoto(impactKmh, hitNorm) {
-      if (!player || player.inCar !== car) return;
+      if (!player || player.inCar !== car || car.isHelicopter) return;
       const isMotoNow = (car.type === 'gta5_bati' || /moto|bati|bike/i.test(car.type || ''));
-      if (!isMotoNow || impactKmh < 50) return;
-      const launchSpd = Math.min(14.5, Math.max(6.0, impactKmh * 0.14));
+      // Motos: ejeta em >= 48 km/h; Carros: ejeta pelo para-brisa em acidentes graves >= 84 km/h!
+      const minEjectKmh = isMotoNow ? 48 : 84;
+      if (impactKmh < minEjectKmh) return;
+      const launchSpd = Math.min(16.5, Math.max(7.2, impactKmh * (isMotoNow ? 0.14 : 0.125)));
       const fwdX = forwardDir.x, fwdZ = forwardDir.z;
+      const startPos = car.pos.clone();
+      const ejectCarRef = car;
       if (typeof exitCar === 'function') {
         try { exitCar(); } catch (_) {}
       }
-      player.pos.y += 0.55;
-      player.velX = fwdX * launchSpd + (hitNorm ? hitNorm.x * 2.5 : 0);
-      player.velZ = fwdZ * launchSpd + (hitNorm ? hitNorm.z * 2.5 : 0);
-      player.velY = Math.min(6.2, 2.8 + impactKmh * 0.032);
+      // Posiciona o jogador saindo direto pelo para-brisa (carro) ou por cima do guidão (moto)
+      player.pos.set(
+        startPos.x + fwdX * (isMotoNow ? 0.65 : 1.55),
+        startPos.y + (isMotoNow ? 0.85 : 1.15),
+        startPos.z + fwdZ * (isMotoNow ? 0.65 : 1.55)
+      );
+      player.velX = fwdX * launchSpd + (hitNorm ? hitNorm.x * 2.2 : 0);
+      player.velZ = fwdZ * launchSpd + (hitNorm ? hitNorm.z * 2.2 : 0);
+      player.velY = Math.min(6.4, (isMotoNow ? 3.0 : 3.6) + impactKmh * 0.028);
       player.grounded = false;
-      player.knockTimer = 1.85;
-      player.hp = Math.max(12, (player.hp || 100) - Math.min(35, Math.round(impactKmh * 0.28)));
+      player.knockTimer = 2.4;
+      player.knockdownTimer = 2.4;
+      player._vehicleEjectedAir = true;
+      player.hp = Math.max(10, (player.hp || 100) - Math.min(42, Math.round(impactKmh * 0.28)));
       if (ui && ui.hpFill) ui.hpFill.style.width = `${Math.max(0, player.hp)}%`;
-      car.roll = (Math.random() < 0.5 ? 1 : -1) * 1.18;
-      car.angVel = (car.angVel || 0) + (Math.random() < 0.5 ? 4.5 : -4.5);
-      showToast('💥 Você foi arremessado da moto!', 2200);
+
+      // Estilhaços de para-brisa voando no carro + som de vidro quebrando
+      if (!isMotoNow) {
+        spawnCrashSparksAndDebris(player.pos.clone(), new THREE.Vector3(fwdX, 0.5, fwdZ), Math.max(75, impactKmh));
+      } else {
+        ejectCarRef.roll = (Math.random() < 0.5 ? 1 : -1) * 1.18;
+        ejectCarRef.angVel = (ejectCarRef.angVel || 0) + (Math.random() < 0.5 ? 4.5 : -4.5);
+      }
+
+      // Dispara animação oficial Mixamo de ejeção de acidente (car_eject -> eject_impact -> get_up)!
+      if (window.BrasilMixamo && window.BrasilMixamo.triggerVehicleEject) {
+        window.BrasilMixamo.triggerVehicleEject(player, 2.5);
+      }
+      if (window.BrasilGTA5Mechanics && window.BrasilGTA5Mechanics.triggerCrashCam) {
+        window.BrasilGTA5Mechanics.triggerCrashCam(ejectCarRef, player.pos.clone(), Math.max(95, impactKmh));
+      }
+      showToast(isMotoNow ? '💥 Você foi arremessado da moto!' : '💥 ACIDENTE GRAVE! Ejetado pelo para-brisa!', 2400);
     }
 
     if (hitMapWall) {
@@ -17339,8 +17396,10 @@
     const targetPitch = car.burnoutActive
       ? (-0.034 * (car.burnoutHeat || 0.5) + Math.sin(nowMs * 0.052) * 0.009 * (car.burnoutHeat || 0.5))
       : (brake ? 0.048 : (gas ? (car.nitroActive ? -0.052 : -0.032) : 0));
-    const rSp = stepSpring(car.roll || 0, car.rollVel || 0, targetRoll, 78, 12.5, dt, -0.18, 0.18);
-    car.roll = rSp.val; car.rollVel = rSp.vel;
+    if (!car.rolloverActive) {
+      const rSp = stepSpring(car.roll || 0, car.rollVel || 0, targetRoll, 78, 12.5, dt, -0.18, 0.18);
+      car.roll = rSp.val; car.rollVel = rSp.vel;
+    }
     const pSp = stepSpring(car.pitch || 0, car.pitchVel || 0, targetPitch, 72, 12.0, dt, -0.15, 0.15);
     car.pitch = pSp.val; car.pitchVel = pSp.vel;
 
@@ -17641,7 +17700,10 @@
             showToast('🏊 Você saiu do veículo submerso — nade até a margem!', 2600);
           }
         }
-      } else if (gy !== null && (v.pos.y <= gy + (v.grounded ? 0.26 : 0.12))) {
+      } else if (gy !== null) {
+        const rollLift = v.rolloverActive ? getRolloverGroundOffset(v, v.roll || 0) : 0;
+        const effGy = gy + rollLift;
+        if (v.pos.y <= effGy + (v.grounded ? 0.28 : 0.14)) {
         v.waterTimer = 0;
         if (!v.grounded && v.velY < -14 && v === player.inCar && !v.broken && !v.burning) {
           v.hp = Math.max(0, v.hp - Math.min(12, Math.abs(v.velY + 12) * 0.8));
@@ -17654,20 +17716,20 @@
           v.velY *= 0.25;
         }
 
-        // Filtro passa-baixa suave em gy para eliminar micro-trepidação de juntas da malha no asfalto plano
-        if (v.smoothGy === undefined || Math.abs(gy - v.smoothGy) > 0.45) {
-          v.smoothGy = gy;
+        // Filtro passa-baixa suave em effGy para eliminar micro-trepidação de juntas da malha no asfalto plano
+        if (v.smoothGy === undefined || Math.abs(effGy - v.smoothGy) > 0.45 || v.rolloverActive) {
+          v.smoothGy = effGy;
         } else {
-          const alphaGy = 1.0 - Math.exp(-(Math.abs(gy - v.smoothGy) < 0.07 ? 14.0 : 28.0) * dt);
-          v.smoothGy += (gy - v.smoothGy) * alphaGy;
+          const alphaGy = 1.0 - Math.exp(-(Math.abs(effGy - v.smoothGy) < 0.07 ? 14.0 : 28.0) * dt);
+          v.smoothGy += (effGy - v.smoothGy) * alphaGy;
         }
         const targetGy = v.smoothGy;
 
         // Mola-amortecedor super-amortecida com sub-stepping (incondicionalmente estável em qualquer FPS = ZERO trepidação!)
         const errY = targetGy - v.pos.y;
         const springK = errY > 0 ? 62.0 : 72.0;
-        const ySp = stepSpring(v.pos.y, v.velY || 0, targetGy, springK, 19.5, dt, targetGy - 0.16, undefined);
-        v.pos.y = ySp.val;
+        const ySp = stepSpring(v.pos.y, v.velY || 0, targetGy, springK, 19.5, dt, targetGy - (v.rolloverActive ? 0.02 : 0.16), undefined);
+        v.pos.y = v.rolloverActive ? Math.max(targetGy, ySp.val) : ySp.val;
         v.velY = Math.max(-7.5, Math.min(4.2, ySp.vel));
         // Quando quase em repouso no plano, estabiliza sem micro-tremor
         if (Math.abs(targetGy - v.pos.y) < 0.008 && Math.abs(v.velY) < 0.04) {
@@ -17678,6 +17740,18 @@
         v.grounded = true;
         if (!isSolidMapCell(v.pos.x, v.pos.z, v.pos.y, 1.65)) {
           v.lastSafePos.copy(v.pos);
+        }
+        } else {
+          // No ar (salto/queda livre)
+          v.velY -= 22 * dt;
+          v.pos.y += v.velY * dt;
+          if (v.pos.y < effGy) {
+            v.pos.y = effGy;
+            v.velY = 0;
+            v.grounded = true;
+          } else {
+            v.grounded = false;
+          }
         }
       } else {
         // No ar (salto/queda livre)
@@ -17718,7 +17792,7 @@
           v.angVel *= Math.max(0, 1 - dt * 4.5);
         }
         // Amortecimento natural das molas de carroceria em veículos estacionados após empurrão
-        if (Math.abs(v.roll || 0) > 1e-4 || Math.abs(v.rollVel || 0) > 1e-3) {
+        if (!v.rolloverActive && (Math.abs(v.roll || 0) > 1e-4 || Math.abs(v.rollVel || 0) > 1e-3)) {
           const rs = stepSpring(v.roll || 0, v.rollVel || 0, 0, 65, 11.5, dt, -0.25, 0.25);
           v.roll = rs.val; v.rollVel = rs.vel;
         }
@@ -17745,7 +17819,7 @@
         v.slopeRoll = (v.slopeRoll || 0) * airDamp3;
       }
       v.mesh.rotation.order = 'YXZ';
-      v.mesh.rotation.set(v.slopePitch || 0, v.yaw, v.slopeRoll || 0);
+      v.mesh.rotation.set(v.slopePitch || 0, v.yaw, v.rolloverActive ? (v.roll || 0) : (v.slopeRoll || 0));
 
       // Suspensão independente por roda acompanhando degraus 3D reais e meio-fios (mola + amortecedor)
       const onStairs = v.grounded && slopeMag > 0.15;
@@ -17806,8 +17880,8 @@
       v.suspHeaveVel = hs.vel;
 
       if (v.parts.chassis) {
-        v.parts.chassis.position.y = v.suspHeave;
-        v.parts.chassis.rotation.z = (v.roll || 0) + stairBodyRoll;
+        v.parts.chassis.position.y = v.rolloverActive ? 0 : v.suspHeave;
+        v.parts.chassis.rotation.z = (v.rolloverActive ? 0 : (v.roll || 0)) + stairBodyRoll;
         v.parts.chassis.rotation.x = (v.pitch || 0) + stairBodyPitch;
       }
 

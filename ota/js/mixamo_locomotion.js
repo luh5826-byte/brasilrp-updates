@@ -181,6 +181,38 @@
     return true;
   }
 
+  function triggerVehicleEject(n, durAirSec = 2.6) {
+    if (!n || !rawData) return false;
+    const clip = getClip('car_eject') ? 'car_eject' : (getClip('explosion_knockdown') ? 'explosion_knockdown' : 'fall');
+    if (!getClip(clip)) return false;
+    n._mixPrevState = n._mixState || 'idle';
+    n._mixPrevTime = n._mixTime || 0;
+    n._mixState = clip;
+    n._mixTime = 0;
+    n._mixFade = 0;
+    n._mixFadeDur = 0.06;
+    n._mixEjectAirTimer = Math.max(0.45, durAirSec || 2.6);
+    n._mixEjectImpactTimer = 0;
+    n._mixGetUpPending = !!getClip('get_up');
+    return true;
+  }
+
+  function triggerEjectImpact(n) {
+    if (!n || !rawData) return false;
+    n._mixEjectAirTimer = 0;
+    const imp = getClip('eject_impact') ? 'eject_impact' : (getClip('explosion_knockdown') ? 'explosion_knockdown' : null);
+    if (!imp) return false;
+    n._mixPrevState = n._mixState || 'car_eject';
+    n._mixPrevTime = n._mixTime || 0;
+    n._mixState = imp;
+    n._mixTime = 0;
+    n._mixFade = 0;
+    n._mixFadeDur = 0.07;
+    n._mixEjectImpactTimer = Math.min(2.0, (getClip(imp).dur || 1.45));
+    n._mixGetUpPending = !!getClip('get_up');
+    return true;
+  }
+
   function triggerExplosionKnockdown(n) {
     if (!n || !rawData) return false;
     const kd = getClip('explosion_knockdown') ? 'explosion_knockdown' : null;
@@ -269,6 +301,19 @@
     if ((n._mixFireTimer || 0) > 0) n._mixFireTimer = Math.max(0, n._mixFireTimer - dt);
     if ((n._mixHitTimer || 0) > 0) n._mixHitTimer = Math.max(0, n._mixHitTimer - dt);
     if ((n._mixReloadTimer || 0) > 0) n._mixReloadTimer = Math.max(0, n._mixReloadTimer - dt);
+    if ((n._mixEjectAirTimer || 0) > 0) {
+      n._mixEjectAirTimer = Math.max(0, n._mixEjectAirTimer - dt);
+      if (grounded && n._mixEjectAirTimer < 2.45) {
+        triggerEjectImpact(n);
+      }
+    }
+    if ((n._mixEjectImpactTimer || 0) > 0) {
+      n._mixEjectImpactTimer = Math.max(0, n._mixEjectImpactTimer - dt);
+      if (n._mixEjectImpactTimer <= 0 && n._mixGetUpPending && getClip('get_up') && !isDead) {
+        n._mixGetUpPending = false;
+        n._mixGetUpTimer = getClip('get_up').dur;
+      }
+    }
     if ((n._mixKnockdownTimer || 0) > 0) {
       n._mixKnockdownTimer = Math.max(0, n._mixKnockdownTimer - dt);
       if (n._mixKnockdownTimer <= 0 && n._mixGetUpPending && getClip('get_up')) {
@@ -290,6 +335,12 @@
       const dc = (n._mixDeathClip && getClip(n._mixDeathClip)) ? n._mixDeathClip : 'death_front';
       wantState = getClip(dc) ? dc : 'idle';
       tScale = 1.0;
+    } else if ((n._mixEjectAirTimer || 0) > 0 && getClip('car_eject')) {
+      wantState = 'car_eject';
+      tScale = 1.05;
+    } else if ((n._mixEjectImpactTimer || 0) > 0 && getClip('eject_impact')) {
+      wantState = 'eject_impact';
+      tScale = 1.1;
     } else if ((n._mixKnockdownTimer || 0) > 0 && getClip('explosion_knockdown')) {
       wantState = 'explosion_knockdown';
       tScale = 1.1;
@@ -302,11 +353,6 @@
     } else if (inWater) {
       wantState = (speed >= 0.45 && getClip('swim')) ? 'swim' : (getClip('tread_water') ? 'tread_water' : 'idle');
       tScale = wantState === 'swim' ? Math.max(0.85, Math.min(1.5, speed * 0.45)) : 1.0;
-    } else if (isRolling && getClip('roll')) {
-      wantState = 'roll';
-      // Sincroniza a duração inteira do clipe Mixamo 'roll' com os 0.78s da rolagem real!
-      const rollClipDur = getClip('roll').dur || 1.8;
-      tScale = Math.max(1.8, Math.min(4.8, rollClipDur / 0.78));
     } else if (!grounded && (velY > 1.2 || velY < -2.4 || (n.airTime || 0) > 0.16)) {
       if (velY > 1.2 && getClip('jump')) {
         wantState = 'jump';
@@ -526,7 +572,7 @@
 
     // Deslocamento vertical do quadril calibrado por estado
     if (n.customRoot && typeof n.customBaseY === 'number') {
-      const isLowBody = wantState.startsWith('death_') || wantState === 'roll' || wantState === 'explosion_knockdown' || wantState === 'get_up';
+      const isLowBody = wantState.startsWith('death_') || wantState === 'explosion_knockdown' || wantState === 'car_eject' || wantState === 'eject_impact' || wantState === 'get_up';
       const isMidLow = wantState.startsWith('crouch_') || wantState.startsWith('hit_react') || wantState === 'npc_sit_idle';
       const minDy = isLowBody ? -0.95 : (isMidLow ? -0.58 : -0.32);
       const maxDy = (wantState === 'jump') ? 0.08 : 0.20;
@@ -581,6 +627,8 @@
     n._mixHitTimer = 0;
     n._mixReloadTimer = 0;
     n._mixKnockdownTimer = 0;
+    n._mixEjectAirTimer = 0;
+    n._mixEjectImpactTimer = 0;
     n._mixGetUpTimer = 0;
     n._mixGetUpPending = false;
     n._mixDeathActive = false;
@@ -595,6 +643,8 @@
     triggerFirePose,
     triggerReload,
     triggerHitReact,
+    triggerVehicleEject,
+    triggerEjectImpact,
     triggerExplosionKnockdown,
     triggerDeath,
     triggerDeathFront,

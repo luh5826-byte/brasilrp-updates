@@ -315,9 +315,6 @@
   combatPad.className = 'gta5-mech-font hidden';
   combatPad.innerHTML = `
     <button class="gta5-mini-btn hidden" id="btnGta5Zoom" title="Alternar Zoom da Mira (1x / 2x / 4x / 8x)">1x</button>
-    <button class="gta5-mini-btn" id="btnGta5Roll" title="Rolar no Chão (Com ou Sem Arma)">
-      <span>🤸</span><small>Rolar</small>
-    </button>
     <button class="gta5-mini-btn" id="btnGta5Cover" title="Cobertura atrás de carros/muros (Q)">
       <span>🛡️</span><small>Cover</small>
     </button>
@@ -855,6 +852,13 @@
   }
 
   function triggerTacticalRoll() {
+    // Animação de rolamento removida a pedido do usuário
+    rollSt.active = false;
+    rollSt.invuln = false;
+    return;
+  }
+
+  function _unusedOldRoll() {
     const b = B();
     if (!b || !b.player || b.player.inCar || !b.player.grounded || chuteSt.skydive || chuteSt.open) return;
     if (rollSt.active || rollSt.cooldown > 0) return;
@@ -1783,8 +1787,8 @@
     isAiming: () => aimSt.active,
     getAimTarget: () => aimSt.targetNpc,
     isInCover: () => coverSt.active,
-    isRolling: () => rollSt.active,
-    isRollInvuln: () => rollSt.invuln,
+    isRolling: () => false,
+    isRollInvuln: () => false,
     isParachuting: () => chuteSt.open,
     isSkydiving: () => chuteSt.skydive,
     isSwitchingCharacter: () => switchSt.active,

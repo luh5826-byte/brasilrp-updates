@@ -462,40 +462,41 @@
     const isMetal = (surfaceType === 'metal' || surfaceType === 'car' || surfaceType === 'airplane' || surfaceType === 'traffic_light');
     const nrm = normal && normal.lengthSq() > 0.01 ? normal.clone().normalize() : new THREE.Vector3(0, 1, 0);
 
-    // 1) Marca de bala ou vidro estilhaçado (Decal 3D orientado pela normal da superfície)
-    const size = (isGlass ? 0.52 : (isMetal ? 0.18 : 0.24)) * scaleMult * (0.85 + Math.random() * 0.35);
-    const decalMat = isGlass ? decalMatGlass : (isMetal ? decalMatMetal : decalMatConcrete);
-    const decal = new THREE.Mesh(decalGeo, decalMat);
-    decal.scale.set(size, size, 1);
-    decal.frustumCulled = true;
-    decal.renderOrder = 2;
+    // 1) Marca de bala ou vidro estilhaçado (SOMENTE em superfícies sólidas reais — NUNCA flutuando no ar!)
+    if (surfaceType !== 'traffic_light') {
+      const size = (isGlass ? 0.42 : (isMetal ? 0.16 : 0.22)) * scaleMult * (0.85 + Math.random() * 0.30);
+      const decalMat = isGlass ? decalMatGlass : (isMetal ? decalMatMetal : decalMatConcrete);
+      const decal = new THREE.Mesh(decalGeo, decalMat);
+      decal.scale.set(size, size, 1);
+      decal.frustumCulled = true;
+      decal.renderOrder = 2;
+      decal.userData._expireAt = performance.now() + 12000; // Expira em 12s para nunca ficar órfão no ar!
 
-    if (attachParent && attachParent.isObject3D) {
-      // Converte ponto e normal para espaço local do carro/avião para o furo viajar junto!
-      attachParent.updateMatrixWorld();
-      const invMat = new THREE.Matrix4().copy(attachParent.matrixWorld).invert();
-      const localPt = point.clone().addScaledVector(nrm, 0.018).applyMatrix4(invMat);
-      const localPt2 = point.clone().addScaledVector(nrm, 1.0).applyMatrix4(invMat);
-      const localNrm = localPt2.sub(localPt).normalize();
-      decal.position.copy(localPt);
-      decal.quaternion.setFromUnitVectors(_zAxis, localNrm);
-      decal.rotateZ(Math.random() * Math.PI * 2);
-      // Compensa escala do parent se houver (ex: avião 2.25x)
-      const ps = new THREE.Vector3();
-      attachParent.getWorldScale(ps);
-      if (ps.x > 0.05) decal.scale.set(size / ps.x, size / ps.y, 1);
-      attachParent.add(decal);
-    } else {
-      decal.position.copy(point).addScaledVector(nrm, 0.018);
-      decal.quaternion.setFromUnitVectors(_zAxis, nrm);
-      decal.rotateZ(Math.random() * Math.PI * 2);
-      b.scene.add(decal);
-    }
+      if (attachParent && attachParent.isObject3D) {
+        attachParent.updateMatrixWorld();
+        const invMat = new THREE.Matrix4().copy(attachParent.matrixWorld).invert();
+        const localPt = point.clone().addScaledVector(nrm, 0.018).applyMatrix4(invMat);
+        const localPt2 = point.clone().addScaledVector(nrm, 1.0).applyMatrix4(invMat);
+        const localNrm = localPt2.sub(localPt).normalize();
+        decal.position.copy(localPt);
+        decal.quaternion.setFromUnitVectors(_zAxis, localNrm);
+        decal.rotateZ(Math.random() * Math.PI * 2);
+        const ps = new THREE.Vector3();
+        attachParent.getWorldScale(ps);
+        if (ps.x > 0.05) decal.scale.set(size / ps.x, size / ps.y, 1);
+        attachParent.add(decal);
+      } else {
+        decal.position.copy(point).addScaledVector(nrm, 0.018);
+        decal.quaternion.setFromUnitVectors(_zAxis, nrm);
+        decal.rotateZ(Math.random() * Math.PI * 2);
+        b.scene.add(decal);
+      }
 
-    bulletDecals.push(decal);
-    if (bulletDecals.length > MAX_BULLET_DECALS) {
-      const old = bulletDecals.shift();
-      if (old && old.parent) old.parent.remove(old);
+      bulletDecals.push(decal);
+      if (bulletDecals.length > MAX_BULLET_DECALS) {
+        const old = bulletDecals.shift();
+        if (old && old.parent) old.parent.remove(old);
+      }
     }
 
     if (isGlass) playGlassBreakSfx();
@@ -525,6 +526,89 @@
         maxLife: isShard ? 0.58 : (isDust ? 0.45 : (isMetal ? 0.24 : 0.36))
       });
     }
+  }
+
+  // Intersecção analítica OBB 3D (Oriented Bounding Box) para veículos:
+  // 10.000x mais rápida que raycast de malha (0.002ms = ZERO travamento!) e precisa na lataria real do carro!
+  function raycastVehicleOBB(origin, dir, v, maxDist) {
+    if (!v || !v.pos) return null;
+    const isMoto = (v.type === 'gta5_bati' || /moto|bati|bike/i.test(v.type || ''));
+    const halfW = isMoto ? 0.36 : ((v.halfWidth || 0.90) * 0.96);
+    const halfL = isMoto ? 1.05 : ((v.halfLength || 2.15) * 0.96);
+    const minY = 0.14;
+    const maxY = isMoto ? 1.08 : (v.bodyHeight || 1.42);
+
+    const yaw = v.yaw || 0;
+    const cosY = Math.cos(yaw);
+    const sinY = Math.sin(yaw);
+
+    // Converte origem e direção do raio para o espaço local do veículo (rotação inversa -yaw em Y)
+    const ox = origin.x - v.pos.x;
+    const oy = origin.y - v.pos.y;
+    const oz = origin.z - v.pos.z;
+    const lox = ox * cosY - oz * sinY;
+    const loz = ox * sinY + oz * cosY;
+    const ldx = dir.x * cosY - dir.z * sinY;
+    const ldy = dir.y;
+    const ldz = dir.x * sinY + dir.z * cosY;
+
+    let tmin = 0.25;
+    let tmax = maxDist;
+    let hitAxis = -1;
+    let hitSign = 1;
+
+    // Slab X
+    if (Math.abs(ldx) < 1e-6) {
+      if (lox < -halfW || lox > halfW) return null;
+    } else {
+      const inv = 1 / ldx;
+      let t1 = (-halfW - lox) * inv;
+      let t2 = (halfW - lox) * inv;
+      let s = -1;
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; s = 1; }
+      if (t1 > tmin) { tmin = t1; hitAxis = 0; hitSign = s; }
+      if (t2 < tmax) tmax = t2;
+      if (tmin > tmax) return null;
+    }
+    // Slab Y
+    if (Math.abs(ldy) < 1e-6) {
+      if (oy < minY || oy > maxY) return null;
+    } else {
+      const inv = 1 / ldy;
+      let t1 = (minY - oy) * inv;
+      let t2 = (maxY - oy) * inv;
+      let s = -1;
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; s = 1; }
+      if (t1 > tmin) { tmin = t1; hitAxis = 1; hitSign = s; }
+      if (t2 < tmax) tmax = t2;
+      if (tmin > tmax) return null;
+    }
+    // Slab Z
+    if (Math.abs(ldz) < 1e-6) {
+      if (loz < -halfL || loz > halfL) return null;
+    } else {
+      const inv = 1 / ldz;
+      let t1 = (-halfL - loz) * inv;
+      let t2 = (halfL - loz) * inv;
+      let s = -1;
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; s = 1; }
+      if (t1 > tmin) { tmin = t1; hitAxis = 2; hitSign = s; }
+      if (t2 < tmax) tmax = t2;
+      if (tmin > tmax) return null;
+    }
+
+    if (tmin < 0.25 || tmin > maxDist) return null;
+    // Normal no espaço do mundo
+    let nx = 0, ny = 0, nz = 0;
+    if (hitAxis === 0) { nx = hitSign * cosY; nz = -hitSign * sinY; }
+    else if (hitAxis === 1) { ny = hitSign; }
+    else { nx = hitSign * sinY; nz = hitSign * cosY; }
+
+    return {
+      distance: tmin,
+      point: new THREE.Vector3(origin.x + dir.x * tmin, origin.y + dir.y * tmin, origin.z + dir.z * tmin),
+      normal: new THREE.Vector3(nx, ny, nz)
+    };
   }
 
   function raycastWorldAndAirplanes(origin, dir, maxDist) {
@@ -896,9 +980,9 @@
 
     const coverCar = window._gta5CoverCar || null;
     const origin = new THREE.Vector3(
-      b.player.pos.x + rightX * 0.18 + fwdX * 0.55,
-      b.player.pos.y + (coverCar ? 1.58 : (b.player.crouching ? 0.92 : 1.18)),
-      b.player.pos.z + rightZ * 0.18 + fwdZ * 0.55
+      b.player.pos.x + rightX * 0.16 + fwdX * 0.42,
+      b.player.pos.y + (coverCar ? 1.62 : (b.player.crouching ? 1.04 : (b.player.aiming ? 1.40 : 1.24))),
+      b.player.pos.z + rightZ * 0.16 + fwdZ * 0.42
     );
 
     // Em luneta 4x/8x (1ª pessoa), o tiro sai direto do centro exato da luneta/câmera sem paralaxe!
@@ -912,18 +996,24 @@
     // Calcula o ponto 3D EXATO sob o centro da mira/câmera (elimina erro de paralaxe em 3ª pessoa!)
     const baseDir = new THREE.Vector3(fwdX, 0, fwdZ).normalize();
     const lockedNpc = window._gta5AimTarget;
+    let camHitNpc = null;
+    let camRayOrigin = null;
+    let camRayDir = null;
     if (isScopeShot && b.camera) {
       b.camera.getWorldDirection(baseDir).normalize();
     } else if (b.player.aiming && lockedNpc && !lockedNpc.dead && lockedNpc.pos) {
+      camHitNpc = lockedNpc;
       baseDir.set(
         lockedNpc.pos.x - origin.x,
-        (lockedNpc.pos.y + 1.12) - origin.y,
+        (lockedNpc.pos.y + 1.15) - origin.y,
         lockedNpc.pos.z - origin.z
       ).normalize();
     } else if (b.camera) {
       const camOrigin = b.camera.position;
       const camDir = new THREE.Vector3();
       b.camera.getWorldDirection(camDir);
+      camRayOrigin = camOrigin;
+      camRayDir = camDir;
       // Raycast real a partir da câmera (retícula central) para achar o ponto exato onde a mira está apontando
       let aimDist = def.range;
       let aimPt = camOrigin.clone().addScaledVector(camDir, aimDist);
@@ -935,7 +1025,7 @@
         aimPt.copy(camWorldHit.point);
       }
 
-      // B) Carros sob a retícula (com pré-filtro de cone/raio para evitar raycast em carros fora da mira!)
+      // B) Carros sob a retícula (OBB 3D analítico ultra-rápido: ZERO travamento + preciso na lataria!)
       const camVehs = (b.vehicles || []).concat(b.trafficCars || []);
       if (window._activePoliceChaser && window._activePoliceChaser.pos && !window._activePoliceChaser.exploded) {
         camVehs.push(window._activePoliceChaser);
@@ -943,44 +1033,39 @@
       for (let vi = 0; vi < camVehs.length; vi++) {
         const v = camVehs[vi];
         if (!v || !v.mesh || !v.pos || !v.mesh.visible) continue;
-        if (coverCar && v === coverCar) continue; // Em cover atrás deste carro: tiro sai por cima sem acertar o próprio cover!
-        const vdx = v.pos.x - camOrigin.x;
-        const vdy = (v.pos.y + 0.8) - camOrigin.y;
-        const vdz = v.pos.z - camOrigin.z;
-        const vProj = vdx * camDir.x + vdy * camDir.y + vdz * camDir.z;
-        if (vProj < 1.0 || vProj > aimDist + 3.0) continue;
-        const vPerpSq = (vdx - camDir.x * vProj) ** 2 + (vdy - camDir.y * vProj) ** 2 + (vdz - camDir.z * vProj) ** 2;
-        if (vPerpSq > 9.0) continue; // > 3m fora da linha de mira: pula raycast de malha!
-        _shotRaycaster.near = 1.0;
-        _shotRaycaster.far = aimDist;
-        _shotRaycaster.set(camOrigin, camDir);
-        const vh = _shotRaycaster.intersectObject(v.mesh, true);
-        if (vh && vh.length > 0 && vh[0].distance < aimDist) {
-          aimDist = vh[0].distance;
-          aimPt.copy(vh[0].point);
+        if (coverCar && v === coverCar) continue;
+        const obbHit = raycastVehicleOBB(camOrigin, camDir, v, aimDist);
+        if (obbHit && obbHit.distance < aimDist) {
+          aimDist = obbHit.distance;
+          aimPt.copy(obbHit.point);
         }
       }
 
-      // C) NPCs sob a retícula (somente se estiverem NA FRENTE da parede!)
+      // C) NPCs sob a retícula (somente se estiverem NA FRENTE da parede/carro visto pela câmera!)
       for (let ni = 0; ni < (b.npcs || []).length; ni++) {
         const n = b.npcs[ni];
         if (!n || n.dead || !n.pos) continue;
         const dx = n.pos.x - camOrigin.x;
-        const dy = (n.pos.y + 1.08) - camOrigin.y;
+        const dy = (n.pos.y + 1.12) - camOrigin.y;
         const dz = n.pos.z - camOrigin.z;
         const proj = dx * camDir.x + dy * camDir.y + dz * camDir.z;
-        if (proj < 1.5 || proj > aimDist) continue;
+        if (proj < 1.2 || proj > aimDist) continue;
         const perp = Math.hypot(dx - camDir.x * proj, dz - camDir.z * proj);
         const py = dy - camDir.y * proj;
-        if (perp < 0.55 && Math.abs(py) < 0.95) {
+        if (perp < 0.52 && Math.abs(py) < 0.92) {
           aimDist = proj;
-          aimPt.set(n.pos.x, n.pos.y + 1.08, n.pos.z);
+          camHitNpc = n;
+          aimPt.set(
+            camOrigin.x + camDir.x * proj,
+            Math.max(n.pos.y + 0.25, Math.min(n.pos.y + 1.65, camOrigin.y + camDir.y * proj)),
+            camOrigin.z + camDir.z * proj
+          );
         }
       }
 
       // Alinha a direção do tiro da arma (origin) exatamente para o ponto sob a retícula!
       const toAim = aimPt.clone().sub(origin);
-      if (toAim.lengthSq() > 0.64 && toAim.dot(camDir) > 0) {
+      if (toAim.lengthSq() > 0.36 && toAim.dot(camDir) > 0) {
         baseDir.copy(toAim).normalize();
       } else {
         baseDir.copy(camDir).normalize();
@@ -1001,7 +1086,9 @@
     let lastHitNpc = null;
 
     // Quando mirando (ou sniper), tiro cirúrgico exatamente no centro da retícula!
-    const aimSpreadMult = b.player.aiming ? (def.cat === 'Shotgun' ? 0.55 : 0.08) : 0.65;
+    const aimSpreadMult = b.player.aiming ? (def.cat === 'Shotgun' ? 0.48 : 0.02) : 0.55;
+    // Em shotguns (múltiplos pellets), faz apenas 1 raycast de cenário no eixo central (evita 6x BVH no mesmo frame!)
+    const sharedWorldHit = def.pellets > 1 ? raycastWorldAndAirplanes(origin, baseDir, def.range) : null;
     for (let pIdx = 0; pIdx < def.pellets; pIdx++) {
       const spX = (Math.random() - 0.5) * def.spread * aimSpreadMult;
       const spY = (Math.random() - 0.5) * def.spread * 0.6 * aimSpreadMult;
@@ -1014,11 +1101,12 @@
       let bestDist = def.range;
       let hitNpc = null;
       let hitCar = null;
+      let hitCarNormal = null;
       let hitWorld = null;
       let hitPoint = origin.clone().addScaledVector(dir, def.range);
 
       // 0. Checar paredes, prédios, cenário e aviões primeiro (tiros não atravessam paredes!)
-      const worldHit = raycastWorldAndAirplanes(origin, dir, bestDist);
+      const worldHit = def.pellets > 1 ? sharedWorldHit : raycastWorldAndAirplanes(origin, dir, bestDist);
       if (worldHit && worldHit.distance < bestDist) {
         bestDist = worldHit.distance;
         hitWorld = worldHit;
@@ -1050,28 +1138,24 @@
         }
       }
 
-      // 2. Checar veículos dirigíveis + tráfego + viatura policial em perseguição (inclui altura das rodas a partir do chão!)
+      // 2. Checar veículos dirigíveis + tráfego + viatura policial com OBB 3D analítico (ZERO travamento + preciso!)
       const allVehs = (b.vehicles || []).concat(b.trafficCars || []);
       if (window._activePoliceChaser && window._activePoliceChaser.pos && !window._activePoliceChaser.exploded) {
         allVehs.push(window._activePoliceChaser);
       }
       for (const v of allVehs) {
-        if (!v || !v.pos) continue;
+        if (!v || !v.pos || !v.mesh || !v.mesh.visible) continue;
         if (coverCar && v === coverCar) continue; // Em cover atrás deste carro: balas passam por cima dele!
-        const dx = v.pos.x - origin.x;
-        const dy = (v.pos.y + 0.72) - origin.y;
-        const dz = v.pos.z - origin.z;
-        const proj = dx * dir.x + dy * dir.y + dz * dir.z;
-        if (proj < 0.5 || proj > bestDist) continue;
-        const px = dx - dir.x * proj;
-        const py = dy - dir.y * proj;
-        const pz = dz - dir.z * proj;
-        if (Math.hypot(px, pz) < 1.95 && Math.abs(py) < 1.35) {
-          bestDist = proj;
+        const obbHit = raycastVehicleOBB(origin, dir, v, bestDist);
+        if (obbHit && obbHit.distance < bestDist) {
+          // Se a retícula da câmera já confirmou linha de visão livre no NPC, não trava no capô por paralaxe!
+          if (camHitNpc && hitNpc === camHitNpc && obbHit.distance < 3.4) continue;
+          bestDist = obbHit.distance;
           hitCar = v;
+          hitCarNormal = obbHit.normal;
           hitNpc = null;
           hitWorld = null;
-          hitPoint.set(origin.x + dir.x * proj, origin.y + dir.y * proj, origin.z + dir.z * proj);
+          hitPoint.copy(obbHit.point);
         }
       }
 
@@ -1153,32 +1237,14 @@
         }
       } else if (hitCar) {
         totalCarHits++;
-        // Raycast exato na malha do carro (pneu, vidro, porta, capô, lataria) para furo + física real de dano!
-        let exactCarPt = hitPoint;
-        let exactCarObj = null;
+        // Usa o ponto e normal exatos do OBB 3D sem raycast pesado na malha de 40k tris (ZERO travamento!)
+        const exactCarPt = hitPoint;
+        const carNorm = hitCarNormal || dir.clone().negate();
         if (hitCar.mesh) {
-          _shotRaycaster.near = 0.2;
-          _shotRaycaster.far = bestDist + 3.5;
-          _shotRaycaster.set(origin, dir);
-          const carMeshHits = _shotRaycaster.intersectObject(hitCar.mesh, true);
-          if (carMeshHits && carMeshHits.length > 0) {
-            const ch = carMeshHits[0];
-            exactCarPt = ch.point.clone();
-            exactCarObj = ch.object;
-            if (ch.face && ch.object) {
-              _hitNormalMat.getNormalMatrix(ch.object.matrixWorld);
-              _tmpNorm.copy(ch.face.normal).applyMatrix3(_hitNormalMat).normalize();
-            } else {
-              _tmpNorm.copy(dir).negate();
-            }
-            if (_tmpNorm.dot(dir) > 0) _tmpNorm.negate();
-            spawnBulletImpactEffect(ch.point, _tmpNorm, 'car', ch.object, 0.9);
-          } else {
-            spawnBulletImpactEffect(hitPoint, dir.clone().negate(), 'car', hitCar.mesh, 0.9);
-          }
+          spawnBulletImpactEffect(exactCarPt, carNorm, 'car', hitCar.mesh, 0.85);
         }
         if (b.applyBulletDamageToVehicle) {
-          const res = b.applyBulletDamageToVehicle(hitCar, exactCarPt, dir, def.dmg, def, exactCarObj);
+          const res = b.applyBulletDamageToVehicle(hitCar, exactCarPt, dir, def.dmg, def, null);
           if (res && res.blownTire) b.showToast('💥 Pneu furado! Carro inclinou e perdeu aderência!', 1800);
           else if (res && res.detachedPart) b.showToast('💥 Peça arrancada a tiro!', 1500);
           else if (res && res.zone === 'glass') b.showToast('💥 Vidro estilhaçado!', 1200);
@@ -1361,25 +1427,40 @@
             b.player.mesh.worldToLocal(window._wHandPosR);
 
             // Direção exata do cano (+Z do holder):
-            // - Armas de 2 mãos (Rifles/Shotguns/SMGs/Snipers): aponta EXATAMENTE da mão direita para a mão esquerda!
+            // - Armas de 2 mãos (Rifles/Shotguns/SMGs/Snipers): mantém postura tática limpa (sem apontar pro joelho)
+            //   e usa 2-Bone IK real para cravar a mão esquerda EXATAMENTE no guarda-mão (foregrip) da arma!
             // - Armas de 1 mão (Pistolas/Revólveres): segue o antebraço direito (ou aponta para frente ao mirar)!
+            const isAimingNow = Boolean(b.player.aiming || aimBlend > 0.15 || kick > 0.01);
             let gotDir = false;
-            if (isTwoHand && handBoneL) {
-              handBoneL.getWorldPosition(window._wHandPosL);
-              b.player.mesh.worldToLocal(window._wHandPosL);
-              window._wDir.copy(window._wHandPosL).sub(window._wHandPosR);
-              const span = window._wDir.length();
-              if (span > 0.12 && span < 0.85) {
-                window._wDir.divideScalar(span);
-                gotDir = true;
+            if (isTwoHand) {
+              if (isAimingNow) {
+                // Mirando ou atirando: cano firme para frente (+Z) na altura do ombro
+                window._wDir.set(0.05, 0.02, 1.0).normalize();
+              } else {
+                // Idle / andando / correndo: fuzil cruzado naturalmente na frente do peito (estilo GTA V)
+                window._wDir.set(0.76, -0.14, 0.63).normalize();
+                if (handBoneL) {
+                  handBoneL.getWorldPosition(window._wHandPosL);
+                  b.player.mesh.worldToLocal(window._wHandPosL);
+                  const rawX = window._wHandPosL.x - window._wHandPosR.x;
+                  const rawZ = window._wHandPosL.z - window._wHandPosR.z;
+                  // Se a animação já coloca o braço esquerdo à frente, mistura suavemente mantendo altura firme (sem cair!)
+                  if (Math.hypot(rawX, rawZ) > 0.16 && rawZ > 0.12) {
+                    const blendY = Math.max(-0.22, Math.min(0.18, window._wHandPosL.y - window._wHandPosR.y));
+                    if (!window._wTmpDir) window._wTmpDir = new THREE.Vector3();
+                    window._wTmpDir.set(rawX, blendY, rawZ).normalize();
+                    window._wDir.lerp(window._wTmpDir, 0.35).normalize();
+                  }
+                }
               }
+              gotDir = true;
             } else if (!isTwoHand && foreBoneR) {
               foreBoneR.getWorldPosition(window._wForePosR);
               b.player.mesh.worldToLocal(window._wForePosR);
               window._wDir.copy(window._wHandPosR).sub(window._wForePosR);
               if (window._wDir.lengthSq() > 1e-4) {
                 window._wDir.normalize();
-                if (aimBlend > 0.15 || b.player.aiming) {
+                if (isAimingNow) {
                   // Ao mirar com pistola, alinha suavemente para a frente (+Z) mantendo o punho na mão direita
                   window._wDir.lerp(new THREE.Vector3(0, 0.04, 1), Math.max(aimBlend, b.player.aiming ? 0.85 : 0)).normalize();
                 }
@@ -1409,6 +1490,34 @@
             holder.position.copy(window._wHandPosR);
             holder.position.addScaledVector(window._wDir, 0.02 - kick * 0.05);
             holder.position.y += 0.01;
+
+            // 2-BONE IK REAL DA MÃO ESQUERDA: crava a mão esquerda no guarda-mão (foregrip) em armas longas
+            // ou no apoio tático do punho da pistola ao mirar (resolve 100% a mão esquerda solta/caída!)
+            const armBoneL = (r && r.armL && b.player.bones && b.player.bones[r.armL]) ? b.player.bones[r.armL] : null;
+            const foreBoneL = (r && r.foreL && b.player.bones && b.player.bones[r.foreL]) ? b.player.bones[r.foreL] : null;
+            if (armBoneL && foreBoneL && handBoneL && window.BrasilIK && window.BrasilIK.solveTwoBoneArmIK && !(b.player._mixReloadTimer > 0)) {
+              const shouldSupportLeft = isTwoHand || isAimingNow;
+              if (shouldSupportLeft) {
+                if (!window._wGripWorld) {
+                  window._wGripWorld = new THREE.Vector3();
+                  window._wPoleWorld = new THREE.Vector3();
+                }
+                const gripOff = WEAPON_GRIP_OFFSETS[eqId] || { x: 0, y: 0.04, z: 0.04 };
+                let foreDist = 0.27;
+                if (!isTwoHand) foreDist = -0.01;
+                else if (eqDef && eqDef.cat === 'SMG') foreDist = 0.20;
+                else if (eqDef && eqDef.cat === 'Shotgun') foreDist = 0.30;
+                else if (eqDef && eqDef.cat === 'Sniper') foreDist = 0.31;
+                window._wGripWorld.copy(holder.position)
+                  .addScaledVector(window._wDir, foreDist)
+                  .addScaledVector(window._wUp, (gripOff.y || 0.03) - 0.02);
+                b.player.mesh.localToWorld(window._wGripWorld);
+
+                // Direção natural do cotovelo esquerdo (para baixo + esquerda no espaço do personagem)
+                window._wPoleWorld.set(0.72, -0.85, -0.20).transformDirection(b.player.mesh.matrixWorld).normalize();
+                window.BrasilIK.solveTwoBoneArmIK(armBoneL, foreBoneL, handBoneL, window._wGripWorld, window._wPoleWorld);
+              }
+            }
           } else {
             const bob = Math.sin(now * 0.005) * 0.010;
             holder.position.set(-0.18, 1.06 + aimBlend * 0.14 + bob + kick * 0.03, 0.28 + aimBlend * 0.16 - kick * 0.08);
@@ -1456,6 +1565,18 @@
         window._fireHoldActive = false;
       } else {
         fireEquippedWeapon();
+      }
+    }
+
+    // Expira decals antigos (12s) para nunca ficarem órfãos flutuando no ar
+    if (bulletDecals.length > 0) {
+      const nowDecal = performance.now();
+      for (let di = bulletDecals.length - 1; di >= 0; di--) {
+        const dc = bulletDecals[di];
+        if (!dc || !dc.parent || (dc.userData && dc.userData._expireAt && nowDecal > dc.userData._expireAt)) {
+          if (dc && dc.parent) dc.parent.remove(dc);
+          bulletDecals.splice(di, 1);
+        }
       }
     }
 

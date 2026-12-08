@@ -165,14 +165,35 @@
     };
   }
 
-  // Raycast acelerado para tiros
+  // Raycast acelerado para tiros (com pré-filtro espacial para ZERO travamento + ignora folhas/planos transparentes!)
   function raycastShot(origin, direction, maxDist = 140) {
     if (!bvhEnabled || colliders.length === 0) return null;
-    _raycaster.near = 0.1;
+    const midX = origin.x + direction.x * (maxDist * 0.45);
+    const midZ = origin.z + direction.z * (maxDist * 0.45);
+    const rad = maxDist * 0.58 + 16;
+    const nearby = getActiveCollidersNear(midX, midZ, rad * rad);
+    if (nearby.length === 0) return null;
+
+    _raycaster.near = 0.15;
     _raycaster.far = maxDist;
     _raycaster.set(origin, direction);
-    const hits = _raycaster.intersectObjects(colliders, false);
-    return (hits && hits.length > 0) ? hits[0] : null;
+    const hits = _raycaster.intersectObjects(nearby, false);
+    if (!hits || hits.length === 0) return null;
+    for (let i = 0; i < hits.length; i++) {
+      const h = hits[i];
+      const obj = h && h.object;
+      if (!obj || !obj.visible) continue;
+      const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+      if (mat) {
+        if (mat.depthWrite === false) continue;
+        if (mat.transparent && typeof mat.opacity === 'number' && mat.opacity < 0.35) continue;
+        if (mat.alphaTest && mat.alphaTest > 0.05) continue; // ignora folhagem/grades alfa-test que geram buraco no ar
+      }
+      const nm = ((obj.name || '') + ' ' + ((mat && mat.name) || '')).toLowerCase();
+      if (/tree|leaf|leaves|bush|foliage|grass|hedge|palm|wire|cable|decal|shadow|col_/.test(nm)) continue;
+      return h;
+    }
+    return null;
   }
 
   window.BrasilBVH = {
