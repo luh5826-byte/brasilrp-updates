@@ -675,19 +675,7 @@
       b.scene.add(grp);
     }
 
-    // 8 Rampas de Saltos Unicos
-    const rampGeo = new THREE.BoxGeometry(4.2, 0.35, 6.2);
-    const rampMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0x78350f, emissiveIntensity: 0.45, metalness: 0.5, roughness: 0.35 });
-    for (const jp of JUMPS_DATA) {
-      const gy = b.getSafeGroundForSpawn(jp.x, jp.z, 2.0);
-      const rGrp = new THREE.Group();
-      rGrp.position.set(jp.x, gy + 0.65, jp.z);
-      rGrp.rotation.y = jp.yaw;
-      const ramp = new THREE.Mesh(rampGeo, rampMat);
-      ramp.rotation.x = -0.32;
-      rGrp.add(ramp);
-      b.scene.add(rGrp);
-    }
+    // Rampas amarelas de saltos unicos removidas a pedido do usuario
   }
 
   function spawnChaserPolice(b, p, wantedLevel) {
@@ -1092,28 +1080,7 @@
         }
       }
 
-      // 8 Rampas de Saltos Unicos
-      if (!Array.isArray(b.save.completedJumps)) b.save.completedJumps = [];
-      for (const jp of JUMPS_DATA) {
-        const dist = Math.hypot(p.x - jp.x, p.z - jp.z);
-        if (dist < 4.5 && kmh >= 65 && (!jumpCooldown[jp.id] || now - jumpCooldown[jp.id] > 5000)) {
-          jumpCooldown[jp.id] = now;
-          car.velY = Math.max(car.velY || 0, Math.min(13.5, kmh * 0.085));
-          car.grounded = false;
-          b.vibrate(45);
-          b.AudioFX.beep(660, 0.14);
-          if (!b.save.completedJumps.includes(jp.id)) {
-            b.save.completedJumps.push(jp.id);
-            const cnt = b.save.completedJumps.length;
-            rewardPlayer(900, 90, `🦅 SALTO ÚNICO (${cnt}/${JUMPS_DATA.length}): ${jp.label} (+R$ 900 • +90 XP)!`);
-            if (cnt === JUMPS_DATA.length) {
-              rewardPlayer(8000, 800, '🏆 TODOS OS 8 SALTOS ÚNICOS COMPLETOS! +R$ 8.000!');
-            }
-          } else {
-            b.showToast(`🦅 ${jp.label} (${kmh} km/h)!`);
-          }
-        }
-      }
+      // Rampas amarelas removidas
     }
 
     // Perseguicao Policial Real (LSPD GTA V) apenas a partir de 2 estrelas (wanted >= 2)

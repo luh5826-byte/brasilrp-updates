@@ -1,8 +1,8 @@
 {
-  "otaVersion": 120,
+  "otaVersion": 121,
   "minApkCodeForOta": 54,
-  "changelog": "Usa _gta5AimTarget, input.aim e cone amplo 18m para reacao imediata de NPCs ao apontar arma",
-  "totalBytes": 57650563,
+  "changelog": "Remove as 8 rampas amarelas de saltos unicos do mapa",
+  "totalBytes": 57649022,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -285,8 +285,8 @@
       "size": 80055
     },
     "js/world_content.js": {
-      "sha256": "fe14268c574ca68efc8e9ea10a9a234df749e9d4872da29283eb73a76718bb3f",
-      "size": 59201
+      "sha256": "8b153b7ba6087c2e09147b64c01d56b3e94c13a31e1932869ce9e6c5b6903eb8",
+      "size": 57660
     },
     "models/chars/gta5_chop.glb": {
       "sha256": "c9771c74f09958ab60b7f098b490fbbfae7367994b10f75970d4720b0a864338",
