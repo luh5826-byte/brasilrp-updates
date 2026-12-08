@@ -1,8 +1,8 @@
 {
-  "otaVersion": 122,
+  "otaVersion": 123,
   "minApkCodeForOta": 54,
-  "changelog": "Otimizacao de performance para 60fps sem alterar graficos (BVH incremental, shadow throttle 30Hz, zero DOM thrashing e zero GC spikes)",
-  "totalBytes": 57656270,
+  "changelog": "Explosao de carros mais lenta/cinematografica ao espalhar pedacos e otimizada para alto FPS",
+  "totalBytes": 57658671,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -213,8 +213,8 @@
       "size": 22597
     },
     "js/game.js": {
-      "sha256": "9354a5812b2c26ed3934e8433355290bb0bc952b3641701ffcf887fa24b736e8",
-      "size": 1055692
+      "sha256": "74ccad88244503790cd9599dd40aa8a73616939ff4368b344f6f40481ab82beb",
+      "size": 1058093
     },
     "js/gta5_hud_audio.js": {
       "sha256": "4167aacdc4c541117592ba7e71459a39f068de7af761d0dc82a7df3d594f0f01",

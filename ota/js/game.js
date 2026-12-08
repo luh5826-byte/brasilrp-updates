@@ -4252,18 +4252,22 @@
     if (typeof ensureVehicleDetachableParts === 'function') {
       ensureVehicleDetachableParts(car);
       if (car._detachParts) {
+        let detachedCnt = 0;
         for (const dp of car._detachParts) {
           if (dp.state !== 'detached') {
-            if (dp.type === 'glass') { dp.state = 'detached'; dp.node.visible = false; }
-            else {
-              _expTmpVec2.set((Math.random() - 0.5) * 2, 1.4, (Math.random() - 0.5) * 2).normalize();
-              detachCarPartToWorld(car, dp, _expTmpVec2, 160, true);
+            if (dp.type === 'glass') {
+              dp.state = 'detached';
+              dp.node.visible = false;
+            } else if (detachedCnt < 6) {
+              detachedCnt++;
+              _expTmpVec2.set((Math.random() - 0.5) * 2, 1.35, (Math.random() - 0.5) * 2).normalize();
+              detachCarPartToWorld(car, dp, _expTmpVec2, 160, true, true);
             }
           }
         }
       }
     }
-    spawnCrashSparksAndDebris(exPos, _expUpVec, 160);
+    spawnCrashSparksAndDebris(exPos, _expUpVec, 160, true);
 
     // Reutiliza a PointLight permanente na cena (zero scene.add/remove -> zero travada WebGL)
     sharedExplosionLight.position.set(exPos.x, exPos.y + 1.1, exPos.z);
@@ -4291,31 +4295,31 @@
     }
     slot.active = true;
     slot.age = 0;
-    slot.maxAge = 0.85;
+    slot.maxAge = 1.65;
     slot.fireMesh.position.copy(exPos);
-    slot.fireMesh.scale.setScalar(0.8);
-    slot.fireMesh.material.opacity = 0.92;
+    slot.fireMesh.scale.setScalar(0.75);
+    slot.fireMesh.material.opacity = 0.90;
     slot.fireMesh.visible = true;
 
     slot.coreMesh.position.copy(exPos);
-    slot.coreMesh.scale.setScalar(0.5);
-    slot.coreMesh.material.opacity = 0.95;
+    slot.coreMesh.scale.setScalar(0.45);
+    slot.coreMesh.material.opacity = 0.94;
     slot.coreMesh.visible = true;
 
     slot.ringMesh.position.set(car.pos.x, car.pos.y + 0.12, car.pos.z);
-    slot.ringMesh.scale.setScalar(1.0);
-    slot.ringMesh.material.opacity = 0.85;
+    slot.ringMesh.scale.setScalar(0.9);
+    slot.ringMesh.material.opacity = 0.82;
     slot.ringMesh.visible = true;
 
-    // Rajada de fumaça escura ao redor (reaproveitando vetores temporários)
-    for (let i = 0; i < 20; i++) {
+    // Rajada de fumaça escura cadenciada ao redor (menos overdraw -> +FPS durante explosão!)
+    for (let i = 0; i < 10; i++) {
       _expTmpVec1.set(
-        car.pos.x + (Math.random() - 0.5) * 2.2,
-        car.pos.y + 0.5 + Math.random() * 1.4,
-        car.pos.z + (Math.random() - 0.5) * 2.2
+        car.pos.x + (Math.random() - 0.5) * 2.0,
+        car.pos.y + 0.5 + Math.random() * 1.2,
+        car.pos.z + (Math.random() - 0.5) * 2.0
       );
-      _expTmpVec2.set((Math.random() - 0.5) * 8, 2.5 + Math.random() * 4, (Math.random() - 0.5) * 8);
-      spawnSmoke(_expTmpVec1, _expTmpVec2);
+      _expTmpVec2.set((Math.random() - 0.5) * 4.5, 1.4 + Math.random() * 2.2, (Math.random() - 0.5) * 4.5);
+      spawnSmoke(_expTmpVec1, _expTmpVec2, { life: 1.35 });
     }
 
     // Dano em área real da explosão (raio 11m): arremessa e abate NPCs próximos e fere/mata jogador próximo!
@@ -4390,13 +4394,15 @@
       if (!ex.active) continue;
       ex.age += dt;
       const t = Math.min(1, ex.age / ex.maxAge);
-      const fireScale = 0.8 + Math.sin(t * Math.PI * 0.75) * 6.2;
+      // Curva cinematográfica mais lenta e suave (evita overdraw gigante e mantém 60 FPS!)
+      const easeOut = 1 - Math.pow(1 - t, 2.2);
+      const fireScale = 0.75 + Math.sin(easeOut * Math.PI * 0.72) * 4.4;
       ex.fireMesh.scale.setScalar(fireScale);
-      ex.fireMesh.material.opacity = Math.max(0, (1 - t) * 0.9);
-      ex.coreMesh.scale.setScalar(0.5 + t * 4.2);
-      ex.coreMesh.material.opacity = Math.max(0, (1 - t * 1.35) * 0.95);
-      ex.ringMesh.scale.setScalar(1 + t * 8.5);
-      ex.ringMesh.material.opacity = Math.max(0, (1 - t) * 0.8);
+      ex.fireMesh.material.opacity = Math.max(0, (1 - t * t) * 0.88);
+      ex.coreMesh.scale.setScalar(0.45 + easeOut * 3.0);
+      ex.coreMesh.material.opacity = Math.max(0, (1 - t * 1.25) * 0.92);
+      ex.ringMesh.scale.setScalar(0.9 + easeOut * 6.8);
+      ex.ringMesh.material.opacity = Math.max(0, (1 - t) * 0.78);
       if (ex.age >= ex.maxAge) {
         ex.active = false;
         ex.fireMesh.visible = false;
@@ -4468,55 +4474,64 @@
   const debrisPool = Array.from({ length: DEBRIS_COUNT }, () => {
     const m = new THREE.Mesh(debrisGeo, debrisMat);
     m.visible = false;
+    m.castShadow = false;
+    m.receiveShadow = false;
     m.frustumCulled = false;
     scene.add(m);
-    return { mesh: m, vel: new THREE.Vector3(), rot: new THREE.Vector3(), life: 0 };
+    return { mesh: m, vel: new THREE.Vector3(), rot: new THREE.Vector3(), life: 0, groundY: 0, gravScale: 1.0, settled: false };
   });
   let debrisCursor = 0;
 
-  function spawnCrashSparksAndDebris(worldPos, normalDir, impactKmh) {
+  function spawnCrashSparksAndDebris(worldPos, normalDir, impactKmh, isExplosion = false) {
     if (!worldPos) return;
     const strength = Math.min(1.0, Math.max(0.25, impactKmh / 120));
-    const nSparks = Math.floor(10 + strength * 22);
+    const nSparks = isExplosion ? 18 : Math.floor(10 + strength * 18);
     const nx = normalDir ? normalDir.x : 0;
     const ny = normalDir ? Math.max(0.25, normalDir.y) : 0.45;
     const nz = normalDir ? normalDir.z : 0;
+    const spdMul = isExplosion ? 0.55 : 1.0;
     for (let k = 0; k < nSparks; k++) {
       const i = sparkCursor;
       sparkCursor = (sparkCursor + 1) % SPARK_COUNT;
       sparkPositions[i * 3] = worldPos.x + (Math.random() - 0.5) * 0.32;
       sparkPositions[i * 3 + 1] = worldPos.y + (Math.random() - 0.5) * 0.25;
       sparkPositions[i * 3 + 2] = worldPos.z + (Math.random() - 0.5) * 0.32;
-      const spd = 3.5 + Math.random() * (9.5 * strength);
+      const spd = (3.5 + Math.random() * (9.5 * strength)) * spdMul;
       sparkVel[i].set(
         nx * spd * 0.7 + (Math.random() - 0.5) * spd * 1.1,
-        ny * spd * 0.8 + 1.8 + Math.random() * 3.8 * strength,
+        (ny * spd * 0.8 + 1.8 + Math.random() * 3.8 * strength) * spdMul,
         nz * spd * 0.7 + (Math.random() - 0.5) * spd * 1.1
       );
-      sparkLife[i] = 0.24 + Math.random() * 0.36;
+      sparkLife[i] = isExplosion ? (0.65 + Math.random() * 0.65) : (0.24 + Math.random() * 0.36);
     }
     sparkGeo.attributes.position.needsUpdate = true;
 
     if (impactKmh >= 52) {
-      const nDebris = Math.min(6, Math.floor(2 + strength * 5));
+      const nDebris = isExplosion ? 6 : Math.min(5, Math.floor(2 + strength * 4));
+      const baseGy = (getGroundHeight ? getGroundHeight(worldPos.x, worldPos.z, worldPos.y) : null) ?? (worldPos.y - 0.8);
       for (let d = 0; d < nDebris; d++) {
         const item = debrisPool[debrisCursor];
         debrisCursor = (debrisCursor + 1) % DEBRIS_COUNT;
         item.mesh.position.set(
-          worldPos.x + (Math.random() - 0.5) * 0.4,
+          worldPos.x + (Math.random() - 0.5) * 0.45,
           worldPos.y + 0.1 + Math.random() * 0.3,
-          worldPos.z + (Math.random() - 0.5) * 0.4
+          worldPos.z + (Math.random() - 0.5) * 0.45
         );
         const sc = 0.65 + Math.random() * 1.15;
         item.mesh.scale.set(sc, sc, sc);
         item.mesh.visible = true;
+        const dMul = isExplosion ? 0.48 : 1.0;
         item.vel.set(
-          nx * 4.0 + (Math.random() - 0.5) * 8.5 * strength,
-          2.6 + Math.random() * 5.2 * strength,
-          nz * 4.0 + (Math.random() - 0.5) * 8.5 * strength
+          (nx * 4.0 + (Math.random() - 0.5) * 8.5 * strength) * dMul,
+          (2.8 + Math.random() * 5.0 * strength) * (isExplosion ? 0.58 : 1.0),
+          (nz * 4.0 + (Math.random() - 0.5) * 8.5 * strength) * dMul
         );
-        item.rot.set((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14);
-        item.life = 1.6 + Math.random() * 1.2;
+        const rMul = isExplosion ? 0.45 : 1.0;
+        item.rot.set((Math.random() - 0.5) * 14 * rMul, (Math.random() - 0.5) * 14 * rMul, (Math.random() - 0.5) * 14 * rMul);
+        item.life = isExplosion ? (2.8 + Math.random() * 1.4) : (1.6 + Math.random() * 1.2);
+        item.groundY = baseGy;
+        item.gravScale = isExplosion ? 0.42 : 1.0;
+        item.settled = false;
       }
     }
   }
@@ -4540,20 +4555,29 @@
       const item = debrisPool[i];
       if (item.life > 0) {
         item.life -= dt;
-        item.vel.y -= 19.5 * dt;
+        if (item.life <= 0) {
+          item.mesh.visible = false;
+          continue;
+        }
+        if (item.settled) continue;
+        item.vel.y -= 19.5 * (item.gravScale || 1.0) * dt;
         item.mesh.position.addScaledVector(item.vel, dt);
         item.mesh.rotation.x += item.rot.x * dt;
         item.mesh.rotation.y += item.rot.y * dt;
         item.mesh.rotation.z += item.rot.z * dt;
-        const gy = (getGroundHeight ? getGroundHeight(item.mesh.position.x, item.mesh.position.z) : 0) ?? 0;
+        const gy = item.groundY || 0;
         if (item.mesh.position.y < gy + 0.05) {
           item.mesh.position.y = gy + 0.05;
-          item.vel.y = Math.abs(item.vel.y) * 0.36;
-          item.vel.x *= 0.68;
-          item.vel.z *= 0.68;
-          item.rot.multiplyScalar(0.65);
+          if (Math.abs(item.vel.y) > 1.2) {
+            item.vel.y = Math.abs(item.vel.y) * 0.36;
+            item.vel.x *= 0.68;
+            item.vel.z *= 0.68;
+            item.rot.multiplyScalar(0.65);
+          } else {
+            item.vel.set(0, 0, 0);
+            item.settled = true;
+          }
         }
-        if (item.life <= 0) item.mesh.visible = false;
       }
     }
   }
@@ -4649,7 +4673,7 @@
     if (parts.length > 0) car._detachParts = parts;
   }
 
-  function detachCarPartToWorld(car, dp, pushDir, impactKmh, skipSparks) {
+  function detachCarPartToWorld(car, dp, pushDir, impactKmh, skipSparks, isExplosion = false) {
     if (!dp || dp.state === 'detached' || !dp.node) return;
     dp.state = 'detached';
     dp.node.updateMatrixWorld(true);
@@ -4661,31 +4685,47 @@
     dp.node.quaternion.copy(_dpTmpQuat);
     dp.node.scale.copy(_dpTmpScale);
     dp.node.visible = true;
+    // Desativa castShadow nas peças voando para não duplicar draw calls no shadow map 2048x2048!
+    dp.node.traverse((ch) => { if (ch && ch.isMesh) ch.castShadow = false; });
     scene.add(dp.node);
 
-    const baseVx = (car.vel ? car.vel.x : 0) * 0.65;
-    const baseVz = (car.vel ? car.vel.z : 0) * 0.65;
-    const kick = Math.min(11.0, Math.max(3.5, impactKmh * 0.085));
+    // Limita total de peças soltas simultâneas na cena (evita acúmulo de draw calls em várias explosões)
+    if (detachedVehicleParts.length >= 12) {
+      const oldest = detachedVehicleParts.shift();
+      if (oldest && oldest.node && oldest.node.parent === scene) scene.remove(oldest.node);
+    }
+
+    const baseVx = (car.vel ? car.vel.x : 0) * (isExplosion ? 0.35 : 0.65);
+    const baseVz = (car.vel ? car.vel.z : 0) * (isExplosion ? 0.35 : 0.65);
+    const kick = isExplosion
+      ? Math.min(5.6, Math.max(2.6, impactKmh * 0.036))
+      : Math.min(11.0, Math.max(3.5, impactKmh * 0.085));
     const px = pushDir ? pushDir.x : (Math.random() - 0.5);
     const pz = pushDir ? pushDir.z : (Math.random() - 0.5);
+    const rotMul = isExplosion ? 0.42 : 1.0;
+    const baseGy = (car && car.pos ? car.pos.y : 0) + 0.08;
     detachedVehicleParts.push({
       car,
       dp,
       node: dp.node,
       vel: new THREE.Vector3(
-        baseVx + px * kick + (Math.random() - 0.5) * 3.2,
-        Math.min(7.5, 2.8 + impactKmh * 0.042),
-        baseVz + pz * kick + (Math.random() - 0.5) * 3.2
+        baseVx + px * kick + (Math.random() - 0.5) * (isExplosion ? 1.8 : 3.2),
+        isExplosion ? (3.4 + Math.random() * 2.2) : Math.min(7.5, 2.8 + impactKmh * 0.042),
+        baseVz + pz * kick + (Math.random() - 0.5) * (isExplosion ? 1.8 : 3.2)
       ),
       rotVel: new THREE.Vector3(
-        (Math.random() - 0.5) * 9.5,
-        (Math.random() - 0.5) * 9.5,
-        (Math.random() - 0.5) * 9.5
+        (Math.random() - 0.5) * 9.5 * rotMul,
+        (Math.random() - 0.5) * 9.5 * rotMul,
+        (Math.random() - 0.5) * 9.5 * rotMul
       ),
       life: 14.0,
-      bounces: 0
+      bounces: 0,
+      gravScale: isExplosion ? 0.42 : 1.0,
+      groundY: baseGy,
+      groundSkip: 0,
+      settled: false
     });
-    if (!skipSparks) spawnCrashSparksAndDebris(_dpTmpPos, pushDir, impactKmh);
+    if (!skipSparks) spawnCrashSparksAndDebris(_dpTmpPos, pushDir, impactKmh, isExplosion);
   }
 
   function playGlassShatterSFX() {
@@ -5431,7 +5471,7 @@
       }
     }
 
-    // 2. Peças arrancadas voando pelo cenário com gravidade e quique no asfalto!
+    // 2. Peças arrancadas voando pelo cenário com gravidade cadenciada, quique e cache de solo (zero queda de FPS!)
     for (let i = detachedVehicleParts.length - 1; i >= 0; i--) {
       const it = detachedVehicleParts[i];
       it.life -= dt;
@@ -5440,27 +5480,29 @@
         detachedVehicleParts.splice(i, 1);
         continue;
       }
-      it.vel.y -= 19.6 * dt;
+      if (it.settled) continue;
+      it.vel.y -= 19.6 * (it.gravScale || 1.0) * dt;
       it.node.position.addScaledVector(it.vel, dt);
       it.node.rotation.x += it.rotVel.x * dt;
       it.node.rotation.y += it.rotVel.y * dt;
       it.node.rotation.z += it.rotVel.z * dt;
-      let gy = (it.car && it.car.pos ? it.car.pos.y : 0) + 0.10;
-      if (typeof getWalkableGround === 'function') {
+      if (typeof getWalkableGround === 'function' && ((++it.groundSkip & 1) === 0)) {
         const g = getWalkableGround(it.node.position.x, it.node.position.z, it.node.position.y + 0.5, 2.0);
-        if (g !== null) gy = g + 0.08;
+        if (g !== null) it.groundY = g + 0.08;
       }
+      const gy = it.groundY !== undefined ? it.groundY : ((it.car && it.car.pos ? it.car.pos.y : 0) + 0.10);
       if (it.node.position.y < gy) {
         it.node.position.y = gy;
-        if (Math.abs(it.vel.y) > 2.0 && it.bounces < 3) {
-          it.vel.y = -it.vel.y * 0.42;
-          it.vel.x *= 0.72;
-          it.vel.z *= 0.72;
-          it.rotVel.multiplyScalar(0.65);
+        if (Math.abs(it.vel.y) > 1.6 && it.bounces < 3) {
+          it.vel.y = -it.vel.y * 0.40;
+          it.vel.x *= 0.68;
+          it.vel.z *= 0.68;
+          it.rotVel.multiplyScalar(0.62);
           it.bounces++;
         } else {
           it.vel.set(0, 0, 0);
-          it.rotVel.multiplyScalar(0.82);
+          it.rotVel.set(0, 0, 0);
+          it.settled = true;
         }
       }
     }
