@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 109,
+  "otaVersion": 110,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/b71e84ccdaa598f71584620bc78601c4c8e67552/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/b71e84ccdaa598f71584620bc78601c4c8e67552/ota_manifest.json",
-  "otaChangelog": "Removido teleporte forçado do veículo ao morrer no Hospital (agora apenas o jogador renasce a pé na porta do Hospital, sem enfiar o carro dentro das paredes)."
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/9f6e63439d54522395b395cea1be131832f46fbf/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/9f6e63439d54522395b395cea1be131832f46fbf/ota_manifest.json",
+  "otaChangelog": "Correção completa de carros NPC e pedestres: rodas girando/esterçando sem travar, pneus e pés rentes ao chão em LS, fim do deadlock frontal e da direção invertida ao ceder passagem à polícia, carjacking com 1 motorista + reposição de tráfego, correção de crash spawnNpc nas viaturas SWAT + LOS/OBB, colisão OBB+altura Y para NPCs/policiais, sem congelar atrás da câmera e suporte a ladeiras/rodovias/diagonais em Los Santos"
 }
