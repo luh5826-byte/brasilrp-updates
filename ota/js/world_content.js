@@ -703,30 +703,27 @@
       }
     }
     if (!grp) return;
-    let sx = p.x + 42, sz = p.z + 42, sy = p.y;
+    let sx = null, sz = null, sy = null, syaw = null;
     if (window.BrasilLosSantos && window.BrasilLosSantos.pickTrafficSpawn) {
-      const sp = window.BrasilLosSantos.pickTrafficSpawn(p.x, p.z, 30, 68, p.y);
-      if (sp) { sx = sp.x; sz = sp.z; sy = sp.y; }
-      else {
-        const ang = Math.random() * Math.PI * 2;
-        sx = p.x + Math.cos(ang) * 42;
-        sz = p.z + Math.sin(ang) * 42;
-        sy = b.getSafeGroundForSpawn(sx, sz, p.y);
-      }
+      const sp = window.BrasilLosSantos.pickTrafficSpawn(p.x, p.z, 26, 72, p.y);
+      if (!sp) return; // Nunca spawna viatura dentro de prédios/paredes — espera achar rua real!
+      sx = sp.x; sz = sp.z; sy = sp.y; syaw = sp.yaw;
     } else {
       const ang = Math.random() * Math.PI * 2;
       sx = p.x + Math.cos(ang) * 42;
       sz = p.z + Math.sin(ang) * 42;
       sy = b.getSafeGroundForSpawn(sx, sz, p.y);
+      syaw = Math.atan2(p.x - sx, p.z - sz);
     }
     grp.position.set(sx, sy + 0.08, sz);
+    grp.rotation.y = syaw;
     b.scene.add(grp);
     chaserPolice = {
       grp, mesh: grp, lightB, lightR, wheels, pos: grp.position,
       vel: new THREE.Vector3(), forwardSign: 1,
-      yaw: Math.atan2(p.x - sx, p.z - sz), bustTimer: 0,
+      yaw: syaw, bustTimer: 0,
       hp: 100, engineHp: 100, broken: false, burning: false, exploded: false,
-      isPoliceChaser: true, shootCooldown: 1.2
+      isPoliceChaser: true, shootCooldown: 1.2, steerAvoidDir: 1, stuckTimer: 0
     };
     window._activePoliceChaser = chaserPolice;
     b.showToast('🚨 Viatura POLÍCIA 190 em perseguição!', 2600);
@@ -1148,13 +1145,56 @@
           if (chaserPolice.lightB) chaserPolice.lightB.visible = flash;
           if (chaserPolice.lightR) chaserPolice.lightR.visible = !flash;
           if (dist > 6.5) {
-            const spdMs = Math.min(20, 10.5 + wanted * 1.6);
-            const spd = spdMs * dt;
-            chaserPolice.pos.x += (dx / dist) * spd;
-            chaserPolice.pos.z += (dz / dist) * spd;
+            const desiredYaw = Math.atan2(dx, dz);
+            let targetYaw = desiredYaw;
+            const prevPX = chaserPolice.pos.x, prevPZ = chaserPolice.pos.z;
+            const hasBvh = Boolean(window.BrasilBVH && window.BrasilBVH.isEnabled && window.BrasilBVH.isEnabled() && window.BrasilBVH.getColliderCount && window.BrasilBVH.getColliderCount() > 0);
+            let blockedAhead = false;
+            if (hasBvh) {
+              const orig = new THREE.Vector3(chaserPolice.pos.x, chaserPolice.pos.y + 0.95, chaserPolice.pos.z);
+              const fDir = new THREE.Vector3(Math.sin(chaserPolice.yaw), 0, Math.cos(chaserPolice.yaw));
+              const hitF = window.BrasilBVH.raycastShot(orig, fDir, 6.0);
+              if (hitF && hitF.distance < 5.5) {
+                blockedAhead = true;
+                // Testa esquerda vs direita (±55°) para contornar prédios e muros pelas ruas!
+                const yawL = chaserPolice.yaw + 0.96;
+                const yawR = chaserPolice.yaw - 0.96;
+                const hL = window.BrasilBVH.raycastShot(orig, new THREE.Vector3(Math.sin(yawL), 0, Math.cos(yawL)), 8.0);
+                const hR = window.BrasilBVH.raycastShot(orig, new THREE.Vector3(Math.sin(yawR), 0, Math.cos(yawR)), 8.0);
+                const dL = hL ? hL.distance : 9.0;
+                const dR = hR ? hR.distance : 9.0;
+                targetYaw = (dL >= dR) ? yawL : yawR;
+              }
+            }
+            let diffY = targetYaw - chaserPolice.yaw;
+            while (diffY > Math.PI) diffY -= Math.PI * 2;
+            while (diffY < -Math.PI) diffY += Math.PI * 2;
+            chaserPolice.yaw += diffY * Math.min(1, dt * (blockedAhead ? 5.5 : 3.2));
+            const spdMs = blockedAhead ? 6.5 : Math.min(18, 9.5 + wanted * 1.4);
+            const stepX = Math.sin(chaserPolice.yaw) * spdMs * dt;
+            const stepZ = Math.cos(chaserPolice.yaw) * spdMs * dt;
+            chaserPolice.pos.x += stepX;
+            chaserPolice.pos.z += stepZ;
+            // Colisão real com paredes/prédios (nunca entra em prédios!)
+            if (window.BrasilLosSantos && window.BrasilLosSantos.resolveMapWallCollision) {
+              window.BrasilLosSantos.resolveMapWallCollision(chaserPolice.pos, 1.55, null, 1.0);
+            }
+            if (hasBvh) {
+              const mdx = chaserPolice.pos.x - prevPX, mdz = chaserPolice.pos.z - prevPZ;
+              const mLen = Math.hypot(mdx, mdz);
+              if (mLen > 0.04) {
+                const bh = window.BrasilBVH.raycastShot(new THREE.Vector3(prevPX, chaserPolice.pos.y + 0.95, prevPZ), new THREE.Vector3(mdx / mLen, 0, mdz / mLen), mLen + 1.5);
+                if (bh && bh.distance < mLen + 1.4) {
+                  chaserPolice.pos.x = prevPX;
+                  chaserPolice.pos.z = prevPZ;
+                  chaserPolice.yaw += 0.95 * dt * 4.0;
+                }
+              }
+            }
             const gyP = b.getSafeGroundForSpawn(chaserPolice.pos.x, chaserPolice.pos.z, chaserPolice.pos.y);
-            if (Number.isFinite(gyP)) chaserPolice.pos.y = gyP + 0.08;
-            chaserPolice.yaw = Math.atan2(dx, dz);
+            if (Number.isFinite(gyP) && Math.abs(gyP - chaserPolice.pos.y) < 3.5) {
+              chaserPolice.pos.y += (gyP + 0.08 - chaserPolice.pos.y) * Math.min(1, dt * 12);
+            }
             chaserPolice.grp.rotation.y = chaserPolice.yaw;
             if (chaserPolice.wheels && chaserPolice.wheels.length > 0) {
               const wSpin = spdMs * dt * 2.5;

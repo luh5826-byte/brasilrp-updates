@@ -12898,7 +12898,10 @@
       );
     };
   }
-  const closePhoneFn = () => { if (el('phoneModal')) el('phoneModal').classList.add('hidden'); };
+  const closePhoneFn = () => {
+    if (el('phoneModal')) el('phoneModal').classList.add('hidden');
+    window._gta5TimeScale = 1.0;
+  };
   if (el('btnClosePhone')) el('btnClosePhone').onclick = closePhoneFn;
   if (el('btnClosePhoneTop')) el('btnClosePhoneTop').onclick = closePhoneFn;
   if (el('phoneModal')) {

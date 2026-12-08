@@ -1745,9 +1745,13 @@
 
     tickCharacterSwitch(rawDt || dt);
     tickCrashCam(rawDt || dt);
-    // Garante câmera lenta contínua estilo GTA V enquanto a Roda de Armas ou Seletor de Personagem estiver aberto
+    // Garante câmera lenta contínua estilo GTA V enquanto a Roda de Armas, Seletor de Personagem ou Celular iFruit estiver aberto
     if (!crashCam.active && !switchSt.active && !(b.player && b.player.dead)) {
-      if (!wwOverlay.classList.contains('hidden')) {
+      const phoneEl = document.getElementById('phoneModal');
+      const phoneOpen = Boolean(phoneEl && !phoneEl.classList.contains('hidden'));
+      if (phoneOpen) {
+        window._gta5TimeScale = 0.08; // Tempo quase congelado ao usar o iFruit!
+      } else if (!wwOverlay.classList.contains('hidden')) {
         window._gta5TimeScale = 0.18;
       } else if (!charWheel.classList.contains('hidden')) {
         window._gta5TimeScale = 0.22;
