@@ -5233,12 +5233,15 @@
       }
     }
 
-    // Sistema de CAPOTAMENTO físico real em batidas fortes laterais/quina (>= 68 km/h) ou frontais extremas (>= 98 km/h)!
-    if (!car.isHelicopter && !car.rolloverActive && (impactKmh >= 98 || (impactKmh >= 68 && Math.abs(localSide) > halfW * 0.34))) {
+    // Sistema de CAPOTAMENTO realista: NÃO acontece em toda batida — só em pancada lateral/quina violenta (>= 135 km/h) ou impacto extremo (>= 185 km/h)!
+    const isHeavyVeh = (car.mass || 1.35) >= 2.5;
+    const hardSideFlip = !isHeavyVeh && impactKmh >= 135 && Math.abs(localSide) > halfW * 0.55 && Math.random() < 0.45;
+    const extremeFlip = impactKmh >= (isHeavyVeh ? 195 : 180) && Math.random() < 0.55;
+    if (!car.isHelicopter && !car.rolloverActive && (hardSideFlip || extremeFlip)) {
       car.rolloverActive = true;
       const rollDir = localSide >= 0 ? -1 : 1;
-      car.rolloverVel = rollDir * Math.min(9.5, 5.2 + (impactKmh - 65) * 0.08);
-      car.velY = Math.max(car.velY || 0, Math.min(5.8, 3.2 + (impactKmh - 65) * 0.04));
+      car.rolloverVel = rollDir * Math.min(8.8, 5.0 + (impactKmh - 120) * 0.06);
+      car.velY = Math.max(car.velY || 0, Math.min(5.2, 2.8 + (impactKmh - 120) * 0.03));
       car.grounded = false;
       if (car === player.inCar) {
         showToast('🔄 CAPOTAMENTO!', 2200);
