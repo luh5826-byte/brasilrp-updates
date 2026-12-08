@@ -201,8 +201,9 @@
     if ((c.includes('explo') || c.includes('boom') || c.includes('bomba')) && getClip('death_explosion')) {
       return 'death_explosion';
     }
-    const isLong = armed && weaponCat && weaponCat !== 'Pistola' && weaponCat !== 'Revólver';
-    if (isLong && getClip('death_rifle')) return 'death_rifle';
+    // Se estiver segurando qualquer arma -> usa morte segurando arma do Mixamo (death_rifle)
+    if (armed && getClip('death_rifle')) return 'death_rifle';
+    // Sem arma -> morte por tiro limpa do Mixamo (death_front / death_back / death_headshot)
     if (c.includes('head') && getClip('death_headshot')) return 'death_headshot';
     if (c.includes('chest') || c.includes('peito')) {
       return getClip('death_back') ? 'death_back' : 'death_front';

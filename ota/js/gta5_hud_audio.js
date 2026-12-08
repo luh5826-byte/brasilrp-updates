@@ -222,21 +222,8 @@
   }
 
   function triggerWastedEffect(player) {
-    if (wastedActive) return;
-    wastedActive = true;
-    const ov = document.getElementById('gta5WastedOverlay');
-    if (ov) ov.classList.add('show');
-    playSfx('playerSwitch', 0.85, 0.65);
-    setTimeout(() => {
-      if (ov) ov.classList.remove('show');
-      if (player) {
-        player.hp = 100;
-        player.wanted = 0;
-        const hpEl = document.getElementById('hpFill');
-        if (hpEl) hpEl.style.width = '100%';
-      }
-      wastedActive = false;
-    }, 3200);
+    // Controlado exclusivamente por game.js (respawnAtHospital) para NUNCA repetir 2x "SE FODEU"!
+    return;
   }
 
   let lastTs = performance.now();

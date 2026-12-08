@@ -15423,13 +15423,14 @@
       if (window.BrasilGTA5Audio && window.BrasilGTA5Audio.playSfx) {
         window.BrasilGTA5Audio.playSfx('playerSwitch', 0.9, 0.58);
       }
+      // Para qualquer ragdoll procedural antes da morte para NÃO deformar os braços do Mixamo!
+      if (window.BrasilPhysics && window.BrasilPhysics.stopRagdoll) {
+        window.BrasilPhysics.stopRagdoll(player);
+      }
       if (window.BrasilMixamo && window.BrasilMixamo.triggerDeath) {
         window.BrasilMixamo.triggerDeath(player, reason, Boolean(player.weaponEquippedId), player.weaponCat || '');
       } else if (window.BrasilMixamo && window.BrasilMixamo.triggerDeathFront) {
         window.BrasilMixamo.triggerDeathFront(player, reason);
-      }
-      if (window.BrasilPhysics && window.BrasilPhysics.triggerRagdoll) {
-        window.BrasilPhysics.triggerRagdoll(player, (Math.random() - 0.5) * 2.5, 2.2, (Math.random() - 0.5) * 2.5, 5.8);
       }
       const wastedOv = document.getElementById('gta5WastedOverlay');
       if (wastedOv) wastedOv.classList.remove('show');
