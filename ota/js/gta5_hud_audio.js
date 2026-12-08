@@ -192,13 +192,31 @@
   let wastedActive = false;
 
   function getLosSantosZone(x, z) {
-    if (z > 1050 && x < 200) return 'AEROPORTO INTERNACIONAL LSIA';
-    if (x > 350 && z < -200) return 'VINEWOOD HILLS';
-    if (x < -450 && z < 200) return 'DEL PERRO • VESPUCCI';
-    if (z > 400 && x >= 200) return 'PORTO DE LOS SANTOS';
-    if (x > -260 && x < 120 && z > -260 && z < 160) return 'DOWNTOWN LOS SANTOS';
-    if (z > 160 && x < 200) return 'GROVE STREET • DAVIS';
-    return 'LOS SANTOS • SAN ANDREAS';
+    // 18 bairros reais de Los Santos calibrados nos limites exatos do mapa (X: -930..+793, Z: -196..+1422)
+    if (z < 120) {
+      if (x < -420) return { name: 'PACIFIC BLUFFS', sub: 'COSTA OESTE • LOS SANTOS' };
+      if (x < -140) return { name: 'ROCKFORD HILLS', sub: 'ZONA NOBRE • LOS SANTOS' };
+      if (x < 180)  return { name: 'VINEWOOD', sub: 'VINEWOOD BLVD • LOS SANTOS' };
+      if (x < 440)  return { name: 'VINEWOOD HILLS', sub: 'COLINAS • LOS SANTOS' };
+      return { name: 'MIRROR PARK', sub: 'ZONA LESTE • LOS SANTOS' };
+    }
+    if (z < 460) {
+      if (x < -520) return { name: 'DEL PERRO BEACH', sub: 'PÍER & ORLA • LOS SANTOS' };
+      if (x < -260) return { name: 'DEL PERRO', sub: 'AVENIDA DEL PERRO • LOS SANTOS' };
+      if (x < -40)  return { name: 'LITTLE SEOUL', sub: 'CENTRO-OESTE • LOS SANTOS' };
+      if (x < 200)  return { name: 'DOWNTOWN LOS SANTOS', sub: 'CENTRO FINANCEIRO • LOS SANTOS' };
+      if (x < 440)  return { name: 'MISSION ROW', sub: 'DISTRITO CENTRAL • LOS SANTOS' };
+      return { name: 'LA MESA', sub: 'ZONA INDUSTRIAL • LOS SANTOS' };
+    }
+    if (z < 820) {
+      if (x < -380) return { name: 'VESPUCCI BEACH', sub: 'CALÇADÃO & PRAIA • LOS SANTOS' };
+      if (x < -120) return { name: 'VESPUCCI CANALS', sub: 'CANAIS • LOS SANTOS' };
+      if (x < 160)  return { name: 'STRAWBERRY • DAVIS', sub: 'CENTRAL MEDICAL • LOS SANTOS' };
+      if (x < 380)  return { name: 'GROVE STREET', sub: 'CHAMBERLAIN HILLS • LOS SANTOS' };
+      return { name: 'CYPRESS FLATS', sub: 'EL BURRO HEIGHTS • LOS SANTOS' };
+    }
+    if (x < 180) return { name: 'AEROPORTO LSIA', sub: 'PISTAS & HANGARES • LOS SANTOS' };
+    return { name: 'PORTO DE LOS SANTOS', sub: 'TERMINAL MARÍTIMO • LOS SANTOS' };
   }
 
   function showVehicleBanner(car) {
@@ -213,12 +231,26 @@
     playSfx('door', 0.55);
   }
 
-  function showZoneBanner(name) {
+  function showZoneBanner(zoneObj) {
     const elZ = document.getElementById('gta5ZoneBanner');
-    if (!elZ) return;
-    elZ.textContent = name;
+    if (!elZ || !zoneObj) return;
+    const name = typeof zoneObj === 'string' ? zoneObj : (zoneObj.name || 'LOS SANTOS');
+    const sub = typeof zoneObj === 'string' ? 'LOS SANTOS • SAN ANDREAS' : (zoneObj.sub || 'LOS SANTOS • SAN ANDREAS');
+    const elN = document.getElementById('gta5ZoneName');
+    const elS = document.getElementById('gta5ZoneSub');
+    if (elN && elS) {
+      elN.textContent = name;
+      elS.textContent = sub;
+    } else {
+      elZ.textContent = name;
+    }
+    const tag = document.getElementById('zoneName');
+    if (tag) {
+      tag.textContent = name;
+      tag.classList.remove('hidden');
+    }
     elZ.classList.add('show');
-    zoneBannerTimer = 3.2;
+    zoneBannerTimer = 3.8;
   }
 
   function triggerWastedEffect(player) {
@@ -251,13 +283,19 @@
         }
       }
 
-      // 2. Bairro atual de Los Santos
-      if (p.pos) {
-        const zName = getLosSantosZone(p.pos.x, p.pos.z);
-        if (zName !== lastZoneName) {
-          lastZoneName = zName;
-          showZoneBanner(zName);
+      // 2. Bairro atual de Los Santos (mostra banner cinematográfico sempre que entrar num bairro novo!)
+      const isPlayingNow = !b.getGameMode || b.getGameMode() === 'playing';
+      if (isPlayingNow && p.pos) {
+        const zObj = getLosSantosZone(p.pos.x, p.pos.z);
+        if (zObj && zObj.name !== lastZoneName) {
+          lastZoneName = zObj.name;
+          showZoneBanner(zObj);
         }
+      } else if (!isPlayingNow) {
+        lastZoneName = '';
+        zoneBannerTimer = 0;
+        const elZ = document.getElementById('gta5ZoneBanner');
+        if (elZ) elZ.classList.remove('show');
       }
       if (zoneBannerTimer > 0) {
         zoneBannerTimer -= dt;

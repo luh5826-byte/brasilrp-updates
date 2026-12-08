@@ -1,7 +1,7 @@
 {
-  "otaVersion": 99,
+  "otaVersion": 100,
   "minApkCodeForOta": 54,
-  "changelog": "MEGA UPDATE LOS SANTOS ALIVE: Eventos espontâneos (Assalto Relâmpago + Carro-Forte), Guerra de Gangues com renda passiva, Polícia 3★-5★ (Faixa de Pregos + Helicóptero com Holofote), 8 Rampas Stunt Jump, 3 Corridas Clandestinas com rivais IA, Assalto a Banco, Roubo de Supercarro, XP/Patentes e NPCs se rendendo ao mirar!",
+  "changelog": "Banner cinematográfico de bairro na tela (18 bairros reais de Los Santos calibrados no mapa) exibido sempre que entrar em um novo bairro, livre de sobreposição com os botões.",
   "totalBytes": 54949208,
   "files": {
     "audio/gta5/ambience_city.mp3": {
@@ -137,16 +137,16 @@
       "size": 25118
     },
     "index.html": {
-      "sha256": "b245ed0f1f35587cf9fa6a191d1bb6d896441430f3ef0c987c30ff373c608612",
-      "size": 158584
+      "sha256": "29c1e1e2ff1be59ed382febf0b4066f086dbcf13af40b4175f5b33b58078f156",
+      "size": 159394
     },
     "js/game.js": {
       "sha256": "e7763d44ff6dcb01002ed2aabf784c2a158427d65dbb92a56b98437155b6b675",
       "size": 1002104
     },
     "js/gta5_hud_audio.js": {
-      "sha256": "da99c3672b082016c7d3be5726077d74650eeba5e055a16bd18119410f66a056",
-      "size": 10566
+      "sha256": "4be71f6031052a897fab57b565ca7ece4bb07790ed5ce9b8bfc4d9cd1ab8275d",
+      "size": 12878
     },
     "js/gta5_mechanics.js": {
       "sha256": "8e965d8aaa30afe459905741e30085a5a3a4e0197b4bb013b5fd70cb9ba1fa6f",
