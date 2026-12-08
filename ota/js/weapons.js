@@ -462,43 +462,8 @@
     const isMetal = (surfaceType === 'metal' || surfaceType === 'car' || surfaceType === 'airplane' || surfaceType === 'traffic_light');
     const nrm = normal && normal.lengthSq() > 0.01 ? normal.clone().normalize() : new THREE.Vector3(0, 1, 0);
 
-    // 1) Marca de bala ou vidro estilhaçado (SOMENTE em superfícies sólidas reais — NUNCA flutuando no ar!)
-    if (surfaceType !== 'traffic_light') {
-      const size = (isGlass ? 0.42 : (isMetal ? 0.16 : 0.22)) * scaleMult * (0.85 + Math.random() * 0.30);
-      const decalMat = isGlass ? decalMatGlass : (isMetal ? decalMatMetal : decalMatConcrete);
-      const decal = new THREE.Mesh(decalGeo, decalMat);
-      decal.scale.set(size, size, 1);
-      decal.frustumCulled = true;
-      decal.renderOrder = 2;
-      decal.userData._expireAt = performance.now() + 12000; // Expira em 12s para nunca ficar órfão no ar!
-
-      if (attachParent && attachParent.isObject3D) {
-        attachParent.updateMatrixWorld();
-        const invMat = new THREE.Matrix4().copy(attachParent.matrixWorld).invert();
-        const localPt = point.clone().addScaledVector(nrm, 0.018).applyMatrix4(invMat);
-        const localPt2 = point.clone().addScaledVector(nrm, 1.0).applyMatrix4(invMat);
-        const localNrm = localPt2.sub(localPt).normalize();
-        decal.position.copy(localPt);
-        decal.quaternion.setFromUnitVectors(_zAxis, localNrm);
-        decal.rotateZ(Math.random() * Math.PI * 2);
-        const ps = new THREE.Vector3();
-        attachParent.getWorldScale(ps);
-        if (ps.x > 0.05) decal.scale.set(size / ps.x, size / ps.y, 1);
-        attachParent.add(decal);
-      } else {
-        decal.position.copy(point).addScaledVector(nrm, 0.018);
-        decal.quaternion.setFromUnitVectors(_zAxis, nrm);
-        decal.rotateZ(Math.random() * Math.PI * 2);
-        b.scene.add(decal);
-      }
-
-      bulletDecals.push(decal);
-      if (bulletDecals.length > MAX_BULLET_DECALS) {
-        const old = bulletDecals.shift();
-        if (old && old.parent) old.parent.remove(old);
-      }
-    }
-
+    // Decals planos de buraco de tiro desativados para eliminar 100% os buracos flutuando no ar
+    // (mantém faíscas metálicas, estilhaços de vidro 3D, lascas de concreto, poeira e som real de impacto/vidro!)
     if (isGlass) playGlassBreakSfx();
 
     // 2) Partículas de impacto leves (máx 4 por tiro para 60 FPS cravados em rajada!)

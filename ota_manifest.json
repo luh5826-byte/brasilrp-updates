@@ -1,7 +1,7 @@
 {
-  "otaVersion": 106,
+  "otaVersion": 107,
   "minApkCodeForOta": 54,
-  "changelog": "Vidros de carros, lojas e prédios quebram imediatamente com 1 tiro a qualquer distância (sem filtro de opacidade bloqueando janelas no BVH e fallback universal de vidros na cabine dos veículos).",
+  "changelog": "Distância de visão padrão definida para CURTA (corrigido bug 0||1 no botão CURTA) e removidos os decals planos de buraco de tiro no ar (mantendo faíscas, estilhaços de vidro 3D, lascas e poeira).",
   "totalBytes": 54949208,
   "files": {
     "audio/gta5/ambience_city.mp3": {
@@ -137,12 +137,12 @@
       "size": 25118
     },
     "index.html": {
-      "sha256": "29c1e1e2ff1be59ed382febf0b4066f086dbcf13af40b4175f5b33b58078f156",
+      "sha256": "b4df433107a772c884b4e757ce0bf104013b0edab21de17435211f7a686e9833",
       "size": 159394
     },
     "js/game.js": {
-      "sha256": "2ce20010e4f2d6ca9953a9cce137e3142f33e86ba6e0283723333a65c09e5a6c",
-      "size": 1006822
+      "sha256": "6ba0581b376eb30e22f06237a5b9d043943e805acd4f37c18c0c64622a23d7dd",
+      "size": 1006995
     },
     "js/gta5_hud_audio.js": {
       "sha256": "fc0314d9bf8fd8ce5629885081d9cbdbf40d372230e7d7c26320e4ba17025fdf",
@@ -165,8 +165,8 @@
       "size": 41470
     },
     "js/weapons.js": {
-      "sha256": "de88d06ef61069fba7a4ab975e668548b8342d4bb29d2ac3ab28cb5ceacd02b1",
-      "size": 68270
+      "sha256": "2ca2e1b5047808ad46bd662c69902d9323f747142758a11a3aef629d22931eb5",
+      "size": 66686
     },
     "js/world_content.js": {
       "sha256": "fe14268c574ca68efc8e9ea10a9a234df749e9d4872da29283eb73a76718bb3f",

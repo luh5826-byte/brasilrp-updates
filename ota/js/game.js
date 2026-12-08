@@ -10032,8 +10032,10 @@
   document.querySelectorAll('#dist-pills .pill-btn').forEach((btn) => {
     btn.onclick = () => {
       setActivePill('#dist-pills', btn);
-      qualityIdx = parseInt(btn.dataset.dist, 10) || 1;
+      const parsedDist = parseInt(btn.dataset.dist, 10);
+      qualityIdx = Number.isFinite(parsedDist) ? Math.max(0, Math.min(2, parsedDist)) : 0;
       save.dist = qualityIdx;
+      save.distUserSet = true;
       persistSave();
       updateChunkStreaming(player.pos.x, player.pos.z);
     };
@@ -10141,8 +10143,9 @@
     if (fpsBtn) setActivePill('#fps-pills', fpsBtn);
     applyTargetFps(save.targetFps || 120);
 
-    const distVal = typeof save.dist === 'number' ? save.dist : 1;
+    const distVal = (save.distUserSet && typeof save.dist === 'number') ? save.dist : 0;
     qualityIdx = Math.max(0, Math.min(2, distVal));
+    save.dist = qualityIdx;
     const dBtn = document.querySelector(`#dist-pills .pill-btn[data-dist="${qualityIdx}"]`);
     if (dBtn) setActivePill('#dist-pills', dBtn);
 
