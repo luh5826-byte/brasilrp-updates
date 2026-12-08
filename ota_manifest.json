@@ -1,7 +1,7 @@
 {
-  "otaVersion": 107,
+  "otaVersion": 108,
   "minApkCodeForOta": 54,
-  "changelog": "Distância de visão padrão definida para CURTA (corrigido bug 0||1 no botão CURTA) e removidos os decals planos de buraco de tiro no ar (mantendo faíscas, estilhaços de vidro 3D, lascas e poeira).",
+  "changelog": "Eliminado travamento ao atirar (zero Box3.setFromObject, pool fixo zero-alocação para traçantes/partículas, zero re-parse de DOM e 1 único raycast BVH), motoristas NPC visíveis em 100% dos carros de tráfego e ejeção/morte em acidente indo direto pro chão sem ficar em pé ao lado da porta.",
   "totalBytes": 54949208,
   "files": {
     "audio/gta5/ambience_city.mp3": {
@@ -141,8 +141,8 @@
       "size": 159394
     },
     "js/game.js": {
-      "sha256": "6ba0581b376eb30e22f06237a5b9d043943e805acd4f37c18c0c64622a23d7dd",
-      "size": 1006995
+      "sha256": "c543ae6e042ae6d0a3059b53980fa00b185044c556b0bd55a7b781e271f8eebd",
+      "size": 1011302
     },
     "js/gta5_hud_audio.js": {
       "sha256": "fc0314d9bf8fd8ce5629885081d9cbdbf40d372230e7d7c26320e4ba17025fdf",
@@ -165,8 +165,8 @@
       "size": 41470
     },
     "js/weapons.js": {
-      "sha256": "2ca2e1b5047808ad46bd662c69902d9323f747142758a11a3aef629d22931eb5",
-      "size": 66686
+      "sha256": "abd53a35c9b00d1763839a12588520ba8d67d202f99bdaa55d785dfae34d34ab",
+      "size": 68554
     },
     "js/world_content.js": {
       "sha256": "fe14268c574ca68efc8e9ea10a9a234df749e9d4872da29283eb73a76718bb3f",

@@ -4841,15 +4841,8 @@
     const isHitGlassMat = Boolean(hitObj && hitObj.material && (hitObj.material.transparent || (typeof hitObj.material.opacity === 'number' && hitObj.material.opacity < 0.88)));
     const isHitGlassMesh = isHitGlassMat || /glass|windscreen|windshield|window|vidro|rear.*glass|back.*glass|luneta|vitre|parabrisa/.test(hitObjName + ' ' + parentObjName + ' ' + matName);
 
-    // Helper: centro mundial real da boundingBox do mesh (evita pivô em (0,0,0) atrapalhar vidro traseiro e rodas!)
-    const _boxTmp = new THREE.Box3();
-    const getNodeWorldCenter = (node, out) => {
-      try {
-        _boxTmp.setFromObject(node);
-        if (!_boxTmp.isEmpty()) return _boxTmp.getCenter(out);
-      } catch (_) {}
-      return node.getWorldPosition(out);
-    };
+    // Helper O(1) ultra-rápido (ZERO Box3.setFromObject / zero varredura de vértices ao atirar = ZERO travamento!)
+    const getNodeWorldCenter = (node, out) => node.getWorldPosition(out);
 
     // 1. Checa tiro direto em PNEU / RODA, VIDRO (dianteiro/traseiro/lateral) ou PEÇAS (porta/capô/para-choque)
     let bestWheel = null;
@@ -4981,20 +4974,27 @@
         brokeAnyGlass = true;
       }
       if (!brokeAnyGlass && car.mesh) {
-        // Fallback universal: acha o mesh de vidro mais próximo do ponto de impacto na cabine e quebra na hora
+        // Cache único de sub-meshes de vidro por veículo (ZERO car.mesh.traverse a cada bala!)
+        if (!car._glassMeshesCached) {
+          car._glassMeshesCached = [];
+          car.mesh.traverse((o) => {
+            if (!o || !o.isMesh) return;
+            const m = Array.isArray(o.material) ? o.material[0] : o.material;
+            const onm = ((o.name || '') + ' ' + ((m && m.name) || '')).toLowerCase();
+            const looksGlass = /glass|window|windscreen|windshield|vidro|parabrisa|luneta|vitre/.test(onm)
+              || Boolean(m && m.transparent && typeof m.opacity === 'number' && m.opacity < 0.9);
+            if (looksGlass) car._glassMeshesCached.push(o);
+          });
+        }
         let nearGlassMesh = null;
-        let nearGlassD = 3.6;
-        car.mesh.traverse((o) => {
-          if (!o || !o.isMesh || !o.visible) return;
-          const m = Array.isArray(o.material) ? o.material[0] : o.material;
-          const onm = ((o.name || '') + ' ' + ((m && m.name) || '')).toLowerCase();
-          const looksGlass = /glass|window|windscreen|windshield|vidro|parabrisa|luneta|vitre/.test(onm)
-            || Boolean(m && m.transparent && typeof m.opacity === 'number' && m.opacity < 0.9);
-          if (!looksGlass) return;
+        let nearGlassD = 3.8;
+        for (let gi = 0; gi < car._glassMeshesCached.length; gi++) {
+          const o = car._glassMeshesCached[gi];
+          if (!o || !o.visible) continue;
           getNodeWorldCenter(o, _dpTmpPos);
           const dg = _dpTmpPos.distanceTo(worldHitPos);
           if (dg < nearGlassD) { nearGlassD = dg; nearGlassMesh = o; }
-        });
+        }
         if (nearGlassMesh) {
           nearGlassMesh.visible = false;
           brokeAnyGlass = true;
@@ -12308,6 +12308,7 @@
       hornCooldown: 0,
       isTraffic: true
     };
+    attachDriverToTrafficCar(carObj);
     trafficCars.push(carObj);
     return carObj;
   }
@@ -15624,8 +15625,95 @@
     }
   }
 
+  // Cria um motorista NPC leve sentado ao volante (visível pelas janelas/para-brisa em 100% dos carros de tráfego!)
+  const _drvSkinPalette = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xd8a47f];
+  const _drvShirtPalette = [0x1e293b, 0x334155, 0x7f1d1d, 0x14532d, 0x1d4ed8, 0xd97706, 0x4c1d95, 0xe2e8f0];
+  const _drvHeadGeo = new THREE.SphereGeometry(0.115, 8, 8);
+  const _drvHairGeo = new THREE.SphereGeometry(0.122, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.56);
+  const _drvTorsoGeo = new THREE.BoxGeometry(0.36, 0.44, 0.22);
+  const _drvArmGeo = new THREE.CylinderGeometry(0.045, 0.04, 0.36, 6);
+  const _drvHairMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.9 });
+
+  function attachDriverToTrafficCar(tc) {
+    if (!tc || !tc.mesh || tc.isJobNpcCar) return;
+    if (tc.driverMesh && tc.driverMesh.parent) {
+      tc.driverMesh.parent.remove(tc.driverMesh);
+    }
+    const grp = new THREE.Group();
+    grp.name = 'TrafficDriverNPC';
+    const skinMat = new THREE.MeshStandardMaterial({ color: _drvSkinPalette[Math.floor(Math.random() * _drvSkinPalette.length)], roughness: 0.7 });
+    const shirtMat = new THREE.MeshStandardMaterial({ color: _drvShirtPalette[Math.floor(Math.random() * _drvShirtPalette.length)], roughness: 0.85 });
+
+    const torso = new THREE.Mesh(_drvTorsoGeo, shirtMat);
+    torso.position.set(0, 0.24, 0);
+    grp.add(torso);
+
+    const head = new THREE.Mesh(_drvHeadGeo, skinMat);
+    head.position.set(0, 0.56, 0.02);
+    grp.add(head);
+
+    const hair = new THREE.Mesh(_drvHairGeo, _drvHairMat);
+    hair.position.set(0, 0.58, 0.01);
+    grp.add(hair);
+
+    const armL = new THREE.Mesh(_drvArmGeo, shirtMat);
+    armL.position.set(0.16, 0.32, 0.18);
+    armL.rotation.x = Math.PI * 0.42;
+    const armR = new THREE.Mesh(_drvArmGeo, shirtMat);
+    armR.position.set(-0.16, 0.32, 0.18);
+    armR.rotation.x = Math.PI * 0.42;
+    grp.add(armL, armR);
+
+    // Banco do motorista (lado esquerdo olhando pra frente +Z, altura da cabine visível pelo vidro)
+    const isHeavy = Boolean(tc.isHeavy || (tc.mass || 1) >= 2.2);
+    grp.position.set(0.36, isHeavy ? 0.88 : 0.42, isHeavy ? 0.55 : -0.05);
+    grp.userData = { noBvh: true };
+    tc.mesh.add(grp);
+    tc.driverMesh = grp;
+  }
+
+  function forceInstantExitVehicle() {
+    const car = player.inCar;
+    if (!car) return;
+    GtaRadio.stop(true);
+    player.firstPersonCar = false;
+    ui.screenFx.classList.remove('nitro-active');
+    AudioFX.updateEngine(false, 0);
+    carAccessAnim.active = false;
+    carAccessAnim.car = null;
+    player.inCar = null;
+    player.seat = null;
+    if (player.mesh) {
+      player.mesh.visible = true;
+      player.mesh.scale.setScalar(1.0);
+    }
+    ui.carControls.classList.add('hidden');
+    if (ui.heliControls) ui.heliControls.classList.add('hidden');
+    if (ui.heliTelemetryBadge) ui.heliTelemetryBadge.classList.add('hidden');
+    ui.footControls.classList.remove('hidden');
+    ui.speedBox.classList.add('hidden');
+    if (ui.btnSpinPlayer) ui.btnSpinPlayer.classList.remove('hidden');
+    if (ui.btnFrontCam) ui.btnFrontCam.classList.remove('hidden');
+  }
+
   function respawnAtHospital(reason = 'Atendido no Hospital!', skipDeathSeq = false) {
-    if (player.inCar) exitVehicle();
+    if (player.inCar) {
+      // Sai instantaneamente sem animação de abrir porta em pé: cai direto no asfalto ao lado/frente do veículo!
+      const crashCar = player.inCar;
+      const cYaw = crashCar.yaw || 0;
+      const fS = crashCar.forwardSign || 1;
+      const fx = Math.sin(cYaw) * fS, fz = Math.cos(cYaw) * fS;
+      const rx = Math.cos(cYaw), rz = -Math.sin(cYaw);
+      forceInstantExitVehicle();
+      const exX = crashCar.pos.x + fx * 1.4 + rx * 1.25;
+      const exZ = crashCar.pos.z + fz * 1.4 + rz * 1.25;
+      const exY = getWalkableGround(exX, exZ, crashCar.pos.y, 3.0) ?? crashCar.pos.y;
+      player.pos.set(exX, exY + 0.08, exZ);
+      if (player.mesh) {
+        player.mesh.position.copy(player.pos);
+        player.mesh.rotation.set(0, player.yaw + Math.PI, 0);
+      }
+    }
     // 1) Primeiro: 4s de câmera lenta mostrando a morte, depois exibe "SE FODEU" (sem faixa preta) e spawna no Hospital de LS!
     if (!skipDeathSeq) {
       if (player._deathSequenceActive) return;
@@ -17264,15 +17352,18 @@
       const fwdX = forwardDir.x, fwdZ = forwardDir.z;
       const startPos = car.pos.clone();
       const ejectCarRef = car;
-      if (typeof exitVehicle === 'function') {
-        try { exitVehicle(); } catch (_) {}
-      }
+      // Sai instantaneamente SEM animação de porta em pé: voa direto pelo para-brisa pro chão!
+      forceInstantExitVehicle();
       // Posiciona o jogador saindo direto pelo para-brisa (carro) ou por cima do guidão (moto)
       player.pos.set(
         startPos.x + fwdX * (isMotoNow ? 0.65 : 1.55),
         startPos.y + (isMotoNow ? 0.85 : 1.15),
         startPos.z + fwdZ * (isMotoNow ? 0.65 : 1.55)
       );
+      if (player.mesh) {
+        player.mesh.position.copy(player.pos);
+        player.mesh.rotation.set(0, player.yaw + Math.PI, 0);
+      }
       player.velX = fwdX * launchSpd + (hitNorm ? hitNorm.x * 2.2 : 0);
       player.velZ = fwdZ * launchSpd + (hitNorm ? hitNorm.z * 2.2 : 0);
       player.velY = Math.min(6.4, (isMotoNow ? 3.0 : 3.6) + impactKmh * 0.028);
@@ -20396,8 +20487,11 @@
               tc.maxSpeed = newTpl.isHeavy ? (6.5 + Math.random() * 1.8) : (8.6 + Math.random() * 3.2);
               tc._detachParts = null;
               tc._deformMeshes = null;
+              tc._glassMeshesCached = null;
+              attachDriverToTrafficCar(tc);
             }
           }
+          if (!tc.driverMesh) attachDriverToTrafficCar(tc);
           tc.exploded = false;
           tc.broken = false;
           tc.burning = false;

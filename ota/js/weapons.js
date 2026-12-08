@@ -455,41 +455,61 @@
     return 'concrete';
   }
 
+  // Pool fixo ZERO-ALOCAÇÃO de partículas de impacto e traçantes (elimina 100% GC e upload WebGL ao atirar!)
+  const impactPool = [];
+  const tracerPool = [];
+  const unitTracerGeo = new THREE.CylinderGeometry(0.012, 0.012, 1.0, 4, 1, true);
+  unitTracerGeo.rotateX(Math.PI / 2);
+
+  function getPooledParticle(b, geo, mat) {
+    let slot = null;
+    for (let i = 0; i < impactPool.length; i++) {
+      if (!impactPool[i].active) { slot = impactPool[i]; break; }
+    }
+    if (!slot && impactPool.length < 24) {
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.frustumCulled = false;
+      mesh.visible = false;
+      b.scene.add(mesh);
+      slot = { mesh, active: false, vx: 0, vy: 0, vz: 0, gravity: 13.5, grow: 0, life: 0, maxLife: 0.3 };
+      impactPool.push(slot);
+    } else if (!slot) {
+      slot = impactPool[0];
+    }
+    slot.mesh.geometry = geo;
+    slot.mesh.material = mat;
+    slot.mesh.scale.setScalar(1);
+    slot.mesh.visible = true;
+    slot.active = true;
+    return slot;
+  }
+
   function spawnBulletImpactEffect(point, normal, surfaceType, attachParent = null, scaleMult = 1.0) {
     const b = B();
     if (!b || !b.scene || !point) return;
     const isGlass = (surfaceType === 'glass' || surfaceType === 'traffic_light');
     const isMetal = (surfaceType === 'metal' || surfaceType === 'car' || surfaceType === 'airplane' || surfaceType === 'traffic_light');
-    const nrm = normal && normal.lengthSq() > 0.01 ? normal.clone().normalize() : new THREE.Vector3(0, 1, 0);
+    const nrm = normal && normal.lengthSq() > 0.01 ? normal : _zAxis;
 
-    // Decals planos de buraco de tiro desativados para eliminar 100% os buracos flutuando no ar
-    // (mantém faíscas metálicas, estilhaços de vidro 3D, lascas de concreto, poeira e som real de impacto/vidro!)
     if (isGlass) playGlassBreakSfx();
 
-    // 2) Partículas de impacto leves (máx 4 por tiro para 60 FPS cravados em rajada!)
-    const count = isGlass ? 5 : 3;
+    // Partículas de impacto via pool fixo (máx 3 por tiro, ZERO scene.add/remove!)
+    const count = isGlass ? 4 : 2;
     for (let i = 0; i < count; i++) {
-      const isShard = isGlass && (surfaceType === 'glass' || i < 6);
-      const isDust = !isMetal && !isGlass && i < 2;
-      const mesh = new THREE.Mesh(
-        isShard ? glassShardGeo : (isMetal ? sparkGeo : (isDust ? dustGeo : chipGeo)),
-        isShard ? glassShardMat : (isMetal ? sparkMat : (isDust ? dustMat : chipMat))
-      );
-      mesh.position.copy(point).addScaledVector(nrm, 0.04);
-      const spd = isShard ? (2.8 + Math.random() * 5.2) : (isMetal ? (3.5 + Math.random() * 5.5) : (isDust ? (0.8 + Math.random() * 1.4) : (2.0 + Math.random() * 3.8)));
-      const vx = nrm.x * spd + (Math.random() - 0.5) * spd * 1.1;
-      const vy = nrm.y * spd + (Math.random() - 0.1) * spd * 0.9 + (isDust ? 0.6 : 1.3);
-      const vz = nrm.z * spd + (Math.random() - 0.5) * spd * 1.1;
-      if (isMetal || isShard) mesh.lookAt(point.x + vx, point.y + vy, point.z + vz);
-      b.scene.add(mesh);
-      impactParticles.push({
-        mesh,
-        vx, vy, vz,
-        gravity: isDust ? -0.4 : 13.5,
-        grow: isDust ? 3.2 : 0,
-        life: isShard ? 0.58 : (isDust ? 0.45 : (isMetal ? 0.24 : 0.36)),
-        maxLife: isShard ? 0.58 : (isDust ? 0.45 : (isMetal ? 0.24 : 0.36))
-      });
+      const isShard = isGlass;
+      const isDust = !isMetal && !isGlass && i === 0;
+      const geo = isShard ? glassShardGeo : (isMetal ? sparkGeo : (isDust ? dustGeo : chipGeo));
+      const mat = isShard ? glassShardMat : (isMetal ? sparkMat : (isDust ? dustMat : chipMat));
+      const slot = getPooledParticle(b, geo, mat);
+      slot.mesh.position.set(point.x + nrm.x * 0.04, point.y + nrm.y * 0.04, point.z + nrm.z * 0.04);
+      const spd = isShard ? (2.8 + Math.random() * 4.5) : (isMetal ? (3.5 + Math.random() * 4.5) : (isDust ? (0.8 + Math.random() * 1.2) : (2.0 + Math.random() * 3.2)));
+      slot.vx = nrm.x * spd + (Math.random() - 0.5) * spd;
+      slot.vy = nrm.y * spd + (Math.random() - 0.1) * spd * 0.8 + (isDust ? 0.6 : 1.2);
+      slot.vz = nrm.z * spd + (Math.random() - 0.5) * spd;
+      slot.gravity = isDust ? -0.4 : 13.5;
+      slot.grow = isDust ? 2.8 : 0;
+      slot.life = isShard ? 0.52 : (isDust ? 0.40 : (isMetal ? 0.22 : 0.32));
+      slot.maxLife = slot.life;
     }
   }
 
@@ -785,21 +805,33 @@
     ensureTickRunning();
   }
 
+  let _lastHudWId = '__init__';
+  let _lastHudAmmo = -1;
+  let _lastHudArmed = null;
   function updateHudBadges() {
     const def = getEquippedDef();
     const wBtn = document.getElementById('btnWeaponHud');
     const pBtn = document.getElementById('btnPunch');
-    if (wBtn) {
-      if (def) {
-        const ammo = getAmmo(def.id);
-        wBtn.innerHTML = `<span style="font-size:15px;line-height:1">${def.icon}</span><span style="font-size:9px;font-weight:800;color:#fde047;display:block;line-height:1;margin-top:1px">${ammo}</span>`;
-        wBtn.title = `${def.name} (${ammo} balas)`;
-      } else {
-        wBtn.innerHTML = '🔫';
-        wBtn.title = 'Armas & Equipamentos';
+    const curId = def ? def.id : '';
+    const ammo = def ? getAmmo(def.id) : -1;
+    if (wBtn && (curId !== _lastHudWId || ammo !== _lastHudAmmo)) {
+      if (curId !== _lastHudWId) {
+        _lastHudWId = curId;
+        if (def) {
+          wBtn.innerHTML = `<span style="font-size:15px;line-height:1">${def.icon}</span><span class="w-ammo-num" style="font-size:9px;font-weight:800;color:#fde047;display:block;line-height:1;margin-top:1px">${ammo}</span>`;
+        } else {
+          wBtn.innerHTML = '🔫';
+        }
+      } else if (def) {
+        // Apenas textContent (ZERO re-parse de HTML no DOM ao atirar!)
+        const numEl = wBtn.querySelector('.w-ammo-num');
+        if (numEl) numEl.textContent = String(ammo);
       }
+      _lastHudAmmo = ammo;
     }
-    if (pBtn) {
+    const armedNow = Boolean(def);
+    if (pBtn && armedNow !== _lastHudArmed) {
+      _lastHudArmed = armedNow;
       if (def) {
         pBtn.innerHTML = '<img class="gta-touch-ico" src="img/touch/fire.png" alt="Atirar" />';
         pBtn.title = `Atirar (${def.name})`;
@@ -850,21 +882,36 @@
     const dist = startPos.distanceTo(endPos);
     if (dist < 0.2) return;
 
-    const geo = new THREE.CylinderGeometry(0.012, 0.012, dist, 4, 1, true);
-    geo.rotateX(Math.PI / 2);
-    const mesh = new THREE.Mesh(geo, tracerMat);
-    mesh.position.copy(startPos).add(endPos).multiplyScalar(0.5);
-    mesh.lookAt(endPos);
-    mesh.frustumCulled = false;
-    b.scene.add(mesh);
-
-    let spark = null;
-    if (hit) {
-      spark = new THREE.Mesh(impactGeo, impactMat);
-      spark.position.copy(endPos);
-      b.scene.add(spark);
+    let slot = null;
+    for (let i = 0; i < tracerPool.length; i++) {
+      if (!tracerPool[i].active) { slot = tracerPool[i]; break; }
     }
-    activeTracers.push({ mesh, geo, spark, life: 0.09 });
+    if (!slot && tracerPool.length < 14) {
+      const mesh = new THREE.Mesh(unitTracerGeo, tracerMat);
+      mesh.frustumCulled = false;
+      mesh.visible = false;
+      b.scene.add(mesh);
+      const spark = new THREE.Mesh(impactGeo, impactMat);
+      spark.frustumCulled = false;
+      spark.visible = false;
+      b.scene.add(spark);
+      slot = { mesh, spark, active: false, life: 0 };
+      tracerPool.push(slot);
+    } else if (!slot) {
+      slot = tracerPool[0];
+    }
+    slot.mesh.position.copy(startPos).add(endPos).multiplyScalar(0.5);
+    slot.mesh.scale.set(1, 1, dist);
+    slot.mesh.lookAt(endPos);
+    slot.mesh.visible = true;
+    if (hit) {
+      slot.spark.position.copy(endPos);
+      slot.spark.visible = true;
+    } else {
+      slot.spark.visible = false;
+    }
+    slot.active = true;
+    slot.life = 0.085;
   }
 
   function fireEquippedWeapon() {
@@ -962,6 +1009,7 @@
     const baseDir = new THREE.Vector3(fwdX, 0, fwdZ).normalize();
     const lockedNpc = window._gta5AimTarget;
     let camHitNpc = null;
+    let camWorldHitCached = null;
     let camRayOrigin = null;
     let camRayDir = null;
     if (isScopeShot && b.camera) {
@@ -983,11 +1031,12 @@
       let aimDist = def.range;
       let aimPt = camOrigin.clone().addScaledVector(camDir, aimDist);
 
-      // A) Paredes, prédios, chão e aviões sob a retícula
+      // A) Paredes, prédios, chão e aviões sob a retícula (1 único raycast BVH reutilizado no disparo!)
       const camWorldHit = raycastWorldAndAirplanes(camOrigin, camDir, aimDist);
       if (camWorldHit && camWorldHit.distance > 1.2 && camWorldHit.distance < aimDist) {
         aimDist = camWorldHit.distance;
         aimPt.copy(camWorldHit.point);
+        camWorldHitCached = camWorldHit;
       }
 
       // B) Carros sob a retícula (OBB 3D analítico ultra-rápido: ZERO travamento + preciso na lataria!)
@@ -1052,8 +1101,20 @@
 
     // Quando mirando (ou sniper), tiro cirúrgico exatamente no centro da retícula!
     const aimSpreadMult = b.player.aiming ? (def.cat === 'Shotgun' ? 0.48 : 0.02) : 0.55;
-    // Em shotguns (múltiplos pellets), faz apenas 1 raycast de cenário no eixo central (evita 6x BVH no mesmo frame!)
-    const sharedWorldHit = def.pellets > 1 ? raycastWorldAndAirplanes(origin, baseDir, def.range) : null;
+    // Reutiliza o raycast BVH já feito pela câmera (ZERO duplo raycast BVH por bala = 60 FPS cravados!)
+    let sharedWorldHit = null;
+    if (camWorldHitCached) {
+      const distFromOrigin = origin.distanceTo(camWorldHitCached.point);
+      sharedWorldHit = {
+        point: camWorldHitCached.point,
+        normal: camWorldHitCached.normal,
+        distance: distFromOrigin,
+        surface: camWorldHitCached.surface,
+        parent: camWorldHitCached.parent
+      };
+    } else {
+      sharedWorldHit = raycastWorldAndAirplanes(origin, baseDir, def.range);
+    }
     for (let pIdx = 0; pIdx < def.pellets; pIdx++) {
       const spX = (Math.random() - 0.5) * def.spread * aimSpreadMult;
       const spY = (Math.random() - 0.5) * def.spread * 0.6 * aimSpreadMult;
@@ -1070,8 +1131,8 @@
       let hitWorld = null;
       let hitPoint = origin.clone().addScaledVector(dir, def.range);
 
-      // 0. Checar paredes, prédios, cenário e aviões primeiro (tiros não atravessam paredes!)
-      const worldHit = def.pellets > 1 ? sharedWorldHit : raycastWorldAndAirplanes(origin, dir, bestDist);
+      // 0. Checar paredes, prédios, cenário e aviões primeiro (reutilizando 1 único raycast BVH por tiro!)
+      const worldHit = sharedWorldHit;
       if (worldHit && worldHit.distance < bestDist) {
         bestDist = worldHit.distance;
         hitWorld = worldHit;
@@ -1545,27 +1606,26 @@
       }
     }
 
-    // Atualiza traçantes ativos
-    for (let i = activeTracers.length - 1; i >= 0; i--) {
-      const tr = activeTracers[i];
+    // Atualiza traçantes no pool fixo (ZERO scene.remove / ZERO dispose!)
+    for (let i = 0; i < tracerPool.length; i++) {
+      const tr = tracerPool[i];
+      if (!tr.active) continue;
       tr.life -= dt;
       if (tr.life <= 0) {
-        if (b.scene) {
-          b.scene.remove(tr.mesh);
-          if (tr.spark) b.scene.remove(tr.spark);
-        }
-        tr.geo.dispose();
-        activeTracers.splice(i, 1);
+        tr.active = false;
+        tr.mesh.visible = false;
+        tr.spark.visible = false;
       }
     }
 
-    // Atualiza partículas reais de impacto (faíscas metálicas, poeira e lascas de concreto)
-    for (let i = impactParticles.length - 1; i >= 0; i--) {
-      const pt = impactParticles[i];
+    // Atualiza partículas de impacto no pool fixo (ZERO alocação/GC!)
+    for (let i = 0; i < impactPool.length; i++) {
+      const pt = impactPool[i];
+      if (!pt.active) continue;
       pt.life -= dt;
       if (pt.life <= 0) {
-        if (pt.mesh && pt.mesh.parent) pt.mesh.parent.remove(pt.mesh);
-        impactParticles.splice(i, 1);
+        pt.active = false;
+        pt.mesh.visible = false;
         continue;
       }
       pt.vy -= pt.gravity * dt;
