@@ -1,5 +1,5 @@
 {
-  "otaVersion": 94,
+  "otaVersion": 95,
   "minApkCodeForOta": 54,
   "changelog": "Eliminado travamento ao atirar em ve\u00edculos (removida deforma\u00e7\u00e3o pesada de 32k v\u00e9rtices + computeVertexNormals a cada bala; throttle de fa\u00edscas 120ms; cooldown de deforma\u00e7\u00e3o 350ms)",
   "totalBytes": 54949208,
@@ -57,8 +57,8 @@
       "size": 33612
     },
     "data/mixamo_locomotion.json": {
-      "sha256": "2878ba9ba8eadf627626d1221664a49f8f1e18816b650aac7cb34398e20ce00c",
-      "size": 565253
+      "sha256": "f3bdcb68f29d7240a74a79abd9846c94a279ae423146c5419461150ad7f1a0fd",
+      "size": 608249
     },
     "fonts/chalet.otf": {
       "sha256": "9aa5674e2e3f234f8dda1a71be9549d3f3f333d4f108e8c6541ffc4cda71810c",
@@ -141,8 +141,8 @@
       "size": 158536
     },
     "js/game.js": {
-      "sha256": "43b7d8dcb3905e40ad6223c3c2ab55961453b37292e2785964828af8f54d2a1d",
-      "size": 995524
+      "sha256": "394af1a88f681d2ef129ccf9eca99e99d7a2d0823ef1ead0717c326097d70940",
+      "size": 998574
     },
     "js/gta5_hud_audio.js": {
       "sha256": "da99c3672b082016c7d3be5726077d74650eeba5e055a16bd18119410f66a056",
@@ -157,8 +157,8 @@
       "size": 175679
     },
     "js/mixamo_locomotion.js": {
-      "sha256": "9f8de3a796fd376387476d2f325b0d25ece0dbb1487d9491e7562ec8b425a140",
-      "size": 25568
+      "sha256": "f4ecd494985edc76306969623ddd8d07090a604f50959023896892c2007ec892",
+      "size": 27831
     },
     "js/shop.js": {
       "sha256": "2fd085677ea945de49f62edb94c8640ec434a46ca86fb223f5d3bf6bcd1cad08",
@@ -557,5 +557,5 @@
     "models/vehicles/swat_vehicle.glb",
     "models/vehicles/traffic_rider_npc_vehicles.glb"
   ],
-  "filesSha": "c5eb605ab25b534985923b469eb1cb8dc5be8a15"
+  "filesSha": "e8b32b8cbed902a17568eccc0f2383059ce4e8ca"
 }
