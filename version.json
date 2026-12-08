@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 122,
+  "otaVersion": 123,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/8d4b281ddc20d06008328fadba112675dce7bd14/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/8d4b281ddc20d06008328fadba112675dce7bd14/ota_manifest.json",
-  "otaChangelog": "Otimizacao de performance para 60fps sem alterar graficos (BVH incremental, shadow throttle 30Hz, zero DOM thrashing e zero GC spikes)"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/4127845421cb89d1bbd2d4cf0dc428954fa8d331/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/4127845421cb89d1bbd2d4cf0dc428954fa8d331/ota_manifest.json",
+  "otaChangelog": "Explosao de carros mais lenta/cinematografica ao espalhar pedacos e otimizada para alto FPS"
 }
