@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 86,
+  "otaVersion": 87,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/1274c77439a8feec964e00549350a9cfdd6d86d4/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/1274c77439a8feec964e00549350a9cfdd6d86d4/ota_manifest.json",
-  "otaChangelog": "NPCs hostis agora correm e dão socos/chutes reais do Mixamo com impacto físico; sacar arma sem estrela não gera perseguição (só após 1+ estrela); novo som de batida veicular realista e encorpado sem chiado estridente."
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/8b50bb36376b62d4934bc4342dd3778ea7cd3f5f/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/8b50bb36376b62d4934bc4342dd3778ea7cd3f5f/ota_manifest.json",
+  "otaChangelog": "Corrigido bug que repetia 2x SE FODEU (removido trigger duplicado em gta5_hud_audio.js); removido ragdoll que deformava os braços na morte; morte Mixamo limpa segurando arma (death_rifle) ou por tiro sem arma (death_front/death_back)."
 }
