@@ -9153,6 +9153,12 @@
 
   function enterVehicle(car) {
     if (!car || carAccessAnim.active || player.inCar) return;
+    if (car.exploded || car.heliCrashing) {
+      AudioFX.beep(180, 0.14);
+      vibrate(30);
+      showToast('💥 Veículo totalmente destruído! Solicite outro pelo celular.', 2600);
+      return;
+    }
     // Carjacking estilo GTA V: qualquer carro NPC do tráfego pode ser roubado!
     if (car.isTraffic) {
       hijackTrafficCar(car);
@@ -9196,11 +9202,12 @@
     if (car.isHelicopter) {
       const groundUnder = getGroundHeight(car.pos.x, car.pos.z, car.pos.y) ?? 0;
       const heliAlt = car.pos.y - groundUnder;
-      const isSkyJump = !car.grounded && heliAlt > 12.0;
-      if (!car.grounded && heliAlt > 3.2 && !isSkyJump) {
-        showToast('🚁 Pouse o helicóptero ou suba acima de 12m para saltar de paraquedas!');
-        return;
-      }
+      const isAirBail = !car.grounded && heliAlt > 3.2;
+      const isSkyJump = !car.grounded && heliAlt > 10.0;
+      const bailVx = Number.isFinite(car.vel.x) ? car.vel.x : 0;
+      const bailVz = Number.isFinite(car.vel.z) ? car.vel.z : 0;
+      const bailVy = Number.isFinite(car.velY) ? car.velY : 0;
+
       car.engineOn = false;
       car.autopilot = false;
       car.autopilotPad = null;
@@ -9209,15 +9216,35 @@
       car.doorsOpen = false;
       car.doorAutoTimer = 0;
       car.burnoutActive = false;
-      car.speed = 0;
-      car.vel.set(0, 0, 0);
-      car.velY = 0;
+
+      if (isAirBail && !car.exploded) {
+        // Helicóptero abandonado no ar perde controle do rotor de cauda, gira em espiral e mergulha até explodir no impacto!
+        car.heliCrashing = true;
+        car.crashTimer = 0;
+        const spinSign = Math.random() < 0.5 ? 1 : -1;
+        car.crashYawVel = spinSign * (1.8 + Math.random() * 1.1);
+        car.crashPitchTarget = 0.44 + Math.random() * 0.30;
+        car.crashRollTarget = spinSign * (0.54 + Math.random() * 0.40);
+        car.crashBeepCd = 0.2;
+        const fSin = Math.sin(car.yaw || 0), fCos = Math.cos(car.yaw || 0);
+        const keepVx = Math.hypot(bailVx, bailVz) > 3.0 ? bailVx : (fSin * 8.5);
+        const keepVz = Math.hypot(bailVx, bailVz) > 3.0 ? bailVz : (fCos * 8.5);
+        car.vel.set(keepVx, 0, keepVz);
+        car.velY = Math.min(bailVy, -2.8);
+        car.speed = Math.hypot(keepVx, keepVz);
+        car.rotorRpm = Math.max(0.75, car.rotorRpm || 0.85);
+        if (AudioFX && AudioFX.beep) AudioFX.beep(520, 0.24, 'sawtooth', 0.14);
+      } else {
+        car.speed = 0;
+        car.vel.set(0, 0, 0);
+        car.velY = 0;
+      }
       GtaRadio.stop(true);
       player.firstPersonCar = false;
       ui.screenFx.classList.remove('nitro-active');
       AudioFX.updateEngine(false, 0);
 
-      // Saída imediata e blindada do helicóptero (pousado OU salto de paraquedas em voo > 12m!)
+      // Saída imediata e blindada do helicóptero (pousado OU salto no ar com queda desgovernada do heli!)
       carAccessAnim.active = false;
       carAccessAnim.car = null;
       player.inCar = null;
@@ -9232,16 +9259,18 @@
         } catch (e) {}
       }
       const sinY = Math.sin(car.yaw || 0), cosY = Math.cos(car.yaw || 0);
-      const sx = hx + (isSkyJump ? 3.2 : 2.25) * cosY;
-      const sz = hz - (isSkyJump ? 3.2 : 2.25) * sinY;
-      if (isSkyJump) {
+      const sx = hx + (isAirBail ? 3.4 : 2.25) * cosY;
+      const sz = hz - (isAirBail ? 3.4 : 2.25) * sinY;
+      if (isAirBail) {
         player.pos.set(sx, hy, sz);
-        player.velX = 0; player.velZ = 0; player.velY = -6.2;
+        player.velX = bailVx * 0.28 + cosY * 3.2;
+        player.velZ = bailVz * 0.28 - sinY * 3.2;
+        player.velY = isSkyJump ? -5.8 : -3.2;
         player.grounded = false;
         player.airTime = 0.2;
         player.fallIntensity = 0;
         player.fallStartY = hy;
-        showToast('🪂 Salto livre! Toque em ABRIR PARAQUEDAS!');
+        showToast(isSkyJump ? '🪂💥 Saltou! Helicóptero caindo desgovernado — abra o PARAQUEDAS!' : '🚁💥 Saltou do helicóptero em queda desgovernada!', 3200);
       } else {
         const syRaw = getWalkableGround(sx, sz, hy, 2.5);
         const sy = Number.isFinite(syRaw) ? syRaw : hy;
@@ -9671,12 +9700,33 @@
         const nextM = window.BrasilMissions.getNextStoryMission ? window.BrasilMissions.getNextStoryMission() : null;
         if (nextM && nextM.contact === g.id) {
           AudioFX.beep(780, 0.08, 'triangle', 0.10);
-          window.BrasilMissions.startStoryMission(nextM.id);
+          if (window.BrasilAliveEvents && window.BrasilAliveEvents.offerMissionInvite) {
+            window.BrasilAliveEvents.offerMissionInvite({
+              badge: `📌 MISSÃO DE ${g.name.toUpperCase()}`,
+              title: `Missão ${nextM.num}: ${nextM.title}`,
+              desc: 'Deseja aceitar e iniciar esta missão agora?',
+              timeoutSec: 20,
+              onAccept: () => window.BrasilMissions.startStoryMission(nextM.id)
+            });
+          } else {
+            window.BrasilMissions.startStoryMission(nextM.id);
+          }
           return;
         }
         if (g.sideType && typeof window.BrasilMissions.startSideMission === 'function') {
           AudioFX.beep(780, 0.08, 'triangle', 0.10);
-          window.BrasilMissions.startSideMission(g.sideType);
+          const sideLabel = g.sideType === 'police' ? 'Ocorrência Policial PM-BR' : (g.sideType === 'race' ? 'Corrida de Rua' : 'Corrida Uber / Transporte');
+          if (window.BrasilAliveEvents && window.BrasilAliveEvents.offerMissionInvite) {
+            window.BrasilAliveEvents.offerMissionInvite({
+              badge: `📌 SERVIÇO DE ${g.name.toUpperCase()}`,
+              title: sideLabel,
+              desc: 'Deseja aceitar e iniciar esta missão secundária agora?',
+              timeoutSec: 20,
+              onAccept: () => window.BrasilMissions.startSideMission(g.sideType)
+            });
+          } else {
+            window.BrasilMissions.startSideMission(g.sideType);
+          }
           return;
         }
         showToast(`${g.name}: Sem novos serviços agora — confira o próximo contato no mapa!`);
@@ -12406,6 +12456,8 @@
         tc.speed = tc.maxSpeed * 0.65;
         tc.segStartX = sp.segStartX !== undefined ? sp.segStartX : sp.x;
         tc.segStartZ = sp.segStartZ !== undefined ? sp.segStartZ : sp.z;
+        tc.segCtrlX = NaN;
+        tc.segCtrlZ = NaN;
         tc.segEndX = sp.segEndX;
         tc.segEndZ = sp.segEndZ;
         tc.segLen = sp.segLen;
@@ -17845,6 +17897,116 @@
     if (player.inCar !== v || (carAccessAnim.active && carAccessAnim.mode === 'exit' && carAccessAnim.car === v)) {
       v.engineOn = false;
     }
+
+    // MODO QUEDA DESGOVERNADA REALISTA (helicóptero abandonado no ar gira em espiral, solta fumaça/faíscas e explode totalmente no impacto!)
+    if (v.heliCrashing && !v.exploded) {
+      v.crashTimer = (v.crashTimer || 0) + dt;
+      v.rotorRpm = Math.max(0.32, (v.rotorRpm || 0.85) - dt * 0.12);
+
+      // Giro crescente por falha do rotor de cauda + mergulho + tombamento oscilante em espiral
+      const spinDir = (v.crashYawVel || 2.0) >= 0 ? 1 : -1;
+      v.crashYawVel = Math.max(-7.2, Math.min(7.2, (v.crashYawVel || spinDir * 2.0) + spinDir * dt * 2.6));
+      v.yaw = (v.yaw || 0) + v.crashYawVel * dt;
+      const tPitch = (v.crashPitchTarget || 0.55) + Math.sin(v.crashTimer * 5.4) * 0.24;
+      const tRoll = (v.crashRollTarget || spinDir * 0.65) + Math.cos(v.crashTimer * 4.7) * 0.30;
+      v.pitch = (v.pitch || 0) + (tPitch - (v.pitch || 0)) * Math.min(1, dt * 3.4);
+      v.roll = (v.roll || 0) + (tRoll - (v.roll || 0)) * Math.min(1, dt * 3.4);
+
+      // Gravidade + embalo horizontal + deriva espiralada
+      v.velY = Math.max(-48.0, (v.velY || -2.8) - 13.8 * dt);
+      const spiralForce = 5.5 * dt;
+      v.vel.x = (v.vel.x || 0) * Math.max(0, 1 - dt * 0.18) + Math.sin(v.yaw) * spiralForce;
+      v.vel.z = (v.vel.z || 0) * Math.max(0, 1 - dt * 0.18) + Math.cos(v.yaw) * spiralForce;
+      v.pos.x += v.vel.x * dt;
+      v.pos.z += v.vel.z * dt;
+      v.pos.y += v.velY * dt;
+
+      // Rastro denso de fumaça preta + faíscas + alarme sonoro de emergência durante a queda
+      if (Math.random() < Math.min(0.95, dt * 28)) {
+        const tailX = v.pos.x - Math.sin(v.yaw) * 2.4;
+        const tailZ = v.pos.z - Math.cos(v.yaw) * 2.4;
+        spawnSmoke(new THREE.Vector3(tailX, v.pos.y + 1.1, tailZ), new THREE.Vector3((Math.random() - 0.5) * 2, 2.2, (Math.random() - 0.5) * 2), { spread: 0.9, upVel: 2.0, life: 1.2 });
+      }
+      if (Math.random() < dt * 4.5 && typeof spawnCrashSparksAndDebris === 'function') {
+        spawnCrashSparksAndDebris(new THREE.Vector3(v.pos.x, v.pos.y + 1.2, v.pos.z), new THREE.Vector3(0, 1, 0), 85);
+      }
+      v.crashBeepCd = (v.crashBeepCd || 0) - dt;
+      if (v.crashBeepCd <= 0) {
+        v.crashBeepCd = 0.42;
+        const dPlayer = Math.hypot(v.pos.x - player.pos.x, v.pos.z - player.pos.z);
+        if (dPlayer < 160 && AudioFX && AudioFX.beep) {
+          AudioFX.beep(660, 0.11, 'sawtooth', Math.max(0.03, 0.12 * (1 - dPlayer / 170)));
+        }
+      }
+
+      // Detecta impacto com chão, prédio/parede ou superfície da água
+      const gyRaw = getGroundHeight(v.pos.x, v.pos.z, v.pos.y);
+      const waterY = getWaveHeightAt(v.pos.x, v.pos.z, performance.now() * 0.001);
+      const impactY = gyRaw !== null ? gyRaw : (waterY - 0.2);
+      const hitBuilding = v.crashTimer > 0.35 && isSolidMapCell(v.pos.x, v.pos.z, v.pos.y + 1.0, 0.5);
+      const hitGround = v.pos.y <= impactY + 0.35;
+
+      if (hitGround || hitBuilding) {
+        v.heliCrashing = false;
+        v.grounded = true;
+        v.rotorRpm = 0;
+        v.hp = 0;
+        v.broken = true;
+        v.engineDead = true;
+        v.vel.set(0, 0, 0);
+        v.velY = 0;
+        v.pos.y = Math.max(impactY + 0.08, v.pos.y);
+        // Carcaça tombada e destruída no chão
+        v.pitch = 0.24 + Math.random() * 0.18;
+        v.roll = spinDir * (0.55 + Math.random() * 0.25);
+
+        // Deformação severa em múltiplos pontos da fuselagem (nariz, lateral e cauda)
+        if (v.mesh && typeof deformVehicleMesh === 'function') {
+          const fX = Math.sin(v.yaw), fZ = Math.cos(v.yaw);
+          deformVehicleMesh(v, new THREE.Vector3(v.pos.x + fX * 2.2, v.pos.y + 0.8, v.pos.z + fZ * 2.2), new THREE.Vector3(-fX, 0.3, -fZ), 190);
+          deformVehicleMesh(v, new THREE.Vector3(v.pos.x - fX * 2.2, v.pos.y + 0.9, v.pos.z - fZ * 2.2), new THREE.Vector3(fX, 0.4, fZ), 175);
+          deformVehicleMesh(v, new THREE.Vector3(v.pos.x + fZ * 1.4, v.pos.y + 1.0, v.pos.z - fX * 1.4), new THREE.Vector3(-fZ, 0.3, fX), 185);
+        }
+        // Explosão cinematográfica completa + carbonização escura + destroços
+        triggerCarExplosion(v);
+        // Garante carcaça totalmente queimada/danificada e parada no solo após explosão
+        v.velY = 0;
+        v.rolloverActive = false;
+        showToast('💥🔥 O helicóptero caiu e explodiu totalmente!', 3600);
+      }
+
+      if (v.heliMixer && (v.rotorRpm || 0) > 0.002) {
+        v.heliMixer.update(dt * (v.rotorRpm * 4.2));
+      }
+      v.mesh.rotation.order = 'YXZ';
+      v.mesh.rotation.y = v.yaw || 0;
+      v.mesh.rotation.x = v.pitch || 0;
+      v.mesh.rotation.z = v.roll || 0;
+      return;
+    }
+
+    // Carcaça do helicóptero já explodido: permanece tombada, queimada e soltando fumaça densa no chão!
+    if (v.exploded) {
+      v.rotorRpm = 0;
+      v.grounded = true;
+      const gyExp = getGroundHeight(v.pos.x, v.pos.z, v.pos.y);
+      if (gyExp !== null && v.pos.y > gyExp + 0.12) {
+        v.velY = (v.velY || 0) - 18.0 * dt;
+        v.pos.y = Math.max(gyExp + 0.08, v.pos.y + v.velY * dt);
+      } else {
+        v.velY = 0;
+      }
+      const dP = Math.hypot(v.pos.x - player.pos.x, v.pos.z - player.pos.z);
+      if (dP < 120 && Math.random() < dt * 4.2) {
+        spawnSmoke(new THREE.Vector3(v.pos.x + (Math.random() - 0.5) * 1.4, v.pos.y + 0.85, v.pos.z + (Math.random() - 0.5) * 1.4), new THREE.Vector3(0, 2.2, 0), { spread: 0.75, upVel: 2.2, life: 1.3 });
+      }
+      v.mesh.rotation.order = 'YXZ';
+      v.mesh.rotation.y = v.yaw || 0;
+      v.mesh.rotation.x = v.pitch || 0.25;
+      v.mesh.rotation.z = v.roll || 0.55;
+      return;
+    }
+
     // Inércia real da turbina e das pás: acelera em ~3.5s, desacelera até parar em ~1.5s ao desligar
     if (v.engineOn && !v.broken) {
       v.rotorRpm = Math.min(1.0, (v.rotorRpm || 0) + dt * 0.29);
@@ -20779,6 +20941,7 @@
           tc.nextGx = sp.nextGx; tc.nextGy = sp.nextGy;
           tc.dirIdx = sp.dirIdx;
           tc.segStartX = sp.segStartX; tc.segStartZ = sp.segStartZ;
+          tc.segCtrlX = NaN; tc.segCtrlZ = NaN;
           tc.segEndX = sp.segEndX; tc.segEndZ = sp.segEndZ;
           tc.segLen = sp.segLen; tc.segProgress = sp.segProgress || 0;
           tc.yaw = sp.yaw;
@@ -21341,14 +21504,18 @@
               tc.laneIdx = nextEdge.laneIdx || 0;
               tc.isHighway = Boolean(nextEdge.isHighway);
               tc.toIsJunction = Boolean(nextEdge.toIsJunction);
-              // Emenda contínua a partir da posição atual do carro até o fim da próxima faixa (zero teleporte em curvas!)
+              // Emenda contínua em curva quadrática (Bézier) usando nextEdge.segStart como pivô para NUNCA cortar esquina pela grama!
               tc.segStartX = tc.pos.x;
               tc.segStartY = tc.pos.y;
               tc.segStartZ = tc.pos.z;
+              tc.segCtrlX = nextEdge.segStartX;
+              tc.segCtrlZ = nextEdge.segStartZ;
               tc.segEndX = nextEdge.segEndX;
               tc.segEndY = nextEdge.segEndY;
               tc.segEndZ = nextEdge.segEndZ;
-              tc.segLen = Math.max(0.5, Math.hypot(tc.segEndX - tc.segStartX, tc.segEndZ - tc.segStartZ));
+              const d1 = Math.hypot(tc.segCtrlX - tc.segStartX, tc.segCtrlZ - tc.segStartZ);
+              const d2 = Math.hypot(tc.segEndX - tc.segCtrlX, tc.segEndZ - tc.segCtrlZ);
+              tc.segLen = Math.max(0.5, d1 + d2);
               tc.segProgress = 0;
             } else {
               tc._forceRecycle = true;
@@ -21356,8 +21523,25 @@
             }
           }
           const u = Math.max(0, Math.min(1, tc.segProgress / Math.max(0.5, tc.segLen || 1)));
-          const nextTx = tc.segStartX + (tc.segEndX - tc.segStartX) * u;
-          const nextTz = tc.segStartZ + (tc.segEndZ - tc.segStartZ) * u;
+          const invU = 1 - u;
+          const hasCtrl = Number.isFinite(tc.segCtrlX) && Number.isFinite(tc.segCtrlZ);
+          const nextTx = hasCtrl
+            ? (invU * invU * tc.segStartX + 2 * invU * u * tc.segCtrlX + u * u * tc.segEndX)
+            : (tc.segStartX + (tc.segEndX - tc.segStartX) * u);
+          const nextTz = hasCtrl
+            ? (invU * invU * tc.segStartZ + 2 * invU * u * tc.segCtrlZ + u * u * tc.segEndZ)
+            : (tc.segStartZ + (tc.segEndZ - tc.segStartZ) * u);
+          // Tangente instantânea da curva para alinhar o yaw suavemente na curva
+          if (hasCtrl) {
+            const tanX = 2 * invU * (tc.segCtrlX - tc.segStartX) + 2 * u * (tc.segEndX - tc.segCtrlX);
+            const tanZ = 2 * invU * (tc.segCtrlZ - tc.segStartZ) + 2 * u * (tc.segEndZ - tc.segCtrlZ);
+            if (tanX * tanX + tanZ * tanZ > 0.01) {
+              let yDiffB = Math.atan2(tanX, tanZ) - tc.yaw;
+              while (yDiffB > Math.PI) yDiffB -= Math.PI * 2;
+              while (yDiffB < -Math.PI) yDiffB += Math.PI * 2;
+              tc.yaw += yDiffB * Math.min(1, dt * 9.5);
+            }
+          }
           const expectedY = (tc.segStartY !== undefined ? tc.segStartY : tc.pos.y) + ((tc.segEndY !== undefined ? tc.segEndY : tc.pos.y) - (tc.segStartY !== undefined ? tc.segStartY : tc.pos.y)) * u;
           tc.pos.x = nextTx;
           tc.pos.z = nextTz;
@@ -21593,14 +21777,16 @@
         }
       }
 
-      const segDx = tc.segEndX - tc.segStartX;
-      const segDz = tc.segEndZ - tc.segStartZ;
-      if (segDx * segDx + segDz * segDz > 0.04) {
-        const segYaw = Math.atan2(segDx, segDz);
-        let yDiff = segYaw - tc.yaw;
-        while (yDiff > Math.PI) yDiff -= Math.PI * 2;
-        while (yDiff < -Math.PI) yDiff += Math.PI * 2;
-        tc.yaw += yDiff * Math.min(1, dt * 9.5);
+      if (!(activeMapMode === 'ls' && tc.graphMode && Number.isFinite(tc.segCtrlX))) {
+        const segDx = tc.segEndX - tc.segStartX;
+        const segDz = tc.segEndZ - tc.segStartZ;
+        if (segDx * segDx + segDz * segDz > 0.04) {
+          const segYaw = Math.atan2(segDx, segDz);
+          let yDiff = segYaw - tc.yaw;
+          while (yDiff > Math.PI) yDiff -= Math.PI * 2;
+          while (yDiff < -Math.PI) yDiff += Math.PI * 2;
+          tc.yaw += yDiff * Math.min(1, dt * 9.5);
+        }
       }
 
       for (const other of trafficCars) {

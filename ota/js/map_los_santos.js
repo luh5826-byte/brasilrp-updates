@@ -3302,16 +3302,16 @@ self.onmessage = async function(ev) {
     const rx = -fz, rz = fx;
     const isHighway = Boolean((roadGraph.nFlags[fromNode] & 1) || (roadGraph.nFlags[toNode] & 1));
     const isNarrow = Boolean(linkFlags & 16);
-    const laneW = isNarrow ? 2.45 : (isHighway ? 3.85 : 3.35);
+    const laneW = isNarrow ? 2.0 : (isHighway ? 3.45 : 2.85);
     const safeLanes = Math.max(1, lanesFwd || 1);
     const lIdx = Math.max(0, Math.min(safeLanes - 1, laneIdx || 0));
     let latOff = 0;
     if (lanesRev > 0) {
-      // Via de mão dupla: linha central divide sentidos; faixa 0 = +0.5*laneW à direita
-      latOff = (lIdx + 0.5) * laneW;
+      // Via de mão dupla: linha central divide sentidos; faixa 0 = +0.5*laneW à direita, limitado para não subir na grama/meio-fio
+      latOff = Math.min(isHighway ? 5.2 : 3.1, (lIdx + 0.5) * laneW);
     } else if (safeLanes > 1) {
       // Via de mão única multi-faixa: centrada no eixo
-      latOff = (lIdx - (safeLanes - 1) * 0.5) * laneW;
+      latOff = Math.max(-4.5, Math.min(4.5, (lIdx - (safeLanes - 1) * 0.5) * laneW));
     }
     const segStartX = ax + rx * latOff;
     const segStartZ = az + rz * latOff;
@@ -3400,6 +3400,9 @@ self.onmessage = async function(ev) {
       const rawY = seg.segStartY + (seg.segEndY - seg.segStartY) * frac;
       const groundH = getWalkableGround(sx, sz, rawY + 1.5, 3.0);
       const sy = (groundH !== null && Math.abs(groundH - rawY) <= 2.6) ? groundH : rawY;
+      // Garante que o ponto spawnado na faixa não colide com parede/mureta/canteiro
+      const probe = { x: sx, y: sy, z: sz };
+      if (resolveMapWallCollision(probe, 1.15, null, 0.45)) continue;
       seg.x = sx;
       seg.y = sy;
       seg.z = sz;

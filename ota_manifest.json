@@ -1,8 +1,8 @@
 {
-  "otaVersion": 111,
+  "otaVersion": 112,
   "minApkCodeForOta": 54,
-  "changelog": "Melhoria 2 nível GTA V: grafo oficial completo de ruas/faixas/semáforos/rodovias extraído direto de update.rpf/paths.ipl (54.971 nós e 100.626 faixas direcionadas em ls_road_graph.bin) + motoristas 3D reais do GTA V em pose sentada ao volante dentro dos carros NPC e viaturas policiais",
-  "totalBytes": 58015896,
+  "changelog": "Tráfego 100% no asfalto (removidos nós de grama/parques/praia/offroad do grafo + curvas Bézier sem cortar esquina), queda desgovernada em espiral do helicóptero ao saltar no ar com explosão e dano total ao atingir o chão, e missões/eventos só iniciam se o jogador clicar em ACEITAR",
+  "totalBytes": 57610414,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -89,8 +89,8 @@
       "size": 33612
     },
     "data/ls_road_graph.bin": {
-      "sha256": "9c644ef89b732cc461db087a57ddbb1859a173d97340f510a3d2999c1ed1fa27",
-      "size": 778718
+      "sha256": "0151f952dca9b24b80f7e1c69822ced3b5ac70055912cf5076eb0eda822945a5",
+      "size": 313272
     },
     "data/mixamo_locomotion.json": {
       "sha256": "f3bdcb68f29d7240a74a79abd9846c94a279ae423146c5419461150ad7f1a0fd",
@@ -209,8 +209,8 @@
       "size": 3062
     },
     "js/game.js": {
-      "sha256": "8c780578bd1295f1d8ae06f74999a23a625174c6c2752ccfcfddfcc45ba21c21",
-      "size": 1036534
+      "sha256": "5a9b78c107a08e0c94c77d570981cacd48372cbd1ef26dd083b9d67978f567dc",
+      "size": 1046232
     },
     "js/gta5_hud_audio.js": {
       "sha256": "fc0314d9bf8fd8ce5629885081d9cbdbf40d372230e7d7c26320e4ba17025fdf",
@@ -221,12 +221,16 @@
       "size": 70785
     },
     "js/ls_alive_events.js": {
-      "sha256": "a832611bdccea63f2f516a466b93193ce4203b19d26ce4acbd438fcda2462568",
-      "size": 51520
+      "sha256": "c26f2c0799518072bfb10c23f70d8d72b7b814d584f75279577c299de5cd3d25",
+      "size": 57237
     },
     "js/map_los_santos.js": {
-      "sha256": "8f46940f7dcb03997778f9bd1daad8276377ba8ec51bde1ad5dee21b461f29eb",
-      "size": 189733
+      "sha256": "02c9ee4763ae18bd80717b81366380dcbe511dae1aeed4b52aa0fb6a863f1d6d",
+      "size": 190041
+    },
+    "js/missions.js": {
+      "sha256": "7c33bb70a628170a30f5badd9ad757d952b439cd2a854127ba8f5aba43dd401a",
+      "size": 44241
     },
     "js/mixamo_locomotion.js": {
       "sha256": "f4ecd494985edc76306969623ddd8d07090a604f50959023896892c2007ec892",

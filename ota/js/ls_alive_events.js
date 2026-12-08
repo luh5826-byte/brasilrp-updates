@@ -183,6 +183,82 @@
       cursor: pointer;
       white-space: nowrap;
     }
+    #aliveInvite {
+      position: fixed;
+      top: max(62px, env(safe-area-inset-top, 18px) + 46px);
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(360px, 90vw);
+      background: linear-gradient(160deg, rgba(15, 21, 34, 0.96), rgba(9, 13, 22, 0.96));
+      border: 1.5px solid rgba(250, 204, 21, 0.52);
+      border-radius: 14px;
+      padding: 12px 14px;
+      color: #f8fafc;
+      font-family: 'Chalet', 'Segoe UI', system-ui, sans-serif;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.68);
+      z-index: 125;
+      backdrop-filter: blur(8px);
+    }
+    #aliveInvite.hidden { display: none !important; }
+    .alive-inv-badge {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.9px;
+      color: #fde047;
+      text-transform: uppercase;
+    }
+    .alive-inv-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #ffffff;
+      margin-top: 2px;
+    }
+    .alive-inv-desc {
+      font-size: 11.5px;
+      color: #cbd5e1;
+      margin-top: 3px;
+      line-height: 1.3;
+    }
+    .alive-inv-bar {
+      height: 4px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 99px;
+      overflow: hidden;
+      margin: 8px 0 10px;
+    }
+    .alive-inv-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #22c55e, #fde047);
+      transition: width 0.15s linear;
+    }
+    .alive-inv-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .alive-inv-accept {
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      border: 1px solid rgba(74, 222, 128, 0.55);
+      color: #fff;
+      font-weight: 800;
+      font-size: 12px;
+      padding: 9px 10px;
+      border-radius: 9px;
+      cursor: pointer;
+      letter-spacing: 0.4px;
+    }
+    .alive-inv-decline {
+      background: rgba(239, 68, 68, 0.22);
+      border: 1px solid rgba(239, 68, 68, 0.55);
+      color: #fecaca;
+      font-weight: 800;
+      font-size: 12px;
+      padding: 9px 10px;
+      border-radius: 9px;
+      cursor: pointer;
+      letter-spacing: 0.4px;
+    }
     .alive-go.warn { background: linear-gradient(135deg, #f59e0b, #d97706); }
     .alive-go.danger { background: linear-gradient(135deg, #ef4444, #b91c1c); }
   `;
@@ -1191,6 +1267,63 @@
     }
   }
 
+  // ---------- CONVITE DE MISSÃO (SÓ INICIA SE O JOGADOR ACEITAR!) ----------
+  let pendingInvite = null;
+  const inviteBox = document.createElement('div');
+  inviteBox.id = 'aliveInvite';
+  inviteBox.className = 'hidden';
+  inviteBox.innerHTML = `
+    <div class="alive-inv-badge" id="aliveInvBadge">📡 CONVITE DE MISSÃO</div>
+    <div class="alive-inv-title" id="aliveInvTitle">Missão Disponível</div>
+    <div class="alive-inv-desc" id="aliveInvDesc"></div>
+    <div class="alive-inv-bar"><div class="alive-inv-bar-fill" id="aliveInvFill"></div></div>
+    <div class="alive-inv-actions">
+      <button type="button" class="alive-inv-accept" id="aliveInvAccept">✅ ACEITAR</button>
+      <button type="button" class="alive-inv-decline" id="aliveInvDecline">❌ RECUSAR</button>
+    </div>
+  `;
+  document.body.appendChild(inviteBox);
+
+  function closeMissionInvite() {
+    pendingInvite = null;
+    inviteBox.classList.add('hidden');
+  }
+
+  function offerMissionInvite(opts) {
+    if (!opts || typeof opts.onAccept !== 'function') return;
+    const b = B();
+    const maxT = Math.max(6, opts.timeoutSec || 16);
+    pendingInvite = {
+      timer: maxT,
+      maxTimer: maxT,
+      onAccept: opts.onAccept,
+      onDecline: opts.onDecline || null
+    };
+    const badgeEl = document.getElementById('aliveInvBadge');
+    const titleEl = document.getElementById('aliveInvTitle');
+    const descEl = document.getElementById('aliveInvDesc');
+    const fillEl = document.getElementById('aliveInvFill');
+    if (badgeEl) badgeEl.textContent = opts.badge || '📡 CONVITE DE MISSÃO';
+    if (titleEl) titleEl.textContent = opts.title || 'Nova Missão';
+    if (descEl) descEl.textContent = opts.desc || 'Aceite para iniciar esta missão.';
+    if (fillEl) fillEl.style.width = '100%';
+    inviteBox.classList.remove('hidden');
+    if (b && b.AudioFX && b.AudioFX.beep) b.AudioFX.beep(740, 0.08, 'triangle', 0.09);
+  }
+
+  document.getElementById('aliveInvAccept').onclick = () => {
+    const fn = pendingInvite && pendingInvite.onAccept;
+    closeMissionInvite();
+    if (typeof fn === 'function') fn();
+  };
+  document.getElementById('aliveInvDecline').onclick = () => {
+    const fn = pendingInvite && pendingInvite.onDecline;
+    closeMissionInvite();
+    const b = B();
+    if (b && b.showToast) b.showToast('❌ Missão recusada.', 1800);
+    if (typeof fn === 'function') fn();
+  };
+
   // ---------- TICK PRINCIPAL ----------
   function tick(dt) {
     const b = B();
@@ -1199,7 +1332,18 @@
     hubBtn.classList.toggle('hidden', !playing);
     if (!playing) {
       banner.classList.add('hidden');
+      closeMissionInvite();
       return;
+    }
+
+    if (pendingInvite) {
+      pendingInvite.timer -= dt;
+      const fillEl = document.getElementById('aliveInvFill');
+      if (fillEl) {
+        const pct = Math.max(0, Math.min(100, (pendingInvite.timer / pendingInvite.maxTimer) * 100));
+        fillEl.style.width = pct.toFixed(1) + '%';
+      }
+      if (pendingInvite.timer <= 0) closeMissionInvite();
     }
 
     tickStuntJumps(dt);
@@ -1222,13 +1366,29 @@
       }
     }
 
-    // Eventos espontâneos automáticos na rua (a cada 65–95s quando o jogador está livre)
-    if (!currentActivity && (b.player.wanted || 0) === 0 && !b.player.dead) {
+    // Eventos espontâneos na rua: NUNCA começam sozinhos — apenas oferecem convite para o jogador ACEITAR ou RECUSAR!
+    const storyBusy = Boolean(window.BrasilMissions && window.BrasilMissions.isActive && window.BrasilMissions.isActive());
+    if (!currentActivity && !pendingInvite && !storyBusy && (b.player.wanted || 0) === 0 && !b.player.dead) {
       autoEventTimer -= dt;
       if (autoEventTimer <= 0) {
-        autoEventTimer = 68 + Math.random() * 28;
-        if (Math.random() < 0.55) startThiefEvent();
-        else startArmoredTruckEvent();
+        autoEventTimer = 78 + Math.random() * 34;
+        if (Math.random() < 0.55) {
+          offerMissionInvite({
+            badge: '🚨 ALERTA NA CIDADE • OPCIONAL',
+            title: 'Assalto Relâmpago na Rua',
+            desc: 'Um ladrão fugiu com uma maleta de dinheiro por perto. Prêmio: até R$ 6.000.',
+            timeoutSec: 15,
+            onAccept: startThiefEvent
+          });
+        } else {
+          offerMissionInvite({
+            badge: '💰 OPORTUNIDADE • OPCIONAL',
+            title: 'Carro-Forte Blindado Avistado',
+            desc: 'Intercepte o carro-forte e saqueie 3 malotes de dinheiro. Prêmio: R$ 18.000 (3★).',
+            timeoutSec: 15,
+            onAccept: startArmoredTruckEvent
+          });
+        }
       }
     }
   }
@@ -1236,6 +1396,8 @@
   window.BrasilAliveEvents = {
     tick,
     openHub: () => { renderHubModal(); modal.classList.remove('hidden'); },
+    offerMissionInvite,
+    closeMissionInvite,
     startThiefEvent,
     startArmoredTruckEvent,
     startGangWar,
