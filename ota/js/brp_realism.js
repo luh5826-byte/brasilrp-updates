@@ -155,8 +155,9 @@
     st.aimCheckTimer = 0.25;
 
     if (!b.player || !b.player.aiming || b.player.inCar || !b.camera) return;
-    const wState = window.BrasilWeapons && window.BrasilWeapons.getState ? window.BrasilWeapons.getState() : null;
-    if (!wState || !wState.equippedId || wState.equippedId === 'fists') return;
+    const bw = window.BrasilWeapons;
+    const eqId = bw && typeof bw.getEquippedId === 'function' ? bw.getEquippedId() : (b.player.weaponEquippedId || null);
+    if (!eqId || eqId === 'fists' || eqId === 'none') return;
 
     const camPos = b.camera.position;
     const camDir = new THREE.Vector3();
@@ -168,12 +169,12 @@
       const n = npcs[i];
       if (!n || n.dead || n.isJobNpc || n.isCopNpc || n.isGangNpc || !n.pos) continue;
       const dx = n.pos.x - camPos.x;
-      const dy = (n.pos.y + 1.1) - camPos.y;
+      const dy = (n.pos.y + 1.05) - camPos.y;
       const dz = n.pos.z - camPos.z;
       const dist = Math.hypot(dx, dy, dz);
-      if (dist > 11.5 || dist < 1.2) continue;
+      if (dist > 15.0 || dist < 1.0) continue;
       const dot = (dx * camDir.x + dy * camDir.y + dz * camDir.z) / dist;
-      if (dot > 0.95) {
+      if (dot > 0.90) {
         if (!n._intimidated) {
           n._intimidated = true;
           n.aiState = 'panic_flee';
@@ -391,11 +392,11 @@
 
     // Se estiver segurando uma arma, larga ela longe no chão!
     const bw = window.BrasilWeapons;
-    const wState = bw && bw.getState ? bw.getState() : null;
-    if (!wState || !wState.equippedId || wState.equippedId === 'fists') return;
+    const droppedId = bw && typeof bw.getEquippedId === 'function' ? bw.getEquippedId() : (p.weaponEquippedId || null);
+    if (!droppedId || droppedId === 'fists' || droppedId === 'none') return;
 
-    const droppedId = wState.equippedId;
-    const droppedName = (wState.def && wState.def.name) ? wState.def.name : droppedId;
+    const droppedDef = bw && typeof bw.getEquippedDef === 'function' ? bw.getEquippedDef() : null;
+    const droppedName = (droppedDef && droppedDef.name) ? droppedDef.name : droppedId;
 
     // Desequipa imediatamente (fica de mãos vazias até pegar de volta)
     if (bw.equipWeapon) {
