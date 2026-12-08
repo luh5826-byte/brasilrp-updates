@@ -14384,7 +14384,14 @@
         ui.hud.classList.remove('hidden');
         camFollowInit = false;
         ui.splash.classList.add('hide');
-        setTimeout(() => { ui.splash.style.display = 'none'; }, 550);
+        setTimeout(() => {
+          ui.splash.style.display = 'none';
+          if (window.BrasilCrashReporter && typeof window.BrasilCrashReporter.ensurePlayerRegistration === 'function') {
+            window.BrasilCrashReporter.ensurePlayerRegistration((nick, devId) => {
+              showToast(`👤 Bem-vindo, ${nick} #${devId}!`, 2400);
+            });
+          }
+        }, 550);
         requestAnimationFrame(loop);
       }, 250);
     } catch (err) {
