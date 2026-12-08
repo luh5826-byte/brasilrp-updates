@@ -9035,6 +9035,31 @@
     } else {
       showToast(`🚗 Carro roubado: ${label}!`, 2200);
     }
+    // Carjacking realista GTA V: puxa o motorista para fora do carro na lateral esquerda (foge em pânico ou revida!)
+    try {
+      const drvSideX = Math.cos(stolenCar.yaw || 0) * 1.55;
+      const drvSideZ = -Math.sin(stolenCar.yaw || 0) * 1.55;
+      const ejX = stolenCar.pos.x + drvSideX;
+      const ejZ = stolenCar.pos.z + drvSideZ;
+      const ejY = getWalkableGround(ejX, ejZ, stolenCar.pos.y) ?? stolenCar.pos.y;
+      const candNpc = npcs.find((n) => n && !n.dead && !n.isJobNpc && !n.isCopNpc && Math.hypot(n.pos.x - stolenCar.pos.x, n.pos.z - stolenCar.pos.z) > 32);
+      if (candNpc) {
+        candNpc.pos.set(ejX, ejY, ejZ);
+        candNpc.yaw = Math.atan2(-(stolenCar.pos.x - ejX), -(stolenCar.pos.z - ejZ));
+        if (candNpc.mesh) { candNpc.mesh.position.copy(candNpc.pos); candNpc.mesh.visible = true; }
+        if (window.BrasilMixamo && window.BrasilMixamo.triggerHitReact) window.BrasilMixamo.triggerHitReact(candNpc, 0.55, true);
+        if (Math.random() < 0.30) {
+          candNpc.hostileToPlayer = true;
+          candNpc.aiState = 'walk';
+          showToast('😡 Motorista puxado para fora quer briga!', 1800);
+        } else {
+          candNpc.hostileToPlayer = false;
+          candNpc.aiState = 'panic_flee';
+          candNpc.panicTimer = 7.5;
+          candNpc.aiTimer = 7.5;
+        }
+      }
+    } catch (_) {}
     const drvOff = parts.driverSeatOffset || { x: 0.36, y: 0.14, z: -0.05 };
     const drvSide = drvOff.x >= 0 ? 1 : -1;
     const seat = chooseSeatForPlayer(stolenCar) || {
@@ -17006,14 +17031,14 @@
         spawnSkidMark(rearL, car.yaw);
         spawnSkidMark(rearR, car.yaw);
       }
-    } else if ((car.launchBoostTimer > 0 && gas) || ((slipFactor > 0.24 || (drift && speedKmh > 30)) && speedKmh > 25)) {
+    } else if ((car.launchBoostTimer > 0 && gas) || ((slipFactor > 0.20 || (drift && speedKmh > 16)) && speedKmh > 16)) {
       const rearL = new THREE.Vector3().copy(car.pos).addScaledVector(forwardDir, -halfWB).addScaledVector(rightDir, -halfTW);
       const rearR = new THREE.Vector3().copy(car.pos).addScaledVector(forwardDir, -halfWB).addScaledVector(rightDir, halfTW);
       spawnSmoke(rearL, car.vel);
       spawnSmoke(rearR, car.vel);
       car._skidTimer = (car._skidTimer || 0) - dt;
       if (car._skidTimer <= 0) {
-        car._skidTimer = 0.08;
+        car._skidTimer = drift ? 0.048 : 0.075;
         spawnSkidMark(rearL, car.yaw);
         spawnSkidMark(rearR, car.yaw);
       }
@@ -19288,9 +19313,12 @@
           resolveMapWallCollision(n.pos, 0.58);
         } else {
           n.yaw = lerpAngleRad(n.yaw, aimYaw, Math.min(1, dt * 8.0));
-          // Só dispara quando TEM linha de visão limpa (LOS) para o jogador!
-          if (hasLOS && (n.copShotCd || 0) <= 0 && !isPlayerSlowMoProtected() && !player.dead) {
-            n.copShotCd = (n.armInjured ? 2.1 : 1.15) + Math.random() * 0.65;
+          // Escalada tática policial (1★ abordagem leve -> 2★+ fogo real com cadência maior quando tem LOS!)
+          const wLvl = player.wanted || 1;
+          const allowLethalFire = wLvl >= 2 || Boolean(player.weaponEquippedId) || (player.weaponAimTimer || 0) > 0;
+          if (hasLOS && allowLethalFire && (n.copShotCd || 0) <= 0 && !isPlayerSlowMoProtected() && !player.dead) {
+            const baseCd = wLvl >= 4 ? 0.65 : (wLvl >= 3 ? 0.85 : 1.15);
+            n.copShotCd = (n.armInjured ? 2.1 : baseCd) + Math.random() * 0.55;
             n.shootTimer = 0.42;
             if (window.BrasilGTA5Audio && window.BrasilGTA5Audio.playSfx) {
               window.BrasilGTA5Audio.playSfx('weapon_pistol', 0.48, 0.98 + Math.random() * 0.1);
@@ -19432,19 +19460,36 @@
         }
       }
 
-      // Foge se houver carro em alta velocidade muito perto
+      // Foge se houver carro em alta velocidade muito perto; ou aguarda na guia se houver carro cruzando à frente!
       let curSpeed = n.baseSpeed || 1.7;
+      let waitingAtCurb = false;
+      const nFwdX = -Math.sin(n.yaw), nFwdZ = -Math.cos(n.yaw);
       for (const v of vehicles) {
-        if (Math.abs(v.speed) > 10 && Math.hypot(v.pos.x - n.pos.x, v.pos.z - n.pos.z) < 9.5) {
+        const dCar = Math.hypot(v.pos.x - n.pos.x, v.pos.z - n.pos.z);
+        if (Math.abs(v.speed) > 10 && dCar < 9.5) {
           n.aiState = 'flee';
           n.chatPartner = null;
           n.aiTimer = 2.2;
           n.yaw = Math.atan2(-(n.pos.x - v.pos.x), -(n.pos.z - v.pos.z));
           break;
+        } else if (n.aiState === 'walk' && Math.abs(v.speed) > 3.2 && dCar < 11.5) {
+          const toCX = v.pos.x - n.pos.x, toCZ = v.pos.z - n.pos.z;
+          if ((toCX * nFwdX + toCZ * nFwdZ) > 0.35 * dCar) waitingAtCurb = true;
+        }
+      }
+      if (!waitingAtCurb && n.aiState === 'walk') {
+        for (let ti = 0; ti < trafficCars.length; ti++) {
+          const tc = trafficCars[ti];
+          if (!tc || !tc.pos || (tc.speed || 0) < 3.0) continue;
+          const dTc = Math.hypot(tc.pos.x - n.pos.x, tc.pos.z - n.pos.z);
+          if (dTc < 10.5) {
+            const toTX = tc.pos.x - n.pos.x, toTZ = tc.pos.z - n.pos.z;
+            if ((toTX * nFwdX + toTZ * nFwdZ) > 0.35 * dTc) { waitingAtCurb = true; break; }
+          }
         }
       }
 
-      let isMoving = true;
+      let isMoving = !waitingAtCurb;
       if (n.familyLeader && !n.familyLeader.dead && n.familyLeader.knockTimer <= 0) {
         const fl = n.familyLeader;
         const sideAng = fl.yaw + Math.PI * 0.5;

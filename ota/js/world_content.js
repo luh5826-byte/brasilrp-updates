@@ -1175,8 +1175,10 @@
             let diffY = targetYaw - chaserPolice.yaw;
             while (diffY > Math.PI) diffY -= Math.PI * 2;
             while (diffY < -Math.PI) diffY += Math.PI * 2;
-            chaserPolice.yaw += diffY * Math.min(1, dt * (blockedAhead ? 5.5 : 3.2));
-            const spdMs = blockedAhead ? 6.5 : Math.min(18, 9.5 + wanted * 1.4);
+            chaserPolice.yaw += diffY * Math.min(1, dt * (blockedAhead ? 5.5 : 3.4));
+            // Escalada tática de velocidade da viatura por nível de estrela (1★ leve -> 2★ PIT -> 3★–5★ interceptação alta!)
+            const baseChaseSpd = wanted <= 1 ? 11.5 : (wanted === 2 ? 14.5 : (wanted === 3 ? 17.2 : 20.5));
+            const spdMs = blockedAhead ? 6.5 : baseChaseSpd;
             const stepX = Math.sin(chaserPolice.yaw) * spdMs * dt;
             const stepZ = Math.cos(chaserPolice.yaw) * spdMs * dt;
             chaserPolice.pos.x += stepX;
