@@ -125,31 +125,66 @@
     crash(kind = 'car', intensity = 0.85) {
       if (!soundEnabled) return;
       const nowMs = performance.now();
-      const minGap = kind === 'ped' ? 160 : 210;
+      const minGap = kind === 'ped' ? 220 : 280;
       if (nowMs - this._lastCrashMs < minGap) return;
       this._lastCrashMs = nowMs;
-      const k = Math.max(0.25, Math.min(1.0, Number(intensity) || 0.8));
-      const jitter = 0.94 + Math.random() * 0.12;
-      if (window.BrasilGTA5Audio && typeof window.BrasilGTA5Audio.playSfx === 'function') {
-        if (kind === 'ped') {
-          // Impacto corporal original do GTA V (melee_hit.mp3) + leve batida surda no para-choque
-          window.BrasilGTA5Audio.playSfx('melee', Math.min(0.95, 0.55 + k * 0.4), (0.78 + Math.random() * 0.14));
-          window.BrasilGTA5Audio.playSfx('crash', Math.min(0.35, 0.14 + k * 0.18), 0.78 * jitter);
-          return;
-        }
-        if (kind === 'pole') {
-          // Batida metálica em poste/hidrante/cone usando crash_heavy.mp3 original do GTA V (pitch mais metálico)
-          window.BrasilGTA5Audio.playSfx('crash', Math.min(0.82, 0.36 + k * 0.44), (1.16 + Math.random() * 0.18));
-          return;
-        }
-        // Carro × carro ou carro × parede: som original crash_heavy.mp3 do GTA V com volume e pitch escalados pela velocidade
-        const vol = Math.min(0.96, 0.34 + k * 0.62);
-        const pitch = (1.12 - k * 0.24) * jitter;
-        window.BrasilGTA5Audio.playSfx('crash', vol, pitch);
+      const k = Math.max(0.22, Math.min(1.0, Number(intensity) || 0.75));
+      if (kind === 'ped' && window.BrasilGTA5Audio && typeof window.BrasilGTA5Audio.playSfx === 'function') {
+        window.BrasilGTA5Audio.playSfx('melee', Math.min(0.65, 0.35 + k * 0.3), 0.82 + Math.random() * 0.12);
         return;
       }
-      // Fallback grave suave caso GTA5Audio ainda esteja decodificando (nunca onda quadrada!)
-      this.curbThump(k);
+      // Síntese física limpa de colisão veicular (sub-bass encorpado + lataria filtrada sem chiado estridente!)
+      try {
+        const ctx = this.ctx || (window.AudioContext ? (this.ctx = new (window.AudioContext || window.webkitAudioContext)()) : null);
+        if (!ctx) return;
+        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+        const t0 = ctx.currentTime;
+        const master = ctx.createGain();
+        master.gain.setValueAtTime(0.0001, t0);
+        master.gain.linearRampToValueAtTime(Math.min(0.42, 0.16 + k * 0.26), t0 + 0.008);
+        master.gain.exponentialRampToValueAtTime(0.001, t0 + (kind === 'pole' ? 0.24 : 0.36));
+        master.connect(ctx.destination);
+
+        // 1) Impacto grave encorpado (peso do chassi)
+        const thud = ctx.createOscillator();
+        const thudG = ctx.createGain();
+        thud.type = 'sine';
+        thud.frequency.setValueAtTime(kind === 'pole' ? 145 : (105 - k * 18), t0);
+        thud.frequency.exponentialRampToValueAtTime(34, t0 + 0.19);
+        thudG.gain.setValueAtTime(0.95, t0);
+        thudG.gain.exponentialRampToValueAtTime(0.001, t0 + 0.22);
+        thud.connect(thudG);
+        thudG.connect(master);
+        thud.start(t0);
+        thud.stop(t0 + 0.24);
+
+        // 2) Lataria amassando (ruído filtrado em bandpass suave 420Hz — zero chiado agudo!)
+        const dur = kind === 'pole' ? 0.18 : 0.28;
+        const bufLen = Math.floor(ctx.sampleRate * dur);
+        const nBuf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+        const ch = nBuf.getChannelData(0);
+        for (let i = 0; i < bufLen; i++) {
+          const env = Math.pow(1 - i / bufLen, 2.2);
+          ch[i] = (Math.random() * 2 - 1) * env;
+        }
+        const noise = ctx.createBufferSource();
+        noise.buffer = nBuf;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(kind === 'pole' ? 780 : 420, t0);
+        bp.Q.setValueAtTime(1.4, t0);
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(1400, t0);
+        const nGain = ctx.createGain();
+        nGain.gain.setValueAtTime(0.55, t0);
+        noise.connect(bp);
+        bp.connect(lp);
+        lp.connect(nGain);
+        nGain.connect(master);
+        noise.start(t0);
+        noise.stop(t0 + dur);
+      } catch (_) {}
     },
     horn() {
       if (!soundEnabled) return;
@@ -18795,7 +18830,8 @@
       n.ual2Clip = null;
       n.chatPartner = null;
       if (n.isGangNpc || n.isCopNpc) {
-        if (alertType === 'gang_aggro' || alertType === 'gunshot' || alertType === 'explosion') {
+        // Policiais e gangues SÓ perseguem/atacam automaticamente quando o jogador tiver 1+ estrela (sacar arma com 0 estrelas não gera perseguição!)
+        if ((player.wanted || 0) >= 1 && (alertType === 'gang_aggro' || alertType === 'gunshot' || alertType === 'explosion')) {
           n.hostileToPlayer = true;
           n.aiState = 'walk';
         }
@@ -19227,8 +19263,8 @@
         continue;
       }
 
-      // Se o NPC ficou hostil após ser agredido (gangues/pedestres), persegue o jogador e revida com combo de socos!
-      if (n.hostileToPlayer && !player.inCar && distP < 18) {
+      // Se o NPC ficou hostil após ser agredido (ou procurado com 1+ estrela), persegue com corrida Mixamo e revida com socos/chutes Mixamo + física real!
+      if (n.hostileToPlayer && (!n.isCopNpc || (player.wanted || 0) >= 1) && !player.inCar && distP < 18) {
         const hdx = player.pos.x - n.pos.x;
         const hdz = player.pos.z - n.pos.z;
         const hd = Math.hypot(hdx, hdz) || 1;
@@ -19236,18 +19272,20 @@
         n.combatGuard = hd <= 2.6;
         if (n.punchAnim && n.punchAnim > 0) n.punchAnim = Math.max(0, n.punchAnim - dt);
 
-        // Impacto sincronizado com o pico da extensão do braço no soco
+        // Impacto sincronizado com o pico da extensão do golpe Mixamo (+ empurrão físico real!)
         if (n.punchHitPending) {
           n.punchHitDelay = (n.punchHitDelay || 0) - dt;
           if (n.punchHitDelay <= 0) {
             n.punchHitPending = false;
-            if (hd <= 1.85 && !player.inCar && !isPlayerSlowMoProtected()) {
+            if (hd <= 1.95 && !player.inCar && !isPlayerSlowMoProtected()) {
               const isHeavy = n.punchCombo === 2;
               const baseDmg = isHeavy ? 12 : 8;
               const dmg = player.rollInvuln ? 0 : (player.inCover ? Math.max(1, Math.round(baseDmg * 0.25)) : baseDmg);
               if (dmg > 0) {
                 player.hp = Math.max(0, player.hp - dmg);
-                if (window.BrasilMixamo && window.BrasilMixamo.triggerHitReact) window.BrasilMixamo.triggerHitReact(player, 0.38);
+                player.velX = (player.velX || 0) + (hdx / hd) * (isHeavy ? 4.2 : 2.2);
+                player.velZ = (player.velZ || 0) + (hdz / hd) * (isHeavy ? 4.2 : 2.2);
+                if (window.BrasilMixamo && window.BrasilMixamo.triggerHitReact) window.BrasilMixamo.triggerHitReact(player, 0.38, isHeavy);
               }
               ui.hpFill.style.width = player.hp + '%';
               spawnPunchImpact(player.pos.x, player.pos.y + 1.2, player.pos.z, isHeavy);
@@ -19261,22 +19299,30 @@
         }
 
         if (hd > 1.38) {
-          n.pos.x += (hdx / hd) * 3.1 * dt;
-          n.pos.z += (hdz / hd) * 3.1 * dt;
+          const prevHX = n.pos.x, prevHZ = n.pos.z;
+          n.pos.x += (hdx / hd) * 3.25 * dt;
+          n.pos.z += (hdz / hd) * 3.25 * dt;
           resolveMapWallCollision(n.pos, 0.55);
-          if (n.isCustomChar || (n.isCitizen && n.bones && n.bones.Hips)) animateJobNpcBones(n, dt * 1.4, true);
+          const movedH = Math.hypot(n.pos.x - prevHX, n.pos.z - prevHZ);
+          n._realSpeed = dt > 0.001 ? Math.max(2.6, movedH / dt) : 3.25;
+          if (n.isCustomChar || (n.isCitizen && n.bones && n.bones.Hips)) animateJobNpcBones(n, dt, true);
         } else {
+          n._realSpeed = 0;
           n.attackCool = (n.attackCool || 0) - dt;
           if (n.attackCool <= 0) {
             n.punchCombo = ((n.punchCombo === undefined ? -1 : n.punchCombo) + 1) % 3;
             const isHeavy = n.punchCombo === 2;
-            n.punchAnim = isHeavy ? 0.38 : 0.30;
+            n.punchAnim = isHeavy ? 0.44 : 0.34;
             n.punchHitPending = true;
-            n.punchHitDelay = isHeavy ? 0.14 : 0.11;
-            n.attackCool = isHeavy ? 1.15 : 0.72;
+            n.punchHitDelay = isHeavy ? 0.18 : 0.14;
+            n.attackCool = isHeavy ? 1.15 : 0.78;
+            // Dispara animação Mixamo real de soco / soco pesado / chute no NPC!
+            if (window.BrasilMixamo && window.BrasilMixamo.triggerPunch) {
+              window.BrasilMixamo.triggerPunch(n);
+            }
             AudioFX.punchWhoosh(isHeavy);
-            n.pos.x += (hdx / hd) * 0.14;
-            n.pos.z += (hdz / hd) * 0.14;
+            n.pos.x += (hdx / hd) * 0.18;
+            n.pos.z += (hdz / hd) * 0.18;
             resolveMapWallCollision(n.pos, 0.55);
           }
           if (n.isCustomChar || (n.isCitizen && n.bones && n.bones.Hips)) animateJobNpcBones(n, dt, false);
