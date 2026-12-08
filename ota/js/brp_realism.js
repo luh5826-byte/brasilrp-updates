@@ -518,11 +518,19 @@
   }
   requestAnimationFrame(loop);
 
+  function onPlayerDeathOrRespawn() {
+    st.witnessNpc = null;
+    st.witnessTimer = 0;
+    st.witnessCooldown = 8.0;
+    if (st.witnessHudEl) st.witnessHudEl.style.display = 'none';
+  }
+
   window.BrasilRealism = {
     tick,
     onDriverKilled,
     onPlayerShot,
     onPlayerExplosionHit,
+    onPlayerDeathOrRespawn,
     triggerWitness,
     dispatchEmergency
   };

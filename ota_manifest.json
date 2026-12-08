@@ -1,8 +1,8 @@
 {
-  "otaVersion": 117,
+  "otaVersion": 118,
   "minApkCodeForOta": 54,
-  "changelog": "Remove motorista sair do carro ao mirar arma; adiciona queda e arma arremessada longe por explosao com coleta",
-  "totalBytes": 57648745,
+  "changelog": "Zera procurado, cancela testemunha 190 e limpa hostilidade de NPCs ao morrer/renascer no hospital",
+  "totalBytes": 57649730,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -209,12 +209,12 @@
       "size": 3062
     },
     "js/brp_realism.js": {
-      "sha256": "772781c88bda7b370a75329d86ad301a7754ac04121e3e0942261b9b12e8eb27",
-      "size": 20331
+      "sha256": "e598089a1a167792b9a5473a586abd5c9a9e72e6afeb1cab006867e1a3423b22",
+      "size": 20548
     },
     "js/game.js": {
-      "sha256": "26a079a1b8118f01e809dcb697fe237eaf42fe3b3ef699efa65d9cdda7785c9c",
-      "size": 1052687
+      "sha256": "cdd87fa0e7112e35e0be65caea1c7a4b6d689c3615986566547995c5013f8996",
+      "size": 1053455
     },
     "js/gta5_hud_audio.js": {
       "sha256": "fc0314d9bf8fd8ce5629885081d9cbdbf40d372230e7d7c26320e4ba17025fdf",

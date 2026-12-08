@@ -15958,6 +15958,11 @@
       player._deathSequenceActive = true;
       player.dead = true;
       player.hp = 0;
+      player.wanted = 0;
+      player.wantedTimer = 0;
+      if (window.BrasilRealism && window.BrasilRealism.onPlayerDeathOrRespawn) {
+        window.BrasilRealism.onPlayerDeathOrRespawn();
+      }
       player.velX = 0; player.velZ = 0; player.velY = 0;
       if (ui && ui.hpFill) ui.hpFill.style.width = '0%';
       if (window.BrasilGTA5Mechanics) {
@@ -16032,6 +16037,22 @@
     player.hp = 100;
     player.stamina = 100;
     player.wanted = 0;
+    player.wantedTimer = 0;
+    if (window.BrasilRealism && window.BrasilRealism.onPlayerDeathOrRespawn) {
+      window.BrasilRealism.onPlayerDeathOrRespawn();
+    }
+    if (Array.isArray(npcs)) {
+      for (let _ni = 0; _ni < npcs.length; _ni++) {
+        const _n = npcs[_ni];
+        if (!_n) continue;
+        _n.hostileToPlayer = false;
+        _n.aggroTimer = 0;
+        _n.panicTimer = 0;
+        if (_n.aiState === 'attack' || _n.aiState === 'chase' || _n.aiState === 'combat' || _n.aiState === 'fight') {
+          _n.aiState = 'walk';
+        }
+      }
+    }
     player.velX = 0;
     player.velZ = 0;
     player.velY = 0;
