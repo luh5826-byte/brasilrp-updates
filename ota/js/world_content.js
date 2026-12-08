@@ -1145,7 +1145,13 @@
           if (chaserPolice.lightB) chaserPolice.lightB.visible = flash;
           if (chaserPolice.lightR) chaserPolice.lightR.visible = !flash;
           if (dist > 6.5) {
-            const desiredYaw = Math.atan2(dx, dz);
+            let desiredYaw = Math.atan2(dx, dz);
+            if (window.BrasilNavMesh && window.BrasilNavMesh.isEnabled()) {
+              const navCar = window.BrasilNavMesh.computeSteering(chaserPolice, p.x, p.z, { isCar: true });
+              if (navCar && navCar.waypoint) {
+                desiredYaw = Math.atan2(navCar.waypoint.x - chaserPolice.pos.x, navCar.waypoint.z - chaserPolice.pos.z);
+              }
+            }
             let targetYaw = desiredYaw;
             const prevPX = chaserPolice.pos.x, prevPZ = chaserPolice.pos.z;
             const hasBvh = Boolean(window.BrasilBVH && window.BrasilBVH.isEnabled && window.BrasilBVH.isEnabled() && window.BrasilBVH.getColliderCount && window.BrasilBVH.getColliderCount() > 0);

@@ -19273,7 +19273,10 @@
           copMoving = true;
           n.shootTimer = 0;
           let moveYaw = aimYaw;
-          if (window.BrasilAI && window.BrasilAI.isEnabled()) {
+          if (window.BrasilNavMesh && window.BrasilNavMesh.isEnabled()) {
+            const nav = window.BrasilNavMesh.computeSteering(n, player.pos.x, player.pos.z, { vehicles, crowd: npcs, sepRadius: 1.25 });
+            if (nav) moveYaw = nav.yaw;
+          } else if (window.BrasilAI && window.BrasilAI.isEnabled()) {
             const st = window.BrasilAI.steerAgent(n, 'police', dt);
             if (st) moveYaw = Math.atan2(-st.vx, -st.vz);
           }
@@ -19358,8 +19361,13 @@
 
         if (hd > 1.38) {
           const prevHX = n.pos.x, prevHZ = n.pos.z;
-          n.pos.x += (hdx / hd) * 3.25 * dt;
-          n.pos.z += (hdz / hd) * 3.25 * dt;
+          let mvX = hdx / hd, mvZ = hdz / hd;
+          if (window.BrasilNavMesh && window.BrasilNavMesh.isEnabled()) {
+            const navH = window.BrasilNavMesh.computeSteering(n, player.pos.x, player.pos.z, { vehicles, crowd: npcs, sepRadius: 1.15 });
+            if (navH) { mvX = navH.vx; mvZ = navH.vz; n.yaw = Math.atan2(-mvX, -mvZ); }
+          }
+          n.pos.x += mvX * 3.25 * dt;
+          n.pos.z += mvZ * 3.25 * dt;
           resolveMapWallCollision(n.pos, 0.55);
           const movedH = Math.hypot(n.pos.x - prevHX, n.pos.z - prevHZ);
           n._realSpeed = dt > 0.001 ? Math.max(2.6, movedH / dt) : 3.25;
