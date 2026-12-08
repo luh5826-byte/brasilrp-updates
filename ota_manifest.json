@@ -1,8 +1,8 @@
 {
-  "otaVersion": 115,
+  "otaVersion": 116,
   "minApkCodeForOta": 54,
-  "changelog": "Realismo vida real: abate de motoristas em veiculos, tanque de combustivel, rendicao, bleedout, testemunhas 190 e fisica realista",
-  "totalBytes": 57644795,
+  "changelog": "Corrige orientacao do camburao SWAT (anda de frente) e fisica realista de blindado pesado",
+  "totalBytes": 57644786,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -213,8 +213,8 @@
       "size": 16555
     },
     "js/game.js": {
-      "sha256": "f61e2d5c1a7ccd2d8acd1bf349d93b5caf4cacb454ffc6560df04c8cabad782a",
-      "size": 1052513
+      "sha256": "4da9b08441de4bcbd87360c0297072c032685f74236be12580e976db0ed1bc2e",
+      "size": 1052504
     },
     "js/gta5_hud_audio.js": {
       "sha256": "fc0314d9bf8fd8ce5629885081d9cbdbf40d372230e7d7c26320e4ba17025fdf",

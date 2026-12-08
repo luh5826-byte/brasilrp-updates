@@ -13341,7 +13341,7 @@
     gta5_banshee:  { file: 'gta5_banshee.glb',  name: 'Bravado Banshee (GTA V)',     topKmh: 315, accel: 31.0, mass: 1.38, scaleLen: 4.65, rotY: 0, price: 0, spot: { x: 240.0, z: -110.0, yaw: 0.2 } },
     gta5_buffalo2: { file: 'gta5_buffalo2.glb', name: 'Bravado Buffalo S (Franklin)',topKmh: 285, accel: 29.0, mass: 1.65, scaleLen: 5.02, rotY: 0, price: 0, spot: { x: -110.0, z: 180.0, yaw: 1.2 } },
     gta5_police3:  { file: 'gta5_police3.glb',  name: 'Viatura Interceptor LSPD',    topKmh: 265, accel: 27.5, mass: 1.75, scaleLen: 5.12, rotY: 0, price: 0, spot: { x: -119.0, z: -176.0, yaw: 0.4 } },
-    swat_vehicle:  { file: 'swat_vehicle.glb',  name: 'Blindado SWAT (Tático)',    topKmh: 215, accel: 24.5, mass: 3.40, scaleLen: 5.40, rotY: Math.PI, price: 0, spot: { x: -128.0, z: -176.0, yaw: 0.4 } },
+    swat_vehicle:  { file: 'swat_vehicle.glb',  name: 'Blindado SWAT (Tático)',    topKmh: 155, accel: 19.5, mass: 4.20, scaleLen: 5.40, rotY: 0, price: 0, spot: { x: -128.0, z: -176.0, yaw: 0.4 } },
     gta5_bati:     { file: 'gta5_bati.glb',     name: 'Pegassi Bati 801 (Moto)',     topKmh: 295, accel: 36.0, mass: 0.25, scaleLen: 2.18, rotY: 0, price: 0, spot: { x: -114.0, z: -176.0, yaw: 0.4 } },
     gta5_sanchez:  { file: 'gta5_sanchez.glb',  name: 'Maibatsu Sanchez (Trilha)',   topKmh: 215, accel: 32.0, mass: 0.20, scaleLen: 2.22, rotY: 0, price: 0, spot: { x: -360.0, z: -260.0, yaw: -0.9 } }
   };
@@ -14144,8 +14144,8 @@
             }
           });
           rmList.forEach((o) => { o.visible = false; if (o.parent) o.parent.remove(o); });
-          swatVehicleScene.rotation.y = Math.PI;
-          const swatBuilt = normalizeApexVehicleScene(swatVehicleScene, 5.4);
+          swatVehicleScene.rotation.y = 0;
+          const swatBuilt = normalizeApexVehicleScene(swatVehicleScene, 5.4, 0);
           // Giroflex tático azul/vermelho no teto do blindado SWAT
           const sirenGeo = new THREE.BoxGeometry(0.45, 0.16, 0.28);
           const sBlue = new THREE.Mesh(sirenGeo, new THREE.MeshBasicMaterial({ color: 0x2563eb, fog: false }));
