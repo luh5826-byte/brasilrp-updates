@@ -1,8 +1,8 @@
 {
-  "otaVersion": 114,
+  "otaVersion": 115,
   "minApkCodeForOta": 54,
-  "changelog": "Direção física real Pure Pursuit (Ackermann) nos carros NPC — movimento 100% liso sem teleporte, sem chacoalhar a frente em curvas e acompanhamento suave de velocidade em fila + otimizações sem perda visual para 60 FPS (LOD de skinning dos motoristas/NPCs distantes, throttle de amostragem de solo/rampa e zero alocação GC no loop de tráfego)",
-  "totalBytes": 57620065,
+  "changelog": "Realismo vida real: abate de motoristas em veiculos, tanque de combustivel, rendicao, bleedout, testemunhas 190 e fisica realista",
+  "totalBytes": 57644795,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -173,8 +173,8 @@
       "size": 25118
     },
     "index.html": {
-      "sha256": "b4df433107a772c884b4e757ce0bf104013b0edab21de17435211f7a686e9833",
-      "size": 159394
+      "sha256": "e3e1a2edc931c20f9fed1a408c9cce505ad0a589b1b391c23397ee9283b0d4c4",
+      "size": 159438
     },
     "js/airplanes.js": {
       "sha256": "ba65929e17fd27f5345607112decfbbbaf590f6fbd044a7338a9225f5c987abf",
@@ -208,9 +208,13 @@
       "sha256": "cd9f666901978b7db7bb8c5c91e5b6f1511c5761b3b1aa44858a169eac87832c",
       "size": 3062
     },
+    "js/brp_realism.js": {
+      "sha256": "72e2b62d4b440498f484b81284b3aea034da82e4f038f7b78737397c8230fd02",
+      "size": 16555
+    },
     "js/game.js": {
-      "sha256": "8ecb9ab9b552a4f10adcbba146016a4805248fcc3c913c08e735856cf22fe8a3",
-      "size": 1050186
+      "sha256": "f61e2d5c1a7ccd2d8acd1bf349d93b5caf4cacb454ffc6560df04c8cabad782a",
+      "size": 1052513
     },
     "js/gta5_hud_audio.js": {
       "sha256": "fc0314d9bf8fd8ce5629885081d9cbdbf40d372230e7d7c26320e4ba17025fdf",
@@ -277,8 +281,8 @@
       "size": 123214
     },
     "js/weapons.js": {
-      "sha256": "bce9bca7faa6cd046cedfeb390fd43b20f7f097d3783ef90511c2066e35b7998",
-      "size": 74251
+      "sha256": "44976c8ce927f8936c3f6361143981cdf14d6cfddfb8b22ea442c87b99febcdb",
+      "size": 80055
     },
     "js/world_content.js": {
       "sha256": "fe14268c574ca68efc8e9ea10a9a234df749e9d4872da29283eb73a76718bb3f",

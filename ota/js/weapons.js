@@ -1222,6 +1222,12 @@
             hitZone = 'arm';
             zoneMult = 0.60;
             hitNpc.armInjured = true; // Tiro no braço -> perde precisão e movimento do braço!
+            if (hitNpc.weaponEquipped && !hitNpc.disarmed && Math.random() < 0.65) {
+              hitNpc.disarmed = true;
+              hitNpc.weaponEquipped = false;
+              try { dropWeaponOnDeath(hitNpc, 'disarm', dir); } catch (_) {}
+              if (b.showToast) b.showToast('🔫 Tiro no braço! Alvo derrubou a arma!', 1700);
+            }
           } else {
             hitZone = 'chest';
             zoneMult = 1.15;
@@ -1230,6 +1236,10 @@
           const finalDmg = Math.round(def.dmg * zoneMult);
           hitNpc.hp = Math.max(0, (hitNpc.hp || 100) - finalDmg);
           hitNpc._lastHitZone = hitZone;
+          if (hitNpc.hp > 0 && hitNpc.hp <= 42 && (hitZone === 'chest' || finalDmg >= 28)) {
+            hitNpc.bleeding = true;
+            hitNpc.bleedRate = 4.5 + Math.random() * 3.5;
+          }
 
           if (hitNpc.hp <= 0) {
             hitNpc.dead = true;
@@ -1270,11 +1280,105 @@
         if (hitCar.mesh) {
           spawnBulletImpactEffect(exactCarPt, carNorm, 'car', hitCar.mesh, 0.85);
         }
+
+        // REGRA DA VIDA REAL: Penetração de projétil pela cabine/vidro para abater motorista/NPC dentro do carro!
+        let hitDriverInCar = false;
+        let driverHeadshot = false;
+        if (hitCar.mesh && !hitCar.exploded && !hitCar.driverDead && !hitCar.driverOut && (hitCar.driverMesh || hitCar === window._activePoliceChaser)) {
+          try {
+            hitCar.mesh.updateMatrixWorld(true);
+            const drvWorldPos = new THREE.Vector3();
+            if (hitCar.driverMesh) {
+              hitCar.driverMesh.getWorldPosition(drvWorldPos);
+              // Centro do tronco/cabeça do motorista sentado na cabine
+              drvWorldPos.y += 1.02;
+            } else {
+              drvWorldPos.copy(hitCar.pos);
+              drvWorldPos.y += 1.18;
+            }
+            const toDrvX = drvWorldPos.x - origin.x;
+            const toDrvY = drvWorldPos.y - origin.y;
+            const toDrvZ = drvWorldPos.z - origin.z;
+            const drvProj = toDrvX * dir.x + toDrvY * dir.y + toDrvZ * dir.z;
+            if (drvProj > 0.3 && drvProj < def.range) {
+              const dpx = toDrvX - dir.x * drvProj;
+              const dpy = toDrvY - dir.y * drvProj;
+              const dpz = toDrvZ - dir.z * drvProj;
+              const drvPerpXZ = Math.hypot(dpx, dpz);
+              // Verifica se a bala atravessou a altura da cabine/vidro (não o para-choque baixo)
+              const relHitY = exactCarPt.y - hitCar.pos.y;
+              if (relHitY >= 0.72 && drvPerpXZ < 0.72 && Math.abs(dpy) < 0.62) {
+                hitDriverInCar = true;
+                driverHeadshot = (dpy >= 0.14 || relHitY >= 1.24);
+                if (typeof hitCar.driverHp !== 'number') hitCar.driverHp = 100;
+                const drvDmg = Math.round(def.dmg * (driverHeadshot ? 3.2 : 1.15));
+                hitCar.driverHp = Math.max(0, hitCar.driverHp - drvDmg);
+                spawnBulletImpactEffect(exactCarPt, carNorm, 'glass', hitCar.mesh, 1.0);
+                if (window.BrasilGTA5Mechanics && window.BrasilGTA5Mechanics.flashHitmarker) {
+                  window.BrasilGTA5Mechanics.flashHitmarker();
+                }
+                if (hitCar.driverHp <= 0) {
+                  hitCar.driverDead = true;
+                  hitCar.driverPanic = 0;
+                  hitCar.hornStuckTimer = 1.65;
+                  hitCar.deadCoastTimer = 3.2 + Math.random() * 1.8;
+                  hitCar.deadDriftDir = (Math.random() < 0.5 ? -1 : 1) * (0.45 + Math.random() * 0.55);
+                  if (hitCar.driverMesh) {
+                    hitCar.driverMesh.rotation.x = 0.72; // Tomba sobre o volante!
+                  }
+                  const loot = (driverHeadshot ? 85 : 50) + Math.floor(Math.random() * 65);
+                  b.save.cash = (b.save.cash || 0) + loot;
+                  schedulePersistSave(b);
+                  if (b.refreshMoneyUI) b.refreshMoneyUI();
+                  if (window.BrasilRealism && window.BrasilRealism.onDriverKilled) {
+                    window.BrasilRealism.onDriverKilled(hitCar, driverHeadshot, def.name);
+                  } else {
+                    b.showToast(driverHeadshot ? `💀 HEADSHOT no motorista dentro do carro!` : `💀 Motorista abatido no volante!`, 2200);
+                    b.player.wanted = Math.min(5, (b.player.wanted || 0) + 1);
+                    b.player.wantedTimer = 30;
+                  }
+                } else {
+                  hitCar.driverPanic = 9.0;
+                  b.showToast(`🎯 Motorista ferido dentro do carro (${Math.round(hitCar.driverHp)}% HP)!`, 1300);
+                }
+              }
+            }
+          } catch (_) {}
+        }
+
+        // Se atingiu o carro mas não matou o motorista, ele entra em pânico!
+        if (!hitDriverInCar && !hitCar.driverDead && !hitCar.driverOut && hitCar.driverMesh) {
+          hitCar.driverPanic = 8.0;
+        }
+
+        // REGRA DA VIDA REAL: Tiro no tanque de combustível (lateral traseira baixa)
+        if (hitCar.mesh && !hitCar.exploded && !hitCar.burning) {
+          try {
+            const locFuel = exactCarPt.clone();
+            hitCar.mesh.worldToLocal(locFuel);
+            const fs = hitCar.forwardSign || 1;
+            const locFwd = locFuel.z * fs;
+            if (locFwd < -0.95 && Math.abs(locFuel.x) > 0.45 && locFuel.y > 0.25 && locFuel.y < 1.15) {
+              hitCar.fuelLeak = true;
+              hitCar._fuelHits = (hitCar._fuelHits || 0) + 1;
+              if (hitCar._fuelHits >= 2 || def.dmg >= 45) {
+                hitCar.burning = true;
+                hitCar.burnTimer = 1.6;
+                b.showToast('⛽🔥 Tanque de combustível perfurado! Vai explodir!', 2200);
+              } else {
+                b.showToast('⛽ Tanque furado! Gasolina vazando!', 1600);
+              }
+            }
+          } catch (_) {}
+        }
+
         if (b.applyBulletDamageToVehicle) {
           const res = b.applyBulletDamageToVehicle(hitCar, exactCarPt, dir, def.dmg, def, null);
-          if (res && res.blownTire) b.showToast('💥 Pneu furado! Carro inclinou e perdeu aderência!', 1800);
-          else if (res && res.detachedPart) b.showToast('💥 Peça arrancada a tiro!', 1500);
-          else if (res && res.zone === 'glass') b.showToast('💥 Vidro estilhaçado!', 1200);
+          if (!hitDriverInCar) {
+            if (res && res.blownTire) b.showToast('💥 Pneu furado! Carro inclinou e perdeu aderência!', 1800);
+            else if (res && res.detachedPart) b.showToast('💥 Peça arrancada a tiro!', 1500);
+            else if (res && res.zone === 'glass') b.showToast('💥 Vidro estilhaçado!', 1200);
+          }
         } else {
           if (typeof hitCar.hp !== 'number') hitCar.hp = 100;
           const carDmg = Math.max(4, Math.round(def.dmg * 0.45));
@@ -1306,6 +1410,13 @@
       }
     } else if (totalCarHits > 0) {
       b.showToast(`💥 Veículo alvejado!`, 900);
+    }
+
+    // Notifica sistema de realismo (pânico no trânsito, testemunhas 190, bombas de posto)
+    if (window.BrasilRealism && typeof window.BrasilRealism.onPlayerShot === 'function') {
+      try {
+        window.BrasilRealism.onPlayerShot(origin, b.camera ? b.camera.getWorldDirection(new THREE.Vector3()) : null, lastHitNpc, totalNpcHits > 0);
+      } catch (_) {}
     }
 
     // PvP online (se houver jogador remoto na linha de tiro)

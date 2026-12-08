@@ -20948,7 +20948,19 @@
             }
           }
           if (!tc.driverMesh) attachDriverToTrafficCar(tc);
-          if (tc.driverMesh) tc.driverMesh.visible = true;
+          if (tc.driverMesh) {
+            tc.driverMesh.visible = true;
+            tc.driverMesh.rotation.x = 0;
+          }
+          tc.driverDead = false;
+          tc.driverHp = 100;
+          tc.driverPanic = 0;
+          tc.driverOut = false;
+          tc.deadCoastTimer = 0;
+          tc.deadDriftDir = 0;
+          tc.hornStuckTimer = 0;
+          tc.fuelLeak = false;
+          tc._fuelHits = 0;
           tc._forceRecycle = false;
           tc.exploded = false;
           tc.broken = false;
@@ -21045,6 +21057,51 @@
         }
         if (tc.explodedAge < 22 && distP < 55 && Math.random() < dt * 3.2) {
           spawnSmoke(new THREE.Vector3(tc.pos.x, tc.pos.y + 0.75, tc.pos.z), new THREE.Vector3(0, 1.4, 0), { spread: 0.5, upVel: 1.8, life: 1.0 });
+        }
+        continue;
+      }
+
+      // REGRA DA VIDA REAL: Motorista abatido no volante (carro desgovernado + buzina travada) ou fugiu do carro!
+      if (tc.driverDead || tc.driverOut) {
+        if (tc.driverDead && tc.driverMesh) {
+          tc.driverMesh.visible = !tc.exploded && tc.mesh.visible && distP < 34;
+          tc.driverMesh.rotation.x = 0.72; // Tombado sobre o volante
+        } else if (tc.driverOut && tc.driverMesh) {
+          tc.driverMesh.visible = false;
+        }
+        if (tc.driverDead && (tc.hornStuckTimer || 0) > 0) {
+          tc.hornStuckTimer = Math.max(0, tc.hornStuckTimer - dt);
+          if ((tc.hornCooldown || 0) <= 0 && distP < 38) {
+            tc.hornCooldown = 0.55;
+            if (window.BrasilGTA5Audio && window.BrasilGTA5Audio.playSfx) {
+              try { window.BrasilGTA5Audio.playSfx('horn', 0.42, 0.88); } catch (_) {}
+            }
+          }
+        }
+        if (tc.driverDead && (tc.deadCoastTimer || 0) > 0) {
+          tc.deadCoastTimer = Math.max(0, tc.deadCoastTimer - dt);
+          tc.speed = Math.max(0, (tc.speed || 4.5) * Math.max(0, 1 - dt * 0.55));
+          tc.yaw += (tc.deadDriftDir || 0.5) * dt * Math.min(1, (tc.speed || 0) / 4.5);
+        } else {
+          tc.speed = Math.max(0, (tc.speed || 0) - 9.5 * dt);
+        }
+        if (tc.speed > 0.05) {
+          const dFwdX = Math.sin(tc.yaw);
+          const dFwdZ = Math.cos(tc.yaw);
+          tc.pos.x += dFwdX * tc.speed * dt;
+          tc.pos.z += dFwdZ * tc.speed * dt;
+          const dGy = getGroundHeight(tc.pos.x, tc.pos.z, tc.pos.y);
+          if (dGy !== null) tc.pos.y = dGy;
+          if (tc.wheels && tc.wheels.length) {
+            for (let wi = 0; wi < tc.wheels.length; wi++) {
+              const w = tc.wheels[wi];
+              if (w && w.rotation) w.rotation.x += tc.speed * dt * 2.2;
+            }
+          }
+        }
+        if (tc.mesh) {
+          tc.mesh.position.copy(tc.pos);
+          tc.mesh.rotation.y = tc.yaw;
         }
         continue;
       }
