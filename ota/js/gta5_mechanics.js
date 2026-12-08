@@ -304,6 +304,9 @@
     <button class="gta5-mini-btn" id="btnGta5Wheel" title="Roda de Armas (Slow-Mo)">
       <span>🎡</span><small>Armas</small>
     </button>
+    <button class="gta5-mini-btn" id="btnGta5RadioOff" style="display:none" title="Desligar/Ligar Rádio Rapidamente">
+      <span>🔇</span><small>Rádio</small>
+    </button>
   `;
   document.body.appendChild(dock);
 
@@ -312,6 +315,9 @@
   combatPad.className = 'gta5-mech-font hidden';
   combatPad.innerHTML = `
     <button class="gta5-mini-btn hidden" id="btnGta5Zoom" title="Alternar Zoom da Mira (1x / 2x / 4x / 8x)">1x</button>
+    <button class="gta5-mini-btn" id="btnGta5Roll" title="Rolar no Chão (Com ou Sem Arma)">
+      <span>🤸</span><small>Rolar</small>
+    </button>
     <button class="gta5-mini-btn" id="btnGta5Cover" title="Cobertura atrás de carros/muros (Q)">
       <span>🛡️</span><small>Cover</small>
     </button>
@@ -855,8 +861,8 @@
     exitCover(true);
     const inp = b.input || {};
     const camYaw = inp.camYaw || b.player.yaw || 0;
-    let dx = Math.sin(b.player.yaw || 0);
-    let dz = Math.cos(b.player.yaw || 0);
+    let dx = -Math.sin(b.player.yaw || 0);
+    let dz = -Math.cos(b.player.yaw || 0);
     // Se o jogador estiver empurrando o joystick/teclado, rola na direção escolhida
     const jx = inp.joyX || 0;
     const jy = inp.joyY || 0;
@@ -874,6 +880,12 @@
     rollSt.t = 0;
     rollSt.dirX = dx;
     rollSt.dirZ = dz;
+    // Alinha o corpo na direção do rolamento e dispara a animação Mixamo 'roll' (funciona com e sem arma!)
+    b.player.yaw = Math.atan2(-dx, -dz);
+    b.player.rollTimer = 0.58;
+    b.player.rollDirX = dx;
+    b.player.rollDirZ = dz;
+    b.player.rollInvuln = true;
     rollSt.cooldown = 1.1;
     rollSt.invuln = true;
     b.player.rollInvuln = true;
@@ -1183,6 +1195,10 @@
     if (wwOverlay.classList.contains('hidden')) openWeaponWheel();
     else closeWeaponWheel(true);
   });
+  bindMultiTouchTap('btnGta5RadioOff', () => {
+    if (typeof window.BrasilQuickRadioToggle === 'function') window.BrasilQuickRadioToggle();
+  });
+  bindMultiTouchTap('btnGta5Roll', () => triggerTacticalRoll());
   bindMultiTouchTap('btnGta5Cover', () => toggleCover());
   bindMultiTouchTap('btnGta5Aim', () => setAiming(!aimSt.active));
   bindMultiTouchTap('btnGta5Zoom', () => cycleAimZoom());
@@ -1549,6 +1565,7 @@
     }
     const zBtn = document.getElementById('btnGta5Zoom');
     if (aimSt.active) {
+      aimSt.unlockedByUser = false; // Puxa inicialmente no alvo; mexer na tela destrava imediatamente!
       const wApi = W();
       const isSnip = wApi && wApi.getEquippedId && wApi.getEquippedId() === 'sniper_awp';
       aimSt.zoomIdx = isSnip ? 2 : 0; // Sniper abre em 4x; demais em 1x (2x -> 4x -> 8x -> sair)
@@ -1602,19 +1619,24 @@
     const isSniper = eqId === 'sniper_awp';
     b.player.weaponAimTimer = Math.max(b.player.weaponAimTimer || 0, 0.4);
 
-    // Detecta se o jogador está movendo a mira manualmente -> garante 60 FPS lisos sem o auto-aim brigar com o dedo/analógico!
+    // Se o jogador mexer na tela/analógico durante a mira, DESTRAVA o auto-aim imediatamente para mira livre!
     if (b.input) {
       if (aimSt.lastCamYaw !== null) {
-        const movedManual = Math.abs((b.input.camYaw || 0) - aimSt.lastCamYaw) > 0.0025 ||
-          Math.abs((b.input.camPitch || 0) - (aimSt.lastCamPitch || 0)) > 0.0025;
-        if (movedManual) aimSt.manualMoveCooldown = 0.20;
+        const dY = Math.abs((b.input.camYaw || 0) - aimSt.lastCamYaw);
+        const dP = Math.abs((b.input.camPitch || 0) - (aimSt.lastCamPitch || 0));
+        if (dY > 0.008 || dP > 0.008) {
+          aimSt.unlockedByUser = true;
+          aimSt.targetNpc = null;
+          window._gta5AimTarget = null;
+          aimSt.manualMoveCooldown = 0.25;
+        }
       }
       if (aimSt.manualMoveCooldown > 0) aimSt.manualMoveCooldown = Math.max(0, aimSt.manualMoveCooldown - dt);
     }
 
     // Throttle de scan BVH/Line-of-Sight para 8 Hz (125ms) -> mantém 60 FPS cravados enquanto gira a mira!
     const nowScanMs = performance.now();
-    if (nowScanMs - aimSt.lastScanMs >= 125) {
+    if (!aimSt.unlockedByUser && nowScanMs - aimSt.lastScanMs >= 125) {
       aimSt.lastScanMs = nowScanMs;
       _aimEyePos.set(b.player.pos.x, b.player.pos.y + 1.45, b.player.pos.z);
       if (aimSt.targetNpc) {
@@ -1634,10 +1656,10 @@
         if (underReticle) aimSt.targetNpc = underReticle;
       }
     }
-    window._gta5AimTarget = aimSt.targetNpc;
+    window._gta5AimTarget = aimSt.unlockedByUser ? null : aimSt.targetNpc;
 
-    // Assistência de mira SUAVE (pausada enquanto o jogador arrasta a mira -> zero travamento!)
-    if (aimSt.targetNpc && b.input && aimSt.manualMoveCooldown <= 0) {
+    // Assistência de mira SUAVE (só puxa enquanto não destravada pelo jogador!)
+    if (!aimSt.unlockedByUser && aimSt.targetNpc && b.input && aimSt.manualMoveCooldown <= 0) {
       const tx = aimSt.targetNpc.pos.x;
       const ty = aimSt.targetNpc.pos.y + 1.15;
       const tz = aimSt.targetNpc.pos.z;
@@ -1718,6 +1740,8 @@
     combatPad.classList.toggle('hidden', !playing || inCar || switchSt.active || crashCam.active || chuteSt.skydive || chuteSt.open);
     const btnWheel = document.getElementById('btnGta5Wheel');
     if (btnWheel) btnWheel.style.display = inCar ? 'none' : 'flex';
+    const btnRadOff = document.getElementById('btnGta5RadioOff');
+    if (btnRadOff) btnRadOff.style.display = (inCar && !(b.player.inCar && b.player.inCar.isHelicopter)) ? 'flex' : 'none';
 
     tickCharacterSwitch(rawDt || dt);
     tickCrashCam(rawDt || dt);

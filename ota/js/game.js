@@ -491,8 +491,30 @@
         if (GTA_RADIO_STATIONS[this.stationIdx].id === 'off') this.stop(false);
         else this.start();
       }
+    },
+    quickToggle() {
+      if (player.inCar && player.inCar.isHelicopter) { this.stop(true); return; }
+      const offIdx = Math.max(0, GTA_RADIO_STATIONS.findIndex((s) => s && s.id === 'off'));
+      if (this.stationIdx !== offIdx) {
+        this._lastOnStation = this.stationIdx;
+        this.stationIdx = offIdx;
+        save.radioStation = offIdx;
+        persistSave();
+        this.stop(false);
+        AudioFX.beep(520, 0.04, 'square', 0.04);
+        this.showBanner();
+        showToast('🔇 Rádio desligado', 1200);
+      } else {
+        this.stationIdx = (this._lastOnStation && this._lastOnStation > 0 && this._lastOnStation < GTA_RADIO_STATIONS.length) ? this._lastOnStation : 1;
+        save.radioStation = this.stationIdx;
+        persistSave();
+        AudioFX.beep(880, 0.04, 'square', 0.04);
+        this.showBanner();
+        if (player.inCar) this.start();
+      }
     }
   };
+  window.BrasilQuickRadioToggle = () => CarRadio.quickToggle();
 
   function _playWebGamepadRumble(left01, right01, ms) {
     try {
@@ -15590,6 +15612,159 @@
     if ((player.pivotTimer || 0) > 0) player.pivotTimer = Math.max(0, player.pivotTimer - dt);
     if ((player.vaultTimer || 0) > 0) player.vaultTimer = Math.max(0, player.vaultTimer - dt);
 
+    // Sistema de Escadas de Prédios (estilo GTA V: escada metálica 3D + animação sincronizada no esqueleto!)
+    if (!window._brpLadderMgr) {
+      const lBtn = document.createElement('button');
+      lBtn.id = 'btnBrpLadder';
+      lBtn.textContent = '🪜 Subir Escada';
+      lBtn.style.cssText = 'position:fixed;bottom:148px;left:50%;transform:translateX(-50%);z-index:1200;display:none;padding:9px 18px;border-radius:999px;border:2px solid #facc15;background:rgba(15,23,42,0.88);color:#fef08a;font:700 13px sans-serif;letter-spacing:0.4px;box-shadow:0 4px 16px rgba(0,0,0,0.45);';
+      document.body.appendChild(lBtn);
+      const lMat = new THREE.MeshStandardMaterial({ color: 0xd4a017, roughness: 0.45, metalness: 0.65 });
+      const mgr = {
+        btn: lBtn,
+        mesh: null,
+        candidate: null,
+        active: null,
+        scanTimer: 0,
+        buildMesh(h) {
+          if (this.mesh && this.mesh.parent) this.mesh.parent.remove(this.mesh);
+          const g = new THREE.Group();
+          const railGeo = new THREE.BoxGeometry(0.055, h, 0.055);
+          const rL = new THREE.Mesh(railGeo, lMat); rL.position.set(-0.26, h * 0.5, 0);
+          const rR = new THREE.Mesh(railGeo, lMat); rR.position.set(0.26, h * 0.5, 0);
+          g.add(rL, rR);
+          const rungGeo = new THREE.BoxGeometry(0.52, 0.038, 0.038);
+          const rungs = Math.max(4, Math.floor(h / 0.36));
+          for (let i = 1; i <= rungs; i++) {
+            const rg = new THREE.Mesh(rungGeo, lMat);
+            rg.position.set(0, i * 0.36, 0);
+            g.add(rg);
+          }
+          scene.add(g);
+          this.mesh = g;
+          return g;
+        }
+      };
+      lBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (mgr.active) {
+          mgr.active = null;
+          player.climbingLadder = false;
+          lBtn.style.display = 'none';
+        } else if (mgr.candidate) {
+          const c = mgr.candidate;
+          mgr.active = { ...c };
+          player.climbingLadder = true;
+          player.ladderPhase = 0;
+          player.velX = 0; player.velZ = 0; player.velY = 0;
+          player.pos.set(c.wallX + c.nx * 0.42, Math.max(c.baseY, player.pos.y), c.wallZ + c.nz * 0.42);
+          player.yaw = Math.atan2(c.nx, c.nz);
+          const m = mgr.buildMesh(c.topY - c.baseY);
+          m.position.set(c.wallX + c.nx * 0.08, c.baseY, c.wallZ + c.nz * 0.08);
+          m.rotation.y = Math.atan2(c.nx, c.nz);
+          lBtn.textContent = '🪜 Soltar Escada';
+        }
+      });
+      window._brpLadderMgr = mgr;
+    }
+    const _lm = window._brpLadderMgr;
+    if (_lm.active) {
+      const L = _lm.active;
+      const climbInput = (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0) - (input.joyY || 0);
+      const climbSpd = Math.max(-1, Math.min(1, climbInput)) * 2.75;
+      player.pos.x = L.wallX + L.nx * 0.42;
+      player.pos.z = L.wallZ + L.nz * 0.42;
+      player.pos.y += climbSpd * dt;
+      player.yaw = Math.atan2(L.nx, L.nz);
+      player.velX = 0; player.velZ = 0; player.velY = 0;
+      player.grounded = true;
+      if (Math.abs(climbSpd) > 0.15) {
+        player.ladderPhase = (player.ladderPhase || 0) + climbSpd * dt * 3.8;
+      }
+      if (input.jumpPressed || keys['Space']) {
+        input.jumpPressed = false;
+        _lm.active = null;
+        player.climbingLadder = false;
+        player.velY = 3.2;
+        player.grounded = false;
+        _lm.btn.style.display = 'none';
+      } else if (player.pos.y >= L.topY - 0.25) {
+        // Chegou ao topo: sobe com segurança para o telhado!
+        player.pos.set(L.roofX, L.topY + 0.05, L.roofZ);
+        _lm.active = null;
+        player.climbingLadder = false;
+        _lm.btn.style.display = 'none';
+        if (window.BrasilUAL2 && typeof window.BrasilUAL2.playOnce === 'function') {
+          try { window.BrasilUAL2.playOnce('ClimbUp_1m'); } catch (_) {}
+        }
+        showToast('🏢 Subiu no telhado!', 1500);
+      } else if (player.pos.y <= L.baseY + 0.05 && climbSpd < -0.2) {
+        player.pos.y = L.baseY;
+        _lm.active = null;
+        player.climbingLadder = false;
+        _lm.btn.style.display = 'none';
+      }
+      // Atualiza mesh e anima braços/pernas subindo os degraus da escada!
+      if (player.mesh) {
+        player.mesh.position.copy(player.pos);
+        player.mesh.rotation.set(0, player.isCustomChar ? (player.yaw + Math.PI) : player.yaw, 0);
+        if (player.customRig && player.bones) {
+          const ph = player.ladderPhase || 0;
+          const s = Math.sin(ph);
+          const r = player.customRig;
+          if (r.upperArmL) setBoneWorldDelta(player, r.upperArmL, -1.95 + s * 0.55, 0, 0.12);
+          if (r.upperArmR) setBoneWorldDelta(player, r.upperArmR, -1.95 - s * 0.55, 0, -0.12);
+          if (r.foreArmL) setBoneWorldDelta(player, r.foreArmL, -0.75 - s * 0.35, 0, 0);
+          if (r.foreArmR) setBoneWorldDelta(player, r.foreArmR, -0.75 + s * 0.35, 0, 0);
+          if (r.thighL) setBoneWorldDelta(player, r.thighL, -0.65 - s * 0.45, 0, 0);
+          if (r.thighR) setBoneWorldDelta(player, r.thighR, -0.65 + s * 0.45, 0, 0);
+          if (r.calfL) setBoneWorldDelta(player, r.calfL, 0.85 + s * 0.45, 0, 0);
+          if (r.calfR) setBoneWorldDelta(player, r.calfR, 0.85 - s * 0.45, 0, 0);
+        }
+      }
+      return;
+    } else {
+      _lm.scanTimer = (_lm.scanTimer || 0) - dt;
+      if (_lm.scanTimer <= 0 && !player.inCar && player.grounded && !activeGta5Interior && window.BrasilBVH && window.BrasilBVH.isEnabled && window.BrasilBVH.isEnabled() && window.BrasilBVH.getColliderCount && window.BrasilBVH.getColliderCount() > 0) {
+        _lm.scanTimer = 0.25;
+        _lm.candidate = null;
+        const fX = -Math.sin(player.yaw), fZ = -Math.cos(player.yaw);
+        const wHit = window.BrasilBVH.raycastShot(new THREE.Vector3(player.pos.x, player.pos.y + 1.1, player.pos.z), new THREE.Vector3(fX, 0, fZ), 1.55);
+        if (wHit && wHit.distance > 0.25 && wHit.distance < 1.50 && wHit.face && wHit.object) {
+          const nMat = new THREE.Matrix3().getNormalMatrix(wHit.object.matrixWorld);
+          const wN = wHit.face.normal.clone().applyMatrix3(nMat).normalize();
+          if (Math.abs(wN.y) < 0.35) {
+            if (wN.x * fX + wN.z * fZ > 0) wN.negate();
+            const rX = wHit.point.x - wN.x * 1.35;
+            const rZ = wHit.point.z - wN.z * 1.35;
+            // Procura telhado plano entre +2.8m e +26m acima do jogador
+            const roofHit = window.BrasilBVH.raycastShot(new THREE.Vector3(rX, player.pos.y + 28.0, rZ), new THREE.Vector3(0, -1, 0), 25.5);
+            if (roofHit && roofHit.point.y >= player.pos.y + 2.8 && roofHit.point.y <= player.pos.y + 26.0) {
+              _lm.candidate = {
+                wallX: wHit.point.x,
+                wallZ: wHit.point.z,
+                nx: wN.x,
+                nz: wN.z,
+                baseY: player.pos.y,
+                topY: roofHit.point.y,
+                roofX: rX,
+                roofZ: rZ
+              };
+            }
+          }
+        }
+        if (_lm.candidate) {
+          _lm.btn.textContent = '🪜 Subir Escada';
+          _lm.btn.style.display = 'block';
+        } else {
+          _lm.btn.style.display = 'none';
+        }
+      } else if (player.inCar || activeGta5Interior) {
+        _lm.candidate = null;
+        _lm.btn.style.display = 'none';
+      }
+    }
+
     const isCrouching = Boolean(player.crouching) && !isRolling && !isKnocked && !player.inWater;
     if (player.stamina <= 2) player._staminaExhausted = true;
     else if (player.stamina >= 22) player._staminaExhausted = false;
@@ -15701,10 +15876,38 @@
       : Math.max(0, Math.min(0.14, (player.sprintBlend * 0.11) + Math.min(0.03, curHorizSpeed * 0.006)));
     player.pitchLean += (wantPitchLean - (player.pitchLean || 0)) * expFactor(8.5, dt);
 
+    // Blindagem anti-parede: salva posição segura anterior e usa sub-stepping + raycast BVH de peito
+    const _prevSafeX = player.pos.x;
+    const _prevSafeZ = player.pos.z;
+    const _wallRad = activeMapMode === 'ls' ? 0.46 : 0.65;
     if (curHorizSpeed > 0.02) {
-      player.pos.x += player.velX * dt;
-      player.pos.z += player.velZ * dt;
-      resolveMapWallCollision(player.pos, activeMapMode === 'ls' ? 0.34 : 0.65);
+      const dxMove = player.velX * dt;
+      const dzMove = player.velZ * dt;
+      const moveDist = Math.hypot(dxMove, dzMove);
+      const steps = moveDist > 0.22 ? Math.min(4, Math.ceil(moveDist / 0.20)) : 1;
+      for (let si = 0; si < steps; si++) {
+        player.pos.x += dxMove / steps;
+        player.pos.z += dzMove / steps;
+        resolveMapWallCollision(player.pos, _wallRad);
+      }
+      // Anti-tunneling BVH: impede atravessar paredes finas ou quinas de prédios!
+      if (window.BrasilBVH && window.BrasilBVH.isEnabled && window.BrasilBVH.isEnabled() && window.BrasilBVH.getColliderCount && window.BrasilBVH.getColliderCount() > 0) {
+        const tdx = player.pos.x - _prevSafeX;
+        const tdz = player.pos.z - _prevSafeZ;
+        const tLen = Math.hypot(tdx, tdz);
+        if (tLen > 0.04) {
+          const rayOrig = new THREE.Vector3(_prevSafeX, player.pos.y + 1.02, _prevSafeZ);
+          const rayDir = new THREE.Vector3(tdx / tLen, 0, tdz / tLen);
+          const wallHit = window.BrasilBVH.raycastShot(rayOrig, rayDir, tLen + 0.36);
+          if (wallHit && wallHit.distance < tLen + 0.32) {
+            const safeD = Math.max(0, wallHit.distance - 0.38);
+            player.pos.x = _prevSafeX + rayDir.x * safeD;
+            player.pos.z = _prevSafeZ + rayDir.z * safeD;
+            player.velX *= 0.25;
+            player.velZ *= 0.25;
+          }
+        }
+      }
     }
 
     const targetLean = Math.max(-0.16, Math.min(0.16, yawDiffForLean * Math.min(1, curHorizSpeed / 8.0) * 0.22));
@@ -15775,6 +15978,8 @@
         if (tc.speed > 5.0) tc.speed *= 0.2;
       }
     }
+    // Revalida colisão com paredes DEPOIS dos empurrões de NPCs e carros (evita ser jogado para dentro de paredes!)
+    resolveMapWallCollision(player.pos, _wallRad);
 
     if ((input.jumpPressed || keys['Space']) && player.grounded && !isKnocked && !isRolling) {
       if (player.crouching) {
@@ -18937,12 +19142,27 @@
         if ((n.copShotCd || 0) > 0) n.copShotCd = Math.max(0, n.copShotCd - dt);
         const cdx = player.pos.x - n.pos.x;
         const cdz = player.pos.z - n.pos.z;
+        const cdy = (player.pos.y + 1.15) - (n.pos.y + 1.45);
         const cDist = Math.hypot(cdx, cdz) || 1;
+        const cDist3D = Math.hypot(cdx, cdy, cdz) || 1;
         const aimYaw = Math.atan2(-cdx, -cdz);
         const prevCX = n.pos.x, prevCZ = n.pos.z;
+        // Line of Sight (LOS) real por raycast BVH: se o policial NÃO vê o jogador (parede/prédio/obstáculo), NÃO atira!
+        let hasLOS = true;
+        if (window.BrasilBVH && window.BrasilBVH.isEnabled && window.BrasilBVH.isEnabled() && window.BrasilBVH.getColliderCount && window.BrasilBVH.getColliderCount() > 0) {
+          const losOrig = new THREE.Vector3(n.pos.x, n.pos.y + 1.45, n.pos.z);
+          const losDir = new THREE.Vector3(cdx / cDist3D, cdy / cDist3D, cdz / cDist3D);
+          const losHit = window.BrasilBVH.raycastShot(losOrig, losDir, Math.max(0.5, cDist3D - 0.65));
+          if (losHit && losHit.distance < cDist3D - 0.65) {
+            hasLOS = false;
+          }
+        }
+        // Também não atira se o jogador estiver muito acima no topo de prédio sem visada direta (> 12m acima e muito perto da parede)
+        if (Math.abs(player.pos.y - n.pos.y) > 10 && cDist < 10) hasLOS = false;
         let copMoving = false;
-        if (cDist > 13.5) {
+        if (cDist > 13.5 || !hasLOS) {
           copMoving = true;
+          n.shootTimer = 0;
           let moveYaw = aimYaw;
           if (window.BrasilAI && window.BrasilAI.isEnabled()) {
             const st = window.BrasilAI.steerAgent(n, 'police', dt);
@@ -18956,8 +19176,8 @@
           resolveMapWallCollision(n.pos, 0.58);
         } else {
           n.yaw = lerpAngleRad(n.yaw, aimYaw, Math.min(1, dt * 8.0));
-          // Dispara em rajadas cadenciadas com Mixamo pistol_shoot (braço ferido perde 80% da precisão!)
-          if ((n.copShotCd || 0) <= 0 && !isPlayerSlowMoProtected() && !player.dead) {
+          // Só dispara quando TEM linha de visão limpa (LOS) para o jogador!
+          if (hasLOS && (n.copShotCd || 0) <= 0 && !isPlayerSlowMoProtected() && !player.dead) {
             n.copShotCd = (n.armInjured ? 2.1 : 1.15) + Math.random() * 0.65;
             n.shootTimer = 0.42;
             if (window.BrasilGTA5Audio && window.BrasilGTA5Audio.playSfx) {

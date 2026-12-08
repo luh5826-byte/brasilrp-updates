@@ -344,6 +344,62 @@
     return tex;
   }
 
+  function createGlassCrackTexture() {
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 64;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 64, 64);
+    // Teia radial de vidro estilhaçado + furo central translúcido
+    const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+    grad.addColorStop(0, 'rgba(20, 35, 45, 0.92)');
+    grad.addColorStop(0.22, 'rgba(185, 232, 255, 0.72)');
+    grad.addColorStop(0.65, 'rgba(215, 244, 255, 0.30)');
+    grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(32, 32, 30, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(235, 250, 255, 0.92)';
+    ctx.lineWidth = 1.2;
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+      const r = 14 + Math.random() * 17;
+      ctx.beginPath();
+      ctx.moveTo(32, 32);
+      ctx.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(32, 32, 9, 0, Math.PI * 2);
+    ctx.stroke();
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function playGlassBreakSfx() {
+    if (window.BrasilGTA5Audio && window.BrasilGTA5Audio.playSfx) {
+      try { window.BrasilGTA5Audio.playSfx('glass_break', 0.65, 0.9 + Math.random() * 0.25); return; } catch (_) {}
+    }
+    try {
+      const ac = getAudioCtx();
+      if (!ac) return;
+      const now = ac.currentTime;
+      for (let i = 0; i < 4; i++) {
+        const osc = ac.createOscillator();
+        const g = ac.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(1800 + Math.random() * 2400, now + i * 0.025);
+        osc.frequency.exponentialRampToValueAtTime(520 + Math.random() * 400, now + i * 0.025 + 0.09);
+        g.gain.setValueAtTime(0.08, now + i * 0.025);
+        g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.025 + 0.10);
+        osc.connect(g); g.connect(ac.destination);
+        osc.start(now + i * 0.025);
+        osc.stop(now + i * 0.025 + 0.11);
+      }
+    } catch (_) {}
+  }
+
   const decalGeo = new THREE.PlaneGeometry(1, 1);
   const decalMatConcrete = new THREE.MeshBasicMaterial({
     map: createBulletHoleTexture(false),
@@ -361,22 +417,45 @@
     polygonOffsetFactor: -4,
     polygonOffsetUnits: -4
   });
+  const decalMatGlass = new THREE.MeshBasicMaterial({
+    map: createGlassCrackTexture(),
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -5,
+    polygonOffsetUnits: -5
+  });
   const sparkGeo = new THREE.BoxGeometry(0.035, 0.035, 0.11);
   const dustGeo = new THREE.SphereGeometry(0.11, 5, 5);
   const chipGeo = new THREE.BoxGeometry(0.05, 0.05, 0.05);
+  const glassShardGeo = new THREE.BoxGeometry(0.07, 0.05, 0.014);
   const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffc83d, transparent: true, opacity: 0.95 });
   const dustMat = new THREE.MeshBasicMaterial({ color: 0xc8c2b8, transparent: true, opacity: 0.65, depthWrite: false });
   const chipMat = new THREE.MeshBasicMaterial({ color: 0x6b665f });
+  const glassShardMat = new THREE.MeshBasicMaterial({ color: 0xbfefff, transparent: true, opacity: 0.82 });
+
+  function detectHitSurfaceType(obj, hitPoint) {
+    if (!obj) return 'concrete';
+    const name = ((obj.name || '') + ' ' + ((obj.material && obj.material.name) || '')).toLowerCase();
+    if (/glass|window|vidro|vitrine|shop|store|lamp|light|neon|sign|mirror|windshield/.test(name)) return 'glass';
+    if (obj.material && (obj.material.transparent || (typeof obj.material.opacity === 'number' && obj.material.opacity < 0.92))) return 'glass';
+    if (/pole|post|metal|traffic|fence|rail|door|gate|hydrant|bin|trash/.test(name)) return 'metal';
+    // Janelas de prédios/lojas costumam estar em fachadas verticais acima de 1.1m do chão: detecta por reflexo/cor escura-azulada
+    if (obj.material && obj.material.roughness !== undefined && obj.material.roughness < 0.25 && obj.material.metalness > 0.35) return 'glass';
+    return 'concrete';
+  }
 
   function spawnBulletImpactEffect(point, normal, surfaceType, attachParent = null, scaleMult = 1.0) {
     const b = B();
     if (!b || !b.scene || !point) return;
-    const isMetal = (surfaceType === 'metal' || surfaceType === 'car' || surfaceType === 'airplane');
+    const isGlass = (surfaceType === 'glass' || surfaceType === 'traffic_light');
+    const isMetal = (surfaceType === 'metal' || surfaceType === 'car' || surfaceType === 'airplane' || surfaceType === 'traffic_light');
     const nrm = normal && normal.lengthSq() > 0.01 ? normal.clone().normalize() : new THREE.Vector3(0, 1, 0);
 
-    // 1) Marca de bala (Decal 3D orientado pela normal da superfície)
-    const size = (isMetal ? 0.16 : 0.22) * scaleMult * (0.85 + Math.random() * 0.35);
-    const decal = new THREE.Mesh(decalGeo, isMetal ? decalMatMetal : decalMatConcrete);
+    // 1) Marca de bala ou vidro estilhaçado (Decal 3D orientado pela normal da superfície)
+    const size = (isGlass ? 0.52 : (isMetal ? 0.18 : 0.24)) * scaleMult * (0.85 + Math.random() * 0.35);
+    const decalMat = isGlass ? decalMatGlass : (isMetal ? decalMatMetal : decalMatConcrete);
+    const decal = new THREE.Mesh(decalGeo, decalMat);
     decal.scale.set(size, size, 1);
     decal.frustumCulled = true;
     decal.renderOrder = 2;
@@ -409,28 +488,31 @@
       if (old && old.parent) old.parent.remove(old);
     }
 
-    // 2) Partículas de impacto reais (faíscas em metal/avião/carro; poeira + lascas em concreto/parede)
-    const count = isMetal ? 7 : 6;
+    if (isGlass) playGlassBreakSfx();
+
+    // 2) Partículas de impacto reais (estilhaços de vidro em janelas/lojas/semáforos; faíscas em metal/carro; poeira + lascas em concreto/casas)
+    const count = isGlass ? 11 : (isMetal ? 7 : 6);
     for (let i = 0; i < count; i++) {
-      const isDust = !isMetal && i < 2;
+      const isShard = isGlass && (surfaceType === 'glass' || i < 6);
+      const isDust = !isMetal && !isGlass && i < 2;
       const mesh = new THREE.Mesh(
-        isMetal ? sparkGeo : (isDust ? dustGeo : chipGeo),
-        isMetal ? sparkMat : (isDust ? dustMat : chipMat)
+        isShard ? glassShardGeo : (isMetal ? sparkGeo : (isDust ? dustGeo : chipGeo)),
+        isShard ? glassShardMat : (isMetal ? sparkMat : (isDust ? dustMat : chipMat))
       );
       mesh.position.copy(point).addScaledVector(nrm, 0.04);
-      const spd = isMetal ? (3.5 + Math.random() * 5.5) : (isDust ? (0.8 + Math.random() * 1.4) : (2.0 + Math.random() * 3.8));
-      const vx = nrm.x * spd + (Math.random() - 0.5) * spd * 0.9;
-      const vy = nrm.y * spd + (Math.random() - 0.2) * spd * 0.9 + (isDust ? 0.6 : 1.0);
-      const vz = nrm.z * spd + (Math.random() - 0.5) * spd * 0.9;
-      if (isMetal) mesh.lookAt(point.x + vx, point.y + vy, point.z + vz);
+      const spd = isShard ? (2.8 + Math.random() * 5.2) : (isMetal ? (3.5 + Math.random() * 5.5) : (isDust ? (0.8 + Math.random() * 1.4) : (2.0 + Math.random() * 3.8)));
+      const vx = nrm.x * spd + (Math.random() - 0.5) * spd * 1.1;
+      const vy = nrm.y * spd + (Math.random() - 0.1) * spd * 0.9 + (isDust ? 0.6 : 1.3);
+      const vz = nrm.z * spd + (Math.random() - 0.5) * spd * 1.1;
+      if (isMetal || isShard) mesh.lookAt(point.x + vx, point.y + vy, point.z + vz);
       b.scene.add(mesh);
       impactParticles.push({
         mesh,
         vx, vy, vz,
         gravity: isDust ? -0.4 : 13.5,
         grow: isDust ? 3.2 : 0,
-        life: isDust ? 0.45 : (isMetal ? 0.24 : 0.36),
-        maxLife: isDust ? 0.45 : (isMetal ? 0.24 : 0.36)
+        life: isShard ? 0.58 : (isDust ? 0.45 : (isMetal ? 0.24 : 0.36)),
+        maxLife: isShard ? 0.58 : (isDust ? 0.45 : (isMetal ? 0.24 : 0.36))
       });
     }
   }
@@ -440,11 +522,39 @@
     if (!b || !b.scene) return null;
     let bestHit = null;
 
-    // A) Raycast acelerado por BVH (chunks de Los Santos / prédios / terreno registrados)
+    // A) Raycast acelerado por BVH (chunks de Los Santos / prédios / lojas / janelas / terreno registrados)
     if (window.BrasilBVH && window.BrasilBVH.isEnabled && window.BrasilBVH.isEnabled()) {
       const bvhHit = window.BrasilBVH.raycastShot(origin, dir, maxDist);
       if (bvhHit && bvhHit.distance < maxDist) {
-        bestHit = { hit: bvhHit, surface: 'concrete', parent: null };
+        bestHit = { hit: bvhHit, surface: detectHitSurfaceType(bvhHit.object, bvhHit.point), parent: null };
+      }
+    }
+
+    // A2) Checa acerto direto em semáforos (quebra lentes e estoura com faíscas!)
+    if (b.trafficLights && b.trafficLights.length > 0) {
+      const maxD = bestHit ? bestHit.hit.distance : maxDist;
+      for (let ti = 0; ti < b.trafficLights.length; ti++) {
+        const tl = b.trafficLights[ti];
+        if (!tl) continue;
+        const tx = tl.x, ty = (tl.y || 0) + 4.4, tz = tl.z;
+        const dx = tx - origin.x, dy = ty - origin.y, dz = tz - origin.z;
+        const proj = dx * dir.x + dy * dir.y + dz * dir.z;
+        if (proj < 0.8 || proj > maxD) continue;
+        const perpSq = (dx - dir.x * proj) ** 2 + (dy - dir.y * proj) ** 2 + (dz - dir.z * proj) ** 2;
+        if (perpSq < 1.15) {
+          tl.broken = true;
+          tl.state = 'BROKEN';
+          if (tl.bulbMesh && tl.bulbMesh.material) {
+            tl.bulbMesh.material.color.setHex(0x111111);
+            if (tl.bulbMesh.material.emissive) tl.bulbMesh.material.emissive.setHex(0x000000);
+          }
+          bestHit = {
+            hit: { distance: proj, point: new THREE.Vector3(origin.x + dir.x * proj, origin.y + dir.y * proj, origin.z + dir.z * proj), face: null, object: null },
+            surface: 'traffic_light',
+            parent: null
+          };
+          break;
+        }
       }
     }
 
