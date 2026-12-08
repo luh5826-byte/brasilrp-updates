@@ -15107,6 +15107,9 @@
     if (window.BrasilGTA5Mechanics && window.BrasilGTA5Mechanics.tick) {
       try { window.BrasilGTA5Mechanics.tick(dt, _smoothDt); } catch (e) {}
     }
+    if (window.BrasilAliveEvents && window.BrasilAliveEvents.tick) {
+      try { window.BrasilAliveEvents.tick(dt); } catch (e) {}
+    }
     try { updateDelivery(dt); } catch (e) {}
     if (window.BrasilMissions && window.BrasilMissions.tick) try { window.BrasilMissions.tick(dt); } catch (e) {}
     try { updateMissionGivers(dt); } catch (e) {}

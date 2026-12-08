@@ -1,7 +1,7 @@
 {
-  "otaVersion": 98,
+  "otaVersion": 99,
   "minApkCodeForOta": 54,
-  "changelog": "1 tiro no pneu murcha imediatamente em 100% dos carros jogáveis, motos e tráfego (com rebaixamento da roda, inclinação real da carroceria, jato de ar e som de estouro).",
+  "changelog": "MEGA UPDATE LOS SANTOS ALIVE: Eventos espontâneos (Assalto Relâmpago + Carro-Forte), Guerra de Gangues com renda passiva, Polícia 3★-5★ (Faixa de Pregos + Helicóptero com Holofote), 8 Rampas Stunt Jump, 3 Corridas Clandestinas com rivais IA, Assalto a Banco, Roubo de Supercarro, XP/Patentes e NPCs se rendendo ao mirar!",
   "totalBytes": 54949208,
   "files": {
     "audio/gta5/ambience_city.mp3": {
@@ -137,12 +137,12 @@
       "size": 25118
     },
     "index.html": {
-      "sha256": "adb993fc8e2a8558fb7d1c3692a6af71d385f54fb6005b8204395909dc276bfa",
-      "size": 158536
+      "sha256": "b245ed0f1f35587cf9fa6a191d1bb6d896441430f3ef0c987c30ff373c608612",
+      "size": 158584
     },
     "js/game.js": {
-      "sha256": "e40adbb15d95178edb8a79e2ac114929c6e6153b619847b1791e15be90ac7a71",
-      "size": 1001967
+      "sha256": "e7763d44ff6dcb01002ed2aabf784c2a158427d65dbb92a56b98437155b6b675",
+      "size": 1002104
     },
     "js/gta5_hud_audio.js": {
       "sha256": "da99c3672b082016c7d3be5726077d74650eeba5e055a16bd18119410f66a056",
@@ -523,6 +523,10 @@
     "js/brp_navmesh_crowd.js": {
       "sha256": "36b56f287a092cb21a63f96eb582cf60813c54270f515386e6ff0ed2d66f7cac",
       "size": 6868
+    },
+    "js/ls_alive_events.js": {
+      "sha256": "fb88963c7cb4f6a66529d72e1b8c1937f68dd24e8581f36a43623108d61bf22c",
+      "size": 47908
     }
   },
   "deleted": [
