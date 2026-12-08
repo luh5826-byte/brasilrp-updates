@@ -1,7 +1,7 @@
 {
-  "otaVersion": 108,
+  "otaVersion": 109,
   "minApkCodeForOta": 54,
-  "changelog": "Eliminado travamento ao atirar (zero Box3.setFromObject, pool fixo zero-alocação para traçantes/partículas, zero re-parse de DOM e 1 único raycast BVH), motoristas NPC visíveis em 100% dos carros de tráfego e ejeção/morte em acidente indo direto pro chão sem ficar em pé ao lado da porta.",
+  "changelog": "Removido teleporte forçado do veículo ao morrer no Hospital (agora apenas o jogador renasce a pé na porta do Hospital, sem enfiar o carro dentro das paredes).",
   "totalBytes": 54949208,
   "files": {
     "audio/gta5/ambience_city.mp3": {
@@ -141,8 +141,8 @@
       "size": 159394
     },
     "js/game.js": {
-      "sha256": "c543ae6e042ae6d0a3059b53980fa00b185044c556b0bd55a7b781e271f8eebd",
-      "size": 1011302
+      "sha256": "1dc2ab89fff1cd38efd48b745b8a30f42de206cc1421c2a6106cd2e67ed077db",
+      "size": 1010983
     },
     "js/gta5_hud_audio.js": {
       "sha256": "fc0314d9bf8fd8ce5629885081d9cbdbf40d372230e7d7c26320e4ba17025fdf",

@@ -15843,20 +15843,8 @@
     if (typeof saveCheckpointTick === 'function') {
       try { saveCheckpointTick(sp.x, gy + 0.25, sp.z, true); } catch (_) {}
     }
-    if (vehicles[0]) {
-      const carGy = getGroundHeight(sp.x + 3.2, sp.z + 6.0) ?? gy;
-      vehicles[0].pos.set(sp.x + 3.2, carGy + 0.08, sp.z + 6.0);
-      vehicles[0].vel.set(0, 0, 0);
-      vehicles[0].velY = 0;
-      vehicles[0].speed = 0;
-      vehicles[0].hp = 100;
-      repairVehicleDeformation(vehicles[0]);
-      vehicles[0].broken = false;
-      vehicles[0].burning = false;
-      vehicles[0].exploded = false;
-      vehicles[0].waterTimer = 0;
-      vehicles[0].lastSafePos = vehicles[0].pos.clone();
-    }
+    // No GTA V, ao morrer apenas o jogador renasce a pé na porta do Hospital
+    // (o veículo NÃO é teleportado para dentro das paredes do Hospital — peça no Celular iFruit se quiser trazê-lo!)
     const fee = Math.min(save.cash, 50);
     save.cash -= fee;
     persistSave();
