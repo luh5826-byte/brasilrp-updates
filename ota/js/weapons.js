@@ -535,7 +535,7 @@
     const isMoto = (v.type === 'gta5_bati' || /moto|bati|bike/i.test(v.type || ''));
     const halfW = isMoto ? 0.36 : ((v.halfWidth || 0.90) * 0.96);
     const halfL = isMoto ? 1.05 : ((v.halfLength || 2.15) * 0.96);
-    const minY = 0.14;
+    const minY = 0.02;
     const maxY = isMoto ? 1.08 : (v.bodyHeight || 1.42);
 
     const yaw = v.yaw || 0;

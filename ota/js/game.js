@@ -4878,30 +4878,47 @@
       }
     }
 
-    // Fallback universal de RODAS/PNEUS: checa tanto car.parts.wheels quanto car.wheels (funciona em 100% dos carros e tráfego!)
+    // Fallback universal de RODAS/PNEUS: extrai o Object3D real tanto de car.parts.wheels ({spinObj/steerPivot}) quanto de car.wheels (tráfego)!
     const allCarWheels = [];
-    if (car.parts && Array.isArray(car.parts.wheels)) allCarWheels.push(...car.parts.wheels);
-    if (Array.isArray(car.wheels)) allCarWheels.push(...car.wheels);
-    const hitInWheelZone = isHitWheelMesh || (localY < 0.78 && Math.abs(localHit.x) > 0.42 && Math.abs(localFwd) > halfL * 0.18);
+    if (car.parts && Array.isArray(car.parts.wheels)) {
+      for (let i = 0; i < car.parts.wheels.length; i++) {
+        const w = car.parts.wheels[i];
+        const node = w && (w.spinObj || w.steerPivot || (w.isObject3D ? w : null));
+        if (node) allCarWheels.push({ node, wrapper: w });
+      }
+    }
+    if (Array.isArray(car.wheels)) {
+      for (let i = 0; i < car.wheels.length; i++) {
+        const w = car.wheels[i];
+        const node = w && (w.spinObj || w.steerPivot || (w.isObject3D ? w : null));
+        if (node) allCarWheels.push({ node, wrapper: w.isObject3D ? null : w });
+      }
+    }
+    const isMotoVeh = (car.type === 'gta5_bati' || /moto|bati|bike/i.test(car.type || ''));
+    const hitInWheelZone = isHitWheelMesh || (localY < 0.85 && (isMotoVeh || Math.abs(localHit.x) > 0.28) && Math.abs(localFwd) > halfL * 0.14);
     if (!bestWheel && hitInWheelZone && allCarWheels.length) {
-      let nearestW = null;
-      let nearestWD = isHitWheelMesh ? 2.2 : 1.55;
+      let nearestEntry = null;
+      let nearestWD = isHitWheelMesh ? 2.4 : 1.65;
       for (let wi = 0; wi < allCarWheels.length; wi++) {
-        const wn = allCarWheels[wi];
-        if (!wn || !wn.visible) continue;
+        const entry = allCarWheels[wi];
+        const wn = entry.node;
+        if (!wn || wn.visible === false) continue;
         getNodeWorldCenter(wn, _dpTmpPos);
         const d = _dpTmpPos.distanceTo(worldHitPos);
-        if (d < nearestWD) { nearestWD = d; nearestW = wn; }
+        if (d < nearestWD) { nearestWD = d; nearestEntry = entry; }
       }
-      if (nearestW) {
+      if (nearestEntry) {
+        const nearestW = nearestEntry.node;
+        nearestW.userData = nearestW.userData || {};
         bestWheel = {
           node: nearestW,
+          wrapper: nearestEntry.wrapper,
           type: 'wheel_custom',
-          state: nearestW.userData && nearestW.userData._blown ? 'blown' : 'intact',
-          hp: (nearestW.userData && nearestW.userData._hp) ?? 100,
+          state: nearestW.userData._blown ? 'blown' : 'intact',
+          hp: nearestW.userData._hp ?? 100,
           initHp: 100,
-          origScale: (nearestW.userData && nearestW.userData._origScale) || ((nearestW.userData = nearestW.userData || {})._origScale = nearestW.scale.clone()),
-          origPos: (nearestW.userData && nearestW.userData._origPos) || ((nearestW.userData = nearestW.userData || {})._origPos = nearestW.position.clone())
+          origScale: nearestW.userData._origScale || (nearestW.userData._origScale = nearestW.scale.clone()),
+          origPos: nearestW.userData._origPos || (nearestW.userData._origPos = nearestW.position.clone())
         };
       }
     }
@@ -4918,18 +4935,24 @@
         if (bestWheel.node) {
           bestWheel.node.userData = bestWheel.node.userData || {};
           bestWheel.node.userData._blown = true;
-          // Murcha visualmente o pneu (achata forte e rebaixa o aro até o asfalto!)
-          bestWheel.node.scale.set(bestWheel.origScale.x * 1.12, bestWheel.origScale.y * 0.56, bestWheel.origScale.z * 0.66);
+          // 1 tiro = pneu murcha imediatamente (achata a borracha e rebaixa o aro até o asfalto!)
+          bestWheel.node.scale.set(bestWheel.origScale.x * 1.10, bestWheel.origScale.y * 0.54, bestWheel.origScale.z * 0.64);
           bestWheel.node.position.y = bestWheel.origPos.y - 0.14;
+        }
+        if (bestWheel.wrapper && typeof bestWheel.wrapper.baseY === 'number' && !bestWheel.wrapper._flatDropApplied) {
+          bestWheel.wrapper._flatDropApplied = true;
+          bestWheel.wrapper.baseY -= 0.09;
         }
         bestWheel.hp = Math.min(bestWheel.hp, (bestWheel.initHp || 100) * 0.45);
         car._flatTires[flatKey] = true;
         // Impulso físico súbito da queda do chassi sobre o pneu murcho + inclinação da carroceria!
-        car._suspRollVel = (car._suspRollVel || 0) + (isLeft ? 1.8 : -1.8);
-        car._suspPitchVel = (car._suspPitchVel || 0) + (isFront ? 1.1 : -1.1);
+        car.rollVel = (car.rollVel || 0) + (isLeft ? 1.85 : -1.85);
+        car.pitchVel = (car.pitchVel || 0) + (isFront ? 1.15 : -1.15);
+        car.suspHeaveVel = (car.suspHeaveVel || 0) - 0.85;
         if (car.isTraffic && typeof car.maxSpeed === 'number') {
           car.maxSpeed = Math.max(4.5, car.maxSpeed * 0.65);
         }
+        spawnSmoke(worldHitPos.clone(), new THREE.Vector3(isLeft ? 1.5 : -1.5, 0.8, 0), { spread: 0.25, upVel: 0.7, life: 0.45 });
         playTirePopSFX();
         blownTire = true;
         const blownCnt = (car._flatTires.fl ? 1 : 0) + (car._flatTires.fr ? 1 : 0) + (car._flatTires.rl ? 1 : 0) + (car._flatTires.rr ? 1 : 0);

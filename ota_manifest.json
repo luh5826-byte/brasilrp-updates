@@ -1,7 +1,7 @@
 {
-  "otaVersion": 97,
+  "otaVersion": 98,
   "minApkCodeForOta": 54,
-  "changelog": "Carcaças de carros NPC explodidos permanecem no local com física e fumaça sem desaparecer em 2s (só reciclam quando o jogador se afasta).",
+  "changelog": "1 tiro no pneu murcha imediatamente em 100% dos carros jogáveis, motos e tráfego (com rebaixamento da roda, inclinação real da carroceria, jato de ar e som de estouro).",
   "totalBytes": 54949208,
   "files": {
     "audio/gta5/ambience_city.mp3": {
@@ -141,8 +141,8 @@
       "size": 158536
     },
     "js/game.js": {
-      "sha256": "c8b42a0fef3441a60e05605c60cd2049314132d9645976d0f86ec974fae61866",
-      "size": 1000933
+      "sha256": "e40adbb15d95178edb8a79e2ac114929c6e6153b619847b1791e15be90ac7a71",
+      "size": 1001967
     },
     "js/gta5_hud_audio.js": {
       "sha256": "da99c3672b082016c7d3be5726077d74650eeba5e055a16bd18119410f66a056",
@@ -165,7 +165,7 @@
       "size": 41470
     },
     "js/weapons.js": {
-      "sha256": "84532e562c42ff1fe9c214233ee6181b852a6353c8b5d2ec0837e3086a8e3f52",
+      "sha256": "de88d06ef61069fba7a4ab975e668548b8342d4bb29d2ac3ab28cb5ceacd02b1",
       "size": 68270
     },
     "js/world_content.js": {
