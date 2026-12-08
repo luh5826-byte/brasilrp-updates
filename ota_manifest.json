@@ -1,8 +1,8 @@
 {
-  "otaVersion": 110,
+  "otaVersion": 111,
   "minApkCodeForOta": 54,
-  "changelog": "Correção completa de carros NPC e pedestres: rodas girando/esterçando sem travar, pneus e pés rentes ao chão em LS, fim do deadlock frontal e da direção invertida ao ceder passagem à polícia, carjacking com 1 motorista + reposição de tráfego, correção de crash spawnNpc nas viaturas SWAT + LOS/OBB, colisão OBB+altura Y para NPCs/policiais, sem congelar atrás da câmera e suporte a ladeiras/rodovias/diagonais em Los Santos",
-  "totalBytes": 57211457,
+  "changelog": "Melhoria 2 nível GTA V: grafo oficial completo de ruas/faixas/semáforos/rodovias extraído direto de update.rpf/paths.ipl (54.971 nós e 100.626 faixas direcionadas em ls_road_graph.bin) + motoristas 3D reais do GTA V em pose sentada ao volante dentro dos carros NPC e viaturas policiais",
+  "totalBytes": 58015896,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -87,6 +87,10 @@
     "data/gta5_lscustoms.json": {
       "sha256": "9500c64272197dbabf6cd36fe5e3986323ff5132c8db9e36ce7789926a692d2f",
       "size": 33612
+    },
+    "data/ls_road_graph.bin": {
+      "sha256": "9c644ef89b732cc461db087a57ddbb1859a173d97340f510a3d2999c1ed1fa27",
+      "size": 778718
     },
     "data/mixamo_locomotion.json": {
       "sha256": "f3bdcb68f29d7240a74a79abd9846c94a279ae423146c5419461150ad7f1a0fd",
@@ -205,8 +209,8 @@
       "size": 3062
     },
     "js/game.js": {
-      "sha256": "fd1052f3bfb229032af275a2ffdd5a677498c01e9174d54bfeac9eb2a2a64b23",
-      "size": 1024260
+      "sha256": "8c780578bd1295f1d8ae06f74999a23a625174c6c2752ccfcfddfcc45ba21c21",
+      "size": 1036534
     },
     "js/gta5_hud_audio.js": {
       "sha256": "fc0314d9bf8fd8ce5629885081d9cbdbf40d372230e7d7c26320e4ba17025fdf",
@@ -221,8 +225,8 @@
       "size": 51520
     },
     "js/map_los_santos.js": {
-      "sha256": "3eb284ef8bbf02751a6c6c546602c0feed4a7d1ddfdb858b08078d53def2b0a4",
-      "size": 176286
+      "sha256": "8f46940f7dcb03997778f9bd1daad8276377ba8ec51bde1ad5dee21b461f29eb",
+      "size": 189733
     },
     "js/mixamo_locomotion.js": {
       "sha256": "f4ecd494985edc76306969623ddd8d07090a604f50959023896892c2007ec892",

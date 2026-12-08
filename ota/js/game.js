@@ -12329,6 +12329,14 @@
       speed: 5.5 + Math.random() * 2.5,
       maxSpeed: tpl.isHeavy ? (6.5 + Math.random() * 1.8) : (8.6 + Math.random() * 3.2),
       lsMode: Boolean(sp.lsMode),
+      graphMode: Boolean(sp.graphMode),
+      fromNode: sp.fromNode !== undefined ? sp.fromNode : -1,
+      toNode: sp.toNode !== undefined ? sp.toNode : -1,
+      laneIdx: sp.laneIdx || 0,
+      isHighway: Boolean(sp.isHighway),
+      toIsJunction: Boolean(sp.toIsJunction),
+      segStartY: sp.segStartY !== undefined ? sp.segStartY : sp.y,
+      segEndY: sp.segEndY !== undefined ? sp.segEndY : sp.y,
       bridgeMode: Boolean(sp.bridgeMode),
       bridgeDir: sp.bridgeDir || 1,
       gx: sp.gx || 0,
@@ -12341,7 +12349,7 @@
       segEndX: sp.segEndX,
       segEndZ: sp.segEndZ,
       segLen: sp.segLen || 12,
-      segProgress: 0,
+      segProgress: sp.segProgress || 0,
       turning: false,
       waitTimer: 0,
       stuckTimer: 0,
@@ -12379,21 +12387,29 @@
       }
     }
     for (const tc of trafficCars) {
-      const sp = pickTrafficSpawnNear(px, pz, 18, 72);
+      const sp = pickTrafficSpawnNear(px, pz, 18, 72, Boolean(tc.isHeavy));
       if (sp) {
         tc.pos.set(sp.x, sp.y + 0.03, sp.z);
         tc._lastSafeGroundY = sp.y;
         tc.yaw = sp.yaw;
         tc.lsMode = true;
+        tc.graphMode = Boolean(sp.graphMode);
+        tc.fromNode = sp.fromNode !== undefined ? sp.fromNode : -1;
+        tc.toNode = sp.toNode !== undefined ? sp.toNode : -1;
+        tc.laneIdx = sp.laneIdx || 0;
+        tc.isHighway = Boolean(sp.isHighway);
+        tc.toIsJunction = Boolean(sp.toIsJunction);
+        tc.segStartY = sp.segStartY !== undefined ? sp.segStartY : sp.y;
+        tc.segEndY = sp.segEndY !== undefined ? sp.segEndY : sp.y;
         tc.lsRoute = null;
         tc.lsWpIdx = 0;
         tc.speed = tc.maxSpeed * 0.65;
-        tc.segStartX = sp.x;
-        tc.segStartZ = sp.z;
+        tc.segStartX = sp.segStartX !== undefined ? sp.segStartX : sp.x;
+        tc.segStartZ = sp.segStartZ !== undefined ? sp.segStartZ : sp.z;
         tc.segEndX = sp.segEndX;
         tc.segEndZ = sp.segEndZ;
         tc.segLen = sp.segLen;
-        tc.segProgress = 0;
+        tc.segProgress = sp.segProgress || 0;
         tc.waitTimer = 0;
         tc.stuckTimer = 0;
         tc.blockedTimer = 0;
@@ -12483,6 +12499,15 @@
       });
       if (window.BrasilLosSantos.setQuality) window.BrasilLosSantos.setQuality(currentGfxQuality);
       window.BrasilLosSantos.preloadAroundSpawn().catch(() => {});
+      if (!window._brpRoadGraphListenerAdded) {
+        window._brpRoadGraphListenerAdded = true;
+        window.addEventListener('brp-ls-roadgraph-ready', () => {
+          if (activeMapMode === 'ls' && player && player.pos) {
+            const pFocus = player.inCar ? player.inCar.pos : player.pos;
+            reseedLosSantosTraffic(pFocus.x, pFocus.z);
+          }
+        });
+      }
     } catch (e) {}
   }
 
@@ -14108,15 +14133,16 @@
             mesh.add(lightB, lightR);
           }
           applyPoliceDecals(mesh);
-          // Motorista policial oficial GTA V (gta5_ped_cop / gta5_ped_swat)
+          // Motorista policial oficial GTA V (gta5_ped_cop / gta5_ped_swat) em pose sentada ao volante!
           const copPool = citizenTemplates.concat(gangTemplates).filter((t) => t && t.userData && t.userData.isCopNpc);
           if (copPool.length > 0 && !mesh.getObjectByName('Gta5CopDriver')) {
             try {
-              const drv = cloneSkinnedObject(copPool[useInterceptor ? (copPool.length - 1) : 0]);
-              drv.name = 'Gta5CopDriver';
-              drv.scale.setScalar(0.76);
-              drv.position.set(0.34, -0.18, -0.05);
-              mesh.add(drv);
+              const copTpl = copPool[useInterceptor ? (copPool.length - 1) : 0];
+              const drv = buildSeatedGta5DriverMesh(copTpl, { name: 'GTA5_Police', isHeavy: false, mass: 1.5, length: 5.1 });
+              if (drv) {
+                drv.name = 'Gta5CopDriver';
+                mesh.add(drv);
+              }
             } catch (_) {}
           }
           return { grp: mesh, lightB, lightR, wheels };
@@ -15691,11 +15717,96 @@
   const _drvArmGeo = new THREE.CylinderGeometry(0.045, 0.04, 0.36, 6);
   const _drvHairMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.9 });
 
+  function buildSeatedGta5DriverMesh(tpl, tc) {
+    if (!tpl) return null;
+    try {
+      const drv = (tpl.userData && tpl.userData.isSkinnedCitizen) ? cloneSkinnedObject(tpl) : tpl.clone(true);
+      drv.name = 'TrafficDriverNPC';
+      drv.position.set(0, 0, 0);
+      drv.rotation.set(0, 0, 0);
+      drv.scale.setScalar(1.0);
+      drv.updateMatrixWorld(true);
+
+      const drvBones = {};
+      const drvInitQ = {};
+      const drvWorldInitQ = {};
+      const invQ = drv.quaternion.clone().invert();
+      const _wq = new THREE.Quaternion();
+      drv.traverse((o) => {
+        if (o.isMesh) {
+          o.castShadow = false;
+          o.receiveShadow = false;
+          o.frustumCulled = true;
+        }
+        if (o.isBone && o.name) {
+          drvBones[o.name] = o;
+          drvInitQ[o.name] = o.quaternion.clone();
+          o.getWorldQuaternion(_wq);
+          drvWorldInitQ[o.name] = invQ.clone().multiply(_wq);
+        }
+      });
+
+      const armDown = (tpl.userData && tpl.userData.customArmDownZ !== undefined) ? tpl.userData.customArmDownZ : 0.14;
+      const customRig = Object.keys(drvBones).length > 0 ? buildCustomRigMap(drvBones, { armDownZ: armDown }, []) : null;
+      if (customRig) {
+        const drvState = {
+          mesh: drv,
+          bones: drvBones,
+          boneInitQ: drvInitQ,
+          boneWorldInitQ: drvWorldInitQ,
+          isCustomChar: true,
+          isDoa: false,
+          customRig
+        };
+        applyDriverPoseBlend(1.0, 0, 0, 0, 1, 0, drvState);
+      }
+
+      // Posição exata do banco do motorista por classe de veículo GTA V (sem cabeça no teto nem pés fora!)
+      const isHeavy = Boolean(tc.isHeavy || (tc.mass || 1) >= 2.2);
+      const isBusOrFire = /Bus|Firetruk/i.test(tc.name || '');
+      const isLowSport = /Adder|Cheetah|Infernus|Vacca|Entityxf|Coquette|Banshee|Comet2/i.test(tc.name || '');
+      const drvScale = isLowSport ? 0.72 : 0.78;
+      const drvY = isBusOrFire ? 0.56 : (isHeavy ? 0.24 : (isLowSport ? -0.24 : -0.14));
+      const drvZ = isBusOrFire ? ((tc.length || 8.5) * 0.34) : (isHeavy ? 0.38 : -0.12);
+      drv.scale.setScalar(drvScale);
+      drv.position.set(0.36, drvY, drvZ);
+      drv.userData = { noBvh: true };
+      return drv;
+    } catch (_) {
+      return null;
+    }
+  }
+
   function attachDriverToTrafficCar(tc) {
     if (!tc || !tc.mesh || tc.isJobNpcCar) return;
     if (tc.driverMesh && tc.driverMesh.parent) {
       tc.driverMesh.parent.remove(tc.driverMesh);
+      tc.driverMesh = null;
     }
+
+    // Prioridade absoluta: Motorista 3D REAL do GTA V (policial em viaturas, civis GTA V nos demais carros)!
+    const isPoliceCar = /Police/i.test(tc.name || '');
+    let realTpl = null;
+    if (isPoliceCar && typeof citizenTemplates !== 'undefined') {
+      const copPool = citizenTemplates.concat(typeof gangTemplates !== 'undefined' ? gangTemplates : []).filter((t) => t && t.userData && t.userData.isCopNpc);
+      if (copPool.length > 0) realTpl = copPool[Math.floor(Math.random() * copPool.length)];
+    }
+    if (!realTpl && typeof citizenTemplates !== 'undefined' && citizenTemplates.length > 0) {
+      const civPool = citizenTemplates.filter((t) => t && t.userData && (t.userData.isGta5Ped || t.userData.isSkinnedCitizen));
+      const srcPool = civPool.length > 0 ? civPool : citizenTemplates;
+      realTpl = srcPool[Math.floor(Math.random() * srcPool.length)];
+    }
+    if (realTpl) {
+      const realDrv = buildSeatedGta5DriverMesh(realTpl, tc);
+      if (realDrv) {
+        tc.mesh.add(realDrv);
+        tc.driverMesh = realDrv;
+        tc._driverIsFallback = false;
+        return;
+      }
+    }
+
+    // Fallback leve caso citizenTemplates ainda esteja carregando no primeiro segundo do boot
     const grp = new THREE.Group();
     grp.name = 'TrafficDriverNPC';
     const skinMat = _drvSkinMats[Math.floor(Math.random() * _drvSkinMats.length)];
@@ -15721,7 +15832,6 @@
     armR.rotation.x = Math.PI * 0.42;
     grp.add(armL, armR);
 
-    // Posiciona na altura proporcional do veículo (evita cabeça furando teto de esportivo ou afundada em ônibus)
     const isHeavy = Boolean(tc.isHeavy || (tc.mass || 1) >= 2.2);
     const isBusOrFire = /Bus|Firetruk/i.test(tc.name || '');
     const isLowSport = /Adder|Cheetah|Infernus|Vacca|Entityxf|Coquette|Banshee|Comet2/i.test(tc.name || '');
@@ -15731,6 +15841,7 @@
     grp.userData = { noBvh: true };
     tc.mesh.add(grp);
     tc.driverMesh = grp;
+    tc._driverIsFallback = true;
   }
 
   function forceInstantExitVehicle() {
@@ -20352,7 +20463,7 @@
     return null;
   }
 
-  function pickTrafficSpawnNear(px, pz, minDist, maxDist) {
+  function pickTrafficSpawnNear(px, pz, minDist, maxDist, isHeavy = false) {
     const uP = toUnifiedCoords(px, pz);
     const onBridgeNow = isOnBridge(px, pz);
     const nearBridgeNow = uP.x >= BRIDGE_START_X - 160 && uP.x <= BRIDGE_END_X + 160 && Math.abs(uP.z - BRIDGE_Z) <= 200;
@@ -20362,7 +20473,7 @@
     }
     if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.pickTrafficSpawn) {
       const refY = player && player.pos ? player.pos.y : null;
-      const lsSp = window.BrasilLosSantos.pickTrafficSpawn(px, pz, minDist, Math.min(maxDist, 74), refY);
+      const lsSp = window.BrasilLosSantos.pickTrafficSpawn(px, pz, minDist, Math.min(maxDist, 74), refY, isHeavy);
       if (!lsSp) return null;
       for (const tc of trafficCars) {
         if (Math.hypot(tc.pos.x - lsSp.x, tc.pos.z - lsSp.z) < 12.0) return null;
@@ -20370,9 +20481,29 @@
       for (const v of vehicles) {
         if (Math.hypot(v.pos.x - lsSp.x, v.pos.z - lsSp.z) < 9.5) return null;
       }
+      if (lsSp.graphMode) {
+        return {
+          lsMode: true,
+          graphMode: true,
+          fromNode: lsSp.fromNode,
+          toNode: lsSp.toNode,
+          laneIdx: lsSp.laneIdx || 0,
+          isHighway: Boolean(lsSp.isHighway),
+          toIsJunction: Boolean(lsSp.toIsJunction),
+          gx: 0, gy: 0,
+          nextGx: 0, nextGy: 0,
+          dirIdx: 0,
+          segStartX: lsSp.segStartX, segStartY: lsSp.segStartY, segStartZ: lsSp.segStartZ,
+          segEndX: lsSp.segEndX, segEndY: lsSp.segEndY, segEndZ: lsSp.segEndZ,
+          segLen: lsSp.segLen,
+          segProgress: lsSp.segProgress || 0,
+          x: lsSp.x, y: lsSp.y, z: lsSp.z, yaw: lsSp.yaw
+        };
+      }
       const fx = Math.sin(lsSp.yaw), fz = Math.cos(lsSp.yaw);
       return {
         lsMode: true,
+        graphMode: false,
         gx: 0, gy: 0,
         nextGx: 0, nextGy: 0,
         dirIdx: 0,
@@ -20468,25 +20599,34 @@
       if (driverTpl) {
         try {
           driverMesh = cloneSkinnedObject(driverTpl);
+          driverMesh.updateMatrixWorld(true);
           const drvBones = {};
           const drvInitQ = {};
+          const drvWorldInitQ = {};
+          const invDrvQ = driverMesh.quaternion.clone().invert();
+          const _dwq = new THREE.Quaternion();
           driverMesh.traverse((o) => {
-            if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; }
+            if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.frustumCulled = true; }
             if (o.isBone && o.name) {
               drvBones[o.name] = o;
               drvInitQ[o.name] = o.quaternion.clone();
+              o.getWorldQuaternion(_dwq);
+              drvWorldInitQ[o.name] = invDrvQ.clone().multiply(_dwq);
             }
           });
+          const isDoaDrv = Boolean(j === 0 && npcDoaTemplate);
           const drvState = {
             mesh: driverMesh,
             bones: drvBones,
             boneInitQ: drvInitQ,
-            isDoa: Boolean(j === 0 && npcDoaTemplate),
-            customRig: (driverTpl.userData && driverTpl.userData._cachedRigInit) ? driverTpl.userData._cachedRigInit : null
+            boneWorldInitQ: drvWorldInitQ,
+            isDoa: isDoaDrv,
+            isCustomChar: !isDoaDrv,
+            customRig: !isDoaDrv ? buildCustomRigMap(drvBones, { armDownZ: 0.62 }, []) : null
           };
-          applyDriverPoseBlend(drvState, 1.0, 0, true);
-          driverMesh.position.set(0.36, -0.26, -0.16);
-          driverMesh.scale.setScalar(0.92);
+          applyDriverPoseBlend(1.0, 0, 0, 0, 1, 0, drvState);
+          driverMesh.position.set(0.36, -0.22, -0.14);
+          driverMesh.scale.setScalar(0.84);
           mesh.add(driverMesh);
         } catch (e) {}
       }
@@ -20562,9 +20702,12 @@
     const carVisDist = _tAimZoom >= 8 ? 280 : ((_tAimZoom >= 4 || _tOnRoof) ? 225 : 145);
 
     for (const tc of trafficCars) {
+      if (tc._driverIsFallback && !tc.exploded && typeof citizenTemplates !== 'undefined' && citizenTemplates.length > 0) {
+        attachDriverToTrafficCar(tc);
+      }
       const distP = Math.hypot(tc.pos.x - pFocus.x, tc.pos.z - pFocus.z);
       tc.mesh.visible = tc.isJobNpcCar ? (distP < (_tOnRoof ? 165 : 75)) : (distP < carVisDist);
-      if (tc.driverMesh) tc.driverMesh.visible = distP < (_tOnRoof ? 95 : 50);
+      if (tc.driverMesh) tc.driverMesh.visible = !tc.exploded && distP < (_tOnRoof ? 95 : 48);
 
       if (highFlying) continue;
 
@@ -20574,7 +20717,7 @@
       const shouldRecycleExploded = Boolean(tc.exploded && (distP > maxTrafficDist || ((tc.explodedAge || 0) > 45 && distP > 35)));
       const shouldRecycleNormal = !tc.exploded && (tc._forceRecycle || distP > maxTrafficDist || isOutsideIsland(tc.pos.x, tc.pos.z) || (activeMapMode === 'ls' && !tc.lsMode) || (activeMapMode === 'ls' && (tc.stuckTimer || 0) > 4.0));
       if (shouldRecycleExploded || shouldRecycleNormal) {
-        const sp = pickTrafficSpawnNear(pFocus.x, pFocus.z, activeMapMode === 'ls' ? 18 : 45, activeMapMode === 'ls' ? 70 : 165);
+        const sp = pickTrafficSpawnNear(pFocus.x, pFocus.z, activeMapMode === 'ls' ? 18 : 45, activeMapMode === 'ls' ? 70 : 165, Boolean(tc.isHeavy));
         if (sp) {
           if (!tc.isJobNpcCar && trafficTemplates.length > 0 && (tc.exploded || (trafficTemplates.length > 5 && Math.random() < 0.65))) {
             const newTpl = trafficTemplates[Math.floor(Math.random() * trafficTemplates.length)];
@@ -20620,6 +20763,14 @@
           tc._lastSafeGroundY = sp.y;
           tc.pos.set(sp.x, sp.y + (activeMapMode === 'ls' ? 0.03 : 0.04), sp.z);
           tc.lsMode = Boolean(sp.lsMode);
+          tc.graphMode = Boolean(sp.graphMode);
+          tc.fromNode = sp.fromNode !== undefined ? sp.fromNode : -1;
+          tc.toNode = sp.toNode !== undefined ? sp.toNode : -1;
+          tc.laneIdx = sp.laneIdx || 0;
+          tc.isHighway = Boolean(sp.isHighway);
+          tc.toIsJunction = Boolean(sp.toIsJunction);
+          tc.segStartY = sp.segStartY !== undefined ? sp.segStartY : sp.y;
+          tc.segEndY = sp.segEndY !== undefined ? sp.segEndY : sp.y;
           tc.lsRoute = null;
           tc.lsWpIdx = 0;
           tc.bridgeMode = Boolean(sp.bridgeMode);
@@ -20629,7 +20780,7 @@
           tc.dirIdx = sp.dirIdx;
           tc.segStartX = sp.segStartX; tc.segStartZ = sp.segStartZ;
           tc.segEndX = sp.segEndX; tc.segEndZ = sp.segEndZ;
-          tc.segLen = sp.segLen; tc.segProgress = 0;
+          tc.segLen = sp.segLen; tc.segProgress = sp.segProgress || 0;
           tc.yaw = sp.yaw;
           tc.speed = tc.maxSpeed * 0.6;
           tc.turning = false;
@@ -20875,6 +21026,23 @@
             tc.lsTargetYaw = NaN;
             tc.overtakeTimer = 0;
             tc.overtakeOffset = 0;
+            if (window.BrasilLosSantos && window.BrasilLosSantos.findNearestGraphEdge && window.BrasilLosSantos.hasRoadGraph && window.BrasilLosSantos.hasRoadGraph()) {
+              const nearEdge = window.BrasilLosSantos.findNearestGraphEdge(tc.pos.x, tc.pos.z, tc.pos.y, tc.yaw, Boolean(tc.isHeavy));
+              if (nearEdge) {
+                tc.graphMode = true;
+                tc.fromNode = nearEdge.fromNode;
+                tc.toNode = nearEdge.toNode;
+                tc.laneIdx = nearEdge.laneIdx || 0;
+                tc.isHighway = Boolean(nearEdge.isHighway);
+                tc.toIsJunction = Boolean(nearEdge.toIsJunction);
+                tc.segStartX = tc.pos.x; tc.segStartY = tc.pos.y; tc.segStartZ = tc.pos.z;
+                tc.segEndX = nearEdge.segEndX; tc.segEndY = nearEdge.segEndY; tc.segEndZ = nearEdge.segEndZ;
+                tc.segLen = Math.max(0.5, Math.hypot(tc.segEndX - tc.segStartX, tc.segEndZ - tc.segStartZ));
+                tc.segProgress = 0;
+                tc.waitTimer = 0.4;
+                continue;
+              }
+            }
           }
           tc.segStartX = tc.pos.x; tc.segStartZ = tc.pos.z;
           tc.segEndX = tc.pos.x; tc.segEndZ = tc.pos.z;
@@ -20896,9 +21064,23 @@
       let hardStop = false;
       let stoppedByLight = false;
 
-      // Só para no semáforo se estiver VERMELHO (em traffic_lights.json, axis='EW' aponta para vias NS e 'NS' para vias EW)
+      // Só para no semáforo se estiver VERMELHO (no grafo oficial GTA V usa nós de cruzamento real toIsJunction!)
       let lsCor = null;
-      if (activeMapMode === 'ls' && !tc.bridgeMode && window.BrasilLosSantos && window.BrasilLosSantos.probeRoadCorridor) {
+      if (activeMapMode === 'ls' && !tc.bridgeMode && tc.graphMode) {
+        const remDist = (tc.segLen || 0) - (tc.segProgress || 0);
+        if (tc.toIsJunction && !tc.isHighway && remDist > 1.8 && remDist < 10.5) {
+          const lsCycleT = (performance.now() * 0.001) % 34.0;
+          const lsNsGreen = lsCycleT < 14.0;
+          const lsEwGreen = lsCycleT >= 17.0 && lsCycleT < 31.0;
+          const isAxisNS = Math.abs(Math.cos(tc.yaw)) >= Math.abs(Math.sin(tc.yaw));
+          const signalGreen = isAxisNS ? lsNsGreen : lsEwGreen;
+          if (!signalGreen) {
+            shouldBrake = true;
+            hardStop = true;
+            stoppedByLight = true;
+          }
+        }
+      } else if (activeMapMode === 'ls' && !tc.bridgeMode && window.BrasilLosSantos && window.BrasilLosSantos.probeRoadCorridor) {
         const ls = window.BrasilLosSantos;
         tc.lsProbeTimer = (tc.lsProbeTimer || 0) - dt;
         if (tc.lsProbeTimer <= 0 || !tc._lsCor) {
@@ -21063,7 +21245,8 @@
       }
 
       const overtakingNow = (tc.overtakeTimer || 0) > 0.75 && !stoppedByLight && !yieldingForPolice;
-      const cruiseSpeed = yieldingForPolice ? 2.2 : (tc.turning ? Math.min(tc.maxSpeed, 4.8) : (overtakingNow ? tc.maxSpeed * 1.15 : tc.maxSpeed));
+      const baseCruise = tc.isHighway ? (tc.maxSpeed * 1.48) : tc.maxSpeed;
+      const cruiseSpeed = yieldingForPolice ? 2.2 : (tc.turning ? Math.min(baseCruise, 5.2) : (overtakingNow ? baseCruise * 1.15 : baseCruise));
       const targetSpd = shouldBrake ? (yieldingForPolice ? 1.5 : 0) : cruiseSpeed;
       if (hardStop) {
         tc.speed = Math.max(0, tc.speed - 28 * dt);
@@ -21102,6 +21285,23 @@
             tc.lsTargetYaw = NaN;
             tc.overtakeTimer = 0;
             tc.overtakeOffset = 0;
+            if (window.BrasilLosSantos && window.BrasilLosSantos.findNearestGraphEdge && window.BrasilLosSantos.hasRoadGraph && window.BrasilLosSantos.hasRoadGraph()) {
+              const nearEdge = window.BrasilLosSantos.findNearestGraphEdge(tc.pos.x, tc.pos.z, tc.pos.y, tc.yaw, Boolean(tc.isHeavy));
+              if (nearEdge) {
+                tc.graphMode = true;
+                tc.fromNode = nearEdge.fromNode;
+                tc.toNode = nearEdge.toNode;
+                tc.laneIdx = nearEdge.laneIdx || 0;
+                tc.isHighway = Boolean(nearEdge.isHighway);
+                tc.toIsJunction = Boolean(nearEdge.toIsJunction);
+                tc.segStartX = tc.pos.x; tc.segStartY = tc.pos.y; tc.segStartZ = tc.pos.z;
+                tc.segEndX = nearEdge.segEndX; tc.segEndY = nearEdge.segEndY; tc.segEndZ = nearEdge.segEndZ;
+                tc.segLen = Math.max(0.5, Math.hypot(tc.segEndX - tc.segStartX, tc.segEndZ - tc.segStartZ));
+                tc.segProgress = 0;
+                tc.waitTimer = 0.4;
+                continue;
+              }
+            }
           }
           tc.segStartX = tc.pos.x; tc.segStartZ = tc.pos.z;
           tc.segEndX = tc.pos.x; tc.segEndZ = tc.pos.z;
@@ -21122,7 +21322,52 @@
         continue;
       }
 
-      if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.probeRoadCorridor) {
+      if (activeMapMode === 'ls' && tc.graphMode && window.BrasilLosSantos && window.BrasilLosSantos.pickNextGraphEdge) {
+        const ls = window.BrasilLosSantos;
+        if (stoppedByLight) {
+          tc.speed = Math.max(0, tc.speed - 24 * dt);
+          tc.stuckTimer = 0;
+        } else {
+          tc.segProgress = (tc.segProgress || 0) + Math.max(0, tc.speed) * dt;
+          if (tc.segProgress >= Math.max(0.5, tc.segLen || 1)) {
+            const nextEdge = ls.pickNextGraphEdge(tc.toNode, tc.fromNode, tc.yaw, tc.laneIdx || 0, Boolean(tc.isHeavy));
+            if (nextEdge) {
+              let dy = nextEdge.yaw - tc.yaw;
+              while (dy > Math.PI) dy -= Math.PI * 2;
+              while (dy < -Math.PI) dy += Math.PI * 2;
+              tc.turning = Math.abs(dy) > 0.35;
+              tc.fromNode = nextEdge.fromNode;
+              tc.toNode = nextEdge.toNode;
+              tc.laneIdx = nextEdge.laneIdx || 0;
+              tc.isHighway = Boolean(nextEdge.isHighway);
+              tc.toIsJunction = Boolean(nextEdge.toIsJunction);
+              // Emenda contínua a partir da posição atual do carro até o fim da próxima faixa (zero teleporte em curvas!)
+              tc.segStartX = tc.pos.x;
+              tc.segStartY = tc.pos.y;
+              tc.segStartZ = tc.pos.z;
+              tc.segEndX = nextEdge.segEndX;
+              tc.segEndY = nextEdge.segEndY;
+              tc.segEndZ = nextEdge.segEndZ;
+              tc.segLen = Math.max(0.5, Math.hypot(tc.segEndX - tc.segStartX, tc.segEndZ - tc.segStartZ));
+              tc.segProgress = 0;
+            } else {
+              tc._forceRecycle = true;
+              continue;
+            }
+          }
+          const u = Math.max(0, Math.min(1, tc.segProgress / Math.max(0.5, tc.segLen || 1)));
+          const nextTx = tc.segStartX + (tc.segEndX - tc.segStartX) * u;
+          const nextTz = tc.segStartZ + (tc.segEndZ - tc.segStartZ) * u;
+          const expectedY = (tc.segStartY !== undefined ? tc.segStartY : tc.pos.y) + ((tc.segEndY !== undefined ? tc.segEndY : tc.pos.y) - (tc.segStartY !== undefined ? tc.segStartY : tc.pos.y)) * u;
+          tc.pos.x = nextTx;
+          tc.pos.z = nextTz;
+          const groundH = getWalkableGround(nextTx, nextTz, expectedY + 1.4, 2.8);
+          const targetY = (groundH !== null && Math.abs(groundH - expectedY) <= 2.4) ? groundH : expectedY;
+          tc._lastSafeGroundY = targetY;
+          tc.pos.y += ((targetY + 0.03) - tc.pos.y) * Math.min(1, dt * 16);
+          if (tc.speed > 0.6) tc.stuckTimer = Math.max(0, (tc.stuckTimer || 0) - dt * 2.5);
+        }
+      } else if (activeMapMode === 'ls' && window.BrasilLosSantos && window.BrasilLosSantos.probeRoadCorridor) {
         const ls = window.BrasilLosSantos;
         const cor = lsCor;
         const checkLsRoad = ls.isRoadPoseClear || ls.isRoadSurface;

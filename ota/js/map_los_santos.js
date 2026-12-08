@@ -1910,6 +1910,7 @@ self.onmessage = async function(ev) {
     state.maxAnisotropy = Math.min(16, Math.max(4, opts.maxAnisotropy || 8));
     state.anisotropyLevel = state.isLowRam ? 1 : Math.min(state.maxAnisotropy, opts.anisotropy || 8);
     initGtnWorkerPool();
+    loadRoadGraph().catch(() => {});
 
     const grp = new THREE.Group();
     grp.name = 'LosSantosOnlineRoot';
@@ -3150,7 +3151,366 @@ self.onmessage = async function(ev) {
     return { h: baseH, fwd, left, right, width, isIntersection, aheadIntersection };
   }
 
-  function pickTrafficSpawn(px, pz, minDist = 20, maxDist = 72, refY = null) {
+  // =========================================================================
+  // GRAFO OFICIAL DE RUAS E FAIXAS DO GTA V (BRG1 extraído de update.rpf/paths.ipl)
+  // 54.971 nós + 56.489 segmentos com mão única/dupla, nº de faixas, rodovias e semáforos!
+  // =========================================================================
+  const RG_CELL = 64.0;
+  const roadGraph = {
+    loaded: false,
+    loading: false,
+    nodeCount: 0,
+    edgeCount: 0,
+    nx: null,
+    ny: null,
+    nz: null,
+    nFlags: null,
+    nDens: null,
+    adjStart: null,
+    adjTo: null,
+    adjLanesFwd: null,
+    adjLanesRev: null,
+    adjFlags: null,
+    cells: new Map()
+  };
+
+  function rgCellKey(cx, cz) {
+    return ((cx + 512) << 12) | ((cz + 512) & 0xFFF);
+  }
+
+  async function loadRoadGraph() {
+    if (roadGraph.loaded || roadGraph.loading) return roadGraph.loaded;
+    roadGraph.loading = true;
+    try {
+      const resp = await fetch('data/ls_road_graph.bin');
+      if (!resp || !resp.ok) { roadGraph.loading = false; return false; }
+      const ab = await resp.arrayBuffer();
+      if (!ab || ab.byteLength < 16) { roadGraph.loading = false; return false; }
+      const dv = new DataView(ab);
+      // Magic "BRG1"
+      if (dv.getUint8(0) !== 66 || dv.getUint8(1) !== 82 || dv.getUint8(2) !== 71 || dv.getUint8(3) !== 49) {
+        roadGraph.loading = false;
+        return false;
+      }
+      const N = dv.getUint32(4, true);
+      const L = dv.getUint32(8, true);
+      const nx = new Float32Array(N);
+      const ny = new Float32Array(N);
+      const nz = new Float32Array(N);
+      const nFlags = new Uint8Array(N);
+      const nDens = new Uint8Array(N);
+
+      let off = 16;
+      const cells = new Map();
+      for (let i = 0; i < N; i++) {
+        const x = dv.getInt16(off, true) * 0.25;
+        const y = dv.getInt16(off + 2, true) * 0.125;
+        const z = dv.getInt16(off + 4, true) * 0.25;
+        nx[i] = x;
+        ny[i] = y;
+        nz[i] = z;
+        nFlags[i] = dv.getUint8(off + 6);
+        nDens[i] = dv.getUint8(off + 7);
+        off += 8;
+        const ck = rgCellKey(Math.floor(x / RG_CELL), Math.floor(z / RG_CELL));
+        let arr = cells.get(ck);
+        if (!arr) { arr = []; cells.set(ck, arr); }
+        arr.push(i);
+      }
+
+      const linksOff = off;
+      const deg = new Uint16Array(N);
+      let totalDirected = 0;
+      for (let i = 0; i < L; i++) {
+        const a = dv.getUint16(off, true);
+        const b = dv.getUint16(off + 2, true);
+        const lanes = dv.getUint8(off + 4);
+        const lAB = (lanes >> 4) & 0xF;
+        const lBA = lanes & 0xF;
+        if (lAB > 0 && a < N && b < N) { deg[a]++; totalDirected++; }
+        if (lBA > 0 && a < N && b < N) { deg[b]++; totalDirected++; }
+        off += 6;
+      }
+
+      const adjStart = new Int32Array(N + 1);
+      for (let i = 0; i < N; i++) adjStart[i + 1] = adjStart[i] + deg[i];
+      const cursor = new Int32Array(adjStart.subarray(0, N));
+      const adjTo = new Uint16Array(totalDirected);
+      const adjLanesFwd = new Uint8Array(totalDirected);
+      const adjLanesRev = new Uint8Array(totalDirected);
+      const adjFlags = new Uint8Array(totalDirected);
+
+      off = linksOff;
+      for (let i = 0; i < L; i++) {
+        const a = dv.getUint16(off, true);
+        const b = dv.getUint16(off + 2, true);
+        const lanes = dv.getUint8(off + 4);
+        const lFlags = dv.getUint8(off + 5);
+        const lAB = (lanes >> 4) & 0xF;
+        const lBA = lanes & 0xF;
+        if (lAB > 0 && a < N && b < N) {
+          const p = cursor[a]++;
+          adjTo[p] = b;
+          adjLanesFwd[p] = lAB;
+          adjLanesRev[p] = lBA;
+          adjFlags[p] = lFlags;
+        }
+        if (lBA > 0 && a < N && b < N) {
+          const p = cursor[b]++;
+          adjTo[p] = a;
+          adjLanesFwd[p] = lBA;
+          adjLanesRev[p] = lAB;
+          adjFlags[p] = lFlags;
+        }
+        off += 6;
+      }
+
+      roadGraph.nodeCount = N;
+      roadGraph.edgeCount = totalDirected;
+      roadGraph.nx = nx;
+      roadGraph.ny = ny;
+      roadGraph.nz = nz;
+      roadGraph.nFlags = nFlags;
+      roadGraph.nDens = nDens;
+      roadGraph.adjStart = adjStart;
+      roadGraph.adjTo = adjTo;
+      roadGraph.adjLanesFwd = adjLanesFwd;
+      roadGraph.adjLanesRev = adjLanesRev;
+      roadGraph.adjFlags = adjFlags;
+      roadGraph.cells = cells;
+      roadGraph.loaded = true;
+      roadGraph.loading = false;
+      try { window.dispatchEvent(new CustomEvent('brp-ls-roadgraph-ready')); } catch (_) {}
+      return true;
+    } catch (e) {
+      roadGraph.loading = false;
+      return false;
+    }
+  }
+
+  function hasRoadGraph() {
+    return roadGraph.loaded;
+  }
+
+  function buildGraphSegment(fromNode, toNode, lanesFwd, lanesRev, linkFlags, laneIdx) {
+    const ax = roadGraph.nx[fromNode], ay = roadGraph.ny[fromNode], az = roadGraph.nz[fromNode];
+    const bx = roadGraph.nx[toNode], by = roadGraph.ny[toNode], bz = roadGraph.nz[toNode];
+    const dx = bx - ax, dz = bz - az;
+    const len = Math.hypot(dx, dz) || 1;
+    const fx = dx / len, fz = dz / len;
+    // Direita do sentido A->B em Three.js (+Y cima): (-fz, fx)
+    const rx = -fz, rz = fx;
+    const isHighway = Boolean((roadGraph.nFlags[fromNode] & 1) || (roadGraph.nFlags[toNode] & 1));
+    const isNarrow = Boolean(linkFlags & 16);
+    const laneW = isNarrow ? 2.45 : (isHighway ? 3.85 : 3.35);
+    const safeLanes = Math.max(1, lanesFwd || 1);
+    const lIdx = Math.max(0, Math.min(safeLanes - 1, laneIdx || 0));
+    let latOff = 0;
+    if (lanesRev > 0) {
+      // Via de mão dupla: linha central divide sentidos; faixa 0 = +0.5*laneW à direita
+      latOff = (lIdx + 0.5) * laneW;
+    } else if (safeLanes > 1) {
+      // Via de mão única multi-faixa: centrada no eixo
+      latOff = (lIdx - (safeLanes - 1) * 0.5) * laneW;
+    }
+    const segStartX = ax + rx * latOff;
+    const segStartZ = az + rz * latOff;
+    const segEndX = bx + rx * latOff;
+    const segEndZ = bz + rz * latOff;
+    return {
+      lsMode: true,
+      graphMode: true,
+      fromNode,
+      toNode,
+      laneIdx: lIdx,
+      lanesFwd: safeLanes,
+      lanesRev: lanesRev || 0,
+      linkFlags: linkFlags || 0,
+      segStartX,
+      segStartY: ay,
+      segStartZ,
+      segEndX,
+      segEndY: by,
+      segEndZ,
+      segLen: len,
+      yaw: Math.atan2(fx, fz),
+      isHighway,
+      toIsJunction: Boolean(roadGraph.nFlags[toNode] & 2)
+    };
+  }
+
+  function queryRoadGraphNodesNear(px, pz, maxDist) {
+    const res = [];
+    if (!roadGraph.loaded) return res;
+    const rCells = Math.ceil(maxDist / RG_CELL);
+    const cx0 = Math.floor(px / RG_CELL);
+    const cz0 = Math.floor(pz / RG_CELL);
+    const maxSq = maxDist * maxDist;
+    const nx = roadGraph.nx, nz = roadGraph.nz;
+    for (let dz = -rCells; dz <= rCells; dz++) {
+      for (let dx = -rCells; dx <= rCells; dx++) {
+        const arr = roadGraph.cells.get(rgCellKey(cx0 + dx, cz0 + dz));
+        if (!arr) continue;
+        for (let i = 0; i < arr.length; i++) {
+          const id = arr[i];
+          const ddx = nx[id] - px, ddz = nz[id] - pz;
+          if (ddx * ddx + ddz * ddz <= maxSq) res.push(id);
+        }
+      }
+    }
+    return res;
+  }
+
+  function pickGraphTrafficSpawn(px, pz, minDist = 18, maxDist = 74, refY = null, isHeavy = false) {
+    if (!roadGraph.loaded) return null;
+    const cands = queryRoadGraphNodesNear(px, pz, maxDist + 10);
+    if (!cands.length) return null;
+    const minSq = minDist * minDist;
+    const maxSq = maxDist * maxDist;
+    const nFlags = roadGraph.nFlags;
+    const adjStart = roadGraph.adjStart;
+    const adjTo = roadGraph.adjTo;
+    const adjLanesFwd = roadGraph.adjLanesFwd;
+    const adjLanesRev = roadGraph.adjLanesRev;
+    const adjFlags = roadGraph.adjFlags;
+
+    const tries = Math.min(48, cands.length * 2);
+    for (let t = 0; t < tries; t++) {
+      const a = cands[Math.floor(Math.random() * cands.length)];
+      if (isHeavy && (nFlags[a] & 4)) continue;
+      const eStart = adjStart[a], eEnd = adjStart[a + 1];
+      if (eEnd <= eStart) continue;
+      // Prefere ruas principais nas primeiras 26 tentativas
+      if (t < 26 && (nFlags[a] & 8) && roadGraph.nDens[a] < 40) continue;
+      if (Number.isFinite(refY) && Math.abs(roadGraph.ny[a] - refY) > 18.0 && t < 32) continue;
+
+      const eIdx = eStart + Math.floor(Math.random() * (eEnd - eStart));
+      const b = adjTo[eIdx];
+      if (isHeavy && (nFlags[b] & 4)) continue;
+      const lFwd = adjLanesFwd[eIdx];
+      const lRev = adjLanesRev[eIdx];
+      const lf = adjFlags[eIdx];
+      const laneIdx = Math.floor(Math.random() * Math.max(1, lFwd));
+      const seg = buildGraphSegment(a, b, lFwd, lRev, lf, laneIdx);
+      const frac = 0.2 + Math.random() * 0.55;
+      const sx = seg.segStartX + (seg.segEndX - seg.segStartX) * frac;
+      const sz = seg.segStartZ + (seg.segEndZ - seg.segStartZ) * frac;
+      const dSq = (sx - px) * (sx - px) + (sz - pz) * (sz - pz);
+      if (dSq < minSq || dSq > maxSq) continue;
+      const rawY = seg.segStartY + (seg.segEndY - seg.segStartY) * frac;
+      const groundH = getWalkableGround(sx, sz, rawY + 1.5, 3.0);
+      const sy = (groundH !== null && Math.abs(groundH - rawY) <= 2.6) ? groundH : rawY;
+      seg.x = sx;
+      seg.y = sy;
+      seg.z = sz;
+      seg.segProgress = seg.segLen * frac;
+      return seg;
+    }
+    return null;
+  }
+
+  function pickNextGraphEdge(curNode, prevNode, curYaw, curLaneIdx = 0, isHeavy = false) {
+    if (!roadGraph.loaded || curNode < 0 || curNode >= roadGraph.nodeCount) return null;
+    const eStart = roadGraph.adjStart[curNode];
+    const eEnd = roadGraph.adjStart[curNode + 1];
+    if (eEnd <= eStart) return null;
+    const fx = Math.sin(curYaw), fz = Math.cos(curYaw);
+    const straight = [];
+    const turns = [];
+    const fallback = [];
+
+    for (let e = eStart; e < eEnd; e++) {
+      const nb = roadGraph.adjTo[e];
+      if (isHeavy && (roadGraph.nFlags[nb] & 4)) continue;
+      const dx = roadGraph.nx[nb] - roadGraph.nx[curNode];
+      const dz = roadGraph.nz[nb] - roadGraph.nz[curNode];
+      const len = Math.hypot(dx, dz);
+      if (len < 0.4) continue;
+      const dot = (dx / len) * fx + (dz / len) * fz;
+      const item = {
+        nb,
+        lFwd: roadGraph.adjLanesFwd[e],
+        lRev: roadGraph.adjLanesRev[e],
+        lf: roadGraph.adjFlags[e],
+        dot
+      };
+      if (nb === prevNode) {
+        fallback.push(item);
+      } else if (dot >= 0.78) {
+        straight.push(item);
+      } else if (dot >= -0.25) {
+        turns.push(item);
+      } else {
+        fallback.push(item);
+      }
+    }
+
+    let chosen = null;
+    if (straight.length > 0 && (turns.length === 0 || Math.random() < 0.72)) {
+      // Escolhe a continuação mais alinhada com a via atual
+      straight.sort((a, b) => b.dot - a.dot);
+      chosen = straight[0];
+    } else if (turns.length > 0) {
+      chosen = turns[Math.floor(Math.random() * turns.length)];
+    } else if (straight.length > 0) {
+      chosen = straight[0];
+    } else if (fallback.length > 0) {
+      chosen = fallback[0];
+    }
+    if (!chosen) return null;
+    const nextLane = Math.min(Math.max(0, curLaneIdx || 0), Math.max(0, chosen.lFwd - 1));
+    return buildGraphSegment(curNode, chosen.nb, chosen.lFwd, chosen.lRev, chosen.lf, nextLane);
+  }
+
+  function findNearestGraphEdge(wx, wz, refY, curYaw = 0, isHeavy = false) {
+    if (!roadGraph.loaded) return null;
+    const cands = queryRoadGraphNodesNear(wx, wz, 42.0);
+    if (!cands.length) return null;
+    const fx = Math.sin(curYaw), fz = Math.cos(curYaw);
+    let bestSeg = null;
+    let bestScore = Infinity;
+
+    for (let i = 0; i < cands.length; i++) {
+      const a = cands[i];
+      if (isHeavy && (roadGraph.nFlags[a] & 4)) continue;
+      if (Number.isFinite(refY) && Math.abs(roadGraph.ny[a] - refY) > 6.5) continue;
+      const eStart = roadGraph.adjStart[a], eEnd = roadGraph.adjStart[a + 1];
+      for (let e = eStart; e < eEnd; e++) {
+        const b = roadGraph.adjTo[e];
+        if (isHeavy && (roadGraph.nFlags[b] & 4)) continue;
+        const lFwd = roadGraph.adjLanesFwd[e];
+        const lRev = roadGraph.adjLanesRev[e];
+        const lf = roadGraph.adjFlags[e];
+        const seg = buildGraphSegment(a, b, lFwd, lRev, lf, 0);
+        const sdx = seg.segEndX - seg.segStartX;
+        const sdz = seg.segEndZ - seg.segStartZ;
+        const lenSq = sdx * sdx + sdz * sdz;
+        if (lenSq < 0.25) continue;
+        const t = Math.max(0, Math.min(1, ((wx - seg.segStartX) * sdx + (wz - seg.segStartZ) * sdz) / lenSq));
+        const px = seg.segStartX + sdx * t;
+        const pz = seg.segStartZ + sdz * t;
+        const dist = Math.hypot(wx - px, wz - pz);
+        const dot = Math.sin(seg.yaw) * fx + Math.cos(seg.yaw) * fz;
+        const score = dist + (1 - dot) * 4.0;
+        if (score < bestScore) {
+          bestScore = score;
+          seg.segProgress = seg.segLen * t;
+          seg.x = px;
+          seg.z = pz;
+          seg.y = seg.segStartY + (seg.segEndY - seg.segStartY) * t;
+          bestSeg = seg;
+        }
+      }
+    }
+    return bestSeg;
+  }
+
+  function pickTrafficSpawn(px, pz, minDist = 20, maxDist = 72, refY = null, isHeavy = false) {
+    // Prioridade absoluta: Grafo oficial de ruas/faixas do GTA V (paths.ipl -> BRG1)!
+    if (roadGraph.loaded) {
+      const gsp = pickGraphTrafficSpawn(px, pz, minDist, maxDist, refY, isHeavy);
+      if (gsp) return gsp;
+    }
     if (localGrid.cx > 1e8 || Math.hypot(px - localGrid.cx, pz - localGrid.cz) > 45) {
       rebuildLocalGrid(px, pz);
     }
@@ -4283,6 +4643,11 @@ self.onmessage = async function(ev) {
     isWalkablePedSpot,
     findDriveablePointNear,
     pickTrafficSpawn,
+    pickGraphTrafficSpawn,
+    pickNextGraphEdge,
+    findNearestGraphEdge,
+    hasRoadGraph,
+    loadRoadGraph,
     pickPedSpawn,
     forceRebuildGrid: rebuildLocalGrid,
     getWorldBounds,
