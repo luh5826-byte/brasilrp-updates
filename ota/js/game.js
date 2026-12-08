@@ -4336,6 +4336,9 @@
           if (window.BrasilMixamo && window.BrasilMixamo.triggerDeath) {
             window.BrasilMixamo.triggerDeath(n, 'explosion', Boolean(n.isPolice || n.weaponEquipped), n.weaponCat || '');
           }
+          if (window.BrasilWeapons && window.BrasilWeapons.dropWeaponOnDeath) {
+            window.BrasilWeapons.dropWeaponOnDeath(n, 'explosion', { x: dx * inv, z: dz * inv });
+          }
           if (window.BrasilPhysics && window.BrasilPhysics.triggerRagdoll) {
             window.BrasilPhysics.triggerRagdoll(n, dx * inv * 8 * frac, 4.2 * frac, dz * inv * 8 * frac, 4.5);
           }
@@ -9159,6 +9162,9 @@
       showToast('💥 Veículo totalmente destruído! Solicite outro pelo celular.', 2600);
       return;
     }
+    // Memoriza a arma equipada na mão antes de entrar no veículo para restaurar automaticamente ao sair!
+    const curWep = (window.BrasilWeapons && window.BrasilWeapons.getEquippedId) ? window.BrasilWeapons.getEquippedId() : (player.weaponEquippedId || '');
+    if (curWep) player._weaponBeforeCar = curWep;
     // Carjacking estilo GTA V: qualquer carro NPC do tráfego pode ser roubado!
     if (car.isTraffic) {
       hijackTrafficCar(car);
@@ -9291,6 +9297,9 @@
       camFollowInit = false;
       if (jobNpcRef && jobNpcRef.inCar === car) {
         setTimeout(orderJobNpcExitCar, 250);
+      }
+      if (player._weaponBeforeCar && window.BrasilWeapons && typeof window.BrasilWeapons.equipWeapon === 'function') {
+        window.BrasilWeapons.equipWeapon(player._weaponBeforeCar, true);
       }
       ui.carControls.classList.add('hidden');
       if (ui.heliControls) ui.heliControls.classList.add('hidden');
@@ -15960,6 +15969,10 @@
       }
       if (window.BrasilMixamo && window.BrasilMixamo.triggerDeath) {
         window.BrasilMixamo.triggerDeath(player, reason, Boolean(player.weaponEquippedId), player.weaponCat || '');
+      }
+      if (window.BrasilWeapons && window.BrasilWeapons.dropWeaponOnDeath) {
+        const deathType = /explod/i.test(String(reason || '')) ? 'explosion' : (/atropel/i.test(String(reason || '')) ? 'runover' : 'shot');
+        window.BrasilWeapons.dropWeaponOnDeath(player, deathType, null);
       } else if (window.BrasilMixamo && window.BrasilMixamo.triggerDeathFront) {
         window.BrasilMixamo.triggerDeathFront(player, reason);
       }
@@ -20863,21 +20876,36 @@
     const _tOnRoof = !player.inCar && pFocus.y > 14.0;
     const carVisDist = _tAimZoom >= 8 ? 280 : ((_tAimZoom >= 4 || _tOnRoof) ? 225 : 145);
 
+    const _tcCamFwd = new THREE.Vector3();
+    camera.getWorldDirection(_tcCamFwd);
     for (const tc of trafficCars) {
       if (tc._driverIsFallback && !tc.exploded && typeof citizenTemplates !== 'undefined' && citizenTemplates.length > 0) {
         attachDriverToTrafficCar(tc);
       }
+      const prevTcX = tc.pos.x;
+      const prevTcZ = tc.pos.z;
       const distP = Math.hypot(tc.pos.x - pFocus.x, tc.pos.z - pFocus.z);
       tc.mesh.visible = tc.isJobNpcCar ? (distP < (_tOnRoof ? 165 : 75)) : (distP < carVisDist);
       if (tc.driverMesh) tc.driverMesh.visible = !tc.exploded && distP < (_tOnRoof ? 95 : 48);
 
       if (highFlying) continue;
 
-      // Recicla quando longe para manter a cidade viva (em LS o localGrid tem raio 80m, recicla em >82m!)
-      // Carros NPC explodidos NUNCA somem na cara do jogador por stuckTimer — só são limpos quando o jogador se afastar!
-      const maxTrafficDist = activeMapMode === 'ls' ? 82 : 190;
-      const shouldRecycleExploded = Boolean(tc.exploded && (distP > maxTrafficDist || ((tc.explodedAge || 0) > 45 && distP > 35)));
-      const shouldRecycleNormal = !tc.exploded && (tc._forceRecycle || distP > maxTrafficDist || isOutsideIsland(tc.pos.x, tc.pos.z) || (activeMapMode === 'ls' && !tc.lsMode) || (activeMapMode === 'ls' && (tc.stuckTimer || 0) > 4.0));
+      // Verifica se o carro está no campo de visão da câmera: NUNCA faz carro desaparecer na frente do jogador!
+      const toCamX = tc.pos.x - camera.position.x;
+      const toCamZ = tc.pos.z - camera.position.z;
+      const invCamD = 1.0 / (Math.hypot(toCamX, toCamZ) || 1);
+      const tcInCamFront = ((toCamX * invCamD) * _tcCamFwd.x + (toCamZ * invCamD) * _tcCamFwd.z) > 0.15;
+
+      // Recicla apenas quando longe (>125m em LS / >190m em LC) ou travado FORA da visão do jogador!
+      const maxTrafficDist = activeMapMode === 'ls' ? 125 : 190;
+      const canRecycleOutOfSight = (distP > maxTrafficDist) || (distP > 48 && !tcInCamFront);
+      const shouldRecycleExploded = Boolean(tc.exploded && (distP > maxTrafficDist || ((tc.explodedAge || 0) > 45 && distP > 45 && !tcInCamFront)));
+      const shouldRecycleNormal = !tc.exploded && (
+        distP > maxTrafficDist ||
+        isOutsideIsland(tc.pos.x, tc.pos.z) ||
+        (activeMapMode === 'ls' && !tc.lsMode && canRecycleOutOfSight) ||
+        (canRecycleOutOfSight && (tc._forceRecycle || (tc.stuckTimer || 0) > 8.0))
+      );
       if (shouldRecycleExploded || shouldRecycleNormal) {
         const sp = pickTrafficSpawnNear(pFocus.x, pFocus.z, activeMapMode === 'ls' ? 18 : 45, activeMapMode === 'ls' ? 70 : 165, Boolean(tc.isHeavy));
         if (sp) {
@@ -21376,8 +21404,8 @@
         tc.overtakeOffset = 0;
         if (!stoppedByLight && !yieldingForPolice && (shouldBrake || hardStop) && tc.speed < 0.8) {
           tc.blockedTimer = (tc.blockedTimer || 0) + dt;
-          // Se ficou preso em deadlock > 7.5s fora de semáforo, recicla suavemente para manter o trânsito fluindo limpo!
-          if (tc.blockedTimer > 7.5 && distP > 14) {
+          // Se ficou preso em deadlock > 10s fora de semáforo E fora da visão próxima, marca reciclagem limpa!
+          if (tc.blockedTimer > 10.0 && distP > 48 && !tcInCamFront) {
             tc.blockedTimer = 0;
             tc._forceRecycle = true;
             continue;
@@ -21887,7 +21915,9 @@
       }
 
       if (tc.mesh.visible) {
-        const wSpin = tc.speed > 0.15 ? (tc.speed * dt * 2.95) : 0;
+        // Giro das rodas baseado EXCLUSIVAMENTE no deslocamento físico real no frame (carro parado = 0 giro!)
+        const realMoved = Math.hypot(tc.pos.x - prevTcX, tc.pos.z - prevTcZ);
+        const wSpin = realMoved > 0.004 ? (realMoved * 2.95) : 0;
         for (const w of tc.wheels) {
           if (w.rotation.order !== 'YXZ') w.rotation.order = 'YXZ';
           if (wSpin) w.rotation.x = (w.rotation.x + wSpin) % (Math.PI * 2);

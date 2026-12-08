@@ -1112,7 +1112,7 @@
         surface: camWorldHitCached.surface,
         parent: camWorldHitCached.parent
       };
-    } else {
+    } else if (!camRayOrigin) {
       sharedWorldHit = raycastWorldAndAirplanes(origin, baseDir, def.range);
     }
     for (let pIdx = 0; pIdx < def.pellets; pIdx++) {
@@ -1233,16 +1233,17 @@
 
           if (hitNpc.hp <= 0) {
             hitNpc.dead = true;
+            const deathCause = hitZone === 'head' ? 'headshot' : (hitZone === 'chest' ? 'chest' : 'shot');
             if (window.BrasilMixamo && window.BrasilMixamo.triggerDeath) {
-              const deathCause = hitZone === 'head' ? 'headshot' : (hitZone === 'chest' ? 'chest' : 'shot');
               window.BrasilMixamo.triggerDeath(hitNpc, deathCause, Boolean(hitNpc.isCopNpc || hitNpc.isPolice || hitNpc.weaponEquipped), hitNpc.weaponCat || '');
             }
+            dropWeaponOnDeath(hitNpc, deathCause, dir);
             if (hitNpc.vel) hitNpc.vel.set(dir.x * 4.5, 0, dir.z * 4.5);
             hitNpc.velY = 1.2;
             hitNpc.knockTimer = 9.5;
             const loot = (hitZone === 'head' ? 75 : 40) + Math.floor(Math.random() * 85);
             b.save.cash = (b.save.cash || 0) + loot;
-            b.persistSave();
+            schedulePersistSave(b);
             if (b.refreshMoneyUI) b.refreshMoneyUI();
             b.player.wanted = Math.min(5, (b.player.wanted || 0) + 1);
             b.player.wantedTimer = 30;
@@ -1355,7 +1356,7 @@
     return true;
   }
 
-  function equipWeapon(weaponId) {
+  function equipWeapon(weaponId, silent = false) {
     const b = B();
     const wSave = ensureSaveWeapons();
     if (!b || !wSave) return false;
@@ -1367,17 +1368,152 @@
         b.player.weaponAimTimer = 0;
         b.player.weaponRecoilTimer = 0;
       }
-      b.persistSave();
+      if (!silent) b.persistSave();
       syncPlayerWeaponVisual();
-      b.showToast('👊 Desarmado (Punhos)');
+      if (!silent) b.showToast('👊 Desarmado (Punhos)');
       return true;
     }
     if (!WEAPON_BY_ID[weaponId] || !wSave.owned.includes(weaponId)) return false;
     wSave.equipped = weaponId;
-    b.persistSave();
+    if (!silent) b.persistSave();
     syncPlayerWeaponVisual();
-    b.showToast(`🔫 ${WEAPON_BY_ID[weaponId].name} equipada!`);
+    if (!silent) b.showToast(`🔫 ${WEAPON_BY_ID[weaponId].name} equipada!`);
     return true;
+  }
+
+  // =========================================================================
+  // FÍSICA DE MÃOS/DEDOS + SOLTAR ARMA FISICAMENTE AO MORRER (CONFORME O TIPO DE MORTE)
+  // =========================================================================
+  const droppedWeapons = [];
+  const _dropTmpPos = new THREE.Vector3();
+
+  function relaxHandFingersOnDeath(entity) {
+    if (!entity || !entity.bones) return;
+    for (const bName of Object.keys(entity.bones)) {
+      const ln = bName.toLowerCase();
+      if (ln.includes('finger') || ln.includes('thumb')) {
+        const bone = entity.bones[bName];
+        if (bone && bone.rotation) {
+          bone.rotation.z += (ln.includes('r_') || ln.includes('right')) ? -0.45 : 0.45;
+          bone.rotation.x -= 0.25;
+        }
+      } else if (ln.includes('r_hand') || ln.includes('righthand')) {
+        const bone = entity.bones[bName];
+        if (bone && bone.rotation) {
+          bone.rotation.x += 0.35;
+          bone.rotation.z -= 0.22;
+        }
+      }
+    }
+  }
+
+  function dropWeaponOnDeath(entity, cause = 'shot', hitDir = null) {
+    const b = B();
+    if (!b || !b.scene || !entity) return;
+    relaxHandFingersOnDeath(entity);
+
+    let srcMesh = null;
+    const isPlayer = (entity === b.player);
+    if (isPlayer) {
+      if (!currentMountedMesh || !playerWeaponHolder || !playerWeaponHolder.visible) return;
+      srcMesh = currentMountedMesh;
+      playerWeaponHolder.visible = false;
+    } else if (entity._copGunMesh && entity._copGunMesh.visible) {
+      srcMesh = entity._copGunMesh;
+      entity._copGunMesh.visible = false;
+    } else {
+      return;
+    }
+
+    try {
+      srcMesh.getWorldPosition(_dropTmpPos);
+      const clone = srcMesh.clone(true);
+      clone.position.copy(_dropTmpPos);
+      clone.rotation.set(Math.random() * 0.6, Math.random() * Math.PI * 2, Math.random() * 0.6);
+      clone.visible = true;
+      b.scene.add(clone);
+
+      const dx = (hitDir && Number.isFinite(hitDir.x)) ? hitDir.x : (Math.random() - 0.5);
+      const dz = (hitDir && Number.isFinite(hitDir.z)) ? hitDir.z : (Math.random() - 0.5);
+      const dLen = Math.hypot(dx, dz) || 1;
+      const nx = dx / dLen, nz = dz / dLen;
+
+      let spd = 2.6, vy = 2.4, spin = 6.5;
+      if (cause === 'explosion') {
+        spd = 7.2 + Math.random() * 3.8;
+        vy = 5.0 + Math.random() * 2.4;
+        spin = 11.0 + Math.random() * 4.5;
+      } else if (cause === 'headshot') {
+        spd = 1.1 + Math.random() * 1.0;
+        vy = 1.5 + Math.random() * 0.9;
+        spin = 4.2 + Math.random() * 2.5;
+      } else if (cause === 'runover' || cause === 'impact') {
+        spd = 4.8 + Math.random() * 2.6;
+        vy = 3.4 + Math.random() * 1.6;
+        spin = 8.5 + Math.random() * 3.0;
+      } else {
+        spd = 2.2 + Math.random() * 1.6;
+        vy = 2.1 + Math.random() * 1.1;
+        spin = 5.5 + Math.random() * 2.5;
+      }
+
+      droppedWeapons.push({
+        mesh: clone,
+        vx: nx * spd + (Math.random() - 0.5) * 1.2,
+        vy,
+        vz: nz * spd + (Math.random() - 0.5) * 1.2,
+        ax: (Math.random() - 0.5) * spin,
+        ay: (Math.random() - 0.5) * spin,
+        az: (Math.random() - 0.5) * spin,
+        bounces: 0,
+        age: 0,
+        grounded: false
+      });
+
+      while (droppedWeapons.length > 12) {
+        const old = droppedWeapons.shift();
+        if (old && old.mesh && old.mesh.parent) old.mesh.parent.remove(old.mesh);
+      }
+      ensureTickRunning();
+    } catch (_) {}
+  }
+
+  function updateDroppedWeapons(dt, b) {
+    for (let i = droppedWeapons.length - 1; i >= 0; i--) {
+      const dw = droppedWeapons[i];
+      dw.age += dt;
+      if (dw.age > 24.0 || (b && b.player && Math.hypot(dw.mesh.position.x - b.player.pos.x, dw.mesh.position.z - b.player.pos.z) > 75)) {
+        if (dw.mesh.parent) dw.mesh.parent.remove(dw.mesh);
+        droppedWeapons.splice(i, 1);
+        continue;
+      }
+      if (dw.grounded) continue;
+      dw.vy -= 18.5 * dt;
+      dw.mesh.position.x += dw.vx * dt;
+      dw.mesh.position.y += dw.vy * dt;
+      dw.mesh.position.z += dw.vz * dt;
+      dw.mesh.rotation.x += dw.ax * dt;
+      dw.mesh.rotation.y += dw.ay * dt;
+      dw.mesh.rotation.z += dw.az * dt;
+
+      const gy = (b && b.getWalkableGround ? b.getWalkableGround(dw.mesh.position.x, dw.mesh.position.z, dw.mesh.position.y + 0.5) : null)
+        ?? (b && b.getGroundHeight ? b.getGroundHeight(dw.mesh.position.x, dw.mesh.position.z) : 0) ?? 0;
+      if (dw.mesh.position.y <= gy + 0.05) {
+        dw.mesh.position.y = gy + 0.05;
+        if (dw.bounces < 2 && Math.abs(dw.vy) > 1.4) {
+          dw.vy = -dw.vy * 0.34;
+          dw.vx *= 0.52;
+          dw.vz *= 0.52;
+          dw.ax *= 0.45; dw.ay *= 0.45; dw.az *= 0.45;
+          dw.bounces++;
+        } else {
+          dw.vx = 0; dw.vy = 0; dw.vz = 0;
+          dw.ax = 0; dw.ay = 0; dw.az = 0;
+          dw.mesh.rotation.x = Math.PI * 0.5;
+          dw.grounded = true;
+        }
+      }
+    }
   }
 
   // =========================================================================
@@ -1385,10 +1521,11 @@
   // =========================================================================
   let lastFrameMs = performance.now();
   let tickRunning = false;
+  let _wasInCar = false;
 
   function ensureTickRunning() {
     if (tickRunning) return;
-    if (!getEquippedId() && activeTracers.length === 0 && muzzleFlashTimer <= 0) return;
+    if (!getEquippedId() && activeTracers.length === 0 && droppedWeapons.length === 0 && muzzleFlashTimer <= 0) return;
     tickRunning = true;
     lastFrameMs = performance.now();
     requestAnimationFrame(tick);
@@ -1401,7 +1538,21 @@
 
     const b = B();
     const eqId = getEquippedId();
-    if (!b || !b.player || (!eqId && activeTracers.length === 0 && muzzleFlashTimer <= 0)) {
+    if (droppedWeapons.length > 0) updateDroppedWeapons(dt, b);
+
+    // Restaura automaticamente a arma na mão ao sair de qualquer veículo (sem precisar reequipar!)
+    if (b && b.player) {
+      const inCarNow = Boolean(b.player.inCar);
+      if (_wasInCar && !inCarNow) {
+        const restoreId = eqId || b.player._weaponBeforeCar || '';
+        if (restoreId && WEAPON_BY_ID[restoreId]) {
+          equipWeapon(restoreId, true);
+        }
+      }
+      _wasInCar = inCarNow;
+    }
+
+    if (!b || !b.player || (!eqId && activeTracers.length === 0 && droppedWeapons.length === 0 && muzzleFlashTimer <= 0)) {
       if (b && b.player && !eqId) {
         b.player.weaponEquippedId = '';
         b.player.weaponCat = '';
@@ -1448,7 +1599,7 @@
               window._wMat4 = new THREE.Matrix4();
               window._wWorldUp = new THREE.Vector3(0, 1, 0);
             }
-            b.player.mesh.updateMatrixWorld(true);
+            handBoneR.updateWorldMatrix(true, false);
             handBoneR.getWorldPosition(window._wHandPosR);
             b.player.mesh.worldToLocal(window._wHandPosR);
 
@@ -1662,6 +1813,7 @@
     buyWeapon,
     buyAmmo,
     equipWeapon,
+    dropWeaponOnDeath,
     fireEquippedWeapon,
     syncPlayerWeaponVisual,
     syncRemoteWeapon,
