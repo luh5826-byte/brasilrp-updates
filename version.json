@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 107,
+  "otaVersion": 108,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/926b3b8e9afb265e73810c46473d70edd733e48f/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/926b3b8e9afb265e73810c46473d70edd733e48f/ota_manifest.json",
-  "otaChangelog": "Distância de visão padrão definida para CURTA (corrigido bug 0||1 no botão CURTA) e removidos os decals planos de buraco de tiro no ar (mantendo faíscas, estilhaços de vidro 3D, lascas e poeira)."
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/37d742f7bff6b18cad6ceca82f0f1dee19cb18b8/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/37d742f7bff6b18cad6ceca82f0f1dee19cb18b8/ota_manifest.json",
+  "otaChangelog": "Eliminado travamento ao atirar (zero Box3.setFromObject, pool fixo zero-alocação para traçantes/partículas, zero re-parse de DOM e 1 único raycast BVH), motoristas NPC visíveis em 100% dos carros de tráfego e ejeção/morte em acidente indo direto pro chão sem ficar em pé ao lado da porta."
 }
