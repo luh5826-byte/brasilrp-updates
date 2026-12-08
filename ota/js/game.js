@@ -17129,23 +17129,23 @@
             applyUniversalVehicleDamage(tc, impactKmh, carMass / tcMass, false);
             if (impactKmh >= 50) ejectRiderFromMoto(impactKmh, pushCar);
           }
-          tc.physVel.x += nx * j * invM2 * 1.32;
-          tc.physVel.z += nz * j * invM2 * 1.32;
-          // Leve impulso vertical em pancadas fortes
-          if (relVn > 11.0) tc.physVelY = Math.min(3.8, (relVn - 9.0) * 0.18);
+          tc.physVel.x += nx * j * invM2 * 1.18;
+          tc.physVel.z += nz * j * invM2 * 1.18;
+          // Mantém as 4 rodas firmes no asfalto (física real sem pular nem afundar no solo!)
+          tc.physVelY = 0;
 
-          // Torque real (r × J) no ponto exato do OBB (manobra PIT / cavalo-de-pau fiel ao GTA V!)
+          // Torque realista (manobra PIT controlada sem girar igual pião!)
           const tcFwdX = Math.sin(tc.yaw), tcFwdZ = Math.cos(tc.yaw);
           const hitOffX = obb.cx - tc.pos.x;
           const hitOffZ = obb.cz - tc.pos.z;
           const torqueCross = hitOffX * (nz * j) - hitOffZ * (nx * j);
           const sideFactor = (car.vel.x * tcFwdZ - car.vel.z * tcFwdX);
-          tc.angVel = Math.max(-6.8, Math.min(6.8, (tc.angVel || 0) + (torqueCross * 0.16 + sideFactor * 0.08) * invM2));
+          tc.angVel = Math.max(-2.8, Math.min(2.8, (tc.angVel || 0) + (torqueCross * 0.09 + sideFactor * 0.045) * invM2));
 
-          // Balanço físico de impacto na carroceria dos dois veículos
+          // Balanço realista de suspensão na carroceria (nunca tomba nem atravessa o chão!)
           const sideImpact = nx * tcFwdZ - nz * tcFwdX;
-          tc.impactRoll = Math.max(-0.22, Math.min(0.22, (tc.impactRoll || 0) - sideImpact * Math.min(0.18, relVn * 0.012)));
-          tc.impactPitch = Math.max(-0.18, Math.min(0.18, (tc.impactPitch || 0) + Math.min(0.15, relVn * 0.01)));
+          tc.impactRoll = Math.max(-0.10, Math.min(0.10, (tc.impactRoll || 0) - sideImpact * Math.min(0.09, relVn * 0.006)));
+          tc.impactPitch = Math.max(-0.08, Math.min(0.08, (tc.impactPitch || 0) + Math.min(0.07, relVn * 0.005)));
           car.pitchVel = (car.pitchVel || 0) + Math.min(2.1, relVn * 0.10);
           car.suspHeaveVel = (car.suspHeaveVel || 0) - Math.min(0.8, relVn * 0.035);
 
@@ -20099,26 +20099,27 @@
           }
         }
 
-        // Gravidade real e altura de terreno/calçada/escada sob o carro aleatório empurrado
-        tc.physVelY = (tc.physVelY || 0) - 22 * dt;
-        tc.pos.y += tc.physVelY * dt;
-        const kGy = getWalkableGround(tc.pos.x, tc.pos.z, tc.pos.y, 1.65);
-        if (kGy !== null && tc.pos.y <= kGy + 0.14) {
-          tc.pos.y = kGy + 0.08;
-          if (tc.physVelY < -2.5) tc.impactPitch = (tc.impactPitch || 0) + 0.08;
+        // Chão sólido realista: o carro atingido SEMPRE acompanha o asfalto e NUNCA entra debaixo do solo!
+        const refGroundY = Number.isFinite(tc._lastSafeGroundY) ? tc._lastSafeGroundY : tc.pos.y;
+        const kGy = getWalkableGround(tc.pos.x, tc.pos.z, refGroundY + 1.5, 4.0) ?? getGroundHeight(tc.pos.x, tc.pos.z);
+        if (kGy !== null && Number.isFinite(kGy) && Math.abs(kGy - refGroundY) < 4.5) {
+          tc._lastSafeGroundY = kGy;
+          tc.pos.y += ((kGy + 0.08) - tc.pos.y) * Math.min(1, dt * 22);
+          if (tc.pos.y < kGy + 0.06) tc.pos.y = kGy + 0.08;
           tc.physVelY = 0;
-        } else if (tc.pos.y < -35) {
-          tc.pos.x = 99999; // recicla se cair fora do mapa
-          continue;
+        } else {
+          // Sem amostra válida (borda/calçada): segura no nível do asfalto anterior — nunca afunda!
+          tc.pos.y = refGroundY + 0.08;
+          tc.physVelY = 0;
         }
 
-        // Inclinação de rampa + amortecimento do balanço de impacto
-        const fhT = getWalkableGround(tc.pos.x + fX * 1.35, tc.pos.z + fZ * 1.35, tc.pos.y, 1.4) ?? tc.pos.y;
-        const rhT = getWalkableGround(tc.pos.x - fX * 1.35, tc.pos.z - fZ * 1.35, tc.pos.y, 1.4) ?? tc.pos.y;
-        const targetSp = Math.max(-0.45, Math.min(0.45, -Math.atan2(fhT - rhT, 2.7)));
+        // Inclinação suave de rampa + amortecimento realista de suspensão (sem rolar/capotar bugado!)
+        const fhT = getWalkableGround(tc.pos.x + fX * 1.35, tc.pos.z + fZ * 1.35, tc.pos.y + 0.8, 2.0) ?? tc.pos.y;
+        const rhT = getWalkableGround(tc.pos.x - fX * 1.35, tc.pos.z - fZ * 1.35, tc.pos.y + 0.8, 2.0) ?? tc.pos.y;
+        const targetSp = Math.max(-0.26, Math.min(0.26, -Math.atan2(fhT - rhT, 2.7)));
         tc.slopePitch = (tc.slopePitch || 0) + (targetSp - (tc.slopePitch || 0)) * Math.min(1, dt * 10);
-        tc.impactPitch *= Math.max(0, 1 - dt * 6.5);
-        tc.impactRoll *= Math.max(0, 1 - dt * 6.5);
+        tc.impactPitch = Math.max(-0.08, Math.min(0.08, (tc.impactPitch || 0) * Math.max(0, 1 - dt * 8.0)));
+        tc.impactRoll = Math.max(-0.10, Math.min(0.10, (tc.impactRoll || 0) * Math.max(0, 1 - dt * 8.0)));
 
         tc.mesh.rotation.order = 'YXZ';
         tc.mesh.rotation.set(tc.slopePitch + tc.impactPitch, tc.yaw, tc.impactRoll);

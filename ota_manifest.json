@@ -1,5 +1,5 @@
 {
-  "otaVersion": 81,
+  "otaVersion": 82,
   "minApkCodeForOta": 54,
   "changelog": "Eliminado travamento ao atirar em veículos (removida deformação pesada de 32k vértices + computeVertexNormals a cada bala; throttle de faíscas 120ms; cooldown de deformação 350ms)",
   "totalBytes": 54949208,
@@ -141,8 +141,8 @@
       "size": 158844
     },
     "js/game.js": {
-      "sha256": "669e0fe8830eca89dc2945a58f7fd46191eaba556c45483ea01ae23255301cd8",
-      "size": 982920
+      "sha256": "b648448a5a42d13c428214e8adbe9322c0348b8291ea0fff5d028f6ba60caf3a",
+      "size": 983298
     },
     "js/gta5_hud_audio.js": {
       "sha256": "d59cf6a3c199e19404ac4709370155a79d861b85d6a792f31b74026dee8025fc",
