@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 79,
+  "otaVersion": 80,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/24c25654da620cd3187e878c1a988993bd1778dd/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/24c25654da620cd3187e878c1a988993bd1778dd/ota_manifest.json",
-  "otaChangelog": "Viaturas policiais só spawnam em ruas reais (nunca dentro de prédios/paredes) e contornam obstáculos via raycast BVH + colisão real; celular iFruit ativa câmera lenta (tempo quase congelado) enquanto aberto."
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/8dec50cc87f93a6f27fe6c4a1e8ee6b2328d4d00/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/8dec50cc87f93a6f27fe6c4a1e8ee6b2328d4d00/ota_manifest.json",
+  "otaChangelog": "Registro permanente de Nome de Usuário (Nick + #ID do dispositivo) logo após a splash screen com sincronização direta no servidor e telemetria completa."
 }
