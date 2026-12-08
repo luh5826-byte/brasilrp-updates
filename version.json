@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 110,
+  "otaVersion": 111,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/9f6e63439d54522395b395cea1be131832f46fbf/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/9f6e63439d54522395b395cea1be131832f46fbf/ota_manifest.json",
-  "otaChangelog": "Correção completa de carros NPC e pedestres: rodas girando/esterçando sem travar, pneus e pés rentes ao chão em LS, fim do deadlock frontal e da direção invertida ao ceder passagem à polícia, carjacking com 1 motorista + reposição de tráfego, correção de crash spawnNpc nas viaturas SWAT + LOS/OBB, colisão OBB+altura Y para NPCs/policiais, sem congelar atrás da câmera e suporte a ladeiras/rodovias/diagonais em Los Santos"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/daeb681466345912d6379b9cacf8442b0320c9f3/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/daeb681466345912d6379b9cacf8442b0320c9f3/ota_manifest.json",
+  "otaChangelog": "Melhoria 2 nível GTA V: grafo oficial completo de ruas/faixas/semáforos/rodovias extraído direto de update.rpf/paths.ipl (54.971 nós e 100.626 faixas direcionadas em ls_road_graph.bin) + motoristas 3D reais do GTA V em pose sentada ao volante dentro dos carros NPC e viaturas policiais"
 }
