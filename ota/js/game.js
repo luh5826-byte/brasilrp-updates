@@ -4364,8 +4364,13 @@
         if (ui && ui.hpFill) ui.hpFill.style.width = player.hp + '%';
         if (player.hp <= 0) {
           respawnAtHospital('Atingido pela explosão do veículo!');
-        } else if (window.BrasilMixamo && window.BrasilMixamo.triggerExplosionKnockdown) {
-          window.BrasilMixamo.triggerExplosionKnockdown(player);
+        } else {
+          if (window.BrasilMixamo && window.BrasilMixamo.triggerExplosionKnockdown) {
+            window.BrasilMixamo.triggerExplosionKnockdown(player);
+          }
+          if (window.BrasilRealism && window.BrasilRealism.onPlayerExplosionHit) {
+            window.BrasilRealism.onPlayerExplosionHit(exPos);
+          }
         }
       }
     }

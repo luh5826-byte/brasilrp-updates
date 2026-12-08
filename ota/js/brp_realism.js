@@ -27,7 +27,8 @@
     smokeTimer: 0,
     fuelHudEl: null,
     witnessHudEl: null,
-    lastToastAt: 0
+    lastToastAt: 0,
+    droppedWeapons: []
   };
 
   function safeToast(msg, ms) {
@@ -161,36 +162,7 @@
     const camDir = new THREE.Vector3();
     b.camera.getWorldDirection(camDir);
 
-    // 2a. Mirar em motorista de tráfego parado/devagar -> rende e foge deixando o carro!
-    const tCars = b.trafficCars || [];
-    for (let i = 0; i < tCars.length; i++) {
-      const tc = tCars[i];
-      if (!tc || tc.exploded || tc.driverDead || tc.driverOut || !tc.pos) continue;
-      const dx = tc.pos.x - camPos.x;
-      const dy = (tc.pos.y + 1.1) - camPos.y;
-      const dz = tc.pos.z - camPos.z;
-      const dist = Math.hypot(dx, dy, dz);
-      if (dist > 13 || dist < 1.5) continue;
-      const dot = (dx * camDir.x + dy * camDir.y + dz * camDir.z) / dist;
-      if (dot > 0.94) {
-        tc._aimedAtTime = (tc._aimedAtTime || 0) + 0.25;
-        if (tc._aimedAtTime >= 0.75) {
-          if ((tc.speed || 0) < 6.5) {
-            tc.driverOut = true;
-            tc.speed = 0;
-            if (tc.driverMesh) tc.driverMesh.visible = false;
-            safeToast('🙌 Motorista rendido! Saiu correndo e deixou o carro!', 2000);
-          } else {
-            tc.driverPanic = 8.0;
-            safeToast('💨 Motorista assustado acelerou em fuga!', 1600);
-          }
-          tc._aimedAtTime = 0;
-        }
-        return;
-      }
-    }
-
-    // 2b. Mirar em pedestre -> rende ou foge em pânico
+    // Mirar em pedestre -> rende ou foge em pânico (motoristas permanecem no veículo)
     const npcs = b.npcs || [];
     for (let i = 0; i < npcs.length; i++) {
       const n = npcs[i];
@@ -397,6 +369,133 @@
     }
   }
 
+  // --------------------------------------------------------------------------
+  // 5. EXPLOSÃO: JOGADOR CAI NO CHÃO E LARGA A ARMA LONGE (PRECISA PEGAR DE VOLTA)
+  // --------------------------------------------------------------------------
+  function onPlayerExplosionHit(exPos) {
+    const b = B();
+    if (!b || !b.player || !b.player.pos || b.player.inCar) return;
+    const p = b.player;
+
+    // Empurrão da onda de choque + queda no chão
+    let dx = p.pos.x - (exPos ? exPos.x : p.pos.x);
+    let dz = p.pos.z - (exPos ? exPos.z : p.pos.z);
+    const dLen = Math.hypot(dx, dz) || 1;
+    dx /= dLen;
+    dz /= dLen;
+    if (p.vel) {
+      p.vel.x = dx * 7.5;
+      p.vel.z = dz * 7.5;
+    }
+    p.knockTimer = Math.max(p.knockTimer || 0, 1.8);
+
+    // Se estiver segurando uma arma, larga ela longe no chão!
+    const bw = window.BrasilWeapons;
+    const wState = bw && bw.getState ? bw.getState() : null;
+    if (!wState || !wState.equippedId || wState.equippedId === 'fists') return;
+
+    const droppedId = wState.equippedId;
+    const droppedName = (wState.def && wState.def.name) ? wState.def.name : droppedId;
+
+    // Desequipa imediatamente (fica de mãos vazias até pegar de volta)
+    if (bw.equipWeapon) {
+      try { bw.equipWeapon('fists'); } catch (_) {}
+    }
+
+    // Cria objeto visual da arma lançada longe + anel brilhante no chão para localizar fácil
+    if (b.scene && window.THREE) {
+      const grp = new THREE.Group();
+      const bodyMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, 0.14, 0.62),
+        new THREE.MeshStandardMaterial({ color: 0x22262e, metalness: 0.7, roughness: 0.35 })
+      );
+      bodyMesh.position.y = 0.08;
+      const ringMesh = new THREE.Mesh(
+        new THREE.RingGeometry(0.32, 0.48, 20),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+      );
+      ringMesh.rotation.x = -Math.PI / 2;
+      ringMesh.position.y = 0.03;
+      grp.add(bodyMesh, ringMesh);
+
+      const startX = p.pos.x + dx * 0.6;
+      const startY = p.pos.y + 1.1;
+      const startZ = p.pos.z + dz * 0.6;
+      grp.position.set(startX, startY, startZ);
+      b.scene.add(grp);
+
+      // Arremessa 5.5m a 8.5m longe na direção da onda de choque + leve desvio lateral
+      const side = (Math.random() < 0.5 ? -1 : 1) * (0.25 + Math.random() * 0.45);
+      const vx = (dx - dz * side) * (7.2 + Math.random() * 2.8);
+      const vz = (dz + dx * side) * (7.2 + Math.random() * 2.8);
+
+      st.droppedWeapons.push({
+        id: droppedId,
+        name: droppedName,
+        mesh: grp,
+        ring: ringMesh,
+        vx,
+        vy: 4.8 + Math.random() * 1.4,
+        vz,
+        grounded: false,
+        pickupDelay: 1.4,
+        age: 0
+      });
+    }
+    safeToast(`💥 Explosão! Você caiu e largou sua ${droppedName} longe — vá pegar!`, 2800);
+  }
+
+  function tickDroppedWeapons(b, dt) {
+    if (!st.droppedWeapons.length || !b || !b.player || !b.player.pos) return;
+    const p = b.player.pos;
+    for (let i = st.droppedWeapons.length - 1; i >= 0; i--) {
+      const dw = st.droppedWeapons[i];
+      dw.age += dt;
+      if (dw.pickupDelay > 0) dw.pickupDelay -= dt;
+
+      if (!dw.grounded) {
+        dw.vy -= 18.0 * dt;
+        dw.mesh.position.x += dw.vx * dt;
+        dw.mesh.position.y += dw.vy * dt;
+        dw.mesh.position.z += dw.vz * dt;
+        dw.mesh.rotation.x += 5.5 * dt;
+        dw.mesh.rotation.y += 4.2 * dt;
+        const gy = (typeof b.getGroundHeight === 'function')
+          ? b.getGroundHeight(dw.mesh.position.x, dw.mesh.position.z, dw.mesh.position.y)
+          : p.y;
+        const floorY = (gy !== null && gy !== undefined) ? gy : p.y;
+        if (dw.mesh.position.y <= floorY + 0.04) {
+          dw.mesh.position.y = floorY + 0.04;
+          dw.mesh.rotation.x = 0;
+          dw.grounded = true;
+        }
+      } else if (dw.ring) {
+        const pulse = 0.85 + 0.25 * Math.sin(dw.age * 5.0);
+        dw.ring.scale.set(pulse, pulse, 1);
+      }
+
+      // Coleta automática ao se aproximar da arma caída (< 2.0m)
+      if (dw.pickupDelay <= 0 && !b.player.inCar) {
+        const dist = Math.hypot(dw.mesh.position.x - p.x, dw.mesh.position.z - p.z);
+        if (dist < 2.0) {
+          if (dw.mesh.parent) dw.mesh.parent.remove(dw.mesh);
+          st.droppedWeapons.splice(i, 1);
+          if (window.BrasilWeapons && window.BrasilWeapons.equipWeapon) {
+            try { window.BrasilWeapons.equipWeapon(dw.id); } catch (_) {}
+          }
+          safeToast(`🔫 Você recuperou sua ${dw.name}!`, 1800);
+          continue;
+        }
+      }
+
+      // Limpeza após 180s se o jogador abandonar muito longe
+      if (dw.age > 180) {
+        if (dw.mesh.parent) dw.mesh.parent.remove(dw.mesh);
+        st.droppedWeapons.splice(i, 1);
+      }
+    }
+  }
+
   function tick(dt) {
     const b = B();
     if (!b || !b.player) return;
@@ -404,6 +503,7 @@
     tickAimIntimidation(b, cdt);
     tickPlayerVehicleRealism(b, cdt);
     tickWorldRealism(b, cdt);
+    tickDroppedWeapons(b, cdt);
   }
 
   // Loop leve independente sincronizado ao requestAnimationFrame quando o jogo estiver rodando
@@ -422,6 +522,7 @@
     tick,
     onDriverKilled,
     onPlayerShot,
+    onPlayerExplosionHit,
     triggerWitness,
     dispatchEmergency
   };
