@@ -4833,17 +4833,29 @@
     let blownTire = false;
     let detachedPart = false;
 
-    // Helper: verifica se o nó atingido pelo raycast pertence a roda/pneu ou vidro
+    // Helper: verifica se o nó atingido pelo raycast pertence a roda/pneu ou vidro (dianteiro, traseiro ou lateral!)
     const hitObjName = (hitObj && hitObj.name ? hitObj.name : '').toLowerCase();
     const parentObjName = (hitObj && hitObj.parent && hitObj.parent.name ? hitObj.parent.name : '').toLowerCase();
-    const isHitWheelMesh = /wheel|pneu|tire|tyre|rim|roda/.test(hitObjName) || /wheel|pneu|tire|tyre|rim|roda/.test(parentObjName);
-    const isHitGlassMesh = /glass|windscreen|window|vidro/.test(hitObjName) || /glass|windscreen|window|vidro/.test(parentObjName);
+    const matName = (hitObj && hitObj.material && hitObj.material.name ? hitObj.material.name : '').toLowerCase();
+    const isHitWheelMesh = /wheel|pneu|tire|tyre|rim|roda|calota/.test(hitObjName + ' ' + parentObjName + ' ' + matName);
+    const isHitGlassMat = Boolean(hitObj && hitObj.material && (hitObj.material.transparent || (typeof hitObj.material.opacity === 'number' && hitObj.material.opacity < 0.88)));
+    const isHitGlassMesh = isHitGlassMat || /glass|windscreen|windshield|window|vidro|rear.*glass|back.*glass|luneta|vitre|parabrisa/.test(hitObjName + ' ' + parentObjName + ' ' + matName);
 
-    // 1. Checa tiro direto em PNEU / RODA, VIDRO ou PEÇAS (porta/capô/para-choque)
+    // Helper: centro mundial real da boundingBox do mesh (evita pivô em (0,0,0) atrapalhar vidro traseiro e rodas!)
+    const _boxTmp = new THREE.Box3();
+    const getNodeWorldCenter = (node, out) => {
+      try {
+        _boxTmp.setFromObject(node);
+        if (!_boxTmp.isEmpty()) return _boxTmp.getCenter(out);
+      } catch (_) {}
+      return node.getWorldPosition(out);
+    };
+
+    // 1. Checa tiro direto em PNEU / RODA, VIDRO (dianteiro/traseiro/lateral) ou PEÇAS (porta/capô/para-choque)
     let bestWheel = null;
-    let bestWheelDist = isHitWheelMesh ? 2.2 : 1.15;
+    let bestWheelDist = isHitWheelMesh ? 2.4 : 1.25;
     let bestGlass = null;
-    let bestGlassDist = isHitGlassMesh ? 2.4 : 1.35;
+    let bestGlassDist = isHitGlassMesh ? 2.8 : 1.55;
     let bestBodyPart = null;
     let bestBodyPartDist = 1.65;
 
@@ -4851,7 +4863,7 @@
       for (let i = 0; i < car._detachParts.length; i++) {
         const dp = car._detachParts[i];
         if (!dp.node || dp.state === 'detached') continue;
-        dp.node.getWorldPosition(_dpTmpPos);
+        getNodeWorldCenter(dp.node, _dpTmpPos);
         const d = _dpTmpPos.distanceTo(worldHitPos);
         if (dp.type.startsWith('wheel_') && d < bestWheelDist) {
           bestWheelDist = d;
@@ -4866,15 +4878,18 @@
       }
     }
 
-    // Fallback para carros que só têm rodas em car.parts.wheels (ou quando o tiro acertou baixo na região da roda!)
-    const hitInWheelZone = isHitWheelMesh || (localY < 0.62 && Math.abs(localHit.x) > 0.52 && Math.abs(localFwd) > halfL * 0.25);
-    if (!bestWheel && hitInWheelZone && car.parts && Array.isArray(car.parts.wheels) && car.parts.wheels.length) {
+    // Fallback universal de RODAS/PNEUS: checa tanto car.parts.wheels quanto car.wheels (funciona em 100% dos carros e tráfego!)
+    const allCarWheels = [];
+    if (car.parts && Array.isArray(car.parts.wheels)) allCarWheels.push(...car.parts.wheels);
+    if (Array.isArray(car.wheels)) allCarWheels.push(...car.wheels);
+    const hitInWheelZone = isHitWheelMesh || (localY < 0.78 && Math.abs(localHit.x) > 0.42 && Math.abs(localFwd) > halfL * 0.18);
+    if (!bestWheel && hitInWheelZone && allCarWheels.length) {
       let nearestW = null;
-      let nearestWD = 1.35;
-      for (let wi = 0; wi < car.parts.wheels.length; wi++) {
-        const wn = car.parts.wheels[wi];
+      let nearestWD = isHitWheelMesh ? 2.2 : 1.55;
+      for (let wi = 0; wi < allCarWheels.length; wi++) {
+        const wn = allCarWheels[wi];
         if (!wn || !wn.visible) continue;
-        wn.getWorldPosition(_dpTmpPos);
+        getNodeWorldCenter(wn, _dpTmpPos);
         const d = _dpTmpPos.distanceTo(worldHitPos);
         if (d < nearestWD) { nearestWD = d; nearestW = wn; }
       }
@@ -4882,11 +4897,11 @@
         bestWheel = {
           node: nearestW,
           type: 'wheel_custom',
-          state: nearestW.userData._blown ? 'blown' : 'intact',
-          hp: nearestW.userData._hp ?? 100,
+          state: nearestW.userData && nearestW.userData._blown ? 'blown' : 'intact',
+          hp: (nearestW.userData && nearestW.userData._hp) ?? 100,
           initHp: 100,
-          origScale: nearestW.userData._origScale || (nearestW.userData._origScale = nearestW.scale.clone()),
-          origPos: nearestW.userData._origPos || (nearestW.userData._origPos = nearestW.position.clone())
+          origScale: (nearestW.userData && nearestW.userData._origScale) || ((nearestW.userData = nearestW.userData || {})._origScale = nearestW.scale.clone()),
+          origPos: (nearestW.userData && nearestW.userData._origPos) || ((nearestW.userData = nearestW.userData || {})._origPos = nearestW.position.clone())
         };
       }
     }
@@ -4900,15 +4915,21 @@
 
       if (bestWheel.state === 'intact') {
         bestWheel.state = 'blown';
-        if (bestWheel.node && bestWheel.node.userData) bestWheel.node.userData._blown = true;
+        if (bestWheel.node) {
+          bestWheel.node.userData = bestWheel.node.userData || {};
+          bestWheel.node.userData._blown = true;
+          // Murcha visualmente o pneu (achata forte e rebaixa o aro até o asfalto!)
+          bestWheel.node.scale.set(bestWheel.origScale.x * 1.12, bestWheel.origScale.y * 0.56, bestWheel.origScale.z * 0.66);
+          bestWheel.node.position.y = bestWheel.origPos.y - 0.14;
+        }
         bestWheel.hp = Math.min(bestWheel.hp, (bestWheel.initHp || 100) * 0.45);
-        // Murcha visualmente o pneu (achata e rebaixa o aro até quase o chão!)
-        bestWheel.node.scale.set(bestWheel.origScale.x * 1.06, bestWheel.origScale.y * 0.68, bestWheel.origScale.z * 0.72);
-        bestWheel.node.position.y = bestWheel.origPos.y - 0.13;
         car._flatTires[flatKey] = true;
-        // Impulso físico súbito da queda do chassi sobre o pneu murcho!
-        car._suspRollVel = (car._suspRollVel || 0) + (isLeft ? 1.4 : -1.4);
-        car._suspPitchVel = (car._suspPitchVel || 0) + (isFront ? 0.9 : -0.9);
+        // Impulso físico súbito da queda do chassi sobre o pneu murcho + inclinação da carroceria!
+        car._suspRollVel = (car._suspRollVel || 0) + (isLeft ? 1.8 : -1.8);
+        car._suspPitchVel = (car._suspPitchVel || 0) + (isFront ? 1.1 : -1.1);
+        if (car.isTraffic && typeof car.maxSpeed === 'number') {
+          car.maxSpeed = Math.max(4.5, car.maxSpeed * 0.65);
+        }
         playTirePopSFX();
         blownTire = true;
         const blownCnt = (car._flatTires.fl ? 1 : 0) + (car._flatTires.fr ? 1 : 0) + (car._flatTires.rl ? 1 : 0) + (car._flatTires.rr ? 1 : 0);
@@ -4924,10 +4945,16 @@
           detachCarPartToWorld(car, bestWheel, worldShotDir, 52);
         }
       }
-    } else if (bestGlass && (isHitGlassMesh || localY > 0.72)) {
+    } else if ((isHitGlassMesh && hitObj && hitObj.visible) || (bestGlass && (isHitGlassMesh || localY > 0.72))) {
       zone = 'glass';
-      bestGlass.state = 'detached';
-      bestGlass.node.visible = false;
+      // Quebra diretamente o vidro atingido (dianteiro, traseiro ou lateral!)
+      if (isHitGlassMesh && hitObj && hitObj.visible && hitObj !== car.mesh) {
+        hitObj.visible = false;
+      }
+      if (bestGlass && bestGlass.node) {
+        bestGlass.state = 'detached';
+        bestGlass.node.visible = false;
+      }
       playGlassShatterSFX();
     } else if (bestBodyPart) {
       // Dano real em portas, capô, porta-malas e para-choques (solta dobradiça e depois arranca a peça!)
