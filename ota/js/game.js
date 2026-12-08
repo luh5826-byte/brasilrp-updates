@@ -4855,7 +4855,7 @@
     let bestWheel = null;
     let bestWheelDist = isHitWheelMesh ? 2.4 : 1.25;
     let bestGlass = null;
-    let bestGlassDist = isHitGlassMesh ? 2.8 : 1.55;
+    let bestGlassDist = 3.2;
     let bestBodyPart = null;
     let bestBodyPartDist = 1.65;
 
@@ -4968,17 +4968,45 @@
           detachCarPartToWorld(car, bestWheel, worldShotDir, 52);
         }
       }
-    } else if ((isHitGlassMesh && hitObj && hitObj.visible) || (bestGlass && (isHitGlassMesh || localY > 0.72))) {
-      zone = 'glass';
-      // Quebra diretamente o vidro atingido (dianteiro, traseiro ou lateral!)
+    } else if ((isHitGlassMesh && hitObj && hitObj.visible) || (bestGlass && (isHitGlassMesh || localY > 0.66)) || localY > 0.78) {
+      // Vidro é vidro a qualquer distância: atirou na altura dos vidros, quebra imediatamente!
+      let brokeAnyGlass = false;
       if (isHitGlassMesh && hitObj && hitObj.visible && hitObj !== car.mesh) {
         hitObj.visible = false;
+        brokeAnyGlass = true;
       }
-      if (bestGlass && bestGlass.node) {
+      if (bestGlass && bestGlass.node && bestGlass.node.visible) {
         bestGlass.state = 'detached';
         bestGlass.node.visible = false;
+        brokeAnyGlass = true;
       }
-      playGlassShatterSFX();
+      if (!brokeAnyGlass && car.mesh) {
+        // Fallback universal: acha o mesh de vidro mais próximo do ponto de impacto na cabine e quebra na hora
+        let nearGlassMesh = null;
+        let nearGlassD = 3.6;
+        car.mesh.traverse((o) => {
+          if (!o || !o.isMesh || !o.visible) return;
+          const m = Array.isArray(o.material) ? o.material[0] : o.material;
+          const onm = ((o.name || '') + ' ' + ((m && m.name) || '')).toLowerCase();
+          const looksGlass = /glass|window|windscreen|windshield|vidro|parabrisa|luneta|vitre/.test(onm)
+            || Boolean(m && m.transparent && typeof m.opacity === 'number' && m.opacity < 0.9);
+          if (!looksGlass) return;
+          getNodeWorldCenter(o, _dpTmpPos);
+          const dg = _dpTmpPos.distanceTo(worldHitPos);
+          if (dg < nearGlassD) { nearGlassD = dg; nearGlassMesh = o; }
+        });
+        if (nearGlassMesh) {
+          nearGlassMesh.visible = false;
+          brokeAnyGlass = true;
+        }
+      }
+      if (brokeAnyGlass) {
+        zone = 'glass';
+        playGlassShatterSFX();
+        spawnCrashSparksAndDebris(worldHitPos.clone(), worldShotDir ? worldShotDir.clone().negate() : new THREE.Vector3(0, 1, 0), 42);
+      } else if (bestBodyPart) {
+        bestBodyPart.hp = (bestBodyPart.hp ?? 100) - bulletDmg * 1.25 * wMult;
+      }
     } else if (bestBodyPart) {
       // Dano real em portas, capô, porta-malas e para-choques (solta dobradiça e depois arranca a peça!)
       bestBodyPart.hp = (bestBodyPart.hp ?? 100) - bulletDmg * 1.25 * wMult;

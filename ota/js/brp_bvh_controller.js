@@ -184,13 +184,15 @@
       const obj = h && h.object;
       if (!obj || !obj.visible) continue;
       const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
-      if (mat) {
-        if (mat.depthWrite === false) continue;
-        if (mat.transparent && typeof mat.opacity === 'number' && mat.opacity < 0.35) continue;
-        if (mat.alphaTest && mat.alphaTest > 0.05) continue; // ignora folhagem/grades alfa-test que geram buraco no ar
-      }
       const nm = ((obj.name || '') + ' ' + ((mat && mat.name) || '')).toLowerCase();
       if (/tree|leaf|leaves|bush|foliage|grass|hedge|palm|wire|cable|decal|shadow|col_/.test(nm)) continue;
+      // NUNCA ignora vidros/janelas/vitrines (vidro é vidro em qualquer distância!)
+      const isGlassObj = /glass|window|vidro|vitrine|windshield|windscreen|parabrisa|mirror/.test(nm);
+      if (!isGlassObj && mat) {
+        if (mat.depthWrite === false) continue;
+        if (mat.transparent && typeof mat.opacity === 'number' && mat.opacity < 0.35) continue;
+        if (mat.alphaTest && mat.alphaTest > 0.05) continue;
+      }
       return h;
     }
     return null;

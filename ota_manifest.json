@@ -1,7 +1,7 @@
 {
-  "otaVersion": 105,
+  "otaVersion": 106,
   "minApkCodeForOta": 54,
-  "changelog": "Capotamento realista calibrado: batidas comuns e frontais não capotam mais o carro — só ocorre em impactos laterais/quina violentos (>=135 km/h) ou extremos (>=180 km/h).",
+  "changelog": "Vidros de carros, lojas e prédios quebram imediatamente com 1 tiro a qualquer distância (sem filtro de opacidade bloqueando janelas no BVH e fallback universal de vidros na cabine dos veículos).",
   "totalBytes": 54949208,
   "files": {
     "audio/gta5/ambience_city.mp3": {
@@ -141,8 +141,8 @@
       "size": 159394
     },
     "js/game.js": {
-      "sha256": "af02b482a0a4a9514b65cdabf02508de34e9862601f3e6ca9cab390a1d2a2d37",
-      "size": 1005401
+      "sha256": "2ce20010e4f2d6ca9953a9cce137e3142f33e86ba6e0283723333a65c09e5a6c",
+      "size": 1006822
     },
     "js/gta5_hud_audio.js": {
       "sha256": "fc0314d9bf8fd8ce5629885081d9cbdbf40d372230e7d7c26320e4ba17025fdf",
@@ -433,8 +433,8 @@
       "size": 64296
     },
     "js/brp_bvh_controller.js": {
-      "sha256": "f8b7c4fa58f760d38a740964f8768a54110f634ec97c6fe3def20cc1658f9a66",
-      "size": 7358
+      "sha256": "aadd8d1379dfa5286d93779eb856d473378eb6257e31d4a2713009721cecb4bf",
+      "size": 7504
     },
     "js/brp_physics_ragdoll.js": {
       "sha256": "b7f7b5a4aef413e0c9f0836106bca87213eb5fb7fa42bbe7d3ca100a6b3fd072",
