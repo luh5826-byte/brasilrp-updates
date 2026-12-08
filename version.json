@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 103,
+  "otaVersion": 104,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/9890bf4609d5e3237b7d225f391fd7361bc494c8/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/9890bf4609d5e3237b7d225f391fd7361bc494c8/ota_manifest.json",
-  "otaChangelog": "Fim do barulho contínuo de batida (cooldown 720ms + filtro de intensidade no hook GTA V) e ejeção de veículo restrita apenas a batidas realmente extremas (carro >=145 km/h frontal, moto >=85 km/h)."
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/803214f7cff1691d9f070747dd9cc723f3379cf9/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/803214f7cff1691d9f070747dd9cc723f3379cf9/ota_manifest.json",
+  "otaChangelog": "Carro capotado de teto no chão não acelera mais com rodas no ar (esterce o volante para desvirar), Blindado SWAT reintegrado na garagem/polícia 3★+/carro-forte e missões com seta direcional em tempo real, anel luminoso no chão, barra de progresso e spawn garantido na rua."
 }
