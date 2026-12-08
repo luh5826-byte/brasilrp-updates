@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 99,
+  "otaVersion": 100,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/f66e14e64cfc896d3dea5c45ba24a333e5e3a82e/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/f66e14e64cfc896d3dea5c45ba24a333e5e3a82e/ota_manifest.json",
-  "otaChangelog": "MEGA UPDATE LOS SANTOS ALIVE: Eventos espontâneos (Assalto Relâmpago + Carro-Forte), Guerra de Gangues com renda passiva, Polícia 3★-5★ (Faixa de Pregos + Helicóptero com Holofote), 8 Rampas Stunt Jump, 3 Corridas Clandestinas com rivais IA, Assalto a Banco, Roubo de Supercarro, XP/Patentes e NPCs se rendendo ao mirar!"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/bb02cb40ee5e03202475db550b7ca2fcd5b6ed8f/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/bb02cb40ee5e03202475db550b7ca2fcd5b6ed8f/ota_manifest.json",
+  "otaChangelog": "Banner cinematográfico de bairro na tela (18 bairros reais de Los Santos calibrados no mapa) exibido sempre que entrar em um novo bairro, livre de sobreposição com os botões."
 }
