@@ -1,7 +1,7 @@
 {
-  "otaVersion": 100,
+  "otaVersion": 101,
   "minApkCodeForOta": 54,
-  "changelog": "Banner cinematográfico de bairro na tela (18 bairros reais de Los Santos calibrados no mapa) exibido sempre que entrar em um novo bairro, livre de sobreposição com os botões.",
+  "changelog": "Corrigido vértice esticado no peito do NPC Families (gta5_ped_fam.glb) e ajustada altura dos pneus dos carros no asfalto em Los Santos para não afundarem no solo.",
   "totalBytes": 54949208,
   "files": {
     "audio/gta5/ambience_city.mp3": {
@@ -141,8 +141,8 @@
       "size": 159394
     },
     "js/game.js": {
-      "sha256": "e7763d44ff6dcb01002ed2aabf784c2a158427d65dbb92a56b98437155b6b675",
-      "size": 1002104
+      "sha256": "d6c379c3ad8e846ad7e4d3667fb2451515fcdc25275eb55b3edab96adb1dace7",
+      "size": 1002305
     },
     "js/gta5_hud_audio.js": {
       "sha256": "4be71f6031052a897fab57b565ca7ece4bb07790ed5ce9b8bfc4d9cd1ab8275d",
@@ -221,7 +221,7 @@
       "size": 333120
     },
     "models/chars/gta5_ped_fam.glb": {
-      "sha256": "63b6f2e07b7878a16a212f9dbd36a1203b89a697fdbb8ce2d1e050cf68195fa3",
+      "sha256": "164415161f093b2aa15fa7e9ddf3fd5bcbbf02d8a4fcfcf299afa27417a53eb2",
       "size": 578232
     },
     "models/chars/gta5_ped_fireman.glb": {

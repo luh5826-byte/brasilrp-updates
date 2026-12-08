@@ -17788,7 +17788,8 @@
         }
       } else if (gy !== null) {
         const rollLift = v.rolloverActive ? getRolloverGroundOffset(v, v.roll || 0) : 0;
-        const effGy = gy + rollLift;
+        const lsTirePad = (!v.rolloverActive && activeMapMode === 'ls') ? 0.11 : 0;
+        const effGy = gy + rollLift + lsTirePad;
         if (v.pos.y <= effGy + (v.grounded ? 0.28 : 0.14)) {
         v.waterTimer = 0;
         if (!v.grounded && v.velY < -14 && v === player.inCar && !v.broken && !v.burning) {
@@ -20324,7 +20325,7 @@
           tc.roll = 0;
           tc.rolloverVel = 0;
           tc.blockedTimer = 0;
-          tc.pos.set(sp.x, sp.y + 0.08, sp.z);
+          tc.pos.set(sp.x, sp.y + (activeMapMode === 'ls' ? 0.22 : 0.08), sp.z);
           tc.lsMode = Boolean(sp.lsMode);
           tc.lsRoute = null;
           tc.lsWpIdx = 0;
@@ -20482,14 +20483,15 @@
         // Chão sólido realista: o carro atingido SEMPRE acompanha o asfalto e NUNCA entra debaixo do solo!
         const refGroundY = Number.isFinite(tc._lastSafeGroundY) ? tc._lastSafeGroundY : tc.pos.y;
         const kGy = getWalkableGround(tc.pos.x, tc.pos.z, refGroundY + 1.5, 4.0) ?? getGroundHeight(tc.pos.x, tc.pos.z);
+        const tcPad = activeMapMode === 'ls' ? 0.22 : 0.08;
         if (kGy !== null && Number.isFinite(kGy) && Math.abs(kGy - refGroundY) < 4.5) {
           tc._lastSafeGroundY = kGy;
-          tc.pos.y += ((kGy + 0.08) - tc.pos.y) * Math.min(1, dt * 22);
-          if (tc.pos.y < kGy + 0.06) tc.pos.y = kGy + 0.08;
+          tc.pos.y += ((kGy + tcPad) - tc.pos.y) * Math.min(1, dt * 22);
+          if (tc.pos.y < kGy + tcPad - 0.02) tc.pos.y = kGy + tcPad;
           tc.physVelY = 0;
         } else {
           // Sem amostra válida (borda/calçada): segura no nível do asfalto anterior — nunca afunda!
-          tc.pos.y = refGroundY + 0.08;
+          tc.pos.y = refGroundY + tcPad;
           tc.physVelY = 0;
         }
 
@@ -20864,7 +20866,7 @@
           if (roadH !== null) {
             tc.pos.x = nextTx;
             tc.pos.z = nextTz;
-            tc.pos.y += ((roadH + 0.08) - tc.pos.y) * Math.min(1, dt * 14);
+            tc.pos.y += ((roadH + 0.22) - tc.pos.y) * Math.min(1, dt * 14);
             tc.stuckTimer = Math.max(0, (tc.stuckTimer || 0) - dt * 2.5);
           } else {
             // Fallback: tenta avançar reto sem o deslocamento lateral antes de frear
@@ -20874,7 +20876,7 @@
             if (straightH !== null) {
               tc.pos.x = straightTx;
               tc.pos.z = straightTz;
-              tc.pos.y += ((straightH + 0.08) - tc.pos.y) * Math.min(1, dt * 14);
+              tc.pos.y += ((straightH + 0.22) - tc.pos.y) * Math.min(1, dt * 14);
             } else {
               tc.speed *= 0.45;
               tc.lsProbeTimer = 0;
