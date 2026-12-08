@@ -3166,8 +3166,8 @@ self.onmessage = async function(ev) {
     const baseY = (streetBaseY !== null && (!Number.isFinite(refY) || (refY - streetBaseY) > 4.0))
       ? streetBaseY
       : (Number.isFinite(refY) ? refY : (sampleGrid(px, pz, null, 3.0) ?? null));
-    // Só spawna em corredores reais de rua (pelo menos 15m contínuos à frente e alinhado com o eixo da via, já na mão direita!)
-    const cardinalYaws = [0, Math.PI * 0.5, Math.PI, -Math.PI * 0.5, Math.PI * 0.25, -Math.PI * 0.25, Math.PI * 0.75, -Math.PI * 0.75];
+    // Só spawna alinhado aos 4 eixos cardinais reais das avenidas (evita carros tortos em 45° na diagonal ou calçada!)
+    const cardinalYaws = [0, Math.PI * 0.5, Math.PI, -Math.PI * 0.5];
     for (let t = 0; t < 84; t++) {
       const ang = Math.random() * Math.PI * 2;
       const dist = Math.min(halfSpan, minDist + Math.random() * Math.max(8, halfSpan - minDist));
@@ -3181,7 +3181,7 @@ self.onmessage = async function(ev) {
       let bestYaw = null;
       let bestScore = 0;
       const startIdx = Math.floor(Math.random() * 4);
-      const countToTry = t < 56 ? 4 : 8;
+      const countToTry = 4;
       for (let k = 0; k < countToTry; k++) {
         const idx = k < 4 ? ((startIdx + k) % 4) : k;
         const yaw = cardinalYaws[idx];

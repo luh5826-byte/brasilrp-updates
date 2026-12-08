@@ -20467,54 +20467,41 @@
         if (Math.abs(tc.yieldOffset) < 0.05) tc.yieldOffset = 0;
       }
 
-      // 3. DESVIO / ULTRAPASSAGEM REAL DE OBSTÁCULOS PARADOS OU LENTOS (fim dos engarrafamentos travados!)
-      const overtakeWaitThreshold = (activeMapMode === 'ls') ? 1.35 : 1.65;
-      if (!stoppedByLight && !yieldingForPolice && (shouldBrake || hardStop) && tc.speed < 1.2) {
-        tc.blockedTimer = (tc.blockedTimer || 0) + dt;
-        if (tc.blockedTimer > overtakeWaitThreshold && !(tc.overtakeTimer > 0)) {
-          let chosenSide = 0;
-          if (activeMapMode === 'ls' && lsCor && !lsCor.isIntersection) {
-            // Em Los Santos: prioriza ultrapassagem pela ESQUERDA (+1) se houver faixa livre e sem tráfego vindo de frente
-            let leftClearOfCars = true;
-            for (const other of trafficCars) {
-              if (other === tc || Math.abs(other.pos.y - tc.pos.y) > 2.8) continue;
-              const odx = other.pos.x - tc.pos.x;
-              const odz = other.pos.z - tc.pos.z;
-              const proj = odx * fwdX + odz * fwdZ;
-              // Esquerda = (fwdZ, -fwdX)
-              const leftDist = odx * fwdZ - odz * fwdX;
-              if (proj > -2.5 && proj < 20.0 && leftDist > 1.2 && leftDist < 5.2) {
-                leftClearOfCars = false;
-                break;
-              }
-            }
-            if (lsCor.left >= 3.6 && leftClearOfCars) chosenSide = 1;
-            else if (lsCor.right >= 3.8) chosenSide = -1;
-          } else if (activeMapMode !== 'ls') {
-            chosenSide = (Math.random() < 0.5 ? 1 : -1);
-          }
-          if (chosenSide !== 0) {
-            tc.overtakeTimer = (activeMapMode === 'ls') ? 3.6 : 3.2;
-            tc.overtakeSide = chosenSide;
+      // 3. REGRAS ESTRITAS DE FAIXA EM LOS SANTOS (sem jogar carro na contramão!) + Anti-Deadlock limpo
+      if (activeMapMode === 'ls') {
+        tc.overtakeTimer = 0;
+        tc.overtakeOffset = 0;
+        if (!stoppedByLight && !yieldingForPolice && (shouldBrake || hardStop) && tc.speed < 0.8) {
+          tc.blockedTimer = (tc.blockedTimer || 0) + dt;
+          // Se ficou preso em deadlock > 7.5s fora de semáforo, recicla suavemente para manter o trânsito fluindo limpo!
+          if (tc.blockedTimer > 7.5 && distP > 14) {
             tc.blockedTimer = 0;
-          } else {
-            tc.blockedTimer = overtakeWaitThreshold * 0.5;
+            tc.pos.x = 99999; // força reciclagem limpa na próxima avenida
+            continue;
           }
+        } else {
+          tc.blockedTimer = Math.max(0, (tc.blockedTimer || 0) - dt * 2.0);
         }
-      } else if (!shouldBrake) {
-        tc.blockedTimer = Math.max(0, (tc.blockedTimer || 0) - dt * 2);
-      }
-      if ((tc.overtakeTimer || 0) > 0) {
-        tc.overtakeTimer = Math.max(0, tc.overtakeTimer - dt);
-        const wantOff = tc.overtakeTimer > 0.75 ? (tc.overtakeSide || 1) * 2.85 : 0;
-        tc.overtakeOffset = THREE.MathUtils.lerp(tc.overtakeOffset || 0, wantOff, Math.min(1, dt * 3.4));
-        if (!stoppedByLight && !yieldingForPolice) {
-          shouldBrake = false;
-          hardStop = false;
+      } else {
+        const overtakeWaitThreshold = 1.85;
+        if (!stoppedByLight && !yieldingForPolice && (shouldBrake || hardStop) && tc.speed < 1.2) {
+          tc.blockedTimer = (tc.blockedTimer || 0) + dt;
+          if (tc.blockedTimer > overtakeWaitThreshold && !(tc.overtakeTimer > 0)) {
+            tc.overtakeTimer = 3.0;
+            tc.overtakeSide = 1;
+            tc.blockedTimer = 0;
+          }
+        } else if (!shouldBrake) {
+          tc.blockedTimer = Math.max(0, (tc.blockedTimer || 0) - dt * 2);
         }
-      } else if (tc.overtakeOffset) {
-        tc.overtakeOffset = THREE.MathUtils.lerp(tc.overtakeOffset, 0, Math.min(1, dt * 2.5));
-        if (Math.abs(tc.overtakeOffset) < 0.04) tc.overtakeOffset = 0;
+        if ((tc.overtakeTimer || 0) > 0) {
+          tc.overtakeTimer = Math.max(0, tc.overtakeTimer - dt);
+          const wantOff = tc.overtakeTimer > 0.75 ? (tc.overtakeSide || 1) * 2.4 : 0;
+          tc.overtakeOffset = THREE.MathUtils.lerp(tc.overtakeOffset || 0, wantOff, Math.min(1, dt * 3.0));
+        } else if (tc.overtakeOffset) {
+          tc.overtakeOffset = THREE.MathUtils.lerp(tc.overtakeOffset, 0, Math.min(1, dt * 2.5));
+          if (Math.abs(tc.overtakeOffset) < 0.04) tc.overtakeOffset = 0;
+        }
       }
 
       const overtakingNow = (tc.overtakeTimer || 0) > 0.75 && !stoppedByLight && !yieldingForPolice;
