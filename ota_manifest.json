@@ -1,7 +1,7 @@
 {
-  "otaVersion": 96,
+  "otaVersion": 97,
   "minApkCodeForOta": 54,
-  "changelog": "Fim do capotamento sob a terra, mira OBB 3D sem travar ao atirar e sem buracos no ar, 2-Bone IK na mão esquerda das armas, ejeção Mixamo de veículos, 6 novas animações Mixamo realistas e correção da câmera lenta ao fechar o celular.",
+  "changelog": "Carcaças de carros NPC explodidos permanecem no local com física e fumaça sem desaparecer em 2s (só reciclam quando o jogador se afasta).",
   "totalBytes": 54949208,
   "files": {
     "audio/gta5/ambience_city.mp3": {
@@ -141,8 +141,8 @@
       "size": 158536
     },
     "js/game.js": {
-      "sha256": "394af1a88f681d2ef129ccf9eca99e99d7a2d0823ef1ead0717c326097d70940",
-      "size": 998574
+      "sha256": "c8b42a0fef3441a60e05605c60cd2049314132d9645976d0f86ec974fae61866",
+      "size": 1000933
     },
     "js/gta5_hud_audio.js": {
       "sha256": "da99c3672b082016c7d3be5726077d74650eeba5e055a16bd18119410f66a056",

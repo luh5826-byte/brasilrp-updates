@@ -20262,13 +20262,16 @@
       if (highFlying) continue;
 
       // Recicla quando longe para manter a cidade viva (em LS o localGrid tem raio 80m, recicla em >82m!)
+      // Carros NPC explodidos NUNCA somem na cara do jogador por stuckTimer — só são limpos quando o jogador se afastar!
       const maxTrafficDist = activeMapMode === 'ls' ? 82 : 190;
-      if (distP > maxTrafficDist || isOutsideIsland(tc.pos.x, tc.pos.z) || (activeMapMode === 'ls' && !tc.lsMode) || (activeMapMode === 'ls' && (tc.stuckTimer || 0) > 4.0)) {
+      const shouldRecycleExploded = Boolean(tc.exploded && (distP > maxTrafficDist || ((tc.explodedAge || 0) > 45 && distP > 35)));
+      const shouldRecycleNormal = !tc.exploded && (distP > maxTrafficDist || isOutsideIsland(tc.pos.x, tc.pos.z) || (activeMapMode === 'ls' && !tc.lsMode) || (activeMapMode === 'ls' && (tc.stuckTimer || 0) > 4.0));
+      if (shouldRecycleExploded || shouldRecycleNormal) {
         const sp = pickTrafficSpawnNear(pFocus.x, pFocus.z, activeMapMode === 'ls' ? 18 : 45, activeMapMode === 'ls' ? 70 : 165);
         if (sp) {
-          if (!tc.isJobNpcCar && trafficTemplates.length > 5 && Math.random() < 0.65) {
+          if (!tc.isJobNpcCar && trafficTemplates.length > 0 && (tc.exploded || (trafficTemplates.length > 5 && Math.random() < 0.65))) {
             const newTpl = trafficTemplates[Math.floor(Math.random() * trafficTemplates.length)];
-            if (newTpl && newTpl.mesh && newTpl.name !== tc.name) {
+            if (newTpl && newTpl.mesh && (tc.exploded || newTpl.name !== tc.name)) {
               if (tc.mesh && tc.mesh.parent) tc.mesh.parent.remove(tc.mesh);
               const nm = newTpl.mesh.clone(true);
               const nw = [];
@@ -20282,8 +20285,19 @@
               tc.radius = newTpl.radius || 1.55;
               tc.mass = newTpl.isHeavy ? 2.5 : 1.15;
               tc.maxSpeed = newTpl.isHeavy ? (6.5 + Math.random() * 1.8) : (8.6 + Math.random() * 3.2);
+              tc._detachParts = null;
+              tc._deformMeshes = null;
             }
           }
+          tc.exploded = false;
+          tc.broken = false;
+          tc.burning = false;
+          tc.explodedAge = 0;
+          tc.hp = 100;
+          tc.rolloverActive = false;
+          tc.roll = 0;
+          tc.rolloverVel = 0;
+          tc.blockedTimer = 0;
           tc.pos.set(sp.x, sp.y + 0.08, sp.z);
           tc.lsMode = Boolean(sp.lsMode);
           tc.lsRoute = null;
@@ -20313,6 +20327,44 @@
             tc.mesh.rotation.y = tc.yaw;
             tc.mesh.visible = true;
           }
+        }
+        continue;
+      }
+
+      if (tc.exploded) {
+        // Carcaça explodida permanece no local (como no GTA V), com física de queda/repouso acima do asfalto e fumaça!
+        tc.explodedAge = (tc.explodedAge || 0) + dt;
+        tc.speed = 0;
+        tc.stuckTimer = 0;
+        tc.blockedTimer = 0;
+        if (tc.physVel && tc.physVel.lengthSq() > 0.01) {
+          tc.pos.x += tc.physVel.x * dt;
+          tc.pos.z += tc.physVel.z * dt;
+          tc.physVel.multiplyScalar(Math.max(0, 1 - dt * 3.5));
+        }
+        if (Math.abs(tc.angVel || 0) > 0.01) {
+          tc.yaw += tc.angVel * dt;
+          tc.angVel *= Math.max(0, 1 - dt * 3.2);
+        }
+        tc.velY = (tc.velY || 0) - 22.0 * dt;
+        tc.pos.y += tc.velY * dt;
+        const expGy = getGroundHeight(tc.pos.x, tc.pos.z, tc.pos.y);
+        const expLift = tc.rolloverActive ? getRolloverGroundOffset(tc, tc.roll || 0) : 0;
+        if (expGy !== null && tc.pos.y <= expGy + expLift) {
+          tc.pos.y = expGy + expLift;
+          if (tc.velY < -3.0) tc.velY = -tc.velY * 0.22;
+          else tc.velY = 0;
+          tc.grounded = true;
+        } else {
+          tc.grounded = false;
+        }
+        if (tc.mesh) {
+          tc.mesh.rotation.order = 'YXZ';
+          tc.mesh.rotation.y = tc.yaw;
+          tc.mesh.rotation.z = tc.rolloverActive ? (tc.roll || 0) : 0;
+        }
+        if (tc.explodedAge < 22 && distP < 55 && Math.random() < dt * 3.2) {
+          spawnSmoke(new THREE.Vector3(tc.pos.x, tc.pos.y + 0.75, tc.pos.z), new THREE.Vector3(0, 1.4, 0), { spread: 0.5, upVel: 1.8, life: 1.0 });
         }
         continue;
       }
