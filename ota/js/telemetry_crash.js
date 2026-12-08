@@ -589,7 +589,12 @@
 
     if (isReg) {
       applyRegisteredNickLocally(savedNick, devId);
-      syncPlayerRegistrationToServer(savedNick, true, false);
+      syncPlayerRegistrationToServer(savedNick, true, false).then((res) => {
+        // Se o admin alterou o nick pelo painel, sincroniza automaticamente no dispositivo!
+        if (res && res.nick && res.nick !== savedNick) {
+          applyRegisteredNickLocally(res.nick, devId);
+        }
+      });
       if (typeof onDone === 'function') onDone(savedNick, devId);
       return;
     }
