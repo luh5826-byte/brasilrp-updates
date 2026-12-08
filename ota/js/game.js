@@ -9212,10 +9212,52 @@
       vibrate(25);
       return;
     }
+    const exitSpd = Math.abs(car.speed || 0);
+    const carMoveVel = car.vel ? car.vel.clone() : new THREE.Vector3();
     GtaRadio.stop(true);
     player.firstPersonCar = false;
     ui.screenFx.classList.remove('nitro-active');
     AudioFX.updateEngine(false, 0);
+
+    // Pular de veículo em movimento rápido (> 22 km/h): salta para fora fazendo Running Dive Roll realista no asfalto!
+    if (exitSpd > 6.2 && !player._vehicleEjectedAir) {
+      car.doorsOpen = true;
+      car.doorAutoTimer = 2.4;
+      car.burnoutActive = false;
+      carAccessAnim.active = false;
+      carAccessAnim.car = null;
+      player.inCar = null;
+      player.seat = null;
+      const sinY = Math.sin(car.yaw || 0), cosY = Math.cos(car.yaw || 0);
+      const sx = car.pos.x + 1.55 * cosY;
+      const sz = car.pos.z - 1.55 * sinY;
+      const sy = getWalkableGround(sx, sz, car.pos.y, 2.5) ?? car.pos.y;
+      player.pos.set(sx, sy + 0.15, sz);
+      player.velX = carMoveVel.x * 0.58 + cosY * 2.4;
+      player.velZ = carMoveVel.z * 0.58 - sinY * 2.4;
+      player.velY = 1.6;
+      player.grounded = false;
+      player.yaw = Math.atan2(-player.velX, -player.velZ);
+      if (player.mesh) {
+        player.mesh.visible = true;
+        player.mesh.scale.setScalar(1.0);
+        player.mesh.position.copy(player.pos);
+        player.mesh.rotation.set(0, player.yaw + Math.PI, 0);
+      }
+      if (window.BrasilMixamo && window.BrasilMixamo.triggerDiveRoll) {
+        window.BrasilMixamo.triggerDiveRoll(player);
+      }
+      ui.carControls.classList.add('hidden');
+      if (ui.heliControls) ui.heliControls.classList.add('hidden');
+      if (ui.heliTelemetryBadge) ui.heliTelemetryBadge.classList.add('hidden');
+      ui.footControls.classList.remove('hidden');
+      ui.speedBox.classList.add('hidden');
+      if (ui.btnSpinPlayer) ui.btnSpinPlayer.classList.remove('hidden');
+      if (ui.btnFrontCam) ui.btnFrontCam.classList.remove('hidden');
+      vibrate(45);
+      showToast('🏃 Saltou do veículo em movimento!', 1600);
+      return;
+    }
 
     car.doorsOpen = false;
     if (!Number.isFinite(car.doorAngle)) car.doorAngle = 0;
@@ -12741,7 +12783,14 @@
 
         const nx = d > 0.01 ? dx / d : fwdX;
         const nz = d > 0.01 ? dz / d : fwdZ;
-        const dmg = comboStep === 2 ? 48 : 32;
+        // Defesa realista em combate corpo-a-corpo: oponente pode bloquear o golpe com Inward Block (Mixamo)!
+        const blockedByNpc = Boolean(n.isCustomChar && n.hp > 25 && Math.random() < 0.28 && window.BrasilMixamo && window.BrasilMixamo.triggerBlock);
+        const dmg = blockedByNpc ? Math.round((comboStep === 2 ? 48 : 32) * 0.45) : (comboStep === 2 ? 48 : 32);
+        if (blockedByNpc) {
+          window.BrasilMixamo.triggerBlock(n, 0.62);
+          n.yaw = Math.atan2(nx, nz);
+          showToast('🛡️ Oponente bloqueou o golpe!', 900);
+        }
         n.hp = Math.max(0, n.hp - dmg);
         const isKo = n.hp <= 0;
         spawnPunchImpact(n.pos.x - nx * 0.25, n.pos.y + 1.25, n.pos.z - nz * 0.25, isKo);
@@ -16286,7 +16335,11 @@
               return;
             }
           } else if (impactVel > 6.5) {
-            player.crouchTimer = Math.max(player.crouchTimer || 0, 0.18);
+            if (!isChute && !player._vehicleEjectedAir && curHorizSpeed > 3.2 && window.BrasilMixamo && window.BrasilMixamo.triggerDiveRoll) {
+              window.BrasilMixamo.triggerDiveRoll(player);
+            } else {
+              player.crouchTimer = Math.max(player.crouchTimer || 0, 0.18);
+            }
             player.springVel = (player.springVel || 0) - 5.5;
           }
           // Suaviza micro-degraus ao correr/andar (evita trepidação vertical em calçadas e descidas!)
@@ -16412,12 +16465,19 @@
         animateJobNpcBones(player, dt * animTimeScale, curHorizSpeed > 0.35 || seqWalk);
         window.BrasilMixamo.updatePlayer(player, dt, { speed: effSpeed, isSprinting, phaseRate, lowerBodyOnly: true });
       } else {
+        const prevYawMix = player._prevMixYaw !== undefined ? player._prevMixYaw : player.yaw;
+        let dYawMix = player.yaw - prevYawMix;
+        while (dYawMix > Math.PI) dYawMix -= Math.PI * 2;
+        while (dYawMix < -Math.PI) dYawMix += Math.PI * 2;
+        player._prevMixYaw = player.yaw;
+        const mixTurnRate = dt > 0.001 ? (dYawMix / dt) : 0;
         const isFiringNow = isArmedFoot && Boolean((player.weaponRecoilTimer || 0) > 0.02);
         const isAimingNow = isArmedFoot && Boolean(player.aiming || (player.weaponAimTimer || 0) > 0.25);
         window.BrasilMixamo.updatePlayer(player, dt, {
           speed: effSpeed,
           isSprinting,
           phaseRate,
+          turnRate: mixTurnRate,
           armed: isArmedFoot,
           weaponCat: player.weaponCat || '',
           isAiming: isAimingNow,
@@ -17100,8 +17160,8 @@
       const fwdX = forwardDir.x, fwdZ = forwardDir.z;
       const startPos = car.pos.clone();
       const ejectCarRef = car;
-      if (typeof exitCar === 'function') {
-        try { exitCar(); } catch (_) {}
+      if (typeof exitVehicle === 'function') {
+        try { exitVehicle(); } catch (_) {}
       }
       // Posiciona o jogador saindo direto pelo para-brisa (carro) ou por cima do guidão (moto)
       player.pos.set(

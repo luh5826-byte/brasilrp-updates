@@ -181,6 +181,31 @@
     return true;
   }
 
+  function triggerBlock(n, durSec = 0.62) {
+    if (!n || !rawData || !getClip('inward_block')) return false;
+    n._mixPrevState = n._mixState || 'idle';
+    n._mixPrevTime = n._mixTime || 0;
+    n._mixState = 'inward_block';
+    n._mixTime = 0;
+    n._mixFade = 0;
+    n._mixFadeDur = 0.06;
+    n._mixBlockTimer = Math.max(0.35, durSec || 0.62);
+    return true;
+  }
+
+  function triggerDiveRoll(n) {
+    if (!n || !rawData || !getClip('running_dive_roll')) return false;
+    const c = getClip('running_dive_roll');
+    n._mixPrevState = n._mixState || 'run';
+    n._mixPrevTime = n._mixTime || 0;
+    n._mixState = 'running_dive_roll';
+    n._mixTime = 0;
+    n._mixFade = 0;
+    n._mixFadeDur = 0.07;
+    n._mixDiveRollTimer = Math.min(1.45, Math.max(0.75, (c.dur || 1.2) * 0.92));
+    return true;
+  }
+
   function triggerVehicleEject(n, durAirSec = 2.6) {
     if (!n || !rawData) return false;
     const clip = getClip('car_eject') ? 'car_eject' : (getClip('explosion_knockdown') ? 'explosion_knockdown' : 'fall');
@@ -228,8 +253,11 @@
     return true;
   }
 
-  function pickDeathClip(cause, armed, weaponCat) {
+  function pickDeathClip(cause, armed, weaponCat, isCrouching = false) {
     const c = String(cause || '').toLowerCase();
+    if (isCrouching && getClip('crouch_death')) {
+      return 'crouch_death';
+    }
     if ((c.includes('explo') || c.includes('boom') || c.includes('bomba')) && getClip('death_explosion')) {
       return 'death_explosion';
     }
@@ -247,7 +275,8 @@
 
   function triggerDeath(n, cause = '', armed = false, weaponCat = '') {
     if (!n || !rawData) return false;
-    const clip = pickDeathClip(cause, armed, weaponCat);
+    const wasCrouching = Boolean(n.crouching || (n.crouchTimer || 0) > 0);
+    const clip = pickDeathClip(cause, armed, weaponCat, wasCrouching);
     if (!getClip(clip)) return false;
     if (!n._mixDeathActive || n._mixDeathClip !== clip) {
       n._mixPrevState = n._mixState || 'idle';
@@ -297,10 +326,13 @@
     const isFemale = !!o.isFemale;
     const isPanicking = !!o.isPanicking;
     const npcMood = o.npcMood || '';
+    const turnRate = typeof o.turnRate === 'number' ? o.turnRate : 0;
 
     if ((n._mixFireTimer || 0) > 0) n._mixFireTimer = Math.max(0, n._mixFireTimer - dt);
     if ((n._mixHitTimer || 0) > 0) n._mixHitTimer = Math.max(0, n._mixHitTimer - dt);
     if ((n._mixReloadTimer || 0) > 0) n._mixReloadTimer = Math.max(0, n._mixReloadTimer - dt);
+    if ((n._mixBlockTimer || 0) > 0) n._mixBlockTimer = Math.max(0, n._mixBlockTimer - dt);
+    if ((n._mixDiveRollTimer || 0) > 0) n._mixDiveRollTimer = Math.max(0, n._mixDiveRollTimer - dt);
     if ((n._mixEjectAirTimer || 0) > 0) {
       n._mixEjectAirTimer = Math.max(0, n._mixEjectAirTimer - dt);
       if (grounded && n._mixEjectAirTimer < 2.45) {
@@ -341,6 +373,12 @@
     } else if ((n._mixEjectImpactTimer || 0) > 0 && getClip('eject_impact')) {
       wantState = 'eject_impact';
       tScale = 1.1;
+    } else if ((n._mixDiveRollTimer || 0) > 0 && getClip('running_dive_roll')) {
+      wantState = 'running_dive_roll';
+      tScale = 1.15;
+    } else if ((n._mixBlockTimer || 0) > 0 && getClip('inward_block')) {
+      wantState = 'inward_block';
+      tScale = 1.15;
     } else if ((n._mixKnockdownTimer || 0) > 0 && getClip('explosion_knockdown')) {
       wantState = 'explosion_knockdown';
       tScale = 1.1;
@@ -354,7 +392,10 @@
       wantState = (speed >= 0.45 && getClip('swim')) ? 'swim' : (getClip('tread_water') ? 'tread_water' : 'idle');
       tScale = wantState === 'swim' ? Math.max(0.85, Math.min(1.5, speed * 0.45)) : 1.0;
     } else if (!grounded && (velY > 1.2 || velY < -2.4 || (n.airTime || 0) > 0.16)) {
-      if (velY > 1.2 && getClip('jump')) {
+      if (velY > 1.2 && isPistol && getClip('pistol_jump')) {
+        wantState = 'pistol_jump';
+        tScale = 1.2;
+      } else if (velY > 1.2 && getClip('jump')) {
         wantState = 'jump';
         tScale = 1.25;
       } else if (getClip('fall')) {
@@ -409,7 +450,12 @@
           tScale = 1.0;
         }
       } else if (isPistol) {
-        if (isRunning && getClip('pistol_run')) {
+        if (isRunning && Math.abs(turnRate) > 0.72 && getClip('pistol_run_arc')) {
+          wantState = 'pistol_run_arc';
+          tScale = Math.max(0.82, Math.min(1.42, cyclesPerSec * getClip('pistol_run_arc').dur));
+          if (isReloading) wantUpper = 'rifle_reload';
+          else if (isFiring) wantUpper = shootClipId;
+        } else if (isRunning && getClip('pistol_run')) {
           wantState = 'pistol_run';
           tScale = Math.max(0.78, Math.min(isFastSprint ? 1.48 : 1.3, cyclesPerSec * getClip('pistol_run').dur));
           if (isReloading) wantUpper = 'rifle_reload';
@@ -471,6 +517,8 @@
           const moodClip = npcMood ? ('npc_' + npcMood) : '';
           if (moodClip && getClip(moodClip)) {
             wantState = moodClip;
+          } else if (turnRate < -1.15 && getClip('turn_right')) {
+            wantState = 'turn_right';
           } else if (isFemale && getClip('npc_idle_female')) {
             wantState = 'npc_idle_female';
           } else {
@@ -572,7 +620,7 @@
 
     // Deslocamento vertical do quadril calibrado por estado
     if (n.customRoot && typeof n.customBaseY === 'number') {
-      const isLowBody = wantState.startsWith('death_') || wantState === 'explosion_knockdown' || wantState === 'car_eject' || wantState === 'eject_impact' || wantState === 'get_up';
+      const isLowBody = wantState.startsWith('death_') || wantState === 'crouch_death' || wantState === 'running_dive_roll' || wantState === 'explosion_knockdown' || wantState === 'car_eject' || wantState === 'eject_impact' || wantState === 'get_up';
       const isMidLow = wantState.startsWith('crouch_') || wantState.startsWith('hit_react') || wantState === 'npc_sit_idle';
       const minDy = isLowBody ? -0.95 : (isMidLow ? -0.58 : -0.32);
       const maxDy = (wantState === 'jump') ? 0.08 : 0.20;
@@ -627,6 +675,8 @@
     n._mixHitTimer = 0;
     n._mixReloadTimer = 0;
     n._mixKnockdownTimer = 0;
+    n._mixBlockTimer = 0;
+    n._mixDiveRollTimer = 0;
     n._mixEjectAirTimer = 0;
     n._mixEjectImpactTimer = 0;
     n._mixGetUpTimer = 0;
@@ -643,6 +693,8 @@
     triggerFirePose,
     triggerReload,
     triggerHitReact,
+    triggerBlock,
+    triggerDiveRoll,
     triggerVehicleEject,
     triggerEjectImpact,
     triggerExplosionKnockdown,
