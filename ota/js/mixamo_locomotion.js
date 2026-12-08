@@ -304,7 +304,9 @@
       tScale = wantState === 'swim' ? Math.max(0.85, Math.min(1.5, speed * 0.45)) : 1.0;
     } else if (isRolling && getClip('roll')) {
       wantState = 'roll';
-      tScale = 2.6;
+      // Sincroniza a duração inteira do clipe Mixamo 'roll' com os 0.78s da rolagem real!
+      const rollClipDur = getClip('roll').dur || 1.8;
+      tScale = Math.max(1.8, Math.min(4.8, rollClipDur / 0.78));
     } else if (!grounded && (velY > 1.2 || velY < -2.4 || (n.airTime || 0) > 0.16)) {
       if (velY > 1.2 && getClip('jump')) {
         wantState = 'jump';

@@ -878,18 +878,17 @@
     }
     rollSt.active = true;
     rollSt.t = 0;
+    rollSt.dur = 0.78;
     rollSt.dirX = dx;
     rollSt.dirZ = dz;
-    // Alinha o corpo na direção do rolamento e dispara a animação Mixamo 'roll' (funciona com e sem arma!)
+    // Alinha o corpo na direção do rolamento e dispara a animação real Mixamo 'roll' (funciona com e sem arma!)
     b.player.yaw = Math.atan2(-dx, -dz);
-    b.player.rollTimer = 0.58;
+    b.player.rollTimer = 0.78;
     b.player.rollDirX = dx;
     b.player.rollDirZ = dz;
     b.player.rollInvuln = true;
-    rollSt.cooldown = 1.1;
+    rollSt.cooldown = 1.15;
     rollSt.invuln = true;
-    b.player.rollInvuln = true;
-    b.player.yaw = Math.atan2(dx, dz);
     if (A() && A().playSfx) A().playSfx('melee_hit', 0.35, 1.35);
     if (b.vibrate) b.vibrate(28);
   }
@@ -952,7 +951,8 @@
         b.resolveMapWallCollision(p.pos, 0.52);
       }
       if (p.mesh) {
-        p.mesh.rotation.x = u * Math.PI * 2;
+        // Deixa o clipe real Mixamo 'roll' fazer a rolagem natural no chão sem girar o mesh artificialmente!
+        p.mesh.rotation.x = 0;
       }
       if (u >= 1) {
         rollSt.active = false;

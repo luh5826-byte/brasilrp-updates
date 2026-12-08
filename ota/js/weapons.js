@@ -289,6 +289,16 @@
   const impactParticles = [];
   const _shotRaycaster = new THREE.Raycaster();
   _shotRaycaster.firstHitOnly = true;
+  let _saveDebounceTimer = null;
+  function schedulePersistSave(b) {
+    if (!b || !b.persistSave) return;
+    if (_saveDebounceTimer) clearTimeout(_saveDebounceTimer);
+    _saveDebounceTimer = setTimeout(() => {
+      _saveDebounceTimer = null;
+      try { b.persistSave(); } catch (_) {}
+    }, 2200);
+  }
+  _shotRaycaster.firstHitOnly = true;
   const _hitNormalMat = new THREE.Matrix3();
   const _tmpNorm = new THREE.Vector3();
   const _tmpQuat = new THREE.Quaternion();
@@ -490,8 +500,8 @@
 
     if (isGlass) playGlassBreakSfx();
 
-    // 2) Partículas de impacto reais (estilhaços de vidro em janelas/lojas/semáforos; faíscas em metal/carro; poeira + lascas em concreto/casas)
-    const count = isGlass ? 11 : (isMetal ? 7 : 6);
+    // 2) Partículas de impacto leves (máx 4 por tiro para 60 FPS cravados em rajada!)
+    const count = isGlass ? 5 : 3;
     for (let i = 0; i < count; i++) {
       const isShard = isGlass && (surfaceType === 'glass' || i < 6);
       const isDust = !isMetal && !isGlass && i < 2;
@@ -558,16 +568,31 @@
       }
     }
 
-    // B) Raycast direto nos aviões (TAM, GOL, SHUTTLE)
+    // B) Raycast direto nos aviões (TAM, GOL, SHUTTLE) — com pré-filtro de distância/cone para não testar malhas pesadas fora da mira!
     if (window.BrasilAirplanes && typeof window.BrasilAirplanes.getAirplaneMeshes === 'function') {
       const planeRoots = window.BrasilAirplanes.getAirplaneMeshes();
       if (planeRoots && planeRoots.length > 0) {
-        _shotRaycaster.near = 0.2;
-        _shotRaycaster.far = bestHit ? bestHit.hit.distance : maxDist;
-        _shotRaycaster.set(origin, dir);
-        const pHits = _shotRaycaster.intersectObjects(planeRoots, true);
-        if (pHits && pHits.length > 0 && (!bestHit || pHits[0].distance < bestHit.hit.distance)) {
-          bestHit = { hit: pHits[0], surface: 'airplane', parent: pHits[0].object };
+        const maxDPlane = bestHit ? bestHit.hit.distance : maxDist;
+        const nearPlanes = [];
+        for (let pi = 0; pi < planeRoots.length; pi++) {
+          const pr = planeRoots[pi];
+          if (!pr || !pr.visible || !pr.position) continue;
+          const pdx = pr.position.x - origin.x;
+          const pdy = pr.position.y - origin.y;
+          const pdz = pr.position.z - origin.z;
+          const pProj = pdx * dir.x + pdy * dir.y + pdz * dir.z;
+          if (pProj < -25 || pProj > maxDPlane + 35) continue;
+          const pPerpSq = (pdx - dir.x * pProj) ** 2 + (pdy - dir.y * pProj) ** 2 + (pdz - dir.z * pProj) ** 2;
+          if (pPerpSq < 900) nearPlanes.push(pr); // raio 30m do avião
+        }
+        if (nearPlanes.length > 0) {
+          _shotRaycaster.near = 0.2;
+          _shotRaycaster.far = maxDPlane;
+          _shotRaycaster.set(origin, dir);
+          const pHits = _shotRaycaster.intersectObjects(nearPlanes, true);
+          if (pHits && pHits.length > 0 && (!bestHit || pHits[0].distance < bestHit.hit.distance)) {
+            bestHit = { hit: pHits[0], surface: 'airplane', parent: pHits[0].object };
+          }
         }
       }
     }
@@ -817,7 +842,7 @@
     }
 
     wSave.ammo[def.id] = curAmmo - 1;
-    b.persistSave();
+    schedulePersistSave(b); // Debounce 2.2s: elimina travamento de localStorage.setItem síncrono a cada bala!
     updateHudBadges();
     if (wSave.ammo[def.id] <= 0) {
       // Última bala disparada -> inicia recarga automática imediatamente!
