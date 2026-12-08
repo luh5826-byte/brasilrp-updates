@@ -1759,6 +1759,8 @@
         window._gta5TimeScale = 0.18;
       } else if (!charWheel.classList.contains('hidden')) {
         window._gta5TimeScale = 0.22;
+      } else {
+        window._gta5TimeScale = 1.0;
       }
     }
     if (!switchSt.active) {
