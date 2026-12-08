@@ -1,7 +1,7 @@
 {
-  "otaVersion": 93,
+  "otaVersion": 94,
   "minApkCodeForOta": 54,
-  "changelog": "Eliminado travamento ao atirar em veículos (removida deformação pesada de 32k vértices + computeVertexNormals a cada bala; throttle de faíscas 120ms; cooldown de deformação 350ms)",
+  "changelog": "Eliminado travamento ao atirar em ve\u00edculos (removida deforma\u00e7\u00e3o pesada de 32k v\u00e9rtices + computeVertexNormals a cada bala; throttle de fa\u00edscas 120ms; cooldown de deforma\u00e7\u00e3o 350ms)",
   "totalBytes": 54949208,
   "files": {
     "audio/gta5/ambience_city.mp3": {
@@ -57,8 +57,8 @@
       "size": 33612
     },
     "data/mixamo_locomotion.json": {
-      "sha256": "11206f490adb2f4e1dd1188b6cb33aa16be08031f6f96cad9026eabb95e747ce",
-      "size": 541142
+      "sha256": "2878ba9ba8eadf627626d1221664a49f8f1e18816b650aac7cb34398e20ce00c",
+      "size": 565253
     },
     "fonts/chalet.otf": {
       "sha256": "9aa5674e2e3f234f8dda1a71be9549d3f3f333d4f108e8c6541ffc4cda71810c",
@@ -137,36 +137,36 @@
       "size": 25118
     },
     "index.html": {
-      "sha256": "8f75649ad1916ce3642762fc3347a35993e79b6cb5f02c1015041665a74f4289",
-      "size": 158894
+      "sha256": "adb993fc8e2a8558fb7d1c3692a6af71d385f54fb6005b8204395909dc276bfa",
+      "size": 158536
     },
     "js/game.js": {
-      "sha256": "e0474714661871755aa496cb7a08fc4f6fe72fe814c0cb80142b93e5196d88ca",
-      "size": 992039
+      "sha256": "43b7d8dcb3905e40ad6223c3c2ab55961453b37292e2785964828af8f54d2a1d",
+      "size": 995524
     },
     "js/gta5_hud_audio.js": {
       "sha256": "da99c3672b082016c7d3be5726077d74650eeba5e055a16bd18119410f66a056",
       "size": 10566
     },
     "js/gta5_mechanics.js": {
-      "sha256": "f7c1099626afadef7da4f84a98198c9a1ef8aa31c321a7d433434abd54d5e4f5",
-      "size": 70738
+      "sha256": "1167c27eba739f1298c7ac9cd7a22002739172e42ea32caacd52f0de41149106",
+      "size": 70733
     },
     "js/map_los_santos.js": {
       "sha256": "76b9b3d17164396ec163cf5df2119f1258116390de367ef3fed3524b64ac8b09",
       "size": 175679
     },
     "js/mixamo_locomotion.js": {
-      "sha256": "d60b7b43b14aedc6091d2b0b1cceb3bc4a58abef59f14167b829b1dc34082595",
-      "size": 23775
+      "sha256": "9f8de3a796fd376387476d2f325b0d25ece0dbb1487d9491e7562ec8b425a140",
+      "size": 25568
     },
     "js/shop.js": {
       "sha256": "2fd085677ea945de49f62edb94c8640ec434a46ca86fb223f5d3bf6bcd1cad08",
       "size": 41470
     },
     "js/weapons.js": {
-      "sha256": "ba58da4dbaf038da00fdcd5a439f5768c6b15216de3ccbcd09f6e63f03a2606b",
-      "size": 62642
+      "sha256": "84532e562c42ff1fe9c214233ee6181b852a6353c8b5d2ec0837e3086a8e3f52",
+      "size": 68270
     },
     "js/world_content.js": {
       "sha256": "fe14268c574ca68efc8e9ea10a9a234df749e9d4872da29283eb73a76718bb3f",
@@ -433,16 +433,16 @@
       "size": 64296
     },
     "js/brp_bvh_controller.js": {
-      "sha256": "cb9fb72294d5e20b0064e81bc1cb96944744b580540adb43cc388da1415eed7e",
-      "size": 6269
+      "sha256": "f8b7c4fa58f760d38a740964f8768a54110f634ec97c6fe3def20cc1658f9a66",
+      "size": 7358
     },
     "js/brp_physics_ragdoll.js": {
       "sha256": "b7f7b5a4aef413e0c9f0836106bca87213eb5fb7fa42bbe7d3ca100a6b3fd072",
       "size": 10103
     },
     "js/brp_ik_controller.js": {
-      "sha256": "c1ab734ad6c611c36b3497c9f4cb3511cc97f1e02deb64b615ed687a6391e9a7",
-      "size": 4444
+      "sha256": "ffe9b36086fffbd57c914d4a6d48cdafdb5ce2844e985626171ff5cfd082ae89",
+      "size": 7793
     },
     "js/brp_instanced_mesh2.js": {
       "sha256": "5256fbb9619d7a8bf2fd7ae84feb4af0456b148a82dd7aa4d445dc8978922092",
@@ -556,5 +556,6 @@
     "models/vehicles/mclaren_mp45.glb",
     "models/vehicles/swat_vehicle.glb",
     "models/vehicles/traffic_rider_npc_vehicles.glb"
-  ]
+  ],
+  "filesSha": "c5eb605ab25b534985923b469eb1cb8dc5be8a15"
 }
