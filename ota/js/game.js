@@ -19498,7 +19498,8 @@
         const cInstSpd = dt > 0.001 ? (cMoved / dt) : 0;
         n._realSpeed = (n._realSpeed || 0) + (cInstSpd - (n._realSpeed || 0)) * Math.min(1, dt * 10);
         const cgy = getWalkableGround(n.pos.x, n.pos.z, n.pos.y);
-        if (cgy !== null) n.pos.y = cgy;
+        const copPad = activeMapMode === 'ls' ? 0.14 : 0.02;
+        if (cgy !== null) n.pos.y = cgy + copPad;
         n.mesh.position.copy(n.pos);
         n.mesh.rotation.x = 0;
         n.mesh.rotation.z = 0;
@@ -19583,7 +19584,8 @@
           if (n.isCustomChar || (n.isCitizen && n.bones && n.bones.Hips)) animateJobNpcBones(n, dt, false);
         }
         const hgy = getWalkableGround(n.pos.x, n.pos.z, n.pos.y);
-        if (hgy !== null) n.pos.y = hgy;
+        const hostPad = activeMapMode === 'ls' ? 0.14 : 0.02;
+        if (hgy !== null) n.pos.y = hgy + hostPad;
         n.mesh.rotation.y = n.isCustomChar ? (n.yaw + Math.PI) : n.yaw;
         continue;
       } else if (n.combatGuard) {
@@ -19815,7 +19817,9 @@
         }
       }
 
-      const gy = getWalkableGround(n.pos.x, n.pos.z, n.pos.y) ?? getGroundHeight(n.pos.x, n.pos.z);
+      const gyRaw = getWalkableGround(n.pos.x, n.pos.z, n.pos.y) ?? getGroundHeight(n.pos.x, n.pos.z);
+      const pedPad = activeMapMode === 'ls' ? 0.14 : 0.02;
+      const gy = gyRaw !== null ? (gyRaw + pedPad) : null;
       if (gy !== null && gy >= -30.0 && gy <= 75.0) {
         const diffY = gy - n.pos.y;
         if (Math.abs(diffY) < 1.8) {
@@ -19827,7 +19831,7 @@
           n.pos.x -= Math.sin(n.yaw) * 0.45;
           n.pos.z -= Math.cos(n.yaw) * 0.45;
           const safeGy = getWalkableGround(n.pos.x, n.pos.z, n.pos.y);
-          if (safeGy !== null && Math.abs(safeGy - n.pos.y) < 2.2) n.pos.y = safeGy;
+          if (safeGy !== null && Math.abs((safeGy + pedPad) - n.pos.y) < 2.2) n.pos.y = safeGy + pedPad;
         }
       } else {
         // Evita cair em bordas de cais/pontes ou entrar em paredes
@@ -19835,7 +19839,7 @@
         n.pos.x -= Math.sin(n.yaw) * 0.45;
         n.pos.z -= Math.cos(n.yaw) * 0.45;
         const safeGy = getWalkableGround(n.pos.x, n.pos.z, n.pos.y);
-        if (safeGy !== null && Math.abs(safeGy - n.pos.y) < 2.2) n.pos.y = safeGy;
+        if (safeGy !== null && Math.abs((safeGy + pedPad) - n.pos.y) < 2.2) n.pos.y = safeGy + pedPad;
       }
 
       n.mesh.rotation.y = n.isCustomChar ? (n.yaw + Math.PI) : n.yaw;

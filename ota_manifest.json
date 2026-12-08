@@ -1,7 +1,7 @@
 {
-  "otaVersion": 101,
+  "otaVersion": 102,
   "minApkCodeForOta": 54,
-  "changelog": "Corrigido vértice esticado no peito do NPC Families (gta5_ped_fam.glb) e ajustada altura dos pneus dos carros no asfalto em Los Santos para não afundarem no solo.",
+  "changelog": "Corrigida altura de policiais NPCs e pedestres em Los Santos (+0.14m sobre o grid de colisão) para não afundarem os pés/pernas no solo.",
   "totalBytes": 54949208,
   "files": {
     "audio/gta5/ambience_city.mp3": {
@@ -141,8 +141,8 @@
       "size": 159394
     },
     "js/game.js": {
-      "sha256": "d6c379c3ad8e846ad7e4d3667fb2451515fcdc25275eb55b3edab96adb1dace7",
-      "size": 1002305
+      "sha256": "1075bf7a28cc66dcbdbdbc84c145a7c518feca3ea28e2fa57165390ac65a2cab",
+      "size": 1002608
     },
     "js/gta5_hud_audio.js": {
       "sha256": "4be71f6031052a897fab57b565ca7ece4bb07790ed5ce9b8bfc4d9cd1ab8275d",
@@ -527,6 +527,10 @@
     "js/ls_alive_events.js": {
       "sha256": "fb88963c7cb4f6a66529d72e1b8c1937f68dd24e8581f36a43623108d61bf22c",
       "size": 47908
+    },
+    "js/police_rp.js": {
+      "sha256": "11ceb28d8bdc48fa0d812f948c40822ecfb70e521f28b6a1ad91217db30e448e",
+      "size": 19983
     }
   },
   "deleted": [
