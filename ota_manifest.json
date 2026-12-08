@@ -1,5 +1,5 @@
 {
-  "otaVersion": 95,
+  "otaVersion": 96,
   "minApkCodeForOta": 54,
   "changelog": "Eliminado travamento ao atirar em ve\u00edculos (removida deforma\u00e7\u00e3o pesada de 32k v\u00e9rtices + computeVertexNormals a cada bala; throttle de fa\u00edscas 120ms; cooldown de deforma\u00e7\u00e3o 350ms)",
   "totalBytes": 54949208,
@@ -149,8 +149,8 @@
       "size": 10566
     },
     "js/gta5_mechanics.js": {
-      "sha256": "1167c27eba739f1298c7ac9cd7a22002739172e42ea32caacd52f0de41149106",
-      "size": 70733
+      "sha256": "8e965d8aaa30afe459905741e30085a5a3a4e0197b4bb013b5fd70cb9ba1fa6f",
+      "size": 70785
     },
     "js/map_los_santos.js": {
       "sha256": "76b9b3d17164396ec163cf5df2119f1258116390de367ef3fed3524b64ac8b09",
@@ -557,5 +557,5 @@
     "models/vehicles/swat_vehicle.glb",
     "models/vehicles/traffic_rider_npc_vehicles.glb"
   ],
-  "filesSha": "e8b32b8cbed902a17568eccc0f2383059ce4e8ca"
+  "filesSha": "8f18f7cda4abd4cb3c6b5ec9c727dd5cad5e08c7"
 }
