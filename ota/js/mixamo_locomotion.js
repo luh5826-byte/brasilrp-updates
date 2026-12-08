@@ -473,14 +473,9 @@
           tScale = 1.0;
         }
       } else if (isLongWeapon) {
-        if (isFastSprint && getClip('rifle_sprint')) {
-          wantState = 'rifle_sprint';
-          tScale = Math.max(0.85, Math.min(1.4, cyclesPerSec * getClip('rifle_sprint').dur));
-          if (isReloading) wantUpper = 'rifle_reload';
-          else if (isFiring) wantUpper = shootClipId;
-        } else if (isRunning && getClip('rifle_run')) {
+        if (isRunning && getClip('rifle_run')) {
           wantState = 'rifle_run';
-          tScale = Math.max(0.75, Math.min(1.3, cyclesPerSec * getClip('rifle_run').dur));
+          tScale = Math.max(0.75, Math.min(isFastSprint ? 1.42 : 1.28, cyclesPerSec * getClip('rifle_run').dur));
           if (isReloading) wantUpper = 'rifle_reload';
           else if (isFiring) wantUpper = shootClipId;
         } else if (isWalking && getClip('rifle_walk')) {
@@ -496,12 +491,9 @@
           tScale = 1.0;
         }
       } else {
-        if (isFastSprint && getClip('sprint')) {
-          wantState = 'sprint';
-          tScale = Math.max(0.82, Math.min(1.35, cyclesPerSec * getClip('sprint').dur));
-        } else if (isRunning && getClip('run')) {
+        if (isRunning && getClip('run')) {
           wantState = 'run';
-          tScale = Math.max(0.72, Math.min(1.25, cyclesPerSec * getClip('run').dur));
+          tScale = Math.max(0.74, Math.min(isFastSprint ? 1.40 : 1.24, cyclesPerSec * getClip('run').dur));
         } else if (isWalking) {
           if (isInjured && getClip('npc_injured_walk')) {
             wantState = 'npc_injured_walk';

@@ -16577,8 +16577,12 @@
         const tdz = player.pos.z - _prevSafeZ;
         const tLen = Math.hypot(tdx, tdz);
         if (tLen > 0.04) {
-          const rayOrig = new THREE.Vector3(_prevSafeX, player.pos.y + 1.02, _prevSafeZ);
-          const rayDir = new THREE.Vector3(tdx / tLen, 0, tdz / tLen);
+          if (!updatePlayer._wallRayOrig) {
+            updatePlayer._wallRayOrig = new THREE.Vector3();
+            updatePlayer._wallRayDir = new THREE.Vector3();
+          }
+          const rayOrig = updatePlayer._wallRayOrig.set(_prevSafeX, player.pos.y + 1.02, _prevSafeZ);
+          const rayDir = updatePlayer._wallRayDir.set(tdx / tLen, 0, tdz / tLen);
           const wallHit = window.BrasilBVH.raycastShot(rayOrig, rayDir, tLen + 0.36);
           if (wallHit && wallHit.distance < tLen + 0.32) {
             const safeD = Math.max(0, wallHit.distance - 0.38);
