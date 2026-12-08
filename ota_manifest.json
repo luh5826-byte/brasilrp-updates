@@ -1,7 +1,7 @@
 {
-  "otaVersion": 102,
+  "otaVersion": 103,
   "minApkCodeForOta": 54,
-  "changelog": "Corrigida altura de policiais NPCs e pedestres em Los Santos (+0.14m sobre o grid de colisão) para não afundarem os pés/pernas no solo.",
+  "changelog": "Fim do barulho contínuo de batida (cooldown 720ms + filtro de intensidade no hook GTA V) e ejeção de veículo restrita apenas a batidas realmente extremas (carro >=145 km/h frontal, moto >=85 km/h).",
   "totalBytes": 54949208,
   "files": {
     "audio/gta5/ambience_city.mp3": {
@@ -141,12 +141,12 @@
       "size": 159394
     },
     "js/game.js": {
-      "sha256": "1075bf7a28cc66dcbdbdbc84c145a7c518feca3ea28e2fa57165390ac65a2cab",
-      "size": 1002608
+      "sha256": "95e1c178f228e974ea7c681470b7f54388a8c86679fc269793db049d950b6426",
+      "size": 1003157
     },
     "js/gta5_hud_audio.js": {
-      "sha256": "4be71f6031052a897fab57b565ca7ece4bb07790ed5ce9b8bfc4d9cd1ab8275d",
-      "size": 12878
+      "sha256": "fc0314d9bf8fd8ce5629885081d9cbdbf40d372230e7d7c26320e4ba17025fdf",
+      "size": 13271
     },
     "js/gta5_mechanics.js": {
       "sha256": "8e965d8aaa30afe459905741e30085a5a3a4e0197b4bb013b5fd70cb9ba1fa6f",

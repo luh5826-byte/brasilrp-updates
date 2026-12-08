@@ -162,9 +162,17 @@
     hooksInstalled = true;
     const fx = b.AudioFX;
     const origCrash = fx.crash ? fx.crash.bind(fx) : null;
-    fx.crash = function () {
-      if (origCrash) origCrash();
-      playSfx('crash', 0.72, 0.92 + Math.random() * 0.16);
+    let lastCrashSfxMs = 0;
+    fx.crash = function (kind = 'car', intensity = 0.85) {
+      const nowMs = performance.now();
+      const minGap = kind === 'ped' ? 350 : 720;
+      if (nowMs - lastCrashSfxMs < minGap) return;
+      lastCrashSfxMs = nowMs;
+      if (origCrash) origCrash(kind, intensity);
+      if (kind !== 'ped' && (Number(intensity) || 0) >= 0.32) {
+        const vol = Math.min(0.72, 0.24 + (Number(intensity) || 0.5) * 0.48);
+        playSfx('crash', vol, 0.92 + Math.random() * 0.14);
+      }
     };
     const origPunch = fx.punch ? fx.punch.bind(fx) : null;
     if (origPunch) {

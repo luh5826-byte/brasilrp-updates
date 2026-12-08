@@ -125,7 +125,7 @@
     crash(kind = 'car', intensity = 0.85) {
       if (!soundEnabled) return;
       const nowMs = performance.now();
-      const minGap = kind === 'ped' ? 220 : 280;
+      const minGap = kind === 'ped' ? 320 : 680;
       if (nowMs - this._lastCrashMs < minGap) return;
       this._lastCrashMs = nowMs;
       const k = Math.max(0.22, Math.min(1.0, Number(intensity) || 0.75));
@@ -17178,10 +17178,20 @@
 
     function ejectRiderFromMoto(impactKmh, hitNorm) {
       if (!player || player.inCar !== car || car.isHelicopter) return;
+      const nowEj = performance.now();
+      if (nowEj - (player._lastEjectMs || 0) < 4000) return;
       const isMotoNow = (car.type === 'gta5_bati' || /moto|bati|bike/i.test(car.type || ''));
-      // Motos: ejeta em >= 48 km/h; Carros: ejeta pelo para-brisa em acidentes graves >= 84 km/h!
-      const minEjectKmh = isMotoNow ? 48 : 84;
+      // Só ejeta em batidas REALMENTE muito fortes:
+      // - Moto: >= 85 km/h
+      // - Carro: >= 145 km/h E impacto predominantemente frontal (nunca em batidas leves/médias ou raspões laterais!)
+      const minEjectKmh = isMotoNow ? 85 : 145;
       if (impactKmh < minEjectKmh) return;
+      if (!isMotoNow && hitNorm) {
+        // hitNorm aponta para trás (contra o carro): produto escalar com -forwardDir mede quão frontal foi a pancada
+        const frontalDot = -(hitNorm.x * forwardDir.x + hitNorm.z * forwardDir.z);
+        if (frontalDot < 0.55) return;
+      }
+      player._lastEjectMs = nowEj;
       const launchSpd = Math.min(16.5, Math.max(7.2, impactKmh * (isMotoNow ? 0.14 : 0.125)));
       const fwdX = forwardDir.x, fwdZ = forwardDir.z;
       const startPos = car.pos.clone();
@@ -17236,8 +17246,8 @@
         car.vel.multiplyScalar(0.965);
       } else if (impactKmh >= 18) {
         spawnCrashSparksAndDebris(hitPos, hitNorm, impactKmh);
-        if (impactKmh >= 22) {
-          AudioFX.crash('wall', Math.min(1.0, impactKmh / 95));
+        if (impactKmh >= 32) {
+          AudioFX.crash('wall', Math.min(1.0, impactKmh / 105));
           if (impactKmh > 62) vibratePreset('crash_heavy', Math.min(1.25, impactKmh / 98));
           else vibrateRumble(Math.min(1.0, impactKmh / 90), Math.min(0.85, impactKmh / 105), Math.min(115, Math.round(35 + impactKmh * 0.48)));
           applyCarDamage(impactKmh);
@@ -17329,7 +17339,7 @@
             const cPos = new THREE.Vector3(obb.cx, car.pos.y + 0.65, obb.cz);
             const pushCar = new THREE.Vector3(-nx, 0.2, -nz).normalize();
             const pushOther = new THREE.Vector3(nx, 0.2, nz).normalize();
-            AudioFX.crash('car', Math.min(1.0, impactKmh / 90));
+            if (impactKmh >= 28) AudioFX.crash('car', Math.min(1.0, impactKmh / 105));
             if (impactKmh > 62) vibratePreset('crash_heavy', Math.min(1.2, impactKmh / 100));
             else vibrateRumble(Math.min(0.95, impactKmh / 90), Math.min(0.80, impactKmh / 105), Math.min(100, Math.round(40 + impactKmh * 0.4)));
             applyCarDamage(impactKmh, (other.mass || 1.35) / carMass);
@@ -17418,8 +17428,8 @@
           tc.knockTimer = Math.max(tc.knockTimer || 0, Math.min(3.6, 1.35 + relVn * 0.11));
           tc.waitTimer = 0;
 
-          if (relVn > 4.5) {
-            AudioFX.crash('car', Math.min(1.0, (relVn * 3.6) / 85));
+          if (relVn > 6.2) {
+            AudioFX.crash('car', Math.min(1.0, (relVn * 3.6) / 100));
             vibrate(Math.min(75, Math.round(22 + relVn * 2.4)));
             camShakeTimer = Math.max(camShakeTimer, 0.25);
             camShakePower = Math.max(camShakePower, Math.min(0.42, relVn * 0.018));
