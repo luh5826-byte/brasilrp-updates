@@ -12645,6 +12645,30 @@
       vibrate(comboStep === 2 ? 40 : 22);
       AudioFX.punchWhoosh(comboStep === 2);
 
+      // Auto-alvo corpo a corpo estilo GTA V: vira automaticamente para o agressor ou NPC mais próximo (até 3.2m) para nunca errar o soco!
+      let autoPunchTarget = null;
+      let autoPunchScore = Infinity;
+      for (const n of npcs) {
+        if (!n || n.dead || !n.pos) continue;
+        if (Math.abs(n.pos.y - player.pos.y) > 2.2) continue;
+        const nd = Math.hypot(n.pos.x - player.pos.x, n.pos.z - player.pos.z);
+        if (nd > 3.2) continue;
+        const prio = (n === player._lastMeleeAttacker) ? 0.35 : (n.hostileToPlayer ? 0.55 : 1.0);
+        const sc = nd * prio;
+        if (sc < autoPunchScore) {
+          autoPunchScore = sc;
+          autoPunchTarget = n;
+        }
+      }
+      if (autoPunchTarget) {
+        const adx = autoPunchTarget.pos.x - player.pos.x;
+        const adz = autoPunchTarget.pos.z - player.pos.z;
+        if (Math.hypot(adx, adz) > 0.05) {
+          player.yaw = Math.atan2(-adx, -adz);
+          if (player.mesh) player.mesh.rotation.y = player.isCustomChar ? (player.yaw + Math.PI) : player.yaw;
+        }
+      }
+
       // Em player.mesh, a frente real do deslocamento é (-sin(player.yaw), -cos(player.yaw))!
       const fwdX = -Math.sin(player.yaw);
       const fwdZ = -Math.cos(player.yaw);
@@ -19311,6 +19335,12 @@
               const dmg = player.rollInvuln ? 0 : (player.inCover ? Math.max(1, Math.round(baseDmg * 0.25)) : baseDmg);
               if (dmg > 0) {
                 player.hp = Math.max(0, player.hp - dmg);
+                player._lastMeleeAttacker = n;
+                // Ao sofrer dano por soco, vira automaticamente de frente para o agressor para facilitar o contra-ataque!
+                if (!player.inCar && !player.aiming && !player.climbingLadder) {
+                  player.yaw = Math.atan2(hdx, hdz);
+                  if (player.mesh) player.mesh.rotation.y = player.isCustomChar ? (player.yaw + Math.PI) : player.yaw;
+                }
                 player.velX = (player.velX || 0) + (hdx / hd) * (isHeavy ? 4.2 : 2.2);
                 player.velZ = (player.velZ || 0) + (hdz / hd) * (isHeavy ? 4.2 : 2.2);
                 if (window.BrasilMixamo && window.BrasilMixamo.triggerHitReact) window.BrasilMixamo.triggerHitReact(player, 0.38, isHeavy);
