@@ -13472,6 +13472,7 @@
     lexus_lc_500_wald: { file: 'lexus_lc_500_wald.glb', mode: 'apex', len: 4.76 },
     toyota_gr_supra_gt300: { file: 'toyota_gr_supra_gt300.glb', mode: 'apex', len: 4.75 },
     car_gol: { file: 'gol_gti_g2.glb', mode: 'apex', len: 4.18 },
+    firetruk: { file: 'gta5_firetruk.glb', mode: 'apex', len: 8.20 },
     helicopter: { file: 'helicopter.glb', mode: 'heli', len: 11.8 }
   };
   const _vehLoadingMap = new Map();
@@ -14502,6 +14503,11 @@
         applyBulletDamageToVehicle,
         triggerCarExplosion,
         spawnVehicle,
+        ensureVehicleTemplate,
+        spawnSmoke,
+        trafficTemplates,
+        padState,
+        keys,
         vehicleTemplates,
         paintVehicle,
         applyVehicleTuning,
@@ -15442,6 +15448,9 @@
     }
     if (window.BrasilAliveEvents && window.BrasilAliveEvents.tick) {
       try { window.BrasilAliveEvents.tick(dt); } catch (e) {}
+    }
+    if (window.BrasilFirefighter && window.BrasilFirefighter.tick) {
+      try { window.BrasilFirefighter.tick(dt); } catch (e) {}
     }
     try { updateDelivery(dt); } catch (e) {}
     if (window.BrasilMissions && window.BrasilMissions.tick) try { window.BrasilMissions.tick(dt); } catch (e) {}

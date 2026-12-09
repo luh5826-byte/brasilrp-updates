@@ -1145,6 +1145,7 @@
     const list = modal.querySelector('#aliveList');
     const items = [];
     if (activeTab === 'missions') {
+      items.push({ title: '🚒 Missão de Bombeiro (LSFD)', desc: 'Entre no caminhão, vá ao acidente no GPS e apague o fogo com a mangueira — R$ 3.500 + Bônus!', btn: 'INICIAR', cls: 'danger', fn: () => { if (window.BrasilFirefighter) window.BrasilFirefighter.startMission(); } });
       items.push({ title: '🏦 Assalto ao Banco / Cofre', desc: 'Saqueie o cofre e despiste a polícia (3★) — até R$ 30.000', btn: 'INICIAR', cls: 'danger', fn: startBankRobbery });
       items.push({ title: '🚗 Roubo de Supercarro (Import/Export)', desc: 'Roube o veículo de luxo e entregue na oficina — R$ 22.000', btn: 'INICIAR', cls: 'warn', fn: startCarStealMission });
       if (currentActivity) {
