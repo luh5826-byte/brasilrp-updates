@@ -14837,9 +14837,31 @@
             if (!player.inCar) {
               player.yaw = Number.isFinite(cp.yaw) ? cp.yaw : 0;
               if (vehicles[0]) {
-                const carY = (cp.y < -80.0) ? 31.0 : player.pos.y;
-                vehicles[0].pos.set(cp.x + 4.5, carY + 0.25, cp.z + 3.5);
-                if (vehicles[0].mesh) vehicles[0].mesh.position.copy(vehicles[0].pos);
+                const v0 = vehicles[0];
+                const isNearLsHosp = (Math.hypot(cp.x - 305.0, cp.z - 589.0) < 35) || (Math.hypot(cp.x - 340.0, cp.z - 1395.0) < 35);
+                let placed = false;
+                if (window.BrasilLosSantos && window.BrasilLosSantos.pickTrafficSpawn) {
+                  const roadSp = window.BrasilLosSantos.pickTrafficSpawn(cp.x, cp.z, isNearLsHosp ? 14 : 8, 52, player.pos.y, false)
+                    || window.BrasilLosSantos.pickTrafficSpawn(cp.x, cp.z, 12, 85, player.pos.y, false);
+                  if (roadSp && Number.isFinite(roadSp.x) && Number.isFinite(roadSp.z)) {
+                    const ry = window.BrasilLosSantos.getGroundHeight(roadSp.x, roadSp.z, roadSp.y) ?? roadSp.y ?? player.pos.y;
+                    v0.pos.set(roadSp.x, ry + 0.15, roadSp.z);
+                    if (Number.isFinite(roadSp.yaw)) v0.yaw = roadSp.yaw;
+                    v0.vel.set(0, 0, 0);
+                    v0.speed = 0;
+                    if (v0.mesh) {
+                      v0.mesh.position.copy(v0.pos);
+                      v0.mesh.rotation.y = v0.yaw || 0;
+                    }
+                    placed = true;
+                  }
+                }
+                if (!placed) {
+                  const carY = (cp.y < -80.0) ? 31.0 : player.pos.y;
+                  v0.pos.set(cp.x + 4.5, carY + 0.25, cp.z + 3.5);
+                  resolveMapWallCollision(v0.pos, 1.6);
+                  if (v0.mesh) v0.mesh.position.copy(v0.pos);
+                }
               }
             }
             reseedLosSantosTraffic(cp.x, cp.z);
@@ -14857,8 +14879,28 @@
             player.pos.set(cp.x, safeY + 0.08, cp.z);
             player.yaw = Number.isFinite(cp.yaw) ? cp.yaw : 0;
             if (vehicles[0]) {
-              vehicles[0].pos.set(cp.x + 4.5, safeY + 0.25, cp.z + 3.5);
-              if (vehicles[0].mesh) vehicles[0].mesh.position.copy(vehicles[0].pos);
+              const v0 = vehicles[0];
+              const isNearLcHosp = Math.hypot(cp.x - 184.0, cp.z + 260.0) < 35;
+              let placedLc = false;
+              if (typeof pickTrafficSpawnNear === 'function') {
+                const roadSp = pickTrafficSpawnNear(cp.x, cp.z, isNearLcHosp ? 12 : 8, 52, false);
+                if (roadSp && Number.isFinite(roadSp.x) && Number.isFinite(roadSp.z)) {
+                  v0.pos.set(roadSp.x, (roadSp.y ?? safeY) + 0.15, roadSp.z);
+                  if (Number.isFinite(roadSp.yaw)) v0.yaw = roadSp.yaw;
+                  v0.vel.set(0, 0, 0);
+                  v0.speed = 0;
+                  if (v0.mesh) {
+                    v0.mesh.position.copy(v0.pos);
+                    v0.mesh.rotation.y = v0.yaw || 0;
+                  }
+                  placedLc = true;
+                }
+              }
+              if (!placedLc) {
+                v0.pos.set(cp.x + 4.5, safeY + 0.25, cp.z + 3.5);
+                resolveMapWallCollision(v0.pos, 1.6);
+                if (v0.mesh) v0.mesh.position.copy(v0.pos);
+              }
             }
           }
           updateChunkStreaming(cp.x, cp.z);
