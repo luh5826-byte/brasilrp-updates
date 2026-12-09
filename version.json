@@ -4,9 +4,9 @@
   "mandatory": false,
   "changelog": "Vibração Háptica Escalonada + Rumble Dual-Motor de Controle (GameRumble) + Gráficos Ultra no talo + Física lisa sem trepidação!",
   "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/v1.0.54/BrasilRP_GTA6.apk",
-  "otaVersion": 126,
+  "otaVersion": 127,
   "minApkCodeForOta": 54,
-  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/99305b5099ed3edbf5420949ccd24a85a6f64241/ota/",
-  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/99305b5099ed3edbf5420949ccd24a85a6f64241/ota_manifest.json",
-  "otaChangelog": "Corrige marcha re no joystick/controle Bluetooth (LT e analogico para baixo)"
+  "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/2932ddf395197e8a8b4ef447605873fb2ad74463/ota/",
+  "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/2932ddf395197e8a8b4ef447605873fb2ad74463/ota_manifest.json",
+  "otaChangelog": "Posiciona veiculo inicial (Saveiro) na rua aberta mais proxima ao restaurar checkpoint no Hospital (nunca dentro de paredes)"
 }
