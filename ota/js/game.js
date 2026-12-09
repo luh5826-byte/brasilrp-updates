@@ -11779,7 +11779,7 @@
       if (padState.active || document.body.classList.contains('gamepad-mode')) {
         padState.touchOverride = true;
         padState.joyX = 0; padState.joyY = 0;
-        padState.gas = false; padState.gasAmount = 0; padState.brake = false;
+        padState.gas = false; padState.gasAmount = 0; padState.brake = false; padState.brakeAmount = 0; padState.reverse = false;
         padState.drift = false; padState.nitro = false; padState.steer = 0;
         setGamepadUiMode(false);
       }
@@ -11793,7 +11793,7 @@
   });
   window.addEventListener('gamepaddisconnected', () => {
     padState.active = false; padState.touchOverride = false; padState.joyX = 0; padState.joyY = 0;
-    padState.gas = false; padState.gasAmount = 0; padState.brake = false; padState.drift = false; padState.nitro = false; padState.steer = 0;
+    padState.gas = false; padState.gasAmount = 0; padState.brake = false; padState.brakeAmount = 0; padState.reverse = false; padState.drift = false; padState.nitro = false; padState.steer = 0;
     setGamepadUiMode(false);
     showToast('🎮 Controle desconectado');
   });
@@ -11949,7 +11949,7 @@
     const menuCtx = getActiveMenuContainer();
     if (menuCtx) {
       padState.joyX = 0; padState.joyY = 0;
-      padState.gas = false; padState.brake = false; padState.drift = false; padState.nitro = false; padState.steer = 0;
+      padState.gas = false; padState.brake = false; padState.brakeAmount = 0; padState.reverse = false; padState.drift = false; padState.nitro = false; padState.steer = 0;
       input.sprint = false;
       updateGamepadMenuNav(dt, lx, ly, btn, justPressed, menuCtx);
       padState.prevBtns = gp.buttons.map((b) => b.pressed);
@@ -12076,7 +12076,7 @@
         padState.heliUp = val(7) > 0.12 || btn(0);   // RT ou A = Subir (Coletivo+)
         padState.heliDown = val(6) > 0.12 || btn(1); // LT ou B = Descer (Coletivo-)
         padState.heliYaw = (btn(4) ? 1 : 0) - (btn(5) ? 1 : 0); // LB/RB = Pedais de cauda
-        padState.gas = false; padState.brake = false; padState.steer = 0;
+        padState.gas = false; padState.brake = false; padState.brakeAmount = 0; padState.reverse = false; padState.steer = 0;
         if (justPressed(2) && el('btnHeliCam')) el('btnHeliCam').click(); // X = Cockpit/Externa
         if (justPressed(3)) exitVehicle(); // Y = Sair do helicóptero
         if (justPressed(10)) { // L3 = Centralizar câmera atrás do helicóptero
@@ -12102,7 +12102,11 @@
         const stickGas = ly < -0.28 ? Math.min(1, (-ly - 0.28) / 0.72) : 0;
         padState.gasAmount = Math.max(rtVal > 0.12 ? rtVal : 0, stickGas);
         padState.gas = padState.gasAmount > 0.05; // RT progressivo ou Analógico Cima = Acelerar
-        padState.brake = val(6) > 0.15 || ly > 0.35; // LT ou Analógico Baixo = Freio/Ré
+        const ltVal = val(6);
+        const stickBrake = ly > 0.28 ? Math.min(1, (ly - 0.28) / 0.72) : 0;
+        padState.brakeAmount = Math.max(ltVal > 0.12 ? ltVal : 0, stickBrake);
+        padState.brake = padState.brakeAmount > 0.05; // LT ou Analógico Baixo = Freio/Ré
+        padState.reverse = padState.brake && !padState.gas; // Estilo GTA V: LT/Analógico Baixo freia e engata ré automaticamente!
         padState.drift = btn(0); // A = Freio de mão / Drift
         padState.nitro = btn(1) || btn(5); // B / RB = Nitro
         if (justPressed(2) && ui.btnCarCam) ui.btnCarCam.click(); // X = Câmera do carro
@@ -17511,7 +17515,7 @@
           accelForce = car.accelPower * throttleAmt * (1.0 - speedRatio * curveDrop) * nitroMul * launchMul;
         }
       } else if (reverse) {
-        // Botão dedicado de RÉ: se estiver andando pra frente freia, senão engata ré direto!
+        // Botão dedicado de RÉ (touch) ou LT/Analógico Baixo (joystick): se estiver andando pra frente freia, senão engata ré direto!
         if (forwardSpeed > 0.38) {
           car.inReverseGear = false;
           accelForce = -34.0 * (car.brakeMult || 1.0);
@@ -17519,7 +17523,8 @@
           car.inReverseGear = true;
           const maxRevMs = 11.2;
           const revRatio = Math.min(1, Math.max(0, -forwardSpeed / maxRevMs));
-          accelForce = -11.0 * (1.0 - revRatio * 0.85);
+          const revAmt = (padState.active && padState.reverse && !input.reverse && padState.brakeAmount > 0.05) ? padState.brakeAmount : 1.0;
+          accelForce = -11.0 * revAmt * (1.0 - revRatio * 0.85);
         }
       } else if (brake) {
         if (forwardSpeed > 0.38) {

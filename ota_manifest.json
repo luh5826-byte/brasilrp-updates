@@ -1,8 +1,8 @@
 {
-  "otaVersion": 125,
+  "otaVersion": 126,
   "minApkCodeForOta": 54,
-  "changelog": "Remove rampas amarelas de ls_alive_events, reduz tamanho de toasts/convites de missoes e adiciona opcao de desligar notificacoes",
-  "totalBytes": 57711766,
+  "changelog": "Corrige marcha re no joystick/controle Bluetooth (LT e analogico para baixo)",
+  "totalBytes": 57712486,
   "files": {
     "audio/gta5/ambience_city.mp3": {
       "sha256": "64b4963c22e019e03f24fae62eac1a079888f2aee56e1482ea44439d07154577",
@@ -213,8 +213,8 @@
       "size": 22597
     },
     "js/game.js": {
-      "sha256": "29f4a28d063d6617005e83b45d69a2e59e562c1f967124e4f037a120afe846db",
-      "size": 1059775
+      "sha256": "5c46d7697b0e2e1c81e973c8c10c7011772db8c238c954260f84cdc3dd2c99e2",
+      "size": 1060495
     },
     "js/gta5_hud_audio.js": {
       "sha256": "4167aacdc4c541117592ba7e71459a39f068de7af761d0dc82a7df3d594f0f01",
