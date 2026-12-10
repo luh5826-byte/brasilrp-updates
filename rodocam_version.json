@@ -1,0 +1,8 @@
+{
+  "versionCode": 5,
+  "versionName": "1.0.4",
+  "mandatory": false,
+  "changelog": "Permissões completas (GPS, notificações, voz PT-BR e 2º plano), centralização automática no GPS e sistema OTA integrado.",
+  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/rodocam-v1.0.4/RodoCam-v1.0.4-arm64.apk",
+  "sha256": "a17425e78f5474c972463932d2b568fa57c89b020d2a70d54d88b2c39689d06c"
+}
