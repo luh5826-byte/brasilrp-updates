@@ -1,8 +1,8 @@
 {
-  "versionCode": 7,
-  "versionName": "1.0.6",
+  "versionCode": 8,
+  "versionName": "1.0.7",
   "mandatory": false,
-  "changelog": "Modo Waze Heading-Up: seta fixa no centro sempre apontando para o topo da tela, mapa girando e deslizando suavemente a favor da pista em tempo real.",
-  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/rodocam-v1.0.6/RodoCam-v1.0.6-arm64.apk",
-  "sha256": "798cdb0078dc940937e5a250377cd4ad0f31e3584be870ab8b38e49d8bf53ef6"
+  "changelog": "Pré-visualização de rotas alternativas com tempo estimado e chegada, alertas funcionais com aviso de proximidade e risco para o caminhão, sistema completo de voz (trajeto, tempo, alertas e 3 modos de voz) e OTA integrado ao painel online.",
+  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/rodocam-v1.0.7/RodoCam-v1.0.7-arm64.apk",
+  "sha256": "7b96f58dfaa13655eb8d114723306bcf99f35e4f7099d0700e2287c79b716cff"
 }
