@@ -1,8 +1,8 @@
 {
-  "versionCode": 12,
-  "versionName": "1.0.11",
+  "versionCode": 13,
+  "versionName": "1.0.12",
   "mandatory": false,
-  "changelog": "Corrige filtros Sem Pedágio e Sem Terra usando Mapbox Directions (ex.: Reserva→Curitiba desvia dos 3 pedágios), ETA realista para caminhão (teto 90 km/h + carga), alerta de velocidade > 92 km/h e selo Truck na pré-visualização.",
-  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/rodocam-v1.0.11/RodoCam-v1.0.11-arm64.apk",
-  "sha256": "e6720f708fbd3c68a0adbde314eeb49b966c85e0b75cc201b42d59e972da0571"
+  "changelog": "Adiciona regras legais de restrição de horário para CVC / 9 eixos (>19,80m / >57t: proibição noturna 18h-06h em pista simples + AET DNIT/DER) e carga perigosa MOPP na pré-visualização da rota.",
+  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/rodocam-v1.0.12/RodoCam-v1.0.12-arm64.apk",
+  "sha256": "4bca0520b29b935cd46b88a08d7c1dd3e856e3b477c96af99c733840f9fc71dd"
 }
