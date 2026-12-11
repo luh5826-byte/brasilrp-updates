@@ -1,8 +1,8 @@
 {
-  "versionCode": 18,
-  "versionName": "1.0.17",
+  "versionCode": 19,
+  "versionName": "1.0.18",
   "mandatory": false,
-  "changelog": "Mapas e Rotas Offline por região (30/60/100 km): baixe sua região no menu Configurações para ter mapa visual, busca offline de cidades/bairros e roteamento A* rua a rua 100% sem internet respeitando altura/peso do caminhão.",
-  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/rodocam-v1.0.17/RodoCam-v1.0.17-arm64.apk",
-  "sha256": "30198c71401d29fb2fb837fc29d27c776128cca0724a3deadc37e314f498cd89"
+  "changelog": "Alertas só avisam se a rota passar pelo ponto (<=90m e à frente), envio de alertas permitido somente na rua (<=5m da via), e Contramão com opção de rua e sentido.",
+  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/rodocam-v1.0.18/RodoCam-v1.0.18-arm64.apk",
+  "sha256": "faa16eac8b4c602dd5ea7f3cf4586fdc6bac55f6cf50c7079912b8ceaf02e94b"
 }
