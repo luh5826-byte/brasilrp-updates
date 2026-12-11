@@ -1,8 +1,8 @@
 {
-  "versionCode": 13,
-  "versionName": "1.0.12",
+  "versionCode": 14,
+  "versionName": "1.0.13",
   "mandatory": false,
-  "changelog": "Adiciona regras legais de restrição de horário para CVC / 9 eixos (>19,80m / >57t: proibição noturna 18h-06h em pista simples + AET DNIT/DER) e carga perigosa MOPP na pré-visualização da rota.",
-  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/rodocam-v1.0.12/RodoCam-v1.0.12-arm64.apk",
-  "sha256": "4bca0520b29b935cd46b88a08d7c1dd3e856e3b477c96af99c733840f9fc71dd"
+  "changelog": "Corrige desaparecimento de radares, balanças, postos e alertas ao dar zoom: renderização nativa GPU via CircleLayer no MapLibre + toque em qualquer nível de zoom.",
+  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/rodocam-v1.0.13/RodoCam-v1.0.13-arm64.apk",
+  "sha256": "b51f58141041a9c9930ee7d2e98289fbefe1f71c6cf5580608f5b5ecf28193da"
 }
