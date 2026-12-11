@@ -1,8 +1,8 @@
 {
-  "versionCode": 14,
-  "versionName": "1.0.13",
+  "versionCode": 15,
+  "versionName": "1.0.14",
   "mandatory": false,
-  "changelog": "Corrige desaparecimento de radares, balanças, postos e alertas ao dar zoom: renderização nativa GPU via CircleLayer no MapLibre + toque em qualquer nível de zoom.",
-  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/rodocam-v1.0.13/RodoCam-v1.0.13-arm64.apk",
-  "sha256": "b51f58141041a9c9930ee7d2e98289fbefe1f71c6cf5580608f5b5ecf28193da"
+  "changelog": "Remove todos os alertas de demonstração/mock (apenas alertas reais da comunidade) + centralização automática estilo Waze ao iniciar rota (zoom 17.5 / pitch 58° + recentralização após 6s).",
+  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/rodocam-v1.0.14/RodoCam-v1.0.14-arm64.apk",
+  "sha256": "c8228882b6e621f4bb4ad4d425baaa2855a038950e9690926376c4a7c611c1c5"
 }
