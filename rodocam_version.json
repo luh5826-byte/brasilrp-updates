@@ -1,8 +1,8 @@
 {
-  "versionCode": 8,
-  "versionName": "1.0.7",
+  "versionCode": 10,
+  "versionName": "1.0.9",
   "mandatory": false,
-  "changelog": "Pré-visualização de rotas alternativas com tempo estimado e chegada, alertas funcionais com aviso de proximidade e risco para o caminhão, sistema completo de voz (trajeto, tempo, alertas e 3 modos de voz) e OTA integrado ao painel online.",
-  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/rodocam-v1.0.7/RodoCam-v1.0.7-arm64.apk",
-  "sha256": "7b96f58dfaa13655eb8d114723306bcf99f35e4f7099d0700e2287c79b716cff"
+  "changelog": "Mapbox Trânsito Ao Vivo + Busca BR + Todas as 9 novidades (desvios, alertas comunitários online, filtros sem pedágio/terra/rodovias, radares/balanças/postos, ZMRC, serras/curvas, múltiplas paradas, cache offline, simulador) + alerta crítico de gabarito DNIT (4,40m/5,50m) e viaduto BR-376 Imbaú-PR.",
+  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/rodocam-v1.0.9/RodoCam-v1.0.9-arm64.apk",
+  "sha256": "eaa4bff200e125a5a97f18018b7690449cc440e2955b9ad655d7722a446c49b4"
 }
