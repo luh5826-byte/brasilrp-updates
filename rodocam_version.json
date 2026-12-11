@@ -1,8 +1,8 @@
 {
-  "versionCode": 6,
-  "versionName": "1.0.5",
+  "versionCode": 7,
+  "versionName": "1.0.6",
   "mandatory": false,
-  "changelog": "Busca de endereços estilo Waze (Para onde?) + rotas reais rua por rua (Valhalla Truck + OSRM), toque longo no mapa, lista passo a passo e navegação por voz PT-BR.",
-  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/rodocam-v1.0.5/RodoCam-v1.0.5-arm64.apk",
-  "sha256": "20e4d2aebf7efe5a6a5cc10af61be9237d5946a2edd5643bb255e647731a4dad"
+  "changelog": "Modo Waze Heading-Up: seta fixa no centro sempre apontando para o topo da tela, mapa girando e deslizando suavemente a favor da pista em tempo real.",
+  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/rodocam-v1.0.6/RodoCam-v1.0.6-arm64.apk",
+  "sha256": "798cdb0078dc940937e5a250377cd4ad0f31e3584be870ab8b38e49d8bf53ef6"
 }
