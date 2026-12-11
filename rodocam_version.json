@@ -1,8 +1,8 @@
 {
-  "versionCode": 11,
-  "versionName": "1.0.10",
+  "versionCode": 12,
+  "versionName": "1.0.11",
   "mandatory": false,
-  "changelog": "Busca de estabelecimentos e lugares corrigida com Mapbox Search Box API v1 (postos, mercados, restaurantes, empresas, oficinas e endereços no Brasil) + fallback Photon/Nominatim.",
-  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/rodocam-v1.0.10/RodoCam-v1.0.10-arm64.apk",
-  "sha256": "5083904c1ef3584ecc0171c5238764e1063a440e2614611d37c2f756dbd35a9f"
+  "changelog": "Corrige filtros Sem Pedágio e Sem Terra usando Mapbox Directions (ex.: Reserva→Curitiba desvia dos 3 pedágios), ETA realista para caminhão (teto 90 km/h + carga), alerta de velocidade > 92 km/h e selo Truck na pré-visualização.",
+  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/rodocam-v1.0.11/RodoCam-v1.0.11-arm64.apk",
+  "sha256": "e6720f708fbd3c68a0adbde314eeb49b966c85e0b75cc201b42d59e972da0571"
 }
