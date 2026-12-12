@@ -1,8 +1,8 @@
 {
-  "versionCode": 19,
-  "versionName": "1.0.18",
+  "versionCode": 20,
+  "versionName": "1.0.19",
   "mandatory": false,
-  "changelog": "Alertas só avisam se a rota passar pelo ponto (<=90m e à frente), envio de alertas permitido somente na rua (<=5m da via), e Contramão com opção de rua e sentido.",
-  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/rodocam-v1.0.18/RodoCam-v1.0.18-arm64.apk",
-  "sha256": "faa16eac8b4c602dd5ea7f3cf4586fdc6bac55f6cf50c7079912b8ceaf02e94b"
+  "changelog": "Navegação 60fps fluida estilo Waze, ponteiro sempre sobre as ruas com ponto azul no lote, recálculo automático a 1m preservando rota intacta da origem ao destino, curvas suaves profissionais, botão Configurações e Modo Claro completos em rota, e API gratuita Overpass OSM com radares, lombadas, pedágios e PRF.",
+  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/rodocam-v1.0.19/RodoCam-v1.0.19-arm64.apk",
+  "sha256": "c4a6f7304cca415056b22c0f91ea0f5f5de5f86843c7016da3d4cdf53763b18c"
 }
