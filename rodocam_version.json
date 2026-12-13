@@ -1,8 +1,8 @@
 {
-  "versionCode": 20,
-  "versionName": "1.0.19",
+  "versionCode": 21,
+  "versionName": "1.0.20",
   "mandatory": false,
-  "changelog": "Navegação 60fps fluida estilo Waze, ponteiro sempre sobre as ruas com ponto azul no lote, recálculo automático a 1m preservando rota intacta da origem ao destino, curvas suaves profissionais, botão Configurações e Modo Claro completos em rota, e API gratuita Overpass OSM com radares, lombadas, pedágios e PRF.",
-  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/rodocam-v1.0.19/RodoCam-v1.0.19-arm64.apk",
-  "sha256": "c4a6f7304cca415056b22c0f91ea0f5f5de5f86843c7016da3d4cdf53763b18c"
+  "changelog": "Destino sempre centralizado no topo da tela ao selecionar rota, ponteiro sempre centralizado com o mapa movendo a 60fps, e precisão de faixa/pista paralela com bearing/heading no Mapbox e Valhalla + snap 6m + filtro de precisão GPS.",
+  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/rodocam-v1.0.20/RodoCam-v1.0.20-arm64.apk",
+  "sha256": "2640d7b45195be38ce4fd6482538d7fad8390a4b45ff0dcbcf4a8ccf1117d07b"
 }
