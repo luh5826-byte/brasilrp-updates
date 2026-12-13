@@ -1,9 +1,9 @@
 {
   "app": "rec_ptbr",
-  "patch_version": 12,
-  "version_name": "0.6.0.1.1-ptbr-p12",
-  "patch_url": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/main/rec_ota/patch_v12.zip",
-  "changelog": "Detector automatico de travamentos/bugs (Watchdog) + telemetria completa de cenas, entrada e saida",
+  "patch_version": 13,
+  "version_name": "0.6.0.1.1-ptbr-p13",
+  "patch_url": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/main/rec_ota/patch_v13.zip",
+  "changelog": "Watchdog + auto-jump para cena da cozinha (apenas dispositivo de teste 2412DPC0AG)",
   "telegram_url": "https://t.me/hentaigamestranslated",
   "cumulative": true
 }
