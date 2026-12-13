@@ -1,11 +1,11 @@
 {
   "app": "rec_ptbr",
   "baseGameVersion": "0.6.0.1.1",
-  "otaVersion": 14,
-  "versionName": "0.6.0.1.1-ptbr-p14",
+  "otaVersion": 15,
+  "versionName": "0.6.0.1.1-ptbr-p15",
   "translator": "DeveSerBug",
   "telegram": "https://t.me/hentaigamestranslated",
   "otaBaseUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/main/rec_ota/",
   "otaManifestUrl": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/main/rec_ota_manifest.json",
-  "otaChangelog": "Corrige formato GDPC v2 do patch.pck + Watchdog + auto-jump cozinha (2412DPC0AG)"
+  "otaChangelog": "Watchdog + telemetria completa + base PT-BR cumulativa (limpo)"
 }

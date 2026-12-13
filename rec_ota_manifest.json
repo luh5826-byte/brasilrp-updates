@@ -1,9 +1,9 @@
 {
   "app": "rec_ptbr",
-  "patch_version": 14,
-  "version_name": "0.6.0.1.1-ptbr-p14",
-  "patch_url": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/main/rec_ota/patch_v14.zip",
-  "changelog": "Corrige formato GDPC v2 do patch.pck + Watchdog + auto-jump cozinha (2412DPC0AG)",
+  "patch_version": 15,
+  "version_name": "0.6.0.1.1-ptbr-p15",
+  "patch_url": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/main/rec_ota/patch_v15.zip",
+  "changelog": "Watchdog + telemetria completa + base PT-BR cumulativa (limpo)",
   "telegram_url": "https://t.me/hentaigamestranslated",
   "cumulative": true
 }
