@@ -1,9 +1,9 @@
 {
   "app": "rec_ptbr",
-  "patch_version": 15,
-  "version_name": "0.6.0.1.1-ptbr-p15",
-  "patch_url": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/main/rec_ota/patch_v15.zip",
-  "changelog": "Watchdog + telemetria completa + base PT-BR cumulativa (limpo)",
+  "patch_version": 16,
+  "version_name": "0.6.0.1.1-ptbr-p16",
+  "patch_url": "https://raw.githubusercontent.com/luh5826-byte/brasilrp-updates/main/rec_ota/patch_v16.zip",
+  "changelog": "Traducao completa da UI (menus, config, upgrades, receitas, resumo, calendario) + Watchdog",
   "telegram_url": "https://t.me/hentaigamestranslated",
   "cumulative": true
 }
