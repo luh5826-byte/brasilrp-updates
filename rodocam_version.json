@@ -1,8 +1,8 @@
 {
-  "versionCode": 22,
-  "versionName": "1.0.21",
+  "versionCode": 23,
+  "versionName": "1.0.22",
   "mandatory": false,
-  "changelog": "Corrige piscadas no mapa (TextureView + controle de rebuilds/camadas + throttle JNI) e corrige atropelamento de vozes com fila sequencial TTS + awaitSpeakCompletion.",
-  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/rodocam-v1.0.21/RodoCam-v1.0.21-arm64.apk",
-  "sha256": "820282e1ff8f259896dbd21b5634591f1677953645d4f9ae9f03e7014b7fd17b"
+  "changelog": "Suporte nativo ao Android Auto (Car App Library): painel de navegação para caminhoneiros na multimídia, alertas próximos em tempo real e reporte rápido na rodovia em 1 toque.",
+  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/rodocam-v1.0.22/RodoCam-v1.0.22-arm64.apk",
+  "sha256": "2d0d5edfe3b6cb8b0716c065d3c3a08efc6d66c000bc946b7e7353213b11999b"
 }
