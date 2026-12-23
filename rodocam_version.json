@@ -1,8 +1,8 @@
 {
-  "versionCode": 28,
-  "versionName": "1.0.27",
+  "versionCode": 29,
+  "versionName": "1.0.28",
   "mandatory": false,
-  "changelog": "Atualização OTA com conferência de integridade, viaduto vale pros dois lados da pista, posição do reporte congelada no clique e restrições de caminhão em todo o Brasil.",
-  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/rodocam-v1.0.27/RodoCam-v1.0.27-arm64.apk",
-  "sha256": "d8e1e8d16119f56accfd9c841bedc175d66277bfb8346b7ade0861bb9e5fa816"
+  "changelog": "Alerta só na rota, voz curta com voz própria e botão Continuar mesmo assim (rota vermelha, por conta e risco).",
+  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/rodocam-v1.0.28/RodoCam-v1.0.28-arm64.apk",
+  "sha256": "b7abc793cab8608f630a1adfdda88cf03ebdc78bc41e9efd1f03819e47691a93"
 }
