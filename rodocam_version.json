@@ -1,8 +1,8 @@
 {
-  "versionCode": 29,
-  "versionName": "1.0.28",
+  "versionCode": 30,
+  "versionName": "1.0.29",
   "mandatory": false,
-  "changelog": "Alerta só na rota, voz curta com voz própria e botão Continuar mesmo assim (rota vermelha, por conta e risco).",
-  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/rodocam-v1.0.28/RodoCam-v1.0.28-arm64.apk",
-  "sha256": "b7abc793cab8608f630a1adfdda88cf03ebdc78bc41e9efd1f03819e47691a93"
+  "changelog": "Alerta comunitário só aparece ao chegar perto, igual ao Waze: mapa limpo de longe, pin e aviso curto na hora certa.",
+  "apkUrl": "https://github.com/luh5826-byte/brasilrp-updates/releases/download/rodocam-v1.0.29/RodoCam-v1.0.29-arm64.apk",
+  "sha256": "745dd884f1e1a56de0565267b01691ac54e48802453637a2ee3b69875b0ab0a6"
 }
